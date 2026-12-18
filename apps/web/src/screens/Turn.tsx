@@ -58,6 +58,13 @@ export function TurnScreen() {
   const hintColors = colorWord(hint, theirs);
   const guessing = guessDraft.value;
   const both = canHint() && canGuess();
+  const mineFacts = knowledge(mine.length, forMe);
+  // A guess only echoes what the hints proved: a letter in a pinned spot shows
+  // green. Anything more would give the word away.
+  const guessColors = Array.from(guessing, (letter, i) =>
+    mineFacts.known[i] === letter ? ('green' as const) : undefined,
+  );
+  const pinned = Array.from(guessing).filter((letter, i) => mineFacts.known[i] === letter);
 
   return (
     <main class="screen turn">
@@ -74,17 +81,22 @@ export function TurnScreen() {
         giver={them}
         size="big"
         length={mine.length}
-        facts={knowledge(mine.length, forMe)}
+        facts={mineFacts}
         solved={g.solved[me] ? mine : undefined}
         clues={forMe}
         cluesLabel={`Hints from ${n[them]}`}
         misses={misses}
         input={{
           word: guessing,
+          colors: guessColors,
           slots: mine.length,
           active: !hinting,
           label: guessing
-            ? `Guess your word: ${upper(guessing)}, ${guessing.length} of ${mine.length} letters`
+            ? `Guess your word: ${upper(guessing)}, ${guessing.length} of ${mine.length} letters${
+                pinned.length > 0
+                  ? `. ${pinned.map(upper).join(', ')} where the hints put them`
+                  : ''
+              }`
             : `Guess your word, ${mine.length} letters`,
           onActivate: () => {
             setMode('guess');
@@ -147,11 +159,7 @@ export function TurnScreen() {
             </button>
           </div>
         )}
-        {hinting ? (
-          <Hand hand={g.hands[me]} />
-        ) : (
-          <GuessKeys letters={knowledge(mine.length, forMe).letters} />
-        )}
+        {hinting ? <Hand hand={g.hands[me]} /> : <GuessKeys letters={mineFacts.letters} />}
         <div class="controls-actions">
           {canPass(g, me) && (
             <button

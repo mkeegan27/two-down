@@ -6,8 +6,11 @@ import { STATE_OF, Tile } from '../Tile';
 export interface PanelInput {
   /** The letters typed so far. */
   word: string;
-  /** Their colors, when the player can see them (a hint being spelled). */
-  colors?: readonly TileColor[] | undefined;
+  /**
+   * Their colors, where the player may see them: all of a hint being spelled,
+   * and only the letters of a guess that sit where the hints have pinned them.
+   */
+  colors?: readonly (TileColor | undefined)[] | undefined;
   /** How many slots to draw. */
   slots: number;
   /** The button's accessible name. */

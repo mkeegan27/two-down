@@ -112,6 +112,12 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
   await expect(keys.getByRole('button', { name: 'O, not in the word' })).toBeVisible();
   await expectNoAxeViolations(page);
   await page.keyboard.type('harvest');
+  // The guess echoes only what the hints proved, never whether it's right.
+  await expect(
+    page.getByRole('button', {
+      name: 'Guess your word: HARVEST, 7 of 7 letters. H, A, R, V, E where the hints put them',
+    }),
+  ).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Mike guessed HARVEST. Solved!')).toBeAttached();
 
