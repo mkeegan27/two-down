@@ -10,13 +10,13 @@
  *   GET  /api/code/:code    the join link a four-letter code stands for
  *   GET  /api/join/:code    who a join link is from
  *   POST /api/join          take the seat: { code, name }
- *   GET  /api/room          WebSocket to today's game room
+ *   GET  /api/room          WebSocket to today's game room (?date= to resume last night's)
  *
  * A phone proves its seat with the httpOnly cookie; every route that changes
  * something also checks the request came from this site.
  */
 
-import type { Seat, TeamInfo } from '@two-down/game';
+import { addDays, type Seat, type TeamInfo } from '@two-down/game';
 import { json, notFound, puzzleOn } from './api.ts';
 import { normalizeCode } from './codes.ts';
 import {
@@ -35,6 +35,7 @@ import {
   type SeatClaim,
 } from './auth.ts';
 import { arrivalRequest, type Env } from './objects.ts';
+import { roomDateFor } from './referee.ts';
 import { names, type TeamRecord } from './teams.ts';
 
 /** No team route answer should ever be cached: they're about one phone. */
@@ -270,7 +271,10 @@ async function room(request: Request, env: Env, now: Date): Promise<Response> {
   // Seat 1 connects before the partner joins, to hear the moment they do.
   const { team, claim } = found;
 
-  const date = todayIn(team.timeZone, now);
+  const today = todayIn(team.timeZone, now);
+  const date = await roomDateFor(new URL(request.url).searchParams.get('date'), today, () =>
+    env.ROOMS.getByName(roomName(team.id, addDays(today, -1))).started(),
+  );
   if (!puzzleOn(date)) return error(404, 'No puzzle today');
   return env.ROOMS.getByName(roomName(team.id, date)).fetch(
     arrivalRequest(request, { teamId: team.id, date, seat: claim.seat, names: names(team) }),

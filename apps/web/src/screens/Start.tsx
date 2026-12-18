@@ -1,4 +1,5 @@
-import { localToday, partnerOf, puzzleLabel, wordLengthOn } from '@two-down/game';
+import { partnerOf, puzzleLabel, wordLengthOn } from '@two-down/game';
+import { longDate } from '../lib/daily';
 import { useFocusOnMount } from '../lib/focus';
 import {
   busy,
@@ -10,6 +11,7 @@ import {
   playTogether,
   screen,
   team,
+  today,
 } from '../store';
 import { Tile, type TileState } from '../Tile';
 
@@ -19,18 +21,10 @@ const LEGEND: { state: TileState; letter: string; label: string }[] = [
   { state: 'absent', letter: 'O', label: 'Not in the word' },
 ];
 
-const now = new Date();
-const today = new Intl.DateTimeFormat(undefined, {
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-}).format(now);
-const todayIso = localToday(now);
-const label = puzzleLabel(todayIso);
-
 export function StartScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const todayIso = today.value;
+  const label = puzzleLabel(todayIso);
   const t = team.value;
   const partnerName = t ? t.names[partnerOf(t.seat)] : null;
   const together = !t
@@ -54,7 +48,7 @@ export function StartScreen() {
         A daily word puzzle for two. Each of you holds the letters to your partner’s word.
       </p>
       <p class="splash-meta">
-        {today}
+        {longDate(todayIso)}
         <br />
         {label
           ? `${label} · ${wordLengthOn(todayIso)} letters`

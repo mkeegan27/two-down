@@ -139,6 +139,36 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
       - listitem: Sam guessed DOLPHIN. Solved!
   `);
   await expectNoAxeViolations(page);
+
+  // Sharing copies the game's shape, with no letters, where the phone has no share sheet.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: (text: string) => {
+          (window as unknown as { copied: string }).copied = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await press(page, 'Share');
+  await expect(page.getByRole('status')).toHaveText('Copied. Paste it anywhere.');
+  const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+  expect(copied).toBe(
+    [
+      '2 Down · Test puzzle 1',
+      '5/9',
+      '',
+      '🟣 🟩🟩🟩🟧',
+      '🔵 🟧🟩🟩🟧',
+      '🟣 🟧🟧⬜🟩🟩',
+      '🔵 ✅',
+      '🟣 ✅',
+      '',
+      new URL(page.url()).origin,
+    ].join('\n'),
+  );
 });
 
 test('spells a hint by tapping tiles, and a refused one costs nothing', async ({ page }) => {

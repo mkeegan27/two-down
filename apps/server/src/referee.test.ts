@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, Move, Seat, TeamView } from '@two-down/game';
 import { lexicon } from './api';
-import { firstSeatOn, judge, newRoom, viewMessage, type RoomRecord } from './referee';
+import { firstSeatOn, judge, newRoom, roomDateFor, viewMessage, type RoomRecord } from './referee';
 
 /**
  * The ruleset's sample game. Sam (seat 1) solves DOLPHIN and holds HARVEST +
@@ -113,5 +113,27 @@ describe('referee', () => {
     expect(withdrawn.revealAsk).toBeNull();
     // The game goes on.
     expect(play(declined, 1, move(1, { kind: 'hint', word: 'hare' })).state.turns).toHaveLength(1);
+  });
+});
+
+describe('roomDateFor', () => {
+  const today = '2026-12-19';
+  const yes = () => Promise.resolve(true);
+  const no = () => Promise.resolve(false);
+
+  it('opens today’s room when nothing else is asked', async () => {
+    expect(await roomDateFor(null, today, yes)).toBe(today);
+    expect(await roomDateFor(today, today, yes)).toBe(today);
+  });
+
+  it('lets a phone back into last night’s game if it was started', async () => {
+    expect(await roomDateFor('2026-12-18', today, yes)).toBe('2026-12-18');
+    expect(await roomDateFor('2026-12-18', today, no)).toBe(today);
+  });
+
+  it('never opens an older or a future room', async () => {
+    expect(await roomDateFor('2026-12-17', today, yes)).toBe(today);
+    expect(await roomDateFor('2026-12-20', today, yes)).toBe(today);
+    expect(await roomDateFor('nonsense', today, yes)).toBe(today);
   });
 });
