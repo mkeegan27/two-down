@@ -172,14 +172,6 @@ test('spells a hint by tapping tiles, and a refused one costs nothing', async ({
   await expect(tiles).toHaveCount(0);
 });
 
-test('stops a hint at the length of the partner’s word', async ({ page }) => {
-  await startSample(page);
-  await startTurn(page, 'Sam');
-  // Mike's word has 7 letters, so the 8th is turned away.
-  await page.keyboard.type('hareounc');
-  await expect(page.getByRole('button', { name: 'Play HAREOUN' })).toBeVisible();
-});
-
 test('fits a 7-letter hint on one row of the hand-off screen at 320 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await startSample(page);

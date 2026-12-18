@@ -168,14 +168,6 @@ function hand(): string[] {
 
 /** Adds a letter from the hand, from tile `slot` when one was tapped. */
 export function addLetter(letter: string, slot?: number): void {
-  const g = game.value;
-  const room = g ? secretFor(g.puzzle, partner.value).word.length : 0;
-  if (draft.value.length >= room) {
-    announce(
-      `A hint can be at most ${room} letters, as long as ${names.value[partner.value]}’s word.`,
-    );
-    return;
-  }
   const next = compose.addLetter(hand(), draft.value, letter.toLowerCase(), slot);
   if (!next) {
     announce(`No ${upper(letter)} left in your tiles.`);
