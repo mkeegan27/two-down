@@ -11,6 +11,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@preact/signals": "^2.12.0",
     "@two-down/game": "workspace:*",
     "preact": "^11.3.0"
   },

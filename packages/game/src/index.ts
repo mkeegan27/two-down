@@ -29,3 +29,4 @@ export * from './board.ts';
 export * from './calendar.ts';
 export * from './color.ts';
 export * from './game.ts';
+export * from './lexicon.ts';

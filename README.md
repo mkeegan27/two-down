@@ -12,6 +12,8 @@ tools/wordbank/    Word bank, decoy and schedule scripts (see its README)
 data/              Committed outputs of those scripts
 ```
 
+For now the app is the one-phone game: two players pass a single phone, with a hand-off screen between turns so neither sees the other's tiles. The Worker hands out the day's puzzle (`/api/puzzle/:date`, today only) and checks words (`/api/words?w=...`), so the schedule and dictionary never ship in the static site. Two phones come next.
+
 One Worker serves the built web app as static files and handles `/api/*` itself, so the app and API share an origin.
 
 ## Working on it
@@ -23,7 +25,7 @@ pnpm install
 pnpm dev                       # web app on http://localhost:5173
 pnpm --filter @two-down/server dev   # API on http://localhost:8787 (proxied from /api)
 pnpm check                     # lint, format, types, unit tests
-pnpm e2e                       # Playwright + axe on iPhone and Android viewports
+pnpm e2e                       # Playwright + axe on iPhone and Android, against the real Worker
 ```
 
 ## Principles

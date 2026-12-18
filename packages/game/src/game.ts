@@ -19,7 +19,7 @@
  * State is plain JSON so the server can store it as is. Moves never mutate it.
  */
 
-import type { Board, Direction, FormedWord, PlacementError, TileDrop } from './board.ts';
+import type { Board, Cell, Direction, FormedWord, PlacementError, TileDrop } from './board.ts';
 import { cellOf, emptyBoard, readPlacement } from './board.ts';
 import type { TileColor } from './color.ts';
 import { colorPlay } from './color.ts';
@@ -51,6 +51,8 @@ export type Turn =
       seat: Seat;
       /** The word along the hint's direction; its new tiles are the colored ones. */
       word: string;
+      /** Where that word starts, which may be a tile already on the board. */
+      start: Cell;
       direction: Direction;
       /** The new tiles, in reading order. */
       tiles: PlacedTile[];
@@ -232,6 +234,7 @@ function hint(
       kind: 'hint',
       seat,
       word: main.word,
+      start: main.start,
       direction: main.direction,
       tiles,
       crossWords: cross.map((w) => w.word),

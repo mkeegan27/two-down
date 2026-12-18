@@ -1,65 +1,27 @@
-import { localToday, puzzleLabel, wordLengthOn } from '@two-down/game';
-import { Tile, type TileState } from './Tile';
+import { announcement, screen } from './store';
+import { HandoffScreen } from './screens/Handoff';
+import { ResultsScreen } from './screens/Results';
+import { SetupScreen } from './screens/Setup';
+import { StartScreen } from './screens/Start';
+import { TurnScreen } from './screens/Turn';
 
-const LEGEND: { state: TileState; letter: string; label: string }[] = [
-  { state: 'right', letter: 'S', label: 'Right spot' },
-  { state: 'present', letter: 'T', label: 'In the word' },
-  { state: 'absent', letter: 'O', label: 'Not in the word' },
-];
-
-const now = new Date();
-const today = new Intl.DateTimeFormat(undefined, {
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-}).format(now);
-const todayIso = localToday(now);
-const label = puzzleLabel(todayIso);
+const SCREENS = {
+  start: StartScreen,
+  setup: SetupScreen,
+  handoff: HandoffScreen,
+  turn: TurnScreen,
+  results: ResultsScreen,
+};
 
 export function App() {
+  const Screen = SCREENS[screen.value];
   return (
-    <main class="splash">
-      <Mark />
-      <h1 class="splash-title">2 Down</h1>
-      <p class="splash-lede">
-        A daily word puzzle for two. Each of you holds the letters to your partner’s word.
+    <>
+      <Screen />
+      {/* One polite live region for the whole app. It's always in the page, so changes are read. */}
+      <p class="visually-hidden" role="status" aria-live="polite">
+        {announcement.value}
       </p>
-      <p class="splash-meta">
-        {today}
-        <br />
-        {label
-          ? `${label} · ${wordLengthOn(todayIso)} letters`
-          : 'The first puzzle isn’t ready yet.'}
-      </p>
-
-      <section class="legend" aria-labelledby="legend-title">
-        <h2 id="legend-title" class="legend-title">
-          How tiles read
-        </h2>
-        <ul class="legend-list">
-          {LEGEND.map(({ state, letter, label }) => (
-            <li key={state} class="legend-item">
-              <Tile letter={letter} state={state} />
-              <span>{label}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </main>
-  );
-}
-
-/** The word DOWN entered down a crossword column, numbered 2. Decorative: the h1 names the game. */
-function Mark() {
-  return (
-    <div class="mark" aria-hidden="true">
-      {['D', 'O', 'W', 'N'].map((letter, i) => (
-        <span key={letter} class="mark-square">
-          {i === 0 && <span class="mark-number">2</span>}
-          {letter}
-        </span>
-      ))}
-    </div>
+    </>
   );
 }

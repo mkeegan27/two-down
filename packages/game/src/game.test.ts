@@ -97,6 +97,8 @@ describe('the HARVEST / DOLPHIN sample game', () => {
     // HOLD reuses the partner's H, which keeps its own color.
     expect(s.board[4]?.[2]).toEqual({ letter: 'h', seat: 2, color: 'green', turn: 1 });
     expect(s.hands[2].join('')).toBe('cnu');
+    // A hint records where its word starts, even when that's a tile already down.
+    expect(s.turns[1]).toMatchObject({ word: 'hold', start: { row: 4, col: 2 } });
   });
 });
 
