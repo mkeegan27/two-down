@@ -187,3 +187,54 @@ export async function wave(row: Element | null = activeRow()): Promise<void> {
   );
   await Promise.allSettled(hops.map((h) => h.finished));
 }
+
+/**
+ * Letters a new hint just pinned: each lifts out of its tile in the hint row,
+ * once that row is down, and slides up into its spot in the word.
+ */
+export function liftUp(panel: HTMLElement, after: number): void {
+  if (reducedMotion()) return;
+  const risen = panel.querySelectorAll<HTMLElement>('[data-from]');
+  risen.forEach((tile, n) => {
+    const row = tile.dataset.from;
+    const col = Array.prototype.indexOf.call(tile.parentElement?.children ?? [], tile);
+    const source = panel.querySelector(`[data-row="${row}"] .word-cells`)?.children[col];
+    if (!source) return;
+    const a = source.getBoundingClientRect();
+    const b = tile.getBoundingClientRect();
+    const dx = a.left - b.left;
+    const dy = a.top - b.top;
+    const lifted = '0 var(--tile-depth) 0 var(--edge), 0 10px 10px rgb(0 0 0 / 20%)';
+    const k = a.width / b.width;
+    const o = 'top left';
+    tile.animate(
+      [
+        {
+          transformOrigin: o,
+          transform: `translate(${dx}px, ${dy}px) scale(${k})`,
+          visibility: 'hidden',
+        },
+        {
+          transformOrigin: o,
+          transform: `translate(${dx}px, ${dy}px) scale(${k})`,
+          visibility: 'visible',
+          offset: 0.01,
+        },
+        {
+          transformOrigin: o,
+          transform: `translate(${dx}px, ${dy - 10}px) scale(1.05)`,
+          boxShadow: lifted,
+          offset: 0.3,
+        },
+        {
+          transformOrigin: o,
+          transform: 'translateY(-6px) scale(1.05)',
+          boxShadow: lifted,
+          offset: 0.8,
+        },
+        { transformOrigin: o, transform: 'none' },
+      ],
+      { duration: 620, delay: after + n * 120, easing: 'ease-in-out', fill: 'backwards' },
+    );
+  });
+}

@@ -1,6 +1,6 @@
 import type { Seat, TileColor } from '@two-down/game';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { land, wave } from '../lib/motion';
+import { land, liftUp, wave } from '../lib/motion';
 import { describeKnowledge, describeRow, upper } from '../lib/describe';
 import type { Clue, Knowledge } from '../lib/knowledge';
 import { STATE_OF, Tile } from '../Tile';
@@ -66,14 +66,23 @@ export function WordPanel({
   misses?: readonly string[];
   input?: PanelInput | null | undefined;
   size: 'big' | 'small';
-  /** How many of the last hints are new to this player, to flip in. */
+  /** How many of the last hints are new to this player, to set down. */
   fresh?: number;
-  /** What was known before those, so newly pinned letters can rise in. */
+  /** What was known before those, so newly pinned letters can lift into place. */
   knownBefore?: readonly (string | null)[] | undefined;
 }) {
   const firstFresh = clues.length - fresh;
-  const flipDelay = (row: number, col: number) => `${(row - firstFresh) * 600 + col * 90}ms`;
-  const riseDelay = `${fresh * 600 + 200}ms`;
+  // New hints are set down block by block, a row at a time; then each letter
+  // they pin lifts out of its hint and slides up into the word.
+  const ROW_MS = 750;
+  const dropDelay = (row: number, col: number) => `${(row - firstFresh) * ROW_MS + col * 90}ms`;
+  const pinnedBy = (col: number) =>
+    clues.findIndex((c, k) => k >= firstFresh && c.colors[col] === 'green');
+  const panelRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (fresh === 0 || !panelRef.current) return;
+    liftUp(panelRef.current, fresh * ROW_MS);
+  }, [clues.length, fresh]);
   // Solved while you watch (two phones): the word does a little wave.
   const wordRef = useRef<HTMLSpanElement>(null);
   const solvedRef = useRef(solved);
@@ -88,6 +97,7 @@ export function WordPanel({
   );
   return (
     <section
+      ref={panelRef}
       class={`word-panel word-panel--${size}`}
       aria-labelledby={`${id}-title`}
       style={{ '--cols': cols }}
@@ -112,7 +122,7 @@ export function WordPanel({
             if (letter) {
               const risen = fresh > 0 && knownBefore && !knownBefore[i];
               return risen ? (
-                <Tile key={i} letter={letter} state="right" motion="rise" delay={riseDelay} />
+                <Tile key={i} letter={letter} state="right" from={pinnedBy(i)} />
               ) : (
                 <Tile key={i} letter={letter} state="right" />
               );
@@ -130,7 +140,7 @@ export function WordPanel({
       {!solved && (clues.length > 0 || misses.length > 0) && (
         <ol class="clue-rows" aria-label={cluesLabel}>
           {clues.map((clue, i) => (
-            <li key={i} class="word-row word-row--clue">
+            <li key={i} class="word-row word-row--clue" data-row={i}>
               <span class={`gutter-dot gutter-dot--${giver}`} aria-hidden="true" />
               <span class="word-cells" aria-hidden="true">
                 {Array.from(clue.word).map((letter, n) =>
@@ -139,8 +149,7 @@ export function WordPanel({
                       key={n}
                       letter={letter}
                       state={STATE_OF[clue.colors[n] ?? 'grey']}
-                      motion="flip"
-                      delay={flipDelay(i, n)}
+                      delay={dropDelay(i, n)}
                     />
                   ) : (
                     <Tile key={n} letter={letter} state={STATE_OF[clue.colors[n] ?? 'grey']} />

@@ -572,65 +572,31 @@
 }
 
 /*
- * News on arrival. A hint from your partner flips over tile by tile, blank
- * until it's edge-on, then showing its color. Letters it pins rise into your
- * word after. Nothing moves with Reduce Motion on.
+ * A new hint from your partner is set down block by block: each one drops
+ * onto the row with its shadow tightening as it lands. Nothing moves with
+ * Reduce Motion on.
  */
 @media (prefers-reduced-motion: no-preference) {
-  .tile--flip {
-    animation:
-      tile-flip 520ms ease-in-out var(--delay, 0ms) both,
-      tile-blank 260ms step-end var(--delay, 0ms) backwards;
-  }
-
-  .tile--flip::after {
-    animation: tile-blank-mark 260ms step-end var(--delay, 0ms) backwards;
-  }
-
-  .tile--rise {
-    animation: tile-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay, 0ms) backwards;
+  .tile--drop {
+    animation: tile-drop 420ms cubic-bezier(0.3, 0.7, 0.4, 1) var(--delay, 0ms) backwards;
   }
 }
 
-@keyframes tile-flip {
-  0% {
-    transform: rotateX(0);
-  }
-
-  50% {
-    transform: rotateX(90deg);
-  }
-
-  100% {
-    transform: rotateX(0);
-  }
-}
-
-@keyframes tile-blank {
-  from,
-  to {
-    background: var(--color-surface);
-    box-shadow: 0 var(--tile-depth) 0 var(--tile-edge);
-    color: var(--color-ink);
-  }
-}
-
-@keyframes tile-blank-mark {
-  from,
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes tile-rise {
+@keyframes tile-drop {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.7);
+    transform: translateY(-22px) scale(1.08);
+    box-shadow:
+      0 var(--tile-depth) 0 var(--edge),
+      0 14px 12px rgb(0 0 0 / 18%);
+  }
+
+  12% {
+    opacity: 1;
   }
 
   70% {
-    opacity: 1;
-    transform: translateY(-3px) scale(1.04);
+    transform: translateY(1px) scale(1.02, 0.96);
   }
 
   100% {
