@@ -87,12 +87,31 @@ describe('referee', () => {
     });
   });
 
-  it('reveals both words to both phones once someone gives up, and then takes no moves', () => {
-    const room = play(newRoom('team', '2026-12-18', SAMPLE), 2, { type: 'reveal' });
+  it('reveals both words only once both players agree, and then takes no moves', () => {
+    const asked = play(newRoom('team', '2026-12-18', SAMPLE), 2, { type: 'reveal' });
+    const ask = viewMessage(asked, 1, team);
+    expect(ask.type === 'view' && ask.revealAsk).toBe(2);
+    expect(ask.type === 'view' && ask.view.words[1]).toBeNull();
+    // Asking twice changes nothing; the partner has to answer.
+    expect(judge(asked, 2, { type: 'reveal' }, lexicon).kind).toBe('refused');
+
+    const room = play(asked, 1, { type: 'reveal' });
     for (const seat of [1, 2] as const) {
       const message = viewMessage(room, seat, team);
       expect(message.type === 'view' && message.view.words).toEqual({ 1: 'dolphin', 2: 'harvest' });
+      expect(message.type === 'view' && message.revealAsk).toBeNull();
     }
     expect(judge(room, 1, move(1, { kind: 'pass' }), lexicon).kind).toBe('refused');
+  });
+
+  it('lets either player turn down or withdraw an ask to reveal', () => {
+    const asked = play(newRoom('team', '2026-12-18', SAMPLE), 1, { type: 'reveal' });
+    const declined = play(asked, 2, { type: 'keep-playing' });
+    expect(declined.revealAsk).toBeNull();
+    expect(declined.gaveUp).toBe(false);
+    const withdrawn = play(asked, 1, { type: 'keep-playing' });
+    expect(withdrawn.revealAsk).toBeNull();
+    // The game goes on.
+    expect(play(declined, 1, move(1, { kind: 'hint', word: 'hare' })).state.turns).toHaveLength(1);
   });
 });

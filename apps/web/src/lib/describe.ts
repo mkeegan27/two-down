@@ -122,6 +122,8 @@ export function describeError(
       return 'Not connected. Trying again…';
     case 'stale':
       return 'That turn was already played.';
+    case 'already-asked':
+      return 'You’ve already asked.';
     case 'waiting-for-partner':
       return `${context.partner} hasn’t joined yet.`;
     case 'bad-message':

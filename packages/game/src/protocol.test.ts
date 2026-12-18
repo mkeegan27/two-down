@@ -22,8 +22,9 @@ describe('parseClientMessage', () => {
     });
   });
 
-  it('reads a reveal', () => {
+  it('reads a reveal and its answer', () => {
     expect(parse({ type: 'reveal' })).toEqual({ type: 'reveal' });
+    expect(parse({ type: 'keep-playing' })).toEqual({ type: 'keep-playing' });
   });
 
   it('refuses anything else', () => {

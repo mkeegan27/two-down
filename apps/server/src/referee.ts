@@ -27,6 +27,8 @@ export interface RoomRecord {
   date: IsoDate;
   state: GameState;
   gaveUp: boolean;
+  /** A seat that asked to reveal the words. The game ends only when the other agrees. */
+  revealAsk?: Seat | null;
 }
 
 // Playtesting, as on one phone: play on past the 9-turn cap and count the real total.
@@ -60,12 +62,20 @@ export function judge(
   message: ClientMessage,
   lexicon: Lexicon,
 ): Outcome {
+  if (room.gaveUp) return refuse('game-over');
+
+  // Revealing ends the game for both, so it takes both: one asks, the other agrees.
   if (message.type === 'reveal') {
-    if (room.gaveUp) return refuse('game-over');
-    return { kind: 'changed', room: { ...room, gaveUp: true } };
+    const ask = room.revealAsk ?? null;
+    if (ask === seat) return refuse('already-asked');
+    if (ask === null) return { kind: 'changed', room: { ...room, revealAsk: seat } };
+    return { kind: 'changed', room: { ...room, gaveUp: true, revealAsk: null } };
+  }
+  if (message.type === 'keep-playing') {
+    if ((room.revealAsk ?? null) === null) return refuse('already-asked');
+    return { kind: 'changed', room: { ...room, revealAsk: null } };
   }
 
-  if (room.gaveUp) return refuse('game-over');
   // A move for a turn already played is a double tap or a stale screen.
   if (message.turn !== turnNumber(room.state)) return refuse('stale');
 
@@ -86,5 +96,11 @@ function refuse(
 
 /** What `seat`'s phone is sent: its own view and the team. */
 export function viewMessage(room: RoomRecord, seat: Seat, team: TeamView): ServerMessage {
-  return { type: 'view', date: room.date, view: viewFor(room.state, seat, room.gaveUp), team };
+  return {
+    type: 'view',
+    date: room.date,
+    view: viewFor(room.state, seat, room.gaveUp),
+    team,
+    revealAsk: room.revealAsk ?? null,
+  };
 }

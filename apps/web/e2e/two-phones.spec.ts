@@ -182,14 +182,33 @@ test('refuses a join link the second time', async ({ browser }, info) => {
   await Promise.all([s.close(), m.close(), other.close()]);
 });
 
-test('reveals the words to both phones when one gives up', async ({ browser }, info) => {
+test('reveals the words only when both players agree', async ({ browser }, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
 
+  // Mike asks; Sam turns it down, and the game goes on.
   await m.page.getByRole('button', { name: 'Stuck? Reveal the words' }).click();
-  await m.page.getByRole('button', { name: 'Reveal', exact: true }).click();
+  await m.page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(m.page.getByText('Waiting for Sam to agree to reveal the words.')).toBeVisible();
+  await expect(
+    s.page.getByText('Mike wants to reveal both words and end today’s game.'),
+  ).toBeVisible();
+  await expect(s.page.getByRole('status').filter({ hasText: 'wants' })).toHaveText(
+    'Mike wants to reveal the words.',
+  );
+  await expectNoAxeViolations(s.page);
+  await s.page.getByRole('button', { name: 'Keep playing' }).click();
+  await expect(m.page.getByRole('status').filter({ hasText: 'wants' })).toHaveText(
+    'Sam wants to keep playing.',
+  );
+  await expect(m.page.getByRole('button', { name: 'Stuck? Reveal the words' })).toBeVisible();
+
+  // Mike asks again; this time Sam agrees.
+  await m.page.getByRole('button', { name: 'Stuck? Reveal the words' }).click();
+  await m.page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await s.page.getByRole('button', { name: 'Reveal', exact: true }).click();
   for (const p of [s.page, m.page]) {
     await expect(p.getByRole('heading', { level: 1, name: 'The words were…' })).toBeVisible();
     await expect(p.getByText(`Sam’s word: ${samWord.toUpperCase()}, not solved`)).toBeVisible();

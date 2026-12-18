@@ -78,6 +78,8 @@ export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
 export const liveTeam = signal<TeamView | null>(null);
 export const connection = signal<SocketStatus>('closed');
+/** On two phones, the seat asking to reveal the words, until the other answers. */
+export const revealAsk = signal<Seat | null>(null);
 let socket: RoomSocket | null = null;
 /** The date of the room the socket is in, to notice when the day turns over. */
 let roomDate: IsoDate | null = null;
@@ -214,7 +216,10 @@ export function beginTurn(): void {
   );
 }
 
-/** Ends the game and shows both words. On two phones, for both players. */
+/**
+ * Ends the game and shows both words. On two phones it ends it for both, so
+ * it's an ask the partner has to agree to, or agreeing to the partner's ask.
+ */
 export function giveUp(): void {
   if (playMode.value === 'live') {
     if (!socket?.send({ type: 'reveal' })) refuse('offline');
@@ -223,6 +228,11 @@ export function giveUp(): void {
   gaveUp.value = true;
   save();
   screen.value = 'results';
+}
+
+/** Withdraws this player's ask to reveal, or turns down the partner's. */
+export function keepPlaying(): void {
+  if (!socket?.send({ type: 'keep-playing' })) refuse('offline');
 }
 
 /** Throws away today's one-phone game, for playing it again while testing. */
@@ -361,6 +371,7 @@ function leaveRoom(): void {
   roomDate = null;
   liveView.value = null;
   liveTeam.value = null;
+  revealAsk.value = null;
   moveInFlight = false;
 }
 
@@ -396,11 +407,14 @@ function onRoomMessage(message: ServerMessage): void {
       moveInFlight = false;
       busy.value = false;
     }
-    refuse(message.reason, message.detail);
+    // Both tapped at once; the next view shows where things stand.
+    if (message.reason !== 'already-asked') refuse(message.reason, message.detail);
     return;
   }
 
   const before = liveView.value;
+  const askBefore = revealAsk.value;
+  revealAsk.value = message.revealAsk;
   const wasPaired = liveTeam.value !== null && bothSeated(liveTeam.value);
   liveView.value = message.view;
   liveTeam.value = message.team;
@@ -436,6 +450,12 @@ function onRoomMessage(message: ServerMessage): void {
     screen.value = 'results';
     announce('The words are revealed.');
     return;
+  }
+  const them = names.value[partner.value];
+  if (message.revealAsk === partner.value && askBefore !== partner.value) {
+    announce(`${them} wants to reveal the words.`);
+  } else if (askBefore === seat.value && message.revealAsk === null) {
+    announce(`${them} wants to keep playing.`);
   }
   const latest = newTurns.at(-1);
   if (latest) {

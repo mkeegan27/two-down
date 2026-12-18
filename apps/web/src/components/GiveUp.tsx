@@ -1,9 +1,48 @@
+import { partnerOf } from '@two-down/game';
 import { useState } from 'preact/hooks';
-import { giveUp, playMode } from '../store';
+import { giveUp, keepPlaying, names, playMode, revealAsk, seat } from '../store';
 
-/** Ending early takes two taps, so a stray one can't throw the game away. */
+/**
+ * Giving up and seeing both words. Ending early takes two taps, so a stray
+ * one can't throw the game away. On two phones it ends the game for both of
+ * you, so one asks and the other has to agree.
+ */
 export function GiveUp() {
   const [asking, setAsking] = useState(false);
+  const live = playMode.value === 'live';
+  const me = seat.value;
+  const them = names.value[partnerOf(me)];
+  const ask = live ? revealAsk.value : null;
+
+  if (ask === me) {
+    return (
+      <div class="confirm" role="group" aria-labelledby="reveal-wait">
+        <p id="reveal-wait">Waiting for {them} to agree to reveal the words.</p>
+        <div class="actions">
+          <button type="button" class="button button--quiet" onClick={keepPlaying}>
+            Keep playing
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (ask !== null) {
+    return (
+      <div class="confirm" role="group" aria-labelledby="reveal-asked">
+        <p id="reveal-asked">{them} wants to reveal both words and end today’s game.</p>
+        <div class="actions">
+          <button type="button" class="button button--quiet" onClick={keepPlaying}>
+            Keep playing
+          </button>
+          <button type="button" class="button button--primary" onClick={giveUp}>
+            Reveal
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!asking) {
     return (
       <button
@@ -20,8 +59,8 @@ export function GiveUp() {
   return (
     <div class="confirm" role="group" aria-labelledby="give-up-question">
       <p id="give-up-question">
-        {playMode.value === 'live'
-          ? 'Reveal both words and end today’s game for you both?'
+        {live
+          ? `Ask ${them} to reveal both words and end today’s game?`
           : 'Reveal both words and end today’s game?'}
       </p>
       <div class="actions">
@@ -42,7 +81,7 @@ export function GiveUp() {
             giveUp();
           }}
         >
-          Reveal
+          {live ? 'Ask' : 'Reveal'}
         </button>
       </div>
     </div>

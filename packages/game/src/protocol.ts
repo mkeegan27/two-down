@@ -15,8 +15,13 @@ export type ClientMessage =
    * a double tap or a move sent from a stale screen is refused, not played twice.
    */
   | { type: 'move'; turn: number; move: Move }
-  /** Give up and reveal both words, ending the game for both. */
-  | { type: 'reveal' };
+  /**
+   * Ask to give up and reveal both words, or agree to the partner's ask.
+   * The game ends only once both players have sent it.
+   */
+  | { type: 'reveal' }
+  /** Withdraw your ask to reveal, or turn down your partner's. */
+  | { type: 'keep-playing' };
 
 /** What `/api/team` tells a phone about the team it has a seat on. */
 export interface TeamInfo {
@@ -42,6 +47,8 @@ export type RefusalReason =
   | MoveError
   /** The move was for a turn that has already been played. */
   | 'stale'
+  /** A reveal ask that's already been made, or a keep-playing with none to answer. */
+  | 'already-asked'
   /** The partner hasn't joined the team yet. */
   | 'waiting-for-partner'
   /** The message couldn't be read. */
@@ -49,7 +56,14 @@ export type RefusalReason =
 
 export type ServerMessage =
   /** The whole game as this phone may see it. Sent on connect and after every change. */
-  | { type: 'view'; date: IsoDate; view: PlayerView; team: TeamView }
+  | {
+      type: 'view';
+      date: IsoDate;
+      view: PlayerView;
+      team: TeamView;
+      /** The seat asking to reveal the words, waiting on the other to agree. */
+      revealAsk: Seat | null;
+    }
   /** A move that wasn't played, and why. It cost nothing. */
   | { type: 'refused'; reason: RefusalReason; detail?: string };
 
@@ -70,6 +84,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   if (!isRecord(data)) return null;
 
   if (data.type === 'reveal') return { type: 'reveal' };
+  if (data.type === 'keep-playing') return { type: 'keep-playing' };
   if (data.type !== 'move') return null;
 
   const { turn, move } = data;
