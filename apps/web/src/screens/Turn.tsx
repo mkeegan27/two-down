@@ -1,5 +1,5 @@
 import { canPass, colorWord, partnerOf, secretFor, turnNumber, type Turn } from '@two-down/game';
-import { useEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import { ClueRow } from '../components/ClueRow';
 import { Hand } from '../components/Hand';
 import { TurnList } from '../components/TurnList';
@@ -152,7 +152,8 @@ export function TurnScreen() {
  * box: letters add tiles, Backspace takes the last back, Enter plays it.
  */
 function useTyping(enabled: boolean) {
-  useEffect(() => {
+  // Listen before the screen paints, so no keystroke lands between the two.
+  useLayoutEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;

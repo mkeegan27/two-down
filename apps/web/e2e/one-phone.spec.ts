@@ -149,6 +149,8 @@ test('keeps private things off the hand-off screen', async ({ page }) => {
 test('picks up at the hand-off screen after a reload', async ({ page }) => {
   await startSample(page);
   await page.getByRole('button', { name: 'Start Sam’s turn' }).click();
+  // The turn is ready for typing once it has focused its heading.
+  await expect(page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeFocused();
   await page.keyboard.type('hare');
   await page.keyboard.press('Enter');
   await expect(
@@ -173,6 +175,7 @@ for (const { name, colorScheme, contrast } of themes) {
     await page.emulateMedia({ colorScheme, contrast });
     await startSample(page);
     await page.getByRole('button', { name: 'Start Sam’s turn' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeFocused();
     await page.keyboard.type('hare');
     await expectNoAxeViolations(page);
   });
