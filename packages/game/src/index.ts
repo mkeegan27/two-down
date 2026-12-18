@@ -25,3 +25,5 @@ export type Seat = 1 | 2;
 export function handSize(wordLength: WordLength): number {
   return wordLength + DECOY_COUNT;
 }
+
+export * from './calendar.ts';

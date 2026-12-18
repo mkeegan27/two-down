@@ -15,7 +15,12 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc -p . && pnpm -r typecheck",
     "test": "vitest run",
-    "e2e": "pnpm --filter @two-down/web e2e"
+    "e2e": "pnpm --filter @two-down/web e2e",
+    "wordbank:dictionary": "pnpm --filter @two-down/wordbank dictionary",
+    "bank:build": "pnpm --filter @two-down/wordbank bank",
+    "bank:review": "pnpm --filter @two-down/wordbank review",
+    "puzzles:schedule": "pnpm --filter @two-down/wordbank schedule",
+    "puzzles:preview": "pnpm --filter @two-down/wordbank preview"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

@@ -1,3 +1,4 @@
+import { localToday, puzzleLabel, wordLengthOn } from '@two-down/game';
 import { Tile, type TileState } from './Tile';
 
 const LEGEND: { state: TileState; letter: string; label: string }[] = [
@@ -6,12 +7,15 @@ const LEGEND: { state: TileState; letter: string; label: string }[] = [
   { state: 'absent', letter: 'O', label: 'Not in the word' },
 ];
 
+const now = new Date();
 const today = new Intl.DateTimeFormat(undefined, {
   weekday: 'long',
   month: 'long',
   day: 'numeric',
   year: 'numeric',
-}).format(new Date());
+}).format(now);
+const todayIso = localToday(now);
+const label = puzzleLabel(todayIso);
 
 export function App() {
   return (
@@ -24,7 +28,9 @@ export function App() {
       <p class="splash-meta">
         {today}
         <br />
-        The first puzzle isn’t ready yet.
+        {label
+          ? `${label} · ${wordLengthOn(todayIso)} letters`
+          : 'The first puzzle isn’t ready yet.'}
       </p>
 
       <section class="legend" aria-labelledby="legend-title">

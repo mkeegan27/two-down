@@ -1,0 +1,198 @@
+/**
+ * The puzzle scheduler: turns the bank into a dated list of puzzles.
+ *
+ * - Two words of about the same difficulty each day, so neither partner always
+ *   gets the hard one, and never two that start with the same three letters.
+ * - A weekly curve: Monday easiest, Saturday hardest, Sunday an 8-letter day.
+ * - No word is ever used twice, and words whose own letters give them away
+ *   (CHICKEN spells CHICK) are never scheduled.
+ * - Seeded by date, so the same bank always builds the same schedule.
+ * - After launch, every puzzle up to tomorrow is frozen: rebuilding keeps them.
+ */
+
+import { createHash } from 'node:crypto';
+import { addDays, daysBetween, weekday, wordLengthOn, type IsoDate } from '@two-down/game';
+import type { BankWord } from './bank.ts';
+
+export interface PuzzleWord {
+  word: string;
+  decoys: string;
+}
+
+export interface Puzzle {
+  date: IsoDate;
+  /** Seat 1 solves the first word, seat 2 the second. */
+  words: [PuzzleWord, PuzzleWord];
+}
+
+export interface Schedule {
+  start: IsoDate;
+  puzzles: Puzzle[];
+}
+
+/** Difficulty bands by weekday, Sunday first, as fractions of each length's words ranked easy to hard. */
+const BANDS: readonly (readonly [number, number])[] = [
+  [0.2, 0.8], // Sunday: 8 letters is the hard part, so mid-range words
+  [0, 0.3],
+  [0.15, 0.45],
+  [0.3, 0.6],
+  [0.45, 0.75],
+  [0.6, 0.9],
+  [0.7, 1],
+];
+/** How far apart in difficulty a day's two words may be. */
+const PAIR_SPREAD = 0.1;
+const GREEN_WEIGHTS = [1, 1, 1, 1.5, 2, 3, 4, 4];
+
+/** Words fit to schedule: no built-in giveaway, and after launch, approved by hand. */
+export function schedulable(bank: readonly BankWord[], approvedOnly: boolean): BankWord[] {
+  return bank.filter((w) => w.giveaways.length === 0 && (!approvedOnly || w.approved));
+}
+
+/**
+ * Each word's difficulty from 0 (easiest) to 1 (hardest) among words of its
+ * length: the average of how unfamiliar it is and how hard its hand makes it
+ * to clue late slots.
+ */
+export function rankDifficulty(words: readonly BankWord[]): Map<string, number> {
+  const result = new Map<string, number>();
+  for (const length of new Set(words.map((w) => w.word.length))) {
+    const group = words.filter((w) => w.word.length === length);
+    const clueability = (w: BankWord) =>
+      w.greens.reduce((sum, n, i) => sum + (GREEN_WEIGHTS[i] ?? 0) * Math.min(n, 8), 0);
+    const unfamiliar = percentiles(group, (a, b) => b.zipf - a.zipf);
+    const hardToClue = percentiles(group, (a, b) => clueability(b) - clueability(a));
+    const combined = group.map((w) => ({
+      w,
+      score: ((unfamiliar.get(w) ?? 0) + (hardToClue.get(w) ?? 0)) / 2,
+    }));
+    const ranked = percentiles(
+      combined,
+      (a, b) => a.score - b.score || a.w.word.localeCompare(b.w.word),
+    );
+    for (const entry of combined) result.set(entry.w.word, ranked.get(entry) ?? 0);
+  }
+  return result;
+}
+
+/** Position of each item in sorted order, scaled to 0..1. */
+function percentiles<T>(items: readonly T[], compare: (a: T, b: T) => number): Map<T, number> {
+  const sorted = [...items].sort(compare);
+  const last = Math.max(sorted.length - 1, 1);
+  return new Map(sorted.map((item, i) => [item, i / last]));
+}
+
+/** A small seeded generator (mulberry32), seeded from the date so each day stands alone. */
+function randomFor(date: IsoDate): () => number {
+  let state = createHash('sha256').update(`2down:${date}`).digest().readUInt32LE(0);
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const toPuzzleWord = ({ word, decoys }: BankWord): PuzzleWord => ({ word, decoys });
+const clash = (a: string, b: string) => a.slice(0, 3) === b.slice(0, 3);
+
+export interface ScheduleOptions {
+  bank: readonly BankWord[];
+  start: IsoDate;
+  days: number;
+  /** After launch, only hand-approved words are scheduled and past puzzles are kept. */
+  launched: boolean;
+  /** The schedule being replaced, whose puzzles up to `frozenThrough` must not change. */
+  previous?: Schedule;
+  frozenThrough?: IsoDate;
+}
+
+export function buildSchedule(options: ScheduleOptions): Schedule {
+  const { bank, start, days, launched, previous, frozenThrough } = options;
+  const pool = schedulable(bank, launched);
+  const ranks = rankDifficulty(pool);
+  const difficulty = (w: BankWord) => ranks.get(w.word) ?? 0;
+  const used = new Set<string>();
+  const puzzles: Puzzle[] = [];
+
+  const frozen = new Map<IsoDate, Puzzle>();
+  if (launched && previous && frozenThrough) {
+    for (const puzzle of previous.puzzles) {
+      if (daysBetween(puzzle.date, frozenThrough) >= 0) frozen.set(puzzle.date, puzzle);
+    }
+  }
+  // Frozen words stay used even if they fall before this schedule's start.
+  for (const puzzle of frozen.values()) for (const { word } of puzzle.words) used.add(word);
+
+  for (let i = 0; i < days; i++) {
+    const date = addDays(start, i);
+    const kept = frozen.get(date);
+    if (kept) {
+      puzzles.push(kept);
+      continue;
+    }
+
+    const length = wordLengthOn(date);
+    const random = randomFor(date);
+    const pick = (fits: (w: BankWord) => boolean): BankWord => {
+      const [lo, hi] = BANDS[weekday(date)] ?? [0, 1];
+      // Widen the band step by step if it runs dry, rather than fail the year.
+      for (let widen = 0; widen <= 1; widen += 0.1) {
+        const options = pool.filter((w) => {
+          const d = difficulty(w);
+          return (
+            w.word.length === length &&
+            !used.has(w.word) &&
+            d >= lo - widen &&
+            d <= hi + widen &&
+            fits(w)
+          );
+        });
+        const choice = options[Math.floor(random() * options.length)];
+        if (choice) return choice;
+      }
+      throw new Error(`Ran out of ${length}-letter words on ${date}. Approve more words.`);
+    };
+
+    const first = pick(() => true);
+    used.add(first.word);
+    const second = pick(
+      (w) =>
+        Math.abs(difficulty(w) - difficulty(first)) <= PAIR_SPREAD && !clash(w.word, first.word),
+    );
+    used.add(second.word);
+
+    puzzles.push({ date, words: [toPuzzleWord(first), toPuzzleWord(second)] });
+  }
+
+  return { start, puzzles };
+}
+
+/** Problems with a schedule, as sentences; empty when it's sound. */
+export function checkSchedule(schedule: Schedule, bank: readonly BankWord[]): string[] {
+  const problems: string[] = [];
+  const byWord = new Map(bank.map((w) => [w.word, w]));
+  const seen = new Set<string>();
+
+  schedule.puzzles.forEach((puzzle, i) => {
+    const { date, words } = puzzle;
+    if (date !== addDays(schedule.start, i)) problems.push(`${date}: out of order`);
+    for (const { word, decoys } of words) {
+      const entry = byWord.get(word);
+      if (!entry) problems.push(`${date}: ${word} isn't in the bank`);
+      else if (entry.decoys !== decoys) problems.push(`${date}: ${word} has stale decoys`);
+      else if (entry.giveaways.length) problems.push(`${date}: ${word} gives itself away`);
+      if (word.length !== wordLengthOn(date)) problems.push(`${date}: ${word} is the wrong length`);
+      if (seen.has(word)) problems.push(`${date}: ${word} was already used`);
+      seen.add(word);
+    }
+    if (clash(words[0].word, words[1].word)) problems.push(`${date}: the two words clash`);
+  });
+  return problems;
+}
+
+/** One puzzle per line, so a change to the schedule reads as a small diff. */
+export function serializeSchedule(schedule: Schedule): string {
+  const lines = schedule.puzzles.map((p) => '    ' + JSON.stringify(p));
+  return `{\n  "start": "${schedule.start}",\n  "puzzles": [\n${lines.join(',\n')}\n  ]\n}\n`;
+}
