@@ -128,19 +128,21 @@ export function sendBack(letter: string | undefined, slot?: number): void {
  * On play: the row's tiles turn straight one by one, left to right. Resolves
  * once the last one is down, so the screen can move on.
  */
-export async function straighten(): Promise<void> {
+export async function straighten(solved = false): Promise<void> {
   if (reducedMotion()) return;
   const row = activeRow();
   if (!row) return;
   const tiles = Array.from(row.children).filter(
     (t): t is HTMLElement => t instanceof HTMLElement && !!t.textContent,
   );
+  // A right guess goes green as each tile settles, and stays green.
+  const green = solved ? greenLook() : {};
   const moves = tiles.map((tile, i) =>
     tile.animate(
       [
         { transform: `rotate(${tiltOf(tile)})` },
         { transform: 'translateY(-3px) rotate(0deg)', offset: 0.5 },
-        { transform: 'none' },
+        { ...green, transform: 'none' },
       ],
       { duration: 220, delay: i * 70, easing: EASE, fill: 'forwards' },
     ),
@@ -186,6 +188,18 @@ export async function wave(row: Element | null = activeRow()): Promise<void> {
     ),
   );
   await Promise.allSettled(hops.map((h) => h.finished));
+}
+
+/** The look of a right-spot tile, read from the theme, for a tile turning green. */
+function greenLook(): Keyframe {
+  const root = getComputedStyle(document.documentElement);
+  const v = (name: string) => root.getPropertyValue(name).trim();
+  return {
+    backgroundColor: v('--tile-right'),
+    color: v('--tile-state-ink'),
+    boxShadow: `0 ${v('--tile-depth')} 0 ${v('--tile-right-edge')}`,
+    borderColor: 'transparent',
+  };
 }
 
 /**

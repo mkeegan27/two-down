@@ -719,7 +719,7 @@ async function submit(move: Move, words: string[]): Promise<void> {
       return;
     }
     // Let the move land before the phone is passed on.
-    await motion.straighten();
+    await motion.straighten(result.turn.kind === 'guess' && result.turn.correct);
     if (gameStatus(result.state) === 'won') await motion.waveAll();
     else if (result.turn.kind === 'guess' && result.turn.correct) await motion.wave();
     game.value = result.state;
