@@ -1,0 +1,18 @@
+# Headers Cloudflare adds to every static file. API responses come from the Worker instead.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  # Hidden from search until the name is checked and the game launches. Delete this line to launch.
+  X-Robots-Tag: noindex
+
+# Vite puts a content hash in every built file's name, so a file at a given URL never changes.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The workers.dev copy should never compete with 2down.mikekeegan.com.
+https://:worker.:subdomain.workers.dev/*
+  X-Robots-Tag: noindex

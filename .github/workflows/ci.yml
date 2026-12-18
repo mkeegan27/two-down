@@ -115,7 +115,7 @@ jobs:
           message="${message:0:100}"
           if [ "$EVENT" = push ]; then
             pnpm exec wrangler deploy --message "$message"
-            url=$(jq -r 'select(.type == "deploy") | .targets[0] | if startswith("http") then . else "https://" + . end' "$WRANGLER_OUTPUT_FILE_PATH")
+            url=https://2down.mikekeegan.com
           else
             pnpm exec wrangler preview --name "pr-$PR" --message "$message"
             url=$(jq -r 'select(.type == "preview") | .preview_urls[0]' "$WRANGLER_OUTPUT_FILE_PATH")
@@ -127,4 +127,5 @@ jobs:
           URL: ${{ steps.deploy.outputs.url }}
         run: |
           curl --fail --silent --show-error "$URL/api/health"
-          curl --fail --silent --show-error --output /dev/null "$URL/"
+          curl --fail --silent --show-error --output /dev/null --dump-header - "$URL/" |
+            grep --ignore-case '^content-security-policy:'
