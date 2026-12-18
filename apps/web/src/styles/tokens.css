@@ -60,6 +60,13 @@
   --seat-1: #7a5fcb;
   --seat-2: #2f6db5;
 
+  --input-bg: #ffffff;
+
+  /* Hand tiles (the hint keyboard) and errors. */
+  --key-bg: #d3d6da;
+  --key-ink: #1c1b19;
+  --color-error: #b3261e;
+
   --motion-fast: 120ms;
   --motion-tile: 250ms;
 
@@ -72,6 +79,10 @@
     --color-ink: #f2f1ee;
     --color-ink-muted: #a8a6a1;
     --color-rule: #3a3a3c;
+    --input-bg: #1f1f21;
+    --key-bg: #5d5f62;
+    --key-ink: #ffffff;
+    --color-error: #ff8a80;
     color-scheme: dark;
   }
 }

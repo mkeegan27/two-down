@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Direction } from './board';
 import type { GameState, Lexicon, Move, Puzzle } from './game';
 import { applyMove, currentSeat, gameStatus, newGame } from './game';
 import type { Seat } from './index';
@@ -22,21 +21,7 @@ const sample: Puzzle = {
   ],
 };
 
-/** A hint that spells `word` from (row, col), skipping cells already filled. */
-function hint(
-  state: GameState,
-  word: string,
-  row: number,
-  col: number,
-  direction: Direction,
-): Move {
-  const tiles = Array.from(word)
-    .map((letter, i) =>
-      direction === 'across' ? { row, col: col + i, letter } : { row: row + i, col, letter },
-    )
-    .filter(({ row, col }) => state.board[row]?.[col] === null);
-  return { kind: 'hint', direction, tiles };
-}
+const hint = (word: string): Move => ({ kind: 'hint', word });
 
 function play(state: GameState, seat: Seat, move: Move): GameState {
   const result = applyMove(state, seat, move, lexicon);
@@ -51,7 +36,7 @@ function emoji(state: GameState): string[] {
   return state.turns.map((t) => {
     const marks =
       t.kind === 'hint'
-        ? t.tiles.map((tile) => square[tile.color]).join('')
+        ? t.colors.map((c) => square[c]).join('')
         : t.kind === 'guess'
           ? t.correct
             ? '✅'
@@ -67,9 +52,9 @@ describe('the HARVEST / DOLPHIN sample game', () => {
     expect(s.hands[1].join('')).toBe('adehilnoprs');
     expect(s.hands[2].join('')).toBe('acehnorstuv');
 
-    s = play(s, 2, hint(s, 'hare', 4, 2, 'across'));
-    s = play(s, 1, hint(s, 'hold', 4, 2, 'down'));
-    s = play(s, 2, hint(s, 'stove', 0, 5, 'down'));
+    s = play(s, 2, hint('hare'));
+    s = play(s, 1, hint('hold'));
+    s = play(s, 2, hint('stove'));
     s = play(s, 1, { kind: 'guess', word: 'HARVEST' });
     expect(s.solved).toEqual({ 1: true, 2: false });
     expect(gameStatus(s)).toBe('playing');
@@ -77,26 +62,18 @@ describe('the HARVEST / DOLPHIN sample game', () => {
 
     expect(gameStatus(s)).toBe('won');
     expect(s.turns).toHaveLength(5);
-    expect(emoji(s)).toEqual(['🟣 🟩🟩🟩🟨', '🔵 🟩🟩🟨', '🟣 🟨🟨⬜🟩', '🔵 ✅', '🟣 ✅']);
+    // The ruleset's colors, now with every letter of each hint colored.
+    expect(emoji(s)).toEqual(['🟣 🟩🟩🟩🟨', '🔵 🟨🟩🟩🟨', '🟣 🟨🟨⬜🟩🟩', '🔵 ✅', '🟣 ✅']);
   });
 
-  it('builds the final grid from the ruleset', () => {
+  it('never uses tiles up', () => {
     let s = newGame(sample, { firstSeat: 2 });
-    s = play(s, 2, hint(s, 'hare', 4, 2, 'across'));
-    s = play(s, 1, hint(s, 'hold', 4, 2, 'down'));
-    s = play(s, 2, hint(s, 'stove', 0, 5, 'down'));
-
-    const grid = s.board.slice(0, 8).map((row) =>
-      row
-        .slice(2, 6)
-        .map((t) => t?.letter ?? '.')
-        .join(''),
-    );
-    expect(grid).toEqual(['...s', '...t', '...o', '...v', 'hare', 'o...', 'l...', 'd...']);
-    expect(s.board[5]?.[2]).toEqual({ letter: 'o', seat: 1, color: 'green', turn: 2 });
-    // HOLD reuses the partner's H, which keeps its own color.
-    expect(s.board[4]?.[2]).toEqual({ letter: 'h', seat: 2, color: 'green', turn: 1 });
-    expect(s.hands[2].join('')).toBe('cnu');
+    s = play(s, 2, hint('hare'));
+    expect(s.hands[2].join('')).toBe('acehnorstuv');
+    s = play(s, 1, hint('hold'));
+    // Sam can spell HARE's letters again in another word.
+    s = play(s, 2, hint('shave'));
+    expect(s.turns).toHaveLength(3);
   });
 });
 
@@ -111,55 +88,53 @@ describe('moves', () => {
       ok: false,
       error: 'not-your-turn',
     });
-    s = play(s, 1, hint(s, 'hold', 0, 0, 'across'));
+    s = play(s, 1, hint('hold'));
     expect(currentSeat(s)).toBe(2);
   });
 
-  it('only plays tiles from the hand', () => {
+  it('only spells hints from the hand, each tile once per word', () => {
     // Seat 1 holds one D and no T.
     const s = start();
-    expect(applyMove(s, 1, hint(s, 'dad', 0, 0, 'across'), lexicon)).toMatchObject({
+    expect(applyMove(s, 1, hint('dad'), lexicon)).toMatchObject({
       ok: false,
       error: 'not-in-hand',
+      detail: 'd',
     });
-    expect(applyMove(s, 1, hint(s, 'toad', 0, 0, 'across'), lexicon)).toMatchObject({
+    expect(applyMove(s, 1, hint('toad'), lexicon)).toMatchObject({
       ok: false,
       error: 'not-in-hand',
       detail: 't',
     });
   });
 
-  it('removes played tiles from the hand', () => {
-    const s = play(start(), 1, hint(start(), 'hold', 0, 0, 'across'));
-    expect(s.hands[1].join('')).toBe('aeinprs');
+  it('needs a hint of at least three letters', () => {
+    expect(applyMove(start(), 1, hint('ad'), lexicon)).toEqual({ ok: false, error: 'too-short' });
   });
 
-  it('rejects words not in the dictionary, crosswise too', () => {
-    let s = start();
-    expect(applyMove(s, 1, hint(s, 'hdlo', 0, 0, 'across'), lexicon)).toMatchObject({
+  it('rejects words not in the dictionary', () => {
+    expect(applyMove(start(), 1, hint('hdlo'), lexicon)).toMatchObject({
       ok: false,
       error: 'not-a-word',
       detail: 'hdlo',
     });
-    s = play(s, 1, hint(s, 'hold', 0, 0, 'across'));
-    // VAT under HOL makes HV, OA and LT downward.
-    expect(applyMove(s, 2, hint(s, 'vat', 1, 0, 'across'), lexicon)).toMatchObject({
-      ok: false,
-      error: 'not-a-word',
-      detail: 'hv',
-    });
+  });
+
+  it('turns away a hint the player already gave', () => {
+    let s = play(start(), 1, hint('hold'));
+    s = play(s, 2, { kind: 'guess', word: 'dolmens' });
+    expect(applyMove(s, 1, hint('HOLD'), lexicon)).toMatchObject({ error: 'already-played' });
   });
 
   it("rejects a hint that spells out the partner's secret", () => {
     const s = start();
     // Seat 2 holds HARVEST's letters; seat 1 holds DOLPHIN's.
-    expect(applyMove(s, 1, hint(s, 'dolphins', 0, 0, 'across'), lexicon)).toEqual({
+    expect(applyMove(s, 1, hint('dolphins'), lexicon)).toEqual({
       ok: false,
       error: 'gives-away-secret',
       detail: 'dolphins',
     });
     const s2 = newGame(sample, { firstSeat: 2 });
-    expect(applyMove(s2, 2, hint(s2, 'harvest', 0, 0, 'down'), lexicon)).toMatchObject({
+    expect(applyMove(s2, 2, hint('harvest'), lexicon)).toMatchObject({
       error: 'gives-away-secret',
     });
   });
@@ -168,7 +143,6 @@ describe('moves', () => {
     const s = play(start(), 1, { kind: 'guess', word: 'hardest' });
     expect(s.turns).toEqual([{ kind: 'guess', seat: 1, guess: 'hardest', correct: false }]);
     expect(s.solved).toEqual({ 1: false, 2: false });
-    expect(s.board.flat().every((t) => t === null)).toBe(true);
     expect(currentSeat(s)).toBe(2);
   });
 
@@ -195,7 +169,7 @@ describe('moves', () => {
 
   it('after a solve, the solver hints and the other guesses or passes', () => {
     let s = play(start(), 1, { kind: 'guess', word: 'harvest' });
-    expect(applyMove(s, 2, hint(s, 'hare', 0, 0, 'across'), lexicon)).toEqual({
+    expect(applyMove(s, 2, hint('hare'), lexicon)).toEqual({
       ok: false,
       error: 'partner-solved',
     });
@@ -204,7 +178,7 @@ describe('moves', () => {
       ok: false,
       error: 'already-solved',
     });
-    s = play(s, 1, hint(s, 'hold', 0, 0, 'across'));
+    s = play(s, 1, hint('hold'));
     s = play(s, 2, { kind: 'guess', word: 'dolphin' });
     expect(gameStatus(s)).toBe('won');
     expect(s.turns.map((t) => t.kind)).toEqual(['guess', 'pass', 'hint', 'guess']);

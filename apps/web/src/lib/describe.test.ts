@@ -1,0 +1,53 @@
+import type { Turn } from '@two-down/game';
+import { describe, expect, it } from 'vitest';
+import { describeError, describeRow, describeTurn, tally, turnLabel } from './describe';
+
+const names = { 1: 'Mike', 2: 'Sam' };
+
+describe('describing the game in words', () => {
+  it('reads a hint letter by letter', () => {
+    const turn: Turn = {
+      kind: 'hint',
+      seat: 2,
+      word: 'stove',
+      colors: ['yellow', 'yellow', 'grey', 'green', 'green'],
+    };
+    expect(describeTurn(turn, names)).toBe(
+      'Sam played STOVE. S in the word, T in the word, O not in the word, V right spot, E right spot.',
+    );
+  });
+
+  it('reads guesses and passes', () => {
+    expect(describeTurn({ kind: 'guess', seat: 1, guess: 'harvest', correct: true }, names)).toBe(
+      'Mike guessed HARVEST. Solved!',
+    );
+    expect(describeTurn({ kind: 'guess', seat: 1, guess: 'hardest', correct: false }, names)).toBe(
+      'Mike guessed HARDEST. Not it.',
+    );
+    expect(describeTurn({ kind: 'pass', seat: 2 }, names)).toBe('Sam passed.');
+  });
+
+  it('reads a clue row', () => {
+    expect(describeRow('hare', ['green', 'green', 'green', 'yellow'])).toBe(
+      'HARE: H right spot, A right spot, R right spot, E in the word.',
+    );
+  });
+
+  it('tallies colors, leaving out zeros', () => {
+    expect(tally(['green', 'yellow', 'green'])).toBe('2 right spot, 1 in the word');
+  });
+
+  it('counts turns against the cap, and past it', () => {
+    expect(turnLabel(3)).toBe('Turn 3 of 9');
+    expect(turnLabel(11)).toBe('Turn 11, past 9');
+  });
+
+  it('explains a refused move plainly', () => {
+    const context = { partner: 'Sam', length: 7 };
+    expect(describeError('not-a-word', 'stovx', context)).toBe('STOVX isn’t in the word list.');
+    expect(describeError('gives-away-secret', 'dolphins', context)).toBe(
+      'DOLPHINS gives away Sam’s word. Try another.',
+    );
+    expect(describeError('too-short', undefined, context)).toBe('A hint needs at least 3 letters.');
+  });
+});

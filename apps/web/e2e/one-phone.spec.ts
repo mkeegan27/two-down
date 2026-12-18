@@ -1,0 +1,209 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+/**
+ * The ruleset's sample game. Sam (seat 1, who goes first on puzzle 1) solves
+ * DOLPHIN and holds HARVEST + OUNC; Mike (seat 2) solves HARVEST and holds
+ * DOLPHIN + EARS. The real API checks the words; only the puzzle is swapped in.
+ */
+const SAMPLE = {
+  date: '2026-12-18',
+  words: [
+    { word: 'dolphin', decoys: 'ears' },
+    { word: 'harvest', decoys: 'ounc' },
+  ],
+};
+
+async function expectNoAxeViolations(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+  expect(violations).toEqual([]);
+}
+
+/** Opens the app on test puzzle 1 with the sample swapped in, and names the players. */
+async function startSample(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
+  await page.route('**/api/puzzle/*', (route) => route.fulfill({ json: SAMPLE }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByLabel(/First player/).fill('Sam');
+  await page.getByLabel(/Second player/).fill('Mike');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Sam' }),
+  ).toBeFocused();
+}
+
+/** Keyboard only: focus a control and press it with Enter. */
+async function press(page: Page, name: string | RegExp) {
+  await page.getByRole('button', { name }).focus();
+  await page.keyboard.press('Enter');
+}
+
+/** Hands the phone over by keyboard and waits for the turn to open on its heading. */
+async function startTurn(page: Page, player: string) {
+  // The hand-off screen focuses its heading as it opens; wait for that first.
+  await expect(
+    page.getByRole('heading', { level: 1, name: `Pass the phone to ${player}` }),
+  ).toBeFocused();
+  await press(page, `Start ${player}’s turn`);
+  await expect(page.getByRole('heading', { level: 1, name: `${player}’s turn` })).toBeFocused();
+}
+
+test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) => {
+  await startSample(page);
+  await expectNoAxeViolations(page);
+
+  // Turn 1, Sam types HARE as a hint for Mike's word, HARVEST.
+  await startTurn(page, 'Sam');
+  await page.keyboard.type('hare');
+  await expect(page.locator('#hint-status')).toHaveText('HARE: 3 right spot, 1 in the word.');
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Enter');
+
+  // Turn 2, Mike hears Sam's hint, sees it as a row, and hints HOLD for DOLPHIN.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+  ).toBeVisible();
+  await expectNoAxeViolations(page);
+  await startTurn(page, 'Mike');
+  await expect(page.getByRole('status')).toHaveText(
+    'Sam played HARE. H right spot, A right spot, R right spot, E in the word. Your turn.',
+  );
+  await expect(page.getByRole('list', { name: 'Hints from Sam' })).toMatchAriaSnapshot(`
+    - list "Hints from Sam":
+      - listitem: "HARE: H right spot, A right spot, R right spot, E in the word."
+  `);
+  await page.keyboard.type('hold');
+  await page.keyboard.press('Enter');
+
+  // Turn 3, Sam: STOVE.
+  await startTurn(page, 'Sam');
+  await expect(page.getByRole('status')).toHaveText(
+    'Mike played HOLD. H in the word, O right spot, L right spot, D in the word. Your turn.',
+  );
+  await page.keyboard.type('stove');
+  await expect(page.locator('#hint-status')).toHaveText(
+    'STOVE: 2 right spot, 2 in the word, 1 not in the word.',
+  );
+  await page.keyboard.press('Enter');
+
+  // Turn 4, Mike guesses HARVEST; turn 5, Sam guesses DOLPHIN.
+  await startTurn(page, 'Mike');
+  await page.getByLabel(/Guess your word/).focus();
+  await page.keyboard.type('harvest');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Mike guessed HARVEST. Solved!')).toBeVisible();
+  await startTurn(page, 'Sam');
+  await page.getByLabel(/Guess your word/).focus();
+  await page.keyboard.type('dolphin');
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeFocused();
+  await expect(page.getByText('5 of 9 turns.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Turn by turn' })).toMatchAriaSnapshot(`
+    - heading "Turn by turn" [level=2]
+    - list:
+      - listitem: Sam played HARE. H right spot, A right spot, R right spot, E in the word.
+      - listitem: Mike played HOLD. H in the word, O right spot, L right spot, D in the word.
+      - listitem: Sam played STOVE. S in the word, T in the word, O not in the word, V right spot, E right spot.
+      - listitem: Mike guessed HARVEST. Solved!
+      - listitem: Sam guessed DOLPHIN. Solved!
+  `);
+  await expectNoAxeViolations(page);
+});
+
+test('spells a hint by tapping tiles, and a refused one costs nothing', async ({ page }) => {
+  await startSample(page);
+  await page.getByRole('button', { name: 'Start Sam’s turn' }).tap();
+
+  const tiles = page.getByRole('group', { name: 'Your tiles' });
+  for (const letter of 'HC') await tiles.getByRole('button', { name: letter, exact: true }).tap();
+  await page.getByRole('button', { name: 'Play hint' }).tap();
+  await expect(page.locator('#hint-status')).toHaveText('A hint needs at least 3 letters.');
+  await expect(page.getByText('Turn 1 of 9')).toBeVisible();
+
+  // A used tile leaves the hand until it's taken back.
+  await expect(tiles.getByRole('button', { name: 'C', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Delete last letter' }).tap();
+  await expect(tiles.getByRole('button', { name: 'C', exact: true })).toHaveCount(1);
+  for (const letter of 'ARE') await tiles.getByRole('button', { name: letter, exact: true }).tap();
+  await page.getByRole('button', { name: 'Play hint' }).tap();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+  ).toBeVisible();
+
+  // Mike's tiles are all there; Sam's come back on Sam's next turn.
+  await page.getByRole('button', { name: 'Start Mike’s turn' }).tap();
+  await expect(tiles.getByRole('button')).toHaveCount(11);
+});
+
+test('keeps private things off the hand-off screen', async ({ page }) => {
+  await startSample(page);
+  const text = (await page.locator('main').textContent()) ?? '';
+  expect(text).not.toMatch(/dolphin|harvest/i);
+  await expect(page.getByRole('group', { name: 'Your tiles' })).toHaveCount(0);
+});
+
+test('picks up at the hand-off screen after a reload', async ({ page }) => {
+  await startSample(page);
+  await page.getByRole('button', { name: 'Start Sam’s turn' }).click();
+  // The turn is ready for typing once it has focused its heading.
+  await expect(page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeFocused();
+  await page.keyboard.type('hare');
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+  ).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+  ).toBeVisible();
+  await expect(page.getByText(/Sam played HARE/)).toBeVisible();
+});
+
+const themes = [
+  { name: 'dark', colorScheme: 'dark', contrast: 'no-preference' },
+  { name: 'high contrast', colorScheme: 'light', contrast: 'more' },
+] as const;
+
+for (const { name, colorScheme, contrast } of themes) {
+  test(`has no WCAG 2.2 AA violations on a turn in the ${name} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, contrast });
+    await startSample(page);
+    await page.getByRole('button', { name: 'Start Sam’s turn' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeFocused();
+    await page.keyboard.type('hare');
+    await expectNoAxeViolations(page);
+  });
+}
+
+test('fits a turn on a 320 px screen without sideways scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await startSample(page);
+  await page.getByRole('button', { name: 'Start Sam’s turn' }).click();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+  const tile = await page.getByRole('button', { name: 'A', exact: true }).boundingBox();
+  // Hand tiles stay thumb-sized; WCAG 2.2 asks for at least 24 by 24 CSS px.
+  expect(tile?.width).toBeGreaterThanOrEqual(44);
+});
+
+test('starts fresh instead of breaking on a game saved by an older version', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
+  await page.goto('/');
+  // The first build saved board games as version 1.
+  await page.evaluate(() => {
+    localStorage.setItem(
+      '2down:game:2026-12-18',
+      JSON.stringify({ version: 1, date: '2026-12-18', gaveUp: false, state: { turns: [{}] } }),
+    );
+  });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+});

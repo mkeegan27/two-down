@@ -1,0 +1,100 @@
+/**
+ * Everything the game says in words: tile states, hints and errors. Screen
+ * readers hear these, and the visible text uses the same phrases, so the game
+ * reads the same whichever way you take it in.
+ */
+
+import { MAX_TURNS, MIN_HINT_LENGTH } from '@two-down/game';
+import type { MoveError, Seat, TileColor, Turn } from '@two-down/game';
+
+export type Names = Readonly<Record<Seat, string>>;
+
+export const COLOR_NAME: Record<TileColor, string> = {
+  green: 'right spot',
+  yellow: 'in the word',
+  grey: 'not in the word',
+};
+
+export const upper = (word: string) => word.toUpperCase();
+
+/** "Turn 3 of 9", or past the cap while playtesting: "Turn 11, past 9". */
+export function turnLabel(n: number): string {
+  return n <= MAX_TURNS ? `Turn ${n} of ${MAX_TURNS}` : `Turn ${n}, past ${MAX_TURNS}`;
+}
+
+/** "H right spot, A right spot, R right spot, E in the word" */
+export function describeColors(word: string, colors: readonly TileColor[]): string {
+  return Array.from(word)
+    .map((letter, i) => `${upper(letter)} ${COLOR_NAME[colors[i] ?? 'grey']}`)
+    .join(', ');
+}
+
+/** "HARE: H right spot, A right spot, R right spot, E in the word." */
+export function describeRow(word: string, colors: readonly TileColor[]): string {
+  return `${upper(word)}: ${describeColors(word, colors)}.`;
+}
+
+/** "1 right spot, 2 in the word", leaving out zeros. */
+export function tally(colors: readonly TileColor[]): string {
+  const order: TileColor[] = ['green', 'yellow', 'grey'];
+  return order
+    .map((c) => [c, colors.filter((x) => x === c).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([c, n]) => `${n} ${COLOR_NAME[c]}`)
+    .join(', ');
+}
+
+/**
+ * One turn, as the next player hears it. For example: "Sam played STOVE.
+ * S in the word, T in the word, O not in the word, V right spot, E right spot."
+ */
+export function describeTurn(turn: Turn, names: Names): string {
+  const who = names[turn.seat];
+  switch (turn.kind) {
+    case 'hint':
+      return `${who} played ${upper(turn.word)}. ${describeColors(turn.word, turn.colors)}.`;
+    case 'guess':
+      return turn.correct
+        ? `${who} guessed ${upper(turn.guess)}. Solved!`
+        : `${who} guessed ${upper(turn.guess)}. Not it.`;
+    case 'pass':
+      return `${who} passed.`;
+  }
+}
+
+/** A plain sentence for a move the rules refused. */
+export function describeError(
+  error: MoveError | 'network',
+  detail: string | undefined,
+  context: { partner: string; length: number },
+): string {
+  const word = detail ? upper(detail) : 'That';
+  switch (error) {
+    case 'too-short':
+      return `A hint needs at least ${MIN_HINT_LENGTH} letters.`;
+    case 'not-in-hand':
+      return `You don’t have enough ${word}’s.`;
+    case 'not-a-word':
+      return `${word} isn’t in the word list.`;
+    case 'gives-away-secret':
+      return `${word} gives away ${context.partner}’s word. Try another.`;
+    case 'already-played':
+      return `You already played ${word}.`;
+    case 'partner-solved':
+      return `${context.partner} has solved, so hints won’t help now. Guess or pass.`;
+    case 'already-solved':
+      return 'You’ve already solved your word.';
+    case 'wrong-length':
+      return `Your word has ${context.length} letters.`;
+    case 'already-guessed':
+      return `You already guessed ${word}.`;
+    case 'cannot-pass':
+      return 'You can pass once one of you has solved.';
+    case 'not-your-turn':
+      return 'It’s not your turn.';
+    case 'game-over':
+      return 'This game is over.';
+    case 'network':
+      return 'Couldn’t reach the word list. Check your connection and try again.';
+  }
+}

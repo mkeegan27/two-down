@@ -7,11 +7,12 @@
  * solves `puzzle.words[1]`, which seat 1 holds.
  *
  * On a turn a player does exactly one thing:
- * - **hint**: play a word onto the board using tiles from their hand. The new
- *   tiles are colored against the partner's word.
+ * - **hint**: spell a real word from their tiles. It shows as a row colored
+ *   against the partner's word, like a Wordle row. Tiles are never used up:
+ *   every turn starts with the full hand.
  * - **guess** their own word. A miss just spends the turn, with no feedback.
  * - **pass**, only once one of the two has solved, since hints then help no
- *   one (or the solver may have nothing left to play).
+ *   one (or the solver may want to wait).
  *
  * Every move counts as one turn. The team wins when both words are solved and
  * loses when the turn cap runs out first.
@@ -19,12 +20,10 @@
  * State is plain JSON so the server can store it as is. Moves never mutate it.
  */
 
-import type { Board, Direction, FormedWord, PlacementError, TileDrop } from './board.ts';
-import { cellOf, emptyBoard, readPlacement } from './board.ts';
 import type { TileColor } from './color.ts';
-import { colorPlay } from './color.ts';
+import { colorWord } from './color.ts';
 import type { Seat } from './index.ts';
-import { MAX_TURNS } from './index.ts';
+import { MAX_TURNS, MIN_HINT_LENGTH } from './index.ts';
 
 export interface PuzzleWord {
   /** The secret, lowercase. */
@@ -38,24 +37,13 @@ export interface Puzzle {
   words: readonly [PuzzleWord, PuzzleWord];
 }
 
-export interface PlacedTile {
-  row: number;
-  col: number;
-  letter: string;
-  color: TileColor;
-}
-
 export type Turn =
   | {
       kind: 'hint';
       seat: Seat;
-      /** The word along the hint's direction; its new tiles are the colored ones. */
       word: string;
-      direction: Direction;
-      /** The new tiles, in reading order. */
-      tiles: PlacedTile[];
-      /** Other words the new tiles made crosswise. */
-      crossWords: string[];
+      /** One per letter of `word`, against the partner's secret. */
+      colors: TileColor[];
     }
   | { kind: 'guess'; seat: Seat; guess: string; correct: boolean }
   | { kind: 'pass'; seat: Seat };
@@ -66,17 +54,14 @@ export interface GameState {
   firstSeat: Seat;
   /** Turns allowed before the game is lost, or null to play on (for playtesting). */
   maxTurns: number | null;
-  board: Board;
-  /** The tiles each seat has left to play, alphabetical so they give nothing away. */
+  /** The tiles each seat holds, alphabetical so they give nothing away. Never used up. */
   hands: Record<Seat, string[]>;
   solved: Record<Seat, boolean>;
   turns: Turn[];
 }
 
 export type Move =
-  | { kind: 'hint'; direction: Direction; tiles: TileDrop[] }
-  | { kind: 'guess'; word: string }
-  | { kind: 'pass' };
+  { kind: 'hint'; word: string } | { kind: 'guess'; word: string } | { kind: 'pass' };
 
 /** What the engine needs to know about words. Kept outside the state so it stays small. */
 export interface Lexicon {
@@ -84,15 +69,18 @@ export interface Lexicon {
 }
 
 export type MoveError =
-  | PlacementError
   | 'game-over'
   | 'not-your-turn'
-  /** The tiles aren't all in this player's hand. */
+  /** The hint is shorter than `MIN_HINT_LENGTH`. */
+  | 'too-short'
+  /** The hint needs a letter, or more copies of one, than this player holds. */
   | 'not-in-hand'
-  /** A word the hint makes isn't in the dictionary. */
+  /** The hint or guess isn't in the dictionary. */
   | 'not-a-word'
-  /** A word the hint makes contains the partner's secret, which would give it away. */
+  /** The hint contains the partner's secret, which would give it away. */
   | 'gives-away-secret'
+  /** This player already played that hint. */
+  | 'already-played'
   /** The partner has solved, so hints no longer help. */
   | 'partner-solved'
   /** This player has already solved. */
@@ -137,7 +125,6 @@ export function newGame(
     puzzle: normalized,
     firstSeat: options.firstSeat ?? 1,
     maxTurns: options.maxTurns === undefined ? MAX_TURNS : options.maxTurns,
-    board: emptyBoard(),
     hands: { 1: dealHand(normalized, 1), 2: dealHand(normalized, 2) },
     solved: { 1: false, 2: false },
     turns: [],
@@ -193,50 +180,26 @@ function hint(
   const partner = partnerOf(seat);
   if (state.solved[partner]) return { ok: false, error: 'partner-solved' };
 
-  const read = readPlacement(state.board, move.tiles, move.direction);
-  if (!read.ok) return read;
-  const { main, cross } = read.placement;
+  const word = move.word.trim().toLowerCase();
+  if (!/^[a-z]*$/.test(word)) return { ok: false, error: 'not-a-word', detail: word };
+  if (word.length < MIN_HINT_LENGTH) return { ok: false, error: 'too-short' };
 
   const hand = [...state.hands[seat]];
-  for (const tile of move.tiles) {
-    const i = hand.indexOf(tile.letter.toLowerCase());
-    if (i < 0) return { ok: false, error: 'not-in-hand', detail: tile.letter.toLowerCase() };
+  for (const letter of word) {
+    const i = hand.indexOf(letter);
+    if (i < 0) return { ok: false, error: 'not-in-hand', detail: letter };
     hand.splice(i, 1);
   }
 
-  const words: FormedWord[] = [main, ...cross];
-  const unknown = words.find((w) => !lexicon.isWord(w.word));
-  if (unknown) return { ok: false, error: 'not-a-word', detail: unknown.word };
+  if (!lexicon.isWord(word)) return { ok: false, error: 'not-a-word', detail: word };
 
   const secret = secretFor(state.puzzle, partner).word;
-  const giveaway = words.find((w) => w.word.includes(secret));
-  if (giveaway) return { ok: false, error: 'gives-away-secret', detail: giveaway.word };
+  if (word.includes(secret)) return { ok: false, error: 'gives-away-secret', detail: word };
 
-  const colors = colorPlay(main.word, main.placed, secret);
-  const number = turnNumber(state);
-  const tiles: PlacedTile[] = main.placed.map((index, n) => ({
-    ...cellOf(main, index),
-    letter: main.word[index] ?? '',
-    color: colors[n] ?? 'grey',
-  }));
+  const played = state.turns.some((t) => t.kind === 'hint' && t.seat === seat && t.word === word);
+  if (played) return { ok: false, error: 'already-played', detail: word };
 
-  const board = state.board.map((row) => [...row]);
-  for (const { row, col, letter, color } of tiles) {
-    const line = board[row];
-    if (line) line[col] = { letter, seat, color, turn: number };
-  }
-
-  return commit(
-    { ...state, board, hands: { ...state.hands, [seat]: hand } },
-    {
-      kind: 'hint',
-      seat,
-      word: main.word,
-      direction: main.direction,
-      tiles,
-      crossWords: cross.map((w) => w.word),
-    },
-  );
+  return commit(state, { kind: 'hint', seat, word, colors: colorWord(word, secret) });
 }
 
 function guess(state: GameState, seat: Seat, raw: string, lexicon: Lexicon): MoveResult {

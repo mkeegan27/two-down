@@ -1,41 +1,33 @@
 /**
- * Tile colors. A hint is colored against the partner's secret, Wordle-style,
- * but only the tiles the hinter just placed get a color.
+ * Tile colors. A hint word is colored against the partner's secret exactly
+ * like a Wordle row: green for the right letter in the right spot, yellow for
+ * a letter that's in the word somewhere else, grey for one that isn't.
  *
- * Position counts from the start of the word just played: the 3rd letter of
- * that word is green if the secret's 3rd letter is the same.
+ * Position counts from the start of the hint: the 3rd letter of the hint is
+ * green if the secret's 3rd letter is the same. A hint can be shorter or
+ * longer than the secret; letters past the secret's end can only be yellow.
  *
- * Repeated letters work like Wordle. Greens claim their letter first, then the
- * remaining placed tiles take yellows left to right while the secret still has
- * unclaimed copies of that letter; the rest are grey. Tiles already on the
- * board take no part: they were colored when they were placed, often against
- * the other secret, so they say nothing about this one.
+ * Repeated letters work like Wordle. Greens claim their letter first, then
+ * the rest take yellows left to right while the secret still has unclaimed
+ * copies of that letter; the others are grey.
  */
 
 export type TileColor = 'green' | 'yellow' | 'grey';
 
-/**
- * Colors for the placed tiles of a played word, in the order of `placed`.
- *
- * @param word The whole word as it reads on the board, including tiles already there.
- * @param placed Indexes into `word` of the tiles just placed, ascending.
- * @param secret The word the tiles are colored against.
- */
-export function colorPlay(word: string, placed: readonly number[], secret: string): TileColor[] {
+/** The colors of each letter of `word`, against `secret`. Both lowercase. */
+export function colorWord(word: string, secret: string): TileColor[] {
+  const letters = Array.from(word);
   const unclaimed = new Map<string, number>();
   for (const ch of secret) unclaimed.set(ch, (unclaimed.get(ch) ?? 0) + 1);
 
-  const colors = placed.map((i): TileColor | null => {
-    const ch = word[i];
-    if (ch === undefined || ch !== secret[i]) return null;
+  const greens = letters.map((ch, i) => {
+    if (ch !== secret[i]) return false;
     unclaimed.set(ch, (unclaimed.get(ch) ?? 0) - 1);
-    return 'green';
+    return true;
   });
 
-  return placed.map((i, n) => {
-    const green = colors[n];
-    if (green) return green;
-    const ch = word[i] ?? '';
+  return letters.map((ch, i) => {
+    if (greens[i]) return 'green';
     const left = unclaimed.get(ch) ?? 0;
     if (left <= 0) return 'grey';
     unclaimed.set(ch, left - 1);
