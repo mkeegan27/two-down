@@ -125,7 +125,8 @@ jobs:
         if: steps.secrets.outputs.ready
         env:
           URL: ${{ steps.deploy.outputs.url }}
+        # A new preview URL can answer 404 for its first few seconds, so give it time to appear.
         run: |
-          curl --fail --silent --show-error "$URL/api/health"
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors "$URL/api/health"
           curl --fail --silent --show-error --output /dev/null --dump-header - "$URL/" |
             grep --ignore-case '^content-security-policy:'
