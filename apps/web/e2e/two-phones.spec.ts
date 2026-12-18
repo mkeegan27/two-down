@@ -1,0 +1,199 @@
+import { readFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
+import { puzzleNumber, type PuzzleWord } from '@two-down/game';
+
+/**
+ * Two phones, two browser contexts with their own cookies, one real Worker
+ * with its Durable Objects (wrangler dev). The server picks the puzzle, so
+ * these tests read today's from the committed schedule, as the server does.
+ */
+
+const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+const data = (file: string) =>
+  readFileSync(new URL(`../../../data/${file}`, import.meta.url), 'utf8');
+const schedule = JSON.parse(data('schedule.json')) as {
+  puzzles: { date: string; words: [PuzzleWord, PuzzleWord] }[];
+};
+const dictionary = data('dictionary.txt').split('\n');
+
+// The teams below start in UTC, so the server's "today" is the UTC date.
+const today = new Date().toISOString().slice(0, 10);
+const puzzle = schedule.puzzles.find((p) => p.date === today);
+// Sam starts the team (seat 1) and solves the first word; Mike solves the second.
+const samWord = puzzle?.words[0].word ?? '';
+const mikeWord = puzzle?.words[1].word ?? '';
+const samFirst = (puzzleNumber(today)?.number ?? 1) % 2 === 1;
+
+/** A real word, 4 to 5 letters, spelled from a hand, that doesn't give the secret away. */
+function hintFrom(word: PuzzleWord): string {
+  const hand = Array.from(word.word + word.decoys);
+  const found = dictionary.find((w) => {
+    if (w.length < 4 || w.length > 5 || w.includes(word.word)) return false;
+    const left = [...hand];
+    for (const letter of w) {
+      const i = left.indexOf(letter);
+      if (i < 0) return false;
+      left.splice(i, 1);
+    }
+    return true;
+  });
+  if (!found) throw new Error(`No hint in ${word.word}`);
+  return found;
+}
+
+/** A phone: a context of its own (its own cookie jar), sized like the project's device. */
+async function phone(browser: Browser, info: TestInfo) {
+  const device = info.project.name === 'iphone' ? devices['iPhone 15'] : devices['Pixel 7'];
+  const context = await browser.newContext({
+    ...device,
+    baseURL: info.project.use.baseURL ?? 'http://localhost:4173',
+    timezoneId: 'UTC',
+  });
+  const page = await context.newPage();
+  /** Every message the server sent this phone, as received. */
+  const received: string[] = [];
+  page.on('websocket', (ws) => {
+    ws.on('framereceived', (frame) => {
+      received.push(String(frame.payload));
+    });
+  });
+  return { page, received, close: () => context.close() };
+}
+
+async function expectNoAxeViolations(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+  expect(violations).toEqual([]);
+}
+
+/** Sam starts a team and Mike joins it from the link. Returns the link. */
+async function pair(sam: Page, mike: Page): Promise<string> {
+  await sam.goto('/');
+  await sam.getByRole('button', { name: 'Play on two phones' }).click();
+  await expect(sam.getByRole('heading', { level: 1, name: 'Play on two phones' })).toBeFocused();
+  await sam.getByLabel('Your name').fill('Sam');
+  await sam.getByRole('button', { name: 'Start a team' }).click();
+  await expect(sam.getByRole('heading', { level: 1, name: 'Invite your partner' })).toBeFocused();
+  await expect(sam.getByText('Waiting for them to join…')).toBeVisible();
+  await expectNoAxeViolations(sam);
+  const link = (await sam.locator('.invite-link-url').textContent()) ?? '';
+  expect(link).toMatch(/\/join\/[\w-]+\.[\w-]+$/);
+
+  await mike.goto(new URL(link).pathname);
+  await expect(mike.getByRole('heading', { level: 1, name: 'Sam invited you' })).toBeFocused();
+  await expectNoAxeViolations(mike);
+  await mike.getByLabel('Your name').fill('Mike');
+  await mike.getByRole('button', { name: 'Join Sam' }).click();
+  // The join link leaves the address bar once it's used.
+  await expect(mike).toHaveURL(/\/$/);
+  return link;
+}
+
+test.skip(!puzzle, `No puzzle scheduled for ${today}`);
+
+test('pairs two phones by link and plays a game live, never sending a phone its own word', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+
+  const [first, second] = samFirst ? [s, m] : [m, s];
+  const [firstName, secondName] = samFirst ? ['Sam', 'Mike'] : ['Mike', 'Sam'];
+  const [firstWord, secondWord] = samFirst ? [samWord, mikeWord] : [mikeWord, samWord];
+
+  // Both phones open the game: one to move, one to wait.
+  await expect(first.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(
+    second.page.getByRole('heading', { level: 1, name: `${firstName}’s turn` }),
+  ).toBeVisible();
+  await expect(
+    second.page.getByRole('button', { name: `${firstName} is playing…` }),
+  ).toBeDisabled();
+  await expectNoAxeViolations(first.page);
+  await expectNoAxeViolations(second.page);
+
+  // Turn 1: a hint for the second player's word, from the first player's tiles.
+  const hint = hintFrom(puzzle?.words[samFirst ? 1 : 0] ?? { word: '', decoys: '' });
+  await first.page.keyboard.type(hint);
+  await first.page.keyboard.press('Enter');
+  await expect(
+    first.page.getByRole('heading', { level: 1, name: `${secondName}’s turn` }),
+  ).toBeVisible();
+
+  // The other phone hears it, once, and sees it as a row of its hints.
+  await expect(second.page.getByRole('status').filter({ hasText: 'played' })).toHaveText(
+    new RegExp(`^${firstName} played ${hint.toUpperCase()}\\. .* Your turn\\.$`),
+  );
+  await expect(second.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(
+    second.page.getByRole('list', { name: `Hints from ${firstName}` }).getByRole('listitem'),
+  ).toHaveCount(1);
+
+  // A reload picks the game back up from the server.
+  await second.page.reload();
+  await second.page.getByRole('button', { name: `Play with ${firstName}` }).click();
+  await expect(second.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(
+    second.page.getByRole('list', { name: `Hints from ${firstName}` }).getByRole('listitem'),
+  ).toHaveCount(1);
+
+  // Until each has solved, nothing either phone received holds its own word.
+  expect(first.received.join('\n')).not.toContain(firstWord);
+  expect(second.received.join('\n')).not.toContain(secondWord);
+  expect(first.received.join('\n')).toContain(secondWord);
+
+  // Turn 2: the second player guesses their word.
+  await second.page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await second.page.keyboard.type(secondWord);
+  await second.page.keyboard.press('Enter');
+  await expect(
+    first.page.getByRole('status').filter({ hasText: `${secondName} guessed` }),
+  ).toHaveText(`${secondName} guessed ${secondWord.toUpperCase()}. Solved! Your turn.`);
+
+  // Turn 3: hints can't help a solved partner, so the keys are on the first player's own word.
+  await expect(first.page.getByRole('group', { name: 'Letters' })).toBeVisible();
+  await first.page.keyboard.type(firstWord);
+  await first.page.keyboard.press('Enter');
+
+  for (const p of [first.page, second.page]) {
+    await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
+    await expect(p.getByText('3 of 9 turns.')).toBeVisible();
+    await expect(p.getByRole('button', { name: 'Play it again' })).toHaveCount(0);
+  }
+  await expectNoAxeViolations(first.page);
+  await s.close();
+  await m.close();
+});
+
+test('refuses a join link the second time', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const link = await pair(s.page, m.page);
+
+  const other = await phone(browser, info);
+  await other.page.goto(new URL(link).pathname);
+  await expect(
+    other.page.getByRole('heading', { level: 1, name: 'This link doesn’t work' }),
+  ).toBeFocused();
+  await other.page.getByRole('button', { name: 'Go to 2 Down' }).click();
+  await expect(other.page.getByRole('button', { name: 'Play on two phones' })).toBeVisible();
+  await Promise.all([s.close(), m.close(), other.close()]);
+});
+
+test('reveals the words to both phones when one gives up', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  await m.page.getByRole('button', { name: 'Stuck? Reveal the words' }).click();
+  await m.page.getByRole('button', { name: 'Reveal', exact: true }).click();
+  for (const p of [s.page, m.page]) {
+    await expect(p.getByRole('heading', { level: 1, name: 'The words were…' })).toBeVisible();
+    await expect(p.getByText(`Sam’s word: ${samWord.toUpperCase()}, not solved`)).toBeVisible();
+    await expect(p.getByText(`Mike’s word: ${mikeWord.toUpperCase()}, not solved`)).toBeVisible();
+  }
+  await Promise.all([s.close(), m.close()]);
+});

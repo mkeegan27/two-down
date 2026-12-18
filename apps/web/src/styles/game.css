@@ -131,8 +131,44 @@
   gap: var(--space-2);
 }
 
-.splash-play {
+.splash-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
   margin-top: var(--space-6);
+}
+
+/* Two phones: the join link, in a box you can read and select, with Share under it. */
+
+.invite-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.invite-link-url {
+  padding: var(--space-3);
+  border: 1px dashed var(--color-ink-muted);
+  border-radius: 0.5rem;
+  background: var(--input-bg);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.team-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-lg);
+}
+
+.back {
+  align-self: flex-start;
 }
 
 /* Setup. */
@@ -532,6 +568,10 @@
   font-size: var(--text-sm);
   font-weight: 600;
   text-align: center;
+}
+
+.notice--quiet {
+  color: var(--color-ink-muted);
 }
 
 .mode-toggle {

@@ -1,5 +1,6 @@
-import { canPass, colorWord, partnerOf, secretFor, type Turn } from '@two-down/game';
+import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
 import { useLayoutEffect } from 'preact/hooks';
+import { GiveUp } from '../components/GiveUp';
 import { GuessKeys, Hand } from '../components/Keys';
 import { TopBar } from '../components/TopBar';
 import { WordPanel } from '../components/WordPanel';
@@ -12,17 +13,20 @@ import {
   busy,
   canGuess,
   canHint,
+  connection,
   draft,
-  game,
   guessDraft,
   mode,
+  myTurn,
   names,
   notice,
+  partnerOnline,
   pass,
-  seat,
+  playMode,
   setMode,
   submitMode,
   typeLetter,
+  view,
 } from '../store';
 
 type Hint = Extract<Turn, { kind: 'hint' }>;
@@ -33,23 +37,28 @@ type Guess = Extract<Turn, { kind: 'guess' }>;
  * the hints so far say about it, the hints themselves, and slots to type a
  * guess. Below is their partner's word, with slots to spell a hint. Tapping
  * either row of slots points the keyboard at it.
+ *
+ * It draws only the player's view, so on two phones it works unchanged. There
+ * it stays up while the partner moves: you can spell your next hint while you
+ * wait, and their move arrives on its own.
  */
 export function TurnScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   useTyping();
-  const g = game.value;
-  if (!g) return null;
+  const v = view.value;
+  if (!v) return null;
 
+  const live = playMode.value === 'live';
   const n = names.value;
-  const me = seat.value;
+  const me = v.seat;
   const them = partnerOf(me);
-  const mine = secretFor(g.puzzle, me).word;
-  const theirs = secretFor(g.puzzle, them).word;
+  const mineLength = v.lengths[me];
+  const theirs = v.words[them] ?? '';
   const hintsBy = (s: typeof me) =>
-    g.turns.filter((t): t is Hint => t.kind === 'hint' && t.seat === s);
+    v.turns.filter((t): t is Hint => t.kind === 'hint' && t.seat === s);
   const forMe = hintsBy(them);
   const forThem = hintsBy(me);
-  const misses = g.turns
+  const misses = v.turns
     .filter((t): t is Guess => t.kind === 'guess' && t.seat === me && !t.correct)
     .map((t) => t.guess);
 
@@ -58,7 +67,8 @@ export function TurnScreen() {
   const hintColors = colorWord(hint, theirs);
   const guessing = guessDraft.value;
   const both = canHint() && canGuess();
-  const mineFacts = knowledge(mine.length, forMe);
+  const mineFacts = knowledge(mineLength, forMe);
+  const waiting = !myTurn.value;
   // A guess only echoes what the hints proved: a letter in a pinned spot shows
   // green. Anything more would give the word away.
   const guessColors = Array.from(guessing, (letter, i) =>
@@ -68,9 +78,13 @@ export function TurnScreen() {
 
   return (
     <main class="screen turn">
-      <TopBar game={g}>
-        <h1 ref={headingRef} tabIndex={-1} class={`turn-title seat-mark seat-mark--${me}`}>
-          {n[me]}’s turn
+      <TopBar turns={v.turns}>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          class={`turn-title seat-mark seat-mark--${waiting ? them : me}`}
+        >
+          {!live ? `${n[me]}’s turn` : waiting ? `${n[them]}’s turn` : 'Your turn'}
         </h1>
       </TopBar>
 
@@ -80,24 +94,24 @@ export function TurnScreen() {
         owner={me}
         giver={them}
         size="big"
-        length={mine.length}
+        length={mineLength}
         facts={mineFacts}
-        solved={g.solved[me] ? mine : undefined}
+        solved={v.solved[me] ? (v.words[me] ?? undefined) : undefined}
         clues={forMe}
         cluesLabel={`Hints from ${n[them]}`}
         misses={misses}
         input={{
           word: guessing,
           colors: guessColors,
-          slots: mine.length,
+          slots: mineLength,
           active: !hinting,
           label: guessing
-            ? `Guess your word: ${upper(guessing)}, ${guessing.length} of ${mine.length} letters${
+            ? `Guess your word: ${upper(guessing)}, ${guessing.length} of ${mineLength} letters${
                 pinned.length > 0
                   ? `. ${pinned.map(upper).join(', ')} where the hints put them`
                   : ''
               }`
-            : `Guess your word, ${mine.length} letters`,
+            : `Guess your word, ${mineLength} letters`,
           onActivate: () => {
             setMode('guess');
           },
@@ -114,13 +128,13 @@ export function TurnScreen() {
         facts={knowledge(theirs.length, forThem)}
         intro={`${n[them]}’s word is ${upper(theirs)}. ${n[them]} knows:`}
         ghost={theirs}
-        solved={g.solved[them] ? theirs : undefined}
+        solved={v.solved[them] ? theirs : undefined}
         clues={forThem}
         cluesLabel={`Hints you gave ${n[them]}`}
         input={{
           word: hint,
           colors: hintColors,
-          slots: Math.min(Math.max(theirs.length, hint.length + 1), g.hands[me].length),
+          slots: Math.min(Math.max(theirs.length, hint.length + 1), v.hand.length),
           active: hinting,
           label: hint
             ? `Hint for ${n[them]}: ${describeRow(hint, hintColors)}`
@@ -132,10 +146,17 @@ export function TurnScreen() {
       />
 
       <div class="controls">
-        {notice.value && (
+        {notice.value ? (
           <p class="notice" role="alert">
             {notice.value}
           </p>
+        ) : (
+          live &&
+          connection.value !== 'open' && (
+            <p class="notice notice--quiet" role="status">
+              Connecting…
+            </p>
+          )
         )}
         {both && (
           <div class="mode-toggle" role="group" aria-label="Keyboard">
@@ -159,9 +180,9 @@ export function TurnScreen() {
             </button>
           </div>
         )}
-        {hinting ? <Hand hand={g.hands[me]} /> : <GuessKeys letters={mineFacts.letters} />}
+        {hinting ? <Hand hand={v.hand} /> : <GuessKeys letters={mineFacts.letters} />}
         <div class="controls-actions">
-          {canPass(g, me) && (
+          {canPass(v, me) && !waiting && (
             <button
               type="button"
               class="button button--quiet"
@@ -174,12 +195,21 @@ export function TurnScreen() {
           <button
             type="button"
             class="button button--primary controls-go"
-            disabled={busy.value}
+            disabled={busy.value || waiting}
             onClick={submitMode}
           >
-            {hinting ? (hint ? `Play ${upper(hint)}` : 'Play hint') : 'Guess'}
+            {waiting
+              ? partnerOnline.value
+                ? `${n[them]} is playing…`
+                : `Waiting for ${n[them]}`
+              : hinting
+                ? hint
+                  ? `Play ${upper(hint)}`
+                  : 'Play hint'
+                : 'Guess'}
           </button>
         </div>
+        {live && <GiveUp />}
       </div>
     </main>
   );

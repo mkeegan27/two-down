@@ -1,16 +1,16 @@
-import { MAX_TURNS, secretFor, type Seat } from '@two-down/game';
+import { MAX_TURNS, type Seat } from '@two-down/game';
 import { TurnList } from '../components/TurnList';
 import { upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
-import { game, gaveUp, goToStart, names, restart, status } from '../store';
+import { goToStart, names, playMode, restart, status, view } from '../store';
 
 /** The end of the day's game: how it went, both words, and every move. */
 export function ResultsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const g = game.value;
-  if (!g) return null;
+  const v = view.value;
+  if (!v) return null;
   const won = status.value === 'won';
-  const turns = g.turns.length;
+  const turns = v.turns.length;
   const n = names.value;
 
   let score: string;
@@ -28,8 +28,8 @@ export function ResultsScreen() {
       <ul class="results-words">
         {([1, 2] as Seat[]).map((s) => (
           <li key={s} class={`seat-mark seat-mark--${s}`}>
-            {n[s]}’s word: <strong>{upper(secretFor(g.puzzle, s).word)}</strong>
-            {g.solved[s] ? ', solved' : gaveUp.value ? ', not solved' : ''}
+            {n[s]}’s word: <strong>{upper(v.words[s] ?? '')}</strong>
+            {v.solved[s] ? ', solved' : v.gaveUp ? ', not solved' : ''}
           </li>
         ))}
       </ul>
@@ -39,14 +39,16 @@ export function ResultsScreen() {
           <h2 id="turns-title" class="section-label">
             Turn by turn
           </h2>
-          <TurnList turns={g.turns} names={n} />
+          <TurnList turns={v.turns} names={n} />
         </section>
       )}
 
       <div class="actions">
-        <button type="button" class="button button--quiet" onClick={restart}>
-          Play it again
-        </button>
+        {playMode.value === 'local' && (
+          <button type="button" class="button button--quiet" onClick={restart}>
+            Play it again
+          </button>
+        )}
         <button type="button" class="button button--primary" onClick={goToStart}>
           Done
         </button>

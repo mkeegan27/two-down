@@ -1,0 +1,226 @@
+/**
+ * The Worker's two-phone routes: starting a team, joining one by link, and
+ * opening today's game room.
+ *
+ *   GET  /api/team          the team this phone has a seat on (401 if none)
+ *   POST /api/team          start a team: { name, timeZone }
+ *   POST /api/team/invite   a fresh join link for the partner's seat
+ *   POST /api/team/leave    forget the seat on this phone
+ *   GET  /api/join/:code    who a join link is from
+ *   POST /api/join          take the seat: { code, name }
+ *   GET  /api/room          WebSocket to today's game room
+ *
+ * A phone proves its seat with the httpOnly cookie; every route that changes
+ * something also checks the request came from this site.
+ */
+
+import type { Seat, TeamInfo } from '@two-down/game';
+import { json, notFound, puzzleOn } from './api.ts';
+import {
+  cleanName,
+  cleanTimeZone,
+  formatInvite,
+  newInviteSecret,
+  newSeatToken,
+  newTeamId,
+  parseInvite,
+  sameOrigin,
+  seatCookie,
+  seatFromRequest,
+  sha256,
+  todayIn,
+  type SeatClaim,
+} from './auth.ts';
+import { arrivalRequest, type Env } from './objects.ts';
+import { names, type TeamRecord } from './teams.ts';
+
+/** No team route answer should ever be cached: they're about one phone. */
+const PRIVATE = { 'cache-control': 'private, no-store' };
+const MAX_BODY_BYTES = 1024;
+
+const answer = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  json(body, { status, headers: { ...PRIVATE, ...headers } });
+const error = (status: number, message: string) => answer({ error: message }, status);
+
+/** Handles a two-phone route, or returns null for the stateless routes to take. */
+export async function handleLive(
+  request: Request,
+  env: Env,
+  now: Date = new Date(),
+): Promise<Response | null> {
+  const url = new URL(request.url);
+  const { pathname } = url;
+  const method = request.method;
+
+  const isLive =
+    pathname === '/api/team' ||
+    pathname.startsWith('/api/team/') ||
+    pathname === '/api/join' ||
+    pathname.startsWith('/api/join/') ||
+    pathname === '/api/room';
+  if (!isLive) return null;
+
+  if (method !== 'GET' && !sameOrigin(request)) return error(403, 'Wrong origin');
+
+  if (pathname === '/api/team' && method === 'GET') return getTeam(request, env, now);
+  if (pathname === '/api/team' && method === 'POST') return startTeam(request, env, now);
+  if (pathname === '/api/team/invite' && method === 'POST') return invite(request, env, now);
+  if (pathname === '/api/team/leave' && method === 'POST') {
+    return new Response(null, {
+      status: 204,
+      headers: { ...PRIVATE, 'set-cookie': seatCookie(null, url) },
+    });
+  }
+  const code = /^\/api\/join\/([^/]+)$/.exec(pathname)?.[1];
+  if (code !== undefined && method === 'GET') return peek(code, env, now);
+  if (pathname === '/api/join' && method === 'POST') return join(request, env, now);
+  if (pathname === '/api/room' && method === 'GET') return room(request, env, now);
+
+  return notFound();
+}
+
+/** The team a request's cookie holds a seat on, checked against the stored hash. */
+async function seated(
+  request: Request,
+  env: Env,
+): Promise<{ claim: SeatClaim; team: TeamRecord } | null> {
+  const claim = seatFromRequest(request);
+  if (!claim) return null;
+  const team = await env.TEAMS.getByName(claim.teamId).forSeat(
+    claim.seat,
+    await sha256(claim.token),
+  );
+  return team ? { claim, team } : null;
+}
+
+export function teamInfo(team: TeamRecord, seat: Seat, now: Date): TeamInfo {
+  const today = todayIn(team.timeZone, now);
+  const { invite } = team;
+  // Show a link only to the one who'd send it, and only while it works.
+  const open = invite && invite.seat !== seat && invite.expiresAt > now.getTime();
+  return {
+    seat,
+    names: names(team),
+    today,
+    hasPuzzle: puzzleOn(today) !== undefined,
+    invite: open ? formatInvite({ teamId: team.id, secret: invite.secret }) : null,
+  };
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) return null;
+  try {
+    const body: unknown = JSON.parse(text);
+    return typeof body === 'object' && body !== null && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+async function getTeam(request: Request, env: Env, now: Date): Promise<Response> {
+  const found = await seated(request, env);
+  if (!found) return error(401, 'No team on this phone');
+  return answer(teamInfo(found.team, found.claim.seat, now));
+}
+
+async function startTeam(request: Request, env: Env, now: Date): Promise<Response> {
+  const body = await readBody(request);
+  const name = cleanName(body?.name);
+  if (!body || !name) return error(400, 'Send { name, timeZone }');
+
+  const token = newSeatToken();
+  const options = {
+    name,
+    timeZone: cleanTimeZone(body.timeZone),
+    tokenHash: await sha256(token),
+    inviteSecret: newInviteSecret(),
+    now: now.getTime(),
+  };
+  // 96 random bits won't collide, but a taken id is refused rather than overwritten.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const id = newTeamId();
+    const stub = env.TEAMS.getByName(id);
+    if (!(await stub.create({ id, ...options }))) continue;
+    const team = await stub.forSeat(1, options.tokenHash);
+    if (!team) break;
+    return answer(teamInfo(team, 1, now), 201, {
+      'set-cookie': seatCookie({ teamId: id, seat: 1, token }, new URL(request.url)),
+    });
+  }
+  return error(500, 'Couldn’t start a team');
+}
+
+async function invite(request: Request, env: Env, now: Date): Promise<Response> {
+  const claim = seatFromRequest(request);
+  if (!claim) return error(401, 'No team on this phone');
+  const team = await env.TEAMS.getByName(claim.teamId).invite(
+    claim.seat,
+    await sha256(claim.token),
+    newInviteSecret(),
+    now.getTime(),
+  );
+  if (!team) return error(401, 'No team on this phone');
+  return answer(teamInfo(team, claim.seat, now));
+}
+
+async function peek(code: string, env: Env, now: Date): Promise<Response> {
+  const parsed = parseInvite(decodeURIComponent(code));
+  if (!parsed) return error(404, 'No such link');
+  const found = await env.TEAMS.getByName(parsed.teamId).peek(parsed.secret, now.getTime());
+  if (!found) return error(410, 'This link has expired or was already used');
+  const { team, seat } = found;
+  const other = seat === 1 ? 2 : 1;
+  return answer({
+    from: team.seats[other]?.name ?? null,
+    // A seat moving to a new phone keeps its name.
+    name: team.seats[seat]?.name ?? null,
+  });
+}
+
+async function join(request: Request, env: Env, now: Date): Promise<Response> {
+  const body = await readBody(request);
+  const parsed = parseInvite(typeof body?.code === 'string' ? body.code : undefined);
+  const name = cleanName(body?.name);
+  if (!parsed || !name) return error(400, 'Send { code, name }');
+
+  const token = newSeatToken();
+  const claimed = await env.TEAMS.getByName(parsed.teamId).claim({
+    secret: parsed.secret,
+    name,
+    tokenHash: await sha256(token),
+    now: now.getTime(),
+  });
+  if (!claimed) return error(410, 'This link has expired or was already used');
+
+  const { team, seat } = claimed;
+  // Tell today's room, so a partner waiting on the invite screen sees the join.
+  const today = todayIn(team.timeZone, now);
+  await env.ROOMS.getByName(roomName(team.id, today)).refresh(names(team));
+
+  return answer(teamInfo(team, seat, now), 200, {
+    'set-cookie': seatCookie({ teamId: team.id, seat, token }, new URL(request.url)),
+  });
+}
+
+export const roomName = (teamId: string, date: string) => `${teamId}:${date}`;
+
+async function room(request: Request, env: Env, now: Date): Promise<Response> {
+  if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
+    return error(426, 'Expected a WebSocket');
+  }
+  // A WebSocket handshake is a GET, so the origin check above didn't cover it.
+  if (!sameOrigin(request)) return error(403, 'Wrong origin');
+  const found = await seated(request, env);
+  if (!found) return error(401, 'No team on this phone');
+  // Seat 1 connects before the partner joins, to hear the moment they do.
+  const { team, claim } = found;
+
+  const date = todayIn(team.timeZone, now);
+  if (!puzzleOn(date)) return error(404, 'No puzzle today');
+  return env.ROOMS.getByName(roomName(team.id, date)).fetch(
+    arrivalRequest(request, { teamId: team.id, date, seat: claim.seat, names: names(team) }),
+  );
+}

@@ -131,24 +131,27 @@ export function newGame(
   };
 }
 
+/** The parts of a game that say whose move it is and how it stands, shared by a player's view. */
+export type Progress = Pick<GameState, 'firstSeat' | 'maxTurns' | 'solved' | 'turns'>;
+
 /** Whose move it is. Turns alternate even after one player has solved. */
-export function currentSeat(state: GameState): Seat {
+export function currentSeat(state: Pick<Progress, 'firstSeat' | 'turns'>): Seat {
   return state.turns.length % 2 === 0 ? state.firstSeat : partnerOf(state.firstSeat);
 }
 
 /** The number of the turn about to be played, from 1. */
-export function turnNumber(state: GameState): number {
+export function turnNumber(state: Pick<Progress, 'turns'>): number {
   return state.turns.length + 1;
 }
 
-export function gameStatus(state: GameState): GameStatus {
+export function gameStatus(state: Progress): GameStatus {
   if (state.solved[1] && state.solved[2]) return 'won';
   if (state.maxTurns !== null && state.turns.length >= state.maxTurns) return 'lost';
   return 'playing';
 }
 
 /** Whether `seat` may pass right now (ignoring whose turn it is). */
-export function canPass(state: GameState, seat: Seat): boolean {
+export function canPass(state: Pick<Progress, 'solved'>, seat: Seat): boolean {
   return state.solved[seat] || state.solved[partnerOf(seat)];
 }
 

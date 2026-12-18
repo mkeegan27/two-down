@@ -6,13 +6,18 @@ A daily co-op word puzzle for two. Each of you is solving a secret word, and you
 
 ```
 apps/web/          Preact app: screens, hint rows, hand, share card
-apps/server/       Cloudflare Worker: serves the app and the game API
+apps/server/       Cloudflare Worker + Team and GameRoom Durable Objects
 packages/game/     Rules engine shared by both, pure TypeScript
 tools/wordbank/    Word bank, decoy and schedule scripts (see its README)
 data/              Committed outputs of those scripts
 ```
 
-For now the app is the one-phone game: two players pass a single phone, with a hand-off screen between turns so neither sees the other's tiles. The Worker hands out the day's puzzle (`/api/puzzle/:date`, today only) and checks words (`/api/words?w=...`), so the schedule and dictionary never ship in the static site. Two phones come next.
+There are two ways to play:
+
+- **Two phones.** One of you starts a team and sends the other a join link. From then on each phone opens straight into your team's game for the day. The server is the referee: a `GameRoom` Durable Object per team per day holds the game, checks every move with the same rules code the app uses, and sends each phone only its own view over a WebSocket, so no phone ever receives its own secret word. There are no accounts; a phone's seat is a random token in an httpOnly cookie, and the server stores only its hash.
+- **One phone.** Two players pass a single phone, with a hand-off screen between turns so neither sees the other's tiles. The Worker hands out the day's puzzle (`/api/puzzle/:date`, today only) and checks words (`/api/words?w=...`).
+
+Either way the schedule and the dictionary never ship in the static site.
 
 One Worker serves the built web app as static files and handles `/api/*` itself, so the app and API share an origin.
 
@@ -23,7 +28,7 @@ Needs Node 22 and pnpm (`corepack enable` picks the pinned version).
 ```sh
 pnpm install
 pnpm dev                       # web app on http://localhost:5173
-pnpm --filter @two-down/server dev   # API on http://localhost:8787 (proxied from /api)
+pnpm --filter @two-down/server dev   # API and game rooms on http://localhost:8787 (proxied from /api)
 pnpm check                     # lint, format, types, unit tests
 pnpm e2e                       # Playwright + axe on iPhone and Android, against the real Worker
 ```

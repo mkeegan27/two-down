@@ -1,0 +1,88 @@
+/**
+ * The messages two phones and the server's game room trade over a WebSocket.
+ * Both sides import these types, and the server parses every incoming message
+ * with `parseClientMessage` before acting on it.
+ */
+
+import type { IsoDate } from './calendar.ts';
+import type { Move, MoveError } from './game.ts';
+import type { Seat } from './index.ts';
+import type { PlayerView } from './view.ts';
+
+export type ClientMessage =
+  /**
+   * Play a move. `turn` is the turn number the phone believes is current, so
+   * a double tap or a move sent from a stale screen is refused, not played twice.
+   */
+  | { type: 'move'; turn: number; move: Move }
+  /** Give up and reveal both words, ending the game for both. */
+  | { type: 'reveal' };
+
+/** What `/api/team` tells a phone about the team it has a seat on. */
+export interface TeamInfo {
+  /** This phone's seat. */
+  seat: Seat;
+  /** Each seat's player, or null for a seat nobody has claimed yet. */
+  names: Record<Seat, string | null>;
+  /** Today's date in the team's time zone: the day the game room is for. */
+  today: IsoDate;
+  /** Whether today has a puzzle. */
+  hasPuzzle: boolean;
+  /** The open join link's code, while there is one. */
+  invite: string | null;
+}
+
+/** Who's on the team and who has the game open right now. */
+export interface TeamView {
+  names: Record<Seat, string | null>;
+  online: Record<Seat, boolean>;
+}
+
+export type RefusalReason =
+  | MoveError
+  /** The move was for a turn that has already been played. */
+  | 'stale'
+  /** The partner hasn't joined the team yet. */
+  | 'waiting-for-partner'
+  /** The message couldn't be read. */
+  | 'bad-message';
+
+export type ServerMessage =
+  /** The whole game as this phone may see it. Sent on connect and after every change. */
+  | { type: 'view'; date: IsoDate; view: PlayerView; team: TeamView }
+  /** A move that wasn't played, and why. It cost nothing. */
+  | { type: 'refused'; reason: RefusalReason; detail?: string };
+
+/** The longest client message worth reading. A move is well under this. */
+export const MAX_MESSAGE_BYTES = 512;
+
+const WORD = /^[a-z]{1,15}$/i;
+
+/** Reads a message from a phone, or null if it isn't one. */
+export function parseClientMessage(raw: unknown): ClientMessage | null {
+  if (typeof raw !== 'string' || raw.length > MAX_MESSAGE_BYTES) return null;
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(data)) return null;
+
+  if (data.type === 'reveal') return { type: 'reveal' };
+  if (data.type !== 'move') return null;
+
+  const { turn, move } = data;
+  if (typeof turn !== 'number' || !Number.isInteger(turn) || turn < 1) return null;
+  if (!isRecord(move)) return null;
+  if (move.kind === 'pass') return { type: 'move', turn, move: { kind: 'pass' } };
+  if ((move.kind === 'hint' || move.kind === 'guess') && typeof move.word === 'string') {
+    if (!WORD.test(move.word)) return null;
+    return { type: 'move', turn, move: { kind: move.kind, word: move.word.toLowerCase() } };
+  }
+  return null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

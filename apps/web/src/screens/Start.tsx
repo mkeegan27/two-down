@@ -1,6 +1,16 @@
-import { localToday, puzzleLabel, wordLengthOn } from '@two-down/game';
+import { localToday, partnerOf, puzzleLabel, wordLengthOn } from '@two-down/game';
 import { useFocusOnMount } from '../lib/focus';
-import { game, over, play } from '../store';
+import {
+  busy,
+  game,
+  localOver,
+  notice,
+  partnerJoined,
+  play,
+  playTogether,
+  screen,
+  team,
+} from '../store';
 import { Tile, type TileState } from '../Tile';
 
 const LEGEND: { state: TileState; letter: string; label: string }[] = [
@@ -21,7 +31,19 @@ const label = puzzleLabel(todayIso);
 
 export function StartScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const action = !game.value ? 'Play' : over.value ? 'See today’s game' : 'Continue';
+  const t = team.value;
+  const partnerName = t ? t.names[partnerOf(t.seat)] : null;
+  const together = !t
+    ? 'Play on two phones'
+    : partnerJoined(t) && partnerName
+      ? `Play with ${partnerName}`
+      : 'Invite your partner';
+  const onePhone = !game.value
+    ? 'Play on one phone'
+    : localOver.value
+      ? 'See the one-phone game'
+      : 'Continue on one phone';
+
   return (
     <main class="splash">
       <Mark />
@@ -40,13 +62,36 @@ export function StartScreen() {
       </p>
 
       {label && (
-        <button
-          type="button"
-          class="button button--primary button--wide splash-play"
-          onClick={play}
-        >
-          {action}
-        </button>
+        <div class="splash-actions">
+          <button
+            type="button"
+            class="button button--primary button--wide"
+            disabled={busy.value}
+            onClick={() => void playTogether()}
+          >
+            {busy.value ? 'Opening today’s game…' : together}
+          </button>
+          <button type="button" class="button button--quiet button--wide" onClick={play}>
+            {onePhone}
+          </button>
+          {notice.value && (
+            <p class="status status--error" role="alert">
+              {notice.value}
+            </p>
+          )}
+          {t && (
+            <button
+              type="button"
+              class="button button--text"
+              onClick={() => {
+                notice.value = null;
+                screen.value = 'team-settings';
+              }}
+            >
+              Your team
+            </button>
+          )}
+        </div>
       )}
 
       <section class="legend" aria-labelledby="legend-title">

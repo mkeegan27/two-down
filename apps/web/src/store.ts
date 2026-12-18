@@ -2,15 +2,19 @@
  * App state, in Preact Signals. Components read these and call the actions
  * below; nothing else changes state.
  *
- * The one-phone game: two players pass a single phone. Between turns a
- * hand-off screen covers everything private, so neither sees the other's
- * tiles or the word being clued for them.
+ * There are two ways to play, and the turn screen can't tell them apart: it
+ * draws one `view`, a single player's view of the game.
+ *
+ * - **One phone**: two players pass a phone. The whole game lives here, and
+ *   a hand-off screen between turns covers everything private.
+ * - **Two phones**: each player has their own. The game lives in the
+ *   server's game room, which sends this phone only its own view over a
+ *   WebSocket and referees every move.
  */
 
 import { computed, signal } from '@preact/signals';
 import {
   applyMove,
-  canPass,
   currentSeat,
   gameStatus,
   localToday,
@@ -18,17 +22,36 @@ import {
   partnerOf,
   puzzleNumber,
   secretFor,
+  viewFor,
   type GameState,
+  type IsoDate,
   type Move,
-  type MoveError,
+  type PlayerView,
+  type RefusalReason,
   type Seat,
+  type ServerMessage,
+  type TeamInfo,
+  type TeamView,
 } from '@two-down/game';
-import { checkWords, fetchPuzzle } from './lib/api';
+import * as api from './lib/api';
 import * as compose from './lib/compose';
 import { describeError, describeTurn, upper, type Names } from './lib/describe';
+import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { clearGame, loadGame, loadNames, saveGame, saveNames } from './lib/storage';
 
-export type Screen = 'start' | 'setup' | 'handoff' | 'turn' | 'results';
+export type Screen =
+  | 'start'
+  // One phone.
+  | 'setup'
+  | 'handoff'
+  // Two phones.
+  | 'team'
+  | 'invite'
+  | 'join'
+  | 'team-settings'
+  // Both.
+  | 'turn'
+  | 'results';
 
 export const today = localToday();
 
@@ -38,10 +61,29 @@ const DEFAULT_NAMES: Names = { 1: 'Player 1', 2: 'Player 2' };
 // ruleset asks. The cap is still shown so you can see when you've gone over.
 const MAX_TURNS: number | null = null;
 
+/** Which game the turn screen is showing. */
+export const playMode = signal<'local' | 'live'>('local');
 export const screen = signal<Screen>('start');
-export const names = signal<Names>(loadNames() ?? DEFAULT_NAMES);
+
+// One phone.
+export const localNames = signal<Names>(loadNames() ?? DEFAULT_NAMES);
 export const game = signal<GameState | null>(loadGame(today)?.state ?? null);
 export const gaveUp = signal(loadGame(today)?.gaveUp ?? false);
+
+// Two phones.
+/** This phone's team: undefined until asked, null if it has none. */
+export const team = signal<TeamInfo | null | undefined>(undefined);
+/** The join code this page was opened with, if any. */
+export const joinCode = signal<string | null>(api.joinCodeInPath());
+export const liveView = signal<PlayerView | null>(null);
+export const liveTeam = signal<TeamView | null>(null);
+export const connection = signal<SocketStatus>('closed');
+let socket: RoomSocket | null = null;
+/** The date of the room the socket is in, to notice when the day turns over. */
+let roomDate: IsoDate | null = null;
+/** True from sending a move until the server plays or refuses it. */
+let moveInFlight = false;
+
 /** The hint being spelled this turn. */
 export const draft = signal<compose.Draft>([]);
 /** The guess being typed this turn, lowercase. */
@@ -54,11 +96,37 @@ export const notice = signal<string | null>(null);
 export const announcement = signal('');
 export const busy = signal(false);
 
-export const status = computed(() => (game.value ? gameStatus(game.value) : null));
-export const over = computed(() => status.value === 'won' || gaveUp.value);
-export const seat = computed<Seat>(() => (game.value ? currentSeat(game.value) : 1));
+/** What the player looking at the screen may see of today's game. */
+export const view = computed<PlayerView | null>(() => {
+  if (playMode.value === 'live') return liveView.value;
+  const g = game.value;
+  return g ? viewFor(g, currentSeat(g), gaveUp.value) : null;
+});
+
+export const names = computed<Names>(() => {
+  if (playMode.value === 'local') return localNames.value;
+  const known = liveTeam.value?.names ?? team.value?.names;
+  return { 1: known?.[1] ?? DEFAULT_NAMES[1], 2: known?.[2] ?? DEFAULT_NAMES[2] };
+});
+
+export const status = computed(() => view.value?.status ?? null);
+export const over = computed(() => status.value === 'won' || (view.value?.gaveUp ?? false));
+/** Whose screen this is: on one phone, whoever's turn it is. */
+export const seat = computed<Seat>(() => view.value?.seat ?? 1);
 export const partner = computed<Seat>(() => partnerOf(seat.value));
-export const lastTurn = computed(() => game.value?.turns.at(-1) ?? null);
+/** Whether this player may move now. Always, on one phone. */
+export const myTurn = computed(() => {
+  const v = view.value;
+  return v !== null && !over.value && currentSeat(v) === v.seat;
+});
+export const lastTurn = computed(() => view.value?.turns.at(-1) ?? null);
+/** Whether today's one-phone game has ended. */
+export const localOver = computed(() => {
+  const g = game.value;
+  return g !== null && (gameStatus(g) === 'won' || gaveUp.value);
+});
+/** Whether the partner has today's game open, on two phones. */
+export const partnerOnline = computed(() => liveTeam.value?.online[partner.value] ?? false);
 
 /** Announces `text` in the live region, even if it's the same as last time. */
 export function announce(text: string): void {
@@ -80,28 +148,51 @@ export function firstSeatToday(): Seat {
 
 // Navigation.
 
-export function play(): void {
-  notice.value = null;
-  if (!game.value) screen.value = 'setup';
-  else if (over.value) screen.value = 'results';
-  else screen.value = 'handoff';
+/** Runs once on load: a join link opens its screen; otherwise, see if this phone has a team. */
+export function init(): void {
+  if (joinCode.value) screen.value = 'join';
+  void checkTeam();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void refreshRoom();
+  });
 }
 
 export function goToStart(): void {
+  notice.value = null;
   screen.value = 'start';
 }
+
+/** Opens the one-phone game. */
+export function play(): void {
+  leaveRoom();
+  playMode.value = 'local';
+  notice.value = null;
+  if (!game.value) screen.value = 'setup';
+  else if (localOver.value) screen.value = 'results';
+  else screen.value = 'handoff';
+}
+
+/** Fresh slate for a turn: empty drafts, keys on whichever word can take a move. */
+function resetTurn(): void {
+  draft.value = [];
+  guessDraft.value = '';
+  notice.value = null;
+  mode.value = canHint() ? 'hint' : 'guess';
+}
+
+// One phone.
 
 export async function startGame(chosen: Names): Promise<void> {
   const clean: Names = {
     1: chosen[1].trim() || DEFAULT_NAMES[1],
     2: chosen[2].trim() || DEFAULT_NAMES[2],
   };
-  names.value = clean;
+  localNames.value = clean;
   saveNames(clean);
   busy.value = true;
   notice.value = null;
   try {
-    const puzzle = await fetchPuzzle(today);
+    const puzzle = await api.fetchPuzzle(today);
     game.value = newGame(puzzle, { firstSeat: firstSeatToday(), maxTurns: MAX_TURNS });
     gaveUp.value = false;
     save();
@@ -115,10 +206,7 @@ export async function startGame(chosen: Names): Promise<void> {
 
 /** The next player has the phone: show their turn. */
 export function beginTurn(): void {
-  draft.value = [];
-  guessDraft.value = '';
-  notice.value = null;
-  mode.value = canHint() ? 'hint' : 'guess';
+  resetTurn();
   screen.value = 'turn';
   const turn = lastTurn.value;
   announce(
@@ -126,13 +214,18 @@ export function beginTurn(): void {
   );
 }
 
+/** Ends the game and shows both words. On two phones, for both players. */
 export function giveUp(): void {
+  if (playMode.value === 'live') {
+    if (!socket?.send({ type: 'reveal' })) refuse('offline');
+    return;
+  }
   gaveUp.value = true;
   save();
   screen.value = 'results';
 }
 
-/** Throws away today's game, for playing it again while testing. */
+/** Throws away today's one-phone game, for playing it again while testing. */
 export function restart(): void {
   clearGame(today);
   game.value = null;
@@ -140,18 +233,253 @@ export function restart(): void {
   screen.value = 'setup';
 }
 
+// Two phones: the team.
+
+/** Finds out whether this phone is on a team. Quietly leaves it unknown when offline. */
+export async function checkTeam(): Promise<TeamInfo | null | undefined> {
+  try {
+    team.value = await api.fetchTeam();
+  } catch {
+    // Offline: the start screen still offers two phones, and asks again when tapped.
+  }
+  return team.value;
+}
+
+/** Opens the two-phone game: starting a team, inviting, or straight into today's room. */
+export async function playTogether(): Promise<void> {
+  notice.value = null;
+  let t = team.value;
+  if (t === undefined) {
+    busy.value = true;
+    t = await checkTeam();
+    busy.value = false;
+    if (t === undefined) {
+      notice.value = 'Couldn’t reach 2 Down. Check your connection and try again.';
+      return;
+    }
+  }
+  if (!t) {
+    screen.value = 'team';
+    return;
+  }
+  if (!t.hasPuzzle) {
+    notice.value = 'Today’s puzzle isn’t ready yet.';
+    return;
+  }
+  enterRoom(t);
+}
+
+export async function createTeam(name: string): Promise<void> {
+  busy.value = true;
+  notice.value = null;
+  try {
+    team.value = await api.startTeam(name.trim());
+    enterRoom(team.value);
+  } catch {
+    notice.value = 'Couldn’t start a team. Check your connection and try again.';
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** A fresh join link for the partner's seat: for a link that expired, or a new phone. */
+export async function makeInvite(): Promise<void> {
+  busy.value = true;
+  notice.value = null;
+  try {
+    team.value = await api.newInvite();
+  } catch {
+    notice.value = 'Couldn’t make a new link. Check your connection and try again.';
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** Forgets this phone's seat. The partner can send a link to bring it back. */
+export async function leave(): Promise<void> {
+  busy.value = true;
+  try {
+    await api.leaveTeam();
+    leaveRoom();
+    team.value = null;
+    playMode.value = 'local';
+    screen.value = 'start';
+  } catch {
+    notice.value = 'Couldn’t leave the team. Check your connection and try again.';
+  } finally {
+    busy.value = false;
+  }
+}
+
+export async function join(code: string, name: string): Promise<boolean> {
+  busy.value = true;
+  notice.value = null;
+  try {
+    const joined = await api.joinTeam(code, name.trim());
+    if (!joined) {
+      notice.value = 'This link has expired or was already used. Ask for a new one.';
+      return false;
+    }
+    team.value = joined;
+    joinCode.value = null;
+    history.replaceState(null, '', '/');
+    announce(`You joined ${names.value[partnerOf(joined.seat)]}.`);
+    enterRoom(joined);
+    return true;
+  } catch {
+    notice.value = 'Couldn’t join. Check your connection and try again.';
+    return false;
+  } finally {
+    busy.value = false;
+  }
+}
+
+export function partnerJoined(t: TeamInfo | null | undefined = team.value): boolean {
+  return !!t && t.names[partnerOf(t.seat)] !== null;
+}
+
+// Two phones: the game room.
+
+/** Connects to today's room. The first view decides which screen to show. */
+function enterRoom(t: TeamInfo): void {
+  playMode.value = 'live';
+  if (!partnerJoined(t)) screen.value = 'invite';
+  if (socket && roomDate === t.today) {
+    // Already connected: show what we have.
+    if (liveView.value && partnerJoined(t)) showRoom();
+    return;
+  }
+  leaveRoom();
+  roomDate = t.today;
+  busy.value = partnerJoined(t);
+  socket = openRoom({ onMessage: onRoomMessage, onStatus: onSocketStatus });
+}
+
+function leaveRoom(): void {
+  socket?.close();
+  socket = null;
+  roomDate = null;
+  liveView.value = null;
+  liveTeam.value = null;
+  moveInFlight = false;
+}
+
+function showRoom(): void {
+  if (over.value) {
+    screen.value = 'results';
+    return;
+  }
+  if (screen.value !== 'turn') {
+    resetTurn();
+    screen.value = 'turn';
+  }
+}
+
+function onSocketStatus(next: SocketStatus): void {
+  connection.value = next;
+  if (next !== 'closed') return;
+  if (!liveView.value && busy.value) {
+    // Never got in. It keeps trying, and opens the game if it gets through.
+    busy.value = false;
+    refuse('offline');
+  }
+  if (moveInFlight) {
+    moveInFlight = false;
+    busy.value = false;
+    refuse('offline');
+  }
+}
+
+function onRoomMessage(message: ServerMessage): void {
+  if (message.type === 'refused') {
+    if (moveInFlight) {
+      moveInFlight = false;
+      busy.value = false;
+    }
+    refuse(message.reason, message.detail);
+    return;
+  }
+
+  const before = liveView.value;
+  const wasPaired = liveTeam.value !== null && bothSeated(liveTeam.value);
+  liveView.value = message.view;
+  liveTeam.value = message.team;
+  roomDate = message.date;
+  if (team.value) team.value = { ...team.value, names: message.team.names };
+
+  // The first view, or the partner just joined: open the game.
+  if (!before || (!wasPaired && bothSeated(message.team))) {
+    busy.value = false;
+    if (!bothSeated(message.team)) {
+      screen.value = 'invite';
+      return;
+    }
+    if (before) announce(`${names.value[partner.value]} joined. ${turnLine()}`);
+    showRoom();
+    return;
+  }
+
+  const newTurns = message.view.turns.slice(before.turns.length);
+  const mine = newTurns.some((t) => t.seat === message.view.seat);
+  if (moveInFlight && mine) {
+    moveInFlight = false;
+    busy.value = false;
+    draft.value = [];
+    guessDraft.value = '';
+    notice.value = null;
+  }
+  // Keys follow what's still possible: no hints once the partner has solved.
+  if (mode.value === 'hint' && !canHint()) mode.value = 'guess';
+  if (mode.value === 'guess' && !canGuess()) mode.value = 'hint';
+
+  if (message.view.gaveUp && !before.gaveUp) {
+    screen.value = 'results';
+    announce('The words are revealed.');
+    return;
+  }
+  const latest = newTurns.at(-1);
+  if (latest) {
+    if (over.value) screen.value = 'results';
+    else announce(`${describeTurn(latest, names.value)} ${turnLine()}`);
+  }
+}
+
+function bothSeated(t: TeamView): boolean {
+  return t.names[1] !== null && t.names[2] !== null;
+}
+
+/** "Your turn." or "Sam’s turn." */
+function turnLine(): string {
+  return myTurn.value ? 'Your turn.' : `${names.value[partner.value]}’s turn.`;
+}
+
+/**
+ * When the phone wakes, check the day hasn't changed under an open room. If
+ * it has, move to the new day's room.
+ */
+export async function refreshRoom(): Promise<void> {
+  if (playMode.value !== 'live' || !socket) return;
+  await checkTeam();
+  const t = team.value;
+  if (t && roomDate !== null && t.today !== roomDate) {
+    leaveRoom();
+    screen.value = 'start';
+    if (t.hasPuzzle) enterRoom(t);
+  }
+}
+
 // Spelling a hint.
 
 /** Hints only help while the partner is still solving. */
 export function canHint(): boolean {
-  const g = game.value;
-  return g !== null && !g.solved[partner.value];
+  const v = view.value;
+  return v !== null && !v.solved[partner.value];
 }
 
 /** Whether you still have your own word to guess. */
 export function canGuess(): boolean {
-  const g = game.value;
-  return g !== null && !g.solved[seat.value];
+  const v = view.value;
+  return v !== null && !v.solved[seat.value];
 }
 
 export function setMode(next: 'hint' | 'guess'): void {
@@ -163,7 +491,7 @@ export function setMode(next: 'hint' | 'guess'): void {
 }
 
 function hand(): string[] {
-  return game.value?.hands[seat.value] ?? [];
+  return view.value?.hand ?? [];
 }
 
 /** Adds a letter from the hand, from tile `slot` when one was tapped. */
@@ -198,8 +526,7 @@ export function clearDraft(): void {
 // Typing a guess.
 
 function secretLength(): number {
-  const g = game.value;
-  return g ? secretFor(g.puzzle, seat.value).word.length : 0;
+  return view.value?.lengths[seat.value] ?? 0;
 }
 
 export function addGuessLetter(letter: string): void {
@@ -243,8 +570,8 @@ export function submitMode(): void {
 
 // Moves.
 
-function refuse(error: MoveError | 'network', detail?: string): void {
-  notice.value = describeError(error, detail, {
+function refuse(reason: RefusalReason | 'network' | 'offline', detail?: string): void {
+  notice.value = describeError(reason, detail, {
     partner: names.value[partner.value],
     length: secretLength(),
   });
@@ -252,13 +579,18 @@ function refuse(error: MoveError | 'network', detail?: string): void {
 }
 
 async function submit(move: Move, words: string[]): Promise<void> {
+  if (busy.value) return;
+  if (playMode.value === 'live') {
+    sendMove(move);
+    return;
+  }
   const g = game.value;
-  if (!g || busy.value) return;
+  if (!g) return;
   busy.value = true;
   notice.value = null;
   try {
-    const lexicon = words.length > 0 ? await checkWords(words) : { isWord: () => false };
-    const result = applyMove(g, seat.value, move, lexicon);
+    const lexicon = words.length > 0 ? await api.checkWords(words) : { isWord: () => false };
+    const result = applyMove(g, currentSeat(g), move, lexicon);
     if (!result.ok) {
       refuse(result.error, result.detail);
       return;
@@ -275,6 +607,23 @@ async function submit(move: Move, words: string[]): Promise<void> {
   }
 }
 
+/** Sends a move to the room. The server checks the words; its answer comes as a view or a refusal. */
+function sendMove(move: Move): void {
+  const v = view.value;
+  if (!v) return;
+  if (!myTurn.value) {
+    refuse('not-your-turn');
+    return;
+  }
+  notice.value = null;
+  if (!socket?.send({ type: 'move', turn: v.turns.length + 1, move })) {
+    refuse('offline');
+    return;
+  }
+  moveInFlight = true;
+  busy.value = true;
+}
+
 export async function playHint(): Promise<void> {
   const word = compose.draftWord(draft.value);
   if (word.length === 0) {
@@ -284,22 +633,20 @@ export async function playHint(): Promise<void> {
   await submit({ kind: 'hint', word }, [word]);
 }
 
-export async function guess(raw: string): Promise<boolean> {
-  const g = game.value;
-  if (!g) return false;
+export async function guess(raw: string): Promise<void> {
   const word = raw.trim().toLowerCase();
-  const secret = secretFor(g.puzzle, seat.value).word;
-  if (!/^[a-z]+$/.test(word) || word.length !== secret.length) {
+  if (!/^[a-z]+$/.test(word) || word.length !== secretLength()) {
     refuse('wrong-length');
-    return false;
+    return;
   }
-  const before = g.turns.length;
-  await submit({ kind: 'guess', word }, word === secret ? [] : [word]);
-  return (game.value?.turns.length ?? 0) > before;
+  // One phone: the right word needs no dictionary check, and asking would hint at it.
+  const g = game.value;
+  const right = playMode.value === 'local' && g && word === secretFor(g.puzzle, seat.value).word;
+  await submit({ kind: 'guess', word }, right ? [] : [word]);
 }
 
 export async function pass(): Promise<void> {
-  const g = game.value;
-  if (!g || !canPass(g, seat.value)) return;
+  const v = view.value;
+  if (!v || !(v.solved[1] || v.solved[2])) return;
   await submit({ kind: 'pass' }, []);
 }
