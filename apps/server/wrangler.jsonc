@@ -1,0 +1,14 @@
+{
+  // One Worker serves both the web app's static files and the game API.
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "two-down",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    // Only API routes reach the Worker; everything else is served as a static file.
+    "run_worker_first": ["/api/*"],
+  },
+  "observability": { "enabled": true },
+}

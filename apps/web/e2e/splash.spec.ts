@@ -1,0 +1,42 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+const themes = [
+  { name: 'light', colorScheme: 'light', contrast: 'no-preference' },
+  { name: 'dark', colorScheme: 'dark', contrast: 'no-preference' },
+  { name: 'high contrast', colorScheme: 'light', contrast: 'more' },
+] as const;
+
+for (const { name, colorScheme, contrast } of themes) {
+  test(`has no WCAG 2.2 AA violations in the ${name} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, contrast });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
+
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    expect(violations).toEqual([]);
+  });
+}
+
+test('names every tile state in words, not only color', async ({ page }) => {
+  await page.goto('/');
+  // The accessibility tree is what a screen reader gets: the decorative tiles drop out.
+  await expect(page.getByRole('region', { name: 'How tiles read' })).toMatchAriaSnapshot(`
+    - heading "How tiles read" [level=2]
+    - list:
+      - listitem: Right spot
+      - listitem: In the word
+      - listitem: Not in the word
+  `);
+});
+
+test('reflows at 320 px without sideways scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});
