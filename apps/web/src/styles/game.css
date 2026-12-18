@@ -476,7 +476,21 @@
   touch-action: manipulation;
 }
 
+/*
+ * Keyboard focus on a row lands on its next slot rather than framing the
+ * whole row. A full row has no next slot, so it gets a thin outline instead.
+ */
 .word-input:focus-visible {
+  outline: none;
+}
+
+.word-input:focus-visible .tile--cursor {
+  box-shadow:
+    0 var(--tile-depth) 0 var(--tile-edge),
+    inset 0 0 0 3px var(--color-focus);
+}
+
+.word-input:focus-visible:not(:has(.tile--cursor)) {
   outline: 2px solid var(--color-focus);
   outline-offset: 0;
 }
