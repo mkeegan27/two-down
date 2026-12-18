@@ -34,6 +34,28 @@ export function describeRow(word: string, colors: readonly TileColor[]): string 
   return `${upper(word)}: ${describeColors(word, colors)}.`;
 }
 
+const ORDINALS = ['1st', '2nd', '3rd'];
+export const ordinal = (n: number) => ORDINALS[n - 1] ?? `${n}th`;
+
+/**
+ * What the hints say about a word, as a sentence: "2nd letter O, 3rd letter L.
+ * Also in it: D, H, I, N, P. Not in it: E."
+ */
+export function describeKnowledge(k: {
+  known: readonly (string | null)[];
+  elsewhere: readonly string[];
+  absent: readonly string[];
+}): string {
+  const placed = k.known.flatMap((letter, i) =>
+    letter ? [`${ordinal(i + 1)} letter ${upper(letter)}`] : [],
+  );
+  const parts: string[] = [];
+  if (placed.length > 0) parts.push(`${placed.join(', ')}.`);
+  if (k.elsewhere.length > 0) parts.push(`Also in it: ${k.elsewhere.map(upper).join(', ')}.`);
+  if (k.absent.length > 0) parts.push(`Not in it: ${k.absent.map(upper).join(', ')}.`);
+  return parts.length > 0 ? parts.join(' ') : 'Nothing known yet.';
+}
+
 /** "1 right spot, 2 in the word", leaving out zeros. */
 export function tally(colors: readonly TileColor[]): string {
   const order: TileColor[] = ['green', 'yellow', 'grey'];

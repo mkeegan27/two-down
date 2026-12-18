@@ -47,7 +47,7 @@ async function startTurn(page: Page, player: string) {
   await expect(
     page.getByRole('heading', { level: 1, name: `Pass the phone to ${player}` }),
   ).toBeFocused();
-  await press(page, `Start ${player}’s turn`);
+  await press(page, `I’m ${player}`);
   await expect(page.getByRole('heading', { level: 1, name: `${player}’s turn` })).toBeFocused();
 }
 
@@ -58,7 +58,11 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
   // Turn 1, Sam types HARE as a hint for Mike's word, HARVEST.
   await startTurn(page, 'Sam');
   await page.keyboard.type('hare');
-  await expect(page.locator('#hint-status')).toHaveText('HARE: 3 right spot, 1 in the word.');
+  await expect(
+    page.getByRole('button', {
+      name: 'Hint for Mike: HARE: H right spot, A right spot, R right spot, E in the word.',
+    }),
+  ).toBeVisible();
   await expectNoAxeViolations(page);
   await page.keyboard.press('Enter');
 
@@ -83,20 +87,37 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
   await expect(page.getByRole('status')).toHaveText(
     'Mike played HOLD. H in the word, O right spot, L right spot, D in the word. Your turn.',
   );
+  await expect(page.getByRole('list', { name: 'Hints you gave Mike' })).toMatchAriaSnapshot(`
+    - list "Hints you gave Mike":
+      - listitem: "HARE: H right spot, A right spot, R right spot, E in the word."
+  `);
   await page.keyboard.type('stove');
-  await expect(page.locator('#hint-status')).toHaveText(
-    'STOVE: 2 right spot, 2 in the word, 1 not in the word.',
-  );
+  await expect(page.getByRole('button', { name: 'Play STOVE' })).toBeVisible();
   await page.keyboard.press('Enter');
 
-  // Turn 4, Mike guesses HARVEST; turn 5, Sam guesses DOLPHIN.
+  // Turn 4, Mike moves to his own word, sees what the hints say, and guesses HARVEST.
   await startTurn(page, 'Mike');
-  await page.getByLabel(/Guess your word/).focus();
+  await page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await expect(page.getByRole('button', { name: 'Guess yours' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('region', { name: 'Your word' })).toContainText(
+    '1st letter H, 2nd letter A, 3rd letter R, 4th letter V, 5th letter E. Also in it: S, T.',
+  );
+  // The keys carry what the hints say: V is placed, T is in it, O isn't.
+  const keys = page.getByRole('group', { name: 'Letters' });
+  await expect(keys.getByRole('button', { name: 'V, right spot' })).toBeVisible();
+  await expect(keys.getByRole('button', { name: 'T, in the word' })).toBeVisible();
+  await expect(keys.getByRole('button', { name: 'O, not in the word' })).toBeVisible();
+  await expectNoAxeViolations(page);
   await page.keyboard.type('harvest');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Mike guessed HARVEST. Solved!')).toBeVisible();
+  await expect(page.getByText('Mike guessed HARVEST. Solved!')).toBeAttached();
+
+  // Turn 5: Mike has solved, so Sam's keys start on Sam's own word.
   await startTurn(page, 'Sam');
-  await page.getByLabel(/Guess your word/).focus();
+  await expect(page.getByRole('group', { name: 'Letters' })).toBeVisible();
   await page.keyboard.type('dolphin');
   await page.keyboard.press('Enter');
 
@@ -116,27 +137,33 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
 
 test('spells a hint by tapping tiles, and a refused one costs nothing', async ({ page }) => {
   await startSample(page);
-  await page.getByRole('button', { name: 'Start Sam’s turn' }).tap();
+  await page.getByRole('button', { name: 'I’m Sam' }).tap();
 
   const tiles = page.getByRole('group', { name: 'Your tiles' });
   for (const letter of 'HC') await tiles.getByRole('button', { name: letter, exact: true }).tap();
-  await page.getByRole('button', { name: 'Play hint' }).tap();
-  await expect(page.locator('#hint-status')).toHaveText('A hint needs at least 3 letters.');
-  await expect(page.getByText('Turn 1 of 9')).toBeVisible();
+  await page.getByRole('button', { name: 'Play HC' }).tap();
+  await expect(page.getByRole('alert')).toHaveText('A hint needs at least 3 letters.');
+  await expect(page.getByRole('img', { name: 'Turn 1 of 9' })).toBeVisible();
 
   // A used tile leaves the hand until it's taken back.
   await expect(tiles.getByRole('button', { name: 'C', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Delete last letter' }).tap();
   await expect(tiles.getByRole('button', { name: 'C', exact: true })).toHaveCount(1);
   for (const letter of 'ARE') await tiles.getByRole('button', { name: letter, exact: true }).tap();
-  await page.getByRole('button', { name: 'Play hint' }).tap();
+  await page.getByRole('button', { name: 'Play HARE' }).tap();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
   ).toBeVisible();
 
   // Mike's tiles are all there; Sam's come back on Sam's next turn.
-  await page.getByRole('button', { name: 'Start Mike’s turn' }).tap();
-  await expect(tiles.getByRole('button')).toHaveCount(11);
+  await page.getByRole('button', { name: 'I’m Mike' }).tap();
+  // Eleven tiles, plus the delete key.
+  await expect(tiles.getByRole('button')).toHaveCount(12);
+
+  // Tapping Mike's own row of slots swaps the tiles for A to Z.
+  await page.getByRole('button', { name: /^Guess your word/ }).tap();
+  await expect(page.getByRole('group', { name: 'Letters' })).toBeVisible();
+  await expect(tiles).toHaveCount(0);
 });
 
 test('keeps private things off the hand-off screen', async ({ page }) => {
@@ -148,7 +175,7 @@ test('keeps private things off the hand-off screen', async ({ page }) => {
 
 test('picks up at the hand-off screen after a reload', async ({ page }) => {
   await startSample(page);
-  await page.getByRole('button', { name: 'Start Sam’s turn' }).click();
+  await page.getByRole('button', { name: 'I’m Sam' }).click();
   // The turn is ready for typing once it has focused its heading.
   await expect(page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeFocused();
   await page.keyboard.type('hare');
@@ -162,7 +189,7 @@ test('picks up at the hand-off screen after a reload', async ({ page }) => {
   await expect(
     page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
   ).toBeVisible();
-  await expect(page.getByText(/Sam played HARE/)).toBeVisible();
+  await expect(page.getByText(/Sam played HARE/)).toBeAttached();
 });
 
 const themes = [
@@ -174,7 +201,7 @@ for (const { name, colorScheme, contrast } of themes) {
   test(`has no WCAG 2.2 AA violations on a turn in the ${name} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, contrast });
     await startSample(page);
-    await page.getByRole('button', { name: 'Start Sam’s turn' }).click();
+    await page.getByRole('button', { name: 'I’m Sam' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeFocused();
     await page.keyboard.type('hare');
     await expectNoAxeViolations(page);
@@ -184,7 +211,7 @@ for (const { name, colorScheme, contrast } of themes) {
 test('fits a turn on a 320 px screen without sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await startSample(page);
-  await page.getByRole('button', { name: 'Start Sam’s turn' }).click();
+  await page.getByRole('button', { name: 'I’m Sam' }).click();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

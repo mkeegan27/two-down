@@ -98,7 +98,7 @@ ul {
   line-height: 1;
 }
 
-/* Tiles. */
+/* Tiles: blocks, like the wooden ones from the bag, and never told apart by color alone. */
 
 .tile {
   position: relative;
@@ -107,26 +107,36 @@ ul {
   place-items: center;
   width: var(--tile-size);
   height: var(--tile-size);
+  border: var(--tile-border) solid var(--color-rule);
   border-radius: var(--tile-radius);
-  color: var(--tile-ink);
+  background: var(--color-surface);
+  color: var(--color-ink);
   font-size: var(--text-lg);
   font-weight: 700;
+  line-height: 1;
+}
+
+/* A played tile shows its side along the bottom, like a block sitting on the table. */
+.tile--right,
+.tile--present,
+.tile--absent {
+  border: 0;
+  box-shadow: 0 var(--tile-depth) 0 var(--edge);
 }
 
 .tile--right {
+  --edge: var(--tile-right-edge);
   background: var(--tile-right);
+  color: var(--tile-state-ink);
 }
 
 .tile--present {
+  --edge: var(--tile-present-edge);
   background: var(--tile-present);
+  color: var(--tile-state-ink);
 }
 
-.tile--absent {
-  background: var(--tile-absent);
-}
-
-/* Shape markers, so no state depends on telling colors apart. */
-.tile--right::after,
+/* In the word, somewhere else: a small ring in the corner as well as the color. */
 .tile--present::after {
   content: '';
   position: absolute;
@@ -134,15 +144,15 @@ ul {
   right: 4px;
   width: 6px;
   height: 6px;
+  border: 1.5px solid var(--tile-state-ink);
   border-radius: 50%;
 }
 
-.tile--right::after {
-  background: var(--tile-ink);
-}
-
-.tile--present::after {
-  border: 1.5px solid var(--tile-ink);
+/* Not in the word: faded into the table. */
+.tile--absent {
+  --edge: var(--tile-absent-edge);
+  background: var(--tile-absent);
+  color: var(--tile-absent-ink);
 }
 
 /* Legend. */

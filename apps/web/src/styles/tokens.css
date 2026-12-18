@@ -2,9 +2,8 @@
  * 2 Down design tokens. Every color, size and font in the app comes from here.
  *
  * Contrast (WCAG 2.2 AA), checked for each pair below:
- * - Tile fills against the board: at least 3:1 in both themes.
- * - Tile letters (white) against every fill: at least 4.5:1.
- * Tile fills are shared by the light and dark themes for that reason.
+ * - The right-spot and in-the-word fills against the page: at least 3:1.
+ * - Every tile letter against its tile: at least 4.5:1.
  */
 
 :root {
@@ -38,33 +37,48 @@
 
   --measure: 34rem;
 
-  /* Board. A square is at least 30 CSS px on a 360 px phone (WCAG 2.2 asks for 24). */
-  --tile-size: 2.5rem;
-  --tile-radius: 0.125rem;
+  /* Tiles. The smallest is 30 CSS px on a 320 px phone (WCAG 2.2 asks for 24). */
+  --tile-size: 2.625rem;
+  --tile-radius: 0.4375rem;
   --tile-border: 2px;
+  /* Played tiles are blocks: this much of their side shows below the face. */
+  --tile-depth: 3px;
 
-  /* Surfaces and text, light theme. */
-  --color-bg: #ffffff;
-  --color-ink: #1c1b19;
-  --color-ink-muted: #5c5a56;
-  --color-rule: #d3d6da;
+  /* Surfaces and text, light theme: warm paper rather than white. */
+  --color-bg: #f7f3ea;
+  --color-surface: #fffdf8;
+  --color-ink: #22201c;
+  --color-ink-muted: #5f594e;
+  --color-rule: #ddd5c6;
   --color-focus: #2a70c2;
 
-  /* Tile states. */
-  --tile-ink: #ffffff;
-  --tile-right: #3a7a48;
-  --tile-present: #8a6a0a;
-  --tile-absent: #6b6e71;
+  /*
+   * Tile states. Color is never the only signal: an in-the-word tile also
+   * carries a small ring in its corner, and a not-in-the-word tile fades.
+   */
+  --tile-right: #1d6b63;
+  --tile-right-edge: #10443f;
+  --tile-present: #b4530f;
+  --tile-present-edge: #7a3708;
+  --tile-state-ink: #ffffff;
+  --tile-absent: #e6e0d4;
+  --tile-absent-edge: #cbc2b1;
+  --tile-absent-ink: #5f594e;
+  --tile-edge: #d3cab8;
+  /* The row of slots the keys are typing into. */
+  --active-bg: rgb(34 32 28 / 7%);
+  --tile-empty: #cfc6b5;
+  --tile-ghost-ink: #8f8676;
 
   /* Seats, as in the share card: purple for one partner, blue for the other. */
   --seat-1: #7a5fcb;
   --seat-2: #2f6db5;
 
-  --input-bg: #ffffff;
+  --input-bg: #fffdf8;
 
-  /* Hand tiles (the hint keyboard) and errors. */
-  --key-bg: #d3d6da;
-  --key-ink: #1c1b19;
+  /* Keys (the hand and the guess keyboard) and errors. */
+  --key-bg: #e6e0d4;
+  --key-ink: #22201c;
   --color-error: #b3261e;
 
   --motion-fast: 120ms;
@@ -75,23 +89,37 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #161617;
-    --color-ink: #f2f1ee;
-    --color-ink-muted: #a8a6a1;
-    --color-rule: #3a3a3c;
-    --input-bg: #1f1f21;
-    --key-bg: #5d5f62;
-    --key-ink: #ffffff;
+    --color-bg: #1a1917;
+    --color-surface: #262420;
+    --color-ink: #f2efe8;
+    --color-ink-muted: #b0a898;
+    --color-rule: #3d3a34;
+    --tile-right: #1f7a70;
+    --tile-right-edge: #0f3f3a;
+    --tile-present: #b4530f;
+    --tile-present-edge: #6a2f06;
+    --tile-absent: #34312b;
+    --tile-absent-edge: #22201c;
+    --tile-edge: #14130f;
+    --active-bg: rgb(255 255 255 / 8%);
+    --tile-absent-ink: #b0a898;
+    --tile-empty: #4a463e;
+    --tile-ghost-ink: #8f8676;
+    --input-bg: #262420;
+    --key-bg: #3d3a34;
+    --key-ink: #f2efe8;
     --color-error: #ff8a80;
     color-scheme: dark;
   }
 }
 
-/* High contrast: orange and blue instead of green and gold, as in Wordle's setting. */
+/* High contrast: darker fills. */
 @media (prefers-contrast: more) {
   :root {
-    --tile-right: #c2410c;
-    --tile-present: #2a70c2;
+    --tile-right: #0b4a44;
+    --tile-present: #8f3d05;
+    --tile-absent-ink: #3d3830;
+    --color-ink-muted: #3d3830;
   }
 }
 

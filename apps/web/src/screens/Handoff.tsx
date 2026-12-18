@@ -1,9 +1,10 @@
-import { turnNumber } from '@two-down/game';
+import type { Turn } from '@two-down/game';
 import { useState } from 'preact/hooks';
-import { TurnList } from '../components/TurnList';
-import { turnLabel } from '../lib/describe';
+import { TopBar } from '../components/TopBar';
+import { describeTurn, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { beginTurn, game, giveUp, lastTurn, names, seat } from '../store';
+import { STATE_OF, Tile } from '../Tile';
 
 /**
  * Between turns. Shows only what both players may see: the move just made.
@@ -19,29 +20,46 @@ export function HandoffScreen() {
 
   return (
     <main class="screen handoff">
-      {last ? (
-        <section class="handoff-last" aria-label="Last move">
-          <TurnList turns={[last]} names={names.value} />
-        </section>
-      ) : (
-        <p class="handoff-first">
-          {next} goes first today. Pass the phone back and forth, one move each.
-        </p>
-      )}
-
-      <h1 ref={headingRef} tabIndex={-1} class={`handoff-title seat-mark seat-mark--${seat.value}`}>
-        Pass the phone to {next}
-      </h1>
-      <p class="muted">
-        {turnLabel(turnNumber(g))}. Only {next} should look past this screen.
-      </p>
-
-      <button type="button" class="button button--primary button--wide" onClick={beginTurn}>
-        Start {next}’s turn
-      </button>
-
+      <TopBar game={g} />
+      <div class="handoff-body">
+        {last && <LastMove turn={last} />}
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          class={`handoff-title seat-mark seat-mark--${seat.value}`}
+        >
+          <span class="visually-hidden">Pass the phone to </span>
+          {next}
+        </h1>
+        {!last && <p class="muted">goes first</p>}
+        <button type="button" class="button button--primary button--wide" onClick={beginTurn}>
+          I’m {next}
+        </button>
+      </div>
       <GiveUp />
     </main>
+  );
+}
+
+/** The move just made, as tiles, with its sentence for screen readers. */
+function LastMove({ turn }: { turn: Turn }) {
+  const text = describeTurn(turn, names.value);
+  return (
+    <section class="handoff-last" aria-label="Last move">
+      <span class={`seat-dot seat-dot--${turn.seat}`} aria-hidden="true" />
+      {turn.kind === 'hint' ? (
+        <span class="handoff-tiles" aria-hidden="true">
+          {Array.from(turn.word).map((letter, i) => (
+            <Tile key={i} letter={letter} state={STATE_OF[turn.colors[i] ?? 'grey']} />
+          ))}
+        </span>
+      ) : (
+        <span class="handoff-move" aria-hidden="true">
+          {turn.kind === 'guess' ? `${upper(turn.guess)} ${turn.correct ? '✓' : '✗'}` : 'Passed'}
+        </span>
+      )}
+      <p class="visually-hidden">{text}</p>
+    </section>
   );
 }
 
