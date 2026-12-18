@@ -2,8 +2,7 @@
  * 2 Down rules engine.
  *
  * Pure functions with no dependencies, shared by the server (to referee moves)
- * and the web app (to preview them). Milestone 2 fills this in; for now it
- * holds the fixed numbers from the ruleset.
+ * and the web app (to preview them).
  */
 
 /** Secret words are 7 letters, or 8 on Sundays. */
@@ -26,4 +25,7 @@ export function handSize(wordLength: WordLength): number {
   return wordLength + DECOY_COUNT;
 }
 
+export * from './board.ts';
 export * from './calendar.ts';
+export * from './color.ts';
+export * from './game.ts';
