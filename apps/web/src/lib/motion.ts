@@ -189,17 +189,24 @@ export async function wave(row: Element | null = activeRow()): Promise<void> {
 }
 
 /**
- * Letters a new hint just pinned: each lifts out of its tile in the hint row,
- * once that row is down, and slides up into its spot in the word.
+ * Letters a new hint just placed: once its row is down, each lifts out of its
+ * hint tile, which dips as it lets go, and slides up into its spot in the
+ * word, or into the chips if its spot isn't known yet.
  */
 export function liftUp(panel: HTMLElement, after: number): void {
   if (reducedMotion()) return;
-  const risen = panel.querySelectorAll<HTMLElement>('[data-from]');
-  risen.forEach((tile, n) => {
-    const row = tile.dataset.from;
-    const col = Array.prototype.indexOf.call(tile.parentElement?.children ?? [], tile);
+  // In the order the hint spells them, left to right.
+  const risen = Array.from(panel.querySelectorAll<HTMLElement>('[data-from]'), (tile) => ({
+    tile,
+    row: Number(tile.dataset.from),
+    col:
+      tile.dataset.col !== undefined
+        ? Number(tile.dataset.col)
+        : Array.prototype.indexOf.call(tile.parentElement?.children ?? [], tile),
+  })).sort((x, y) => x.row - y.row || x.col - y.col);
+  risen.forEach(({ tile, row, col }, n) => {
     const source = panel.querySelector(`[data-row="${row}"] .word-cells`)?.children[col];
-    if (!source) return;
+    if (!(source instanceof HTMLElement)) return;
     const a = source.getBoundingClientRect();
     const b = tile.getBoundingClientRect();
     const dx = a.left - b.left;
@@ -207,6 +214,7 @@ export function liftUp(panel: HTMLElement, after: number): void {
     const lifted = '0 var(--tile-depth) 0 var(--edge), 0 10px 10px rgb(0 0 0 / 20%)';
     const k = a.width / b.width;
     const o = 'top left';
+    const delay = after + n * 80;
     tile.animate(
       [
         {
@@ -222,19 +230,28 @@ export function liftUp(panel: HTMLElement, after: number): void {
         },
         {
           transformOrigin: o,
-          transform: `translate(${dx}px, ${dy - 10}px) scale(1.05)`,
+          transform: `translate(${dx}px, ${dy - 8}px) scale(${Math.max(k, 1) * 1.05})`,
           boxShadow: lifted,
-          offset: 0.3,
+          offset: 0.25,
         },
         {
           transformOrigin: o,
-          transform: 'translateY(-6px) scale(1.05)',
+          transform: 'translateY(-5px) scale(1.05)',
           boxShadow: lifted,
           offset: 0.8,
         },
         { transformOrigin: o, transform: 'none' },
       ],
-      { duration: 620, delay: after + n * 120, easing: 'ease-in-out', fill: 'backwards' },
+      { duration: 480, delay, easing: 'ease-in-out', fill: 'backwards' },
+    );
+    // The hint tile gives a little as its letter is pulled off it.
+    source.animate(
+      [
+        { transform: 'none' },
+        { transform: 'translateY(2px) scale(0.94)', offset: 0.4 },
+        { transform: 'none' },
+      ],
+      { duration: 220, delay, easing: 'ease-out' },
     );
   });
 }

@@ -76,7 +76,7 @@ export function TurnScreen() {
   const fresh = v.turns.filter(
     (t, i) => i > lastMine && t.kind === 'hint' && t.seat === them,
   ).length;
-  const knownBefore = knowledge(mineLength, forMe.slice(0, forMe.length - fresh)).known;
+  const before = knowledge(mineLength, forMe.slice(0, forMe.length - fresh));
   const waiting = !myTurn.value;
   // A guess only echoes what the hints proved: a letter in a pinned spot shows
   // green. Anything more would give the word away.
@@ -108,7 +108,7 @@ export function TurnScreen() {
         solved={v.solved[me] ? (v.words[me] ?? undefined) : undefined}
         clues={forMe}
         fresh={fresh}
-        knownBefore={knownBefore}
+        before={before}
         cluesLabel={`Hints from ${n[them]}`}
         misses={misses}
         input={{

@@ -23,6 +23,7 @@ export function Tile({
   variant,
   delay,
   from,
+  col,
 }: {
   letter: string;
   state?: TileState | undefined;
@@ -34,6 +35,8 @@ export function Tile({
   delay?: string | undefined;
   /** A letter just pinned: the hint row (by index) it lifts out of. */
   from?: number | undefined;
+  /** Which tile of that row, when it isn't the one in this tile's own column. */
+  col?: number | undefined;
 }) {
   const classes = ['tile'];
   if (state) classes.push(`tile--${state}`);
@@ -47,6 +50,7 @@ export function Tile({
       aria-hidden="true"
       style={delay ? { '--delay': delay } : undefined}
       data-from={from}
+      data-col={col}
     >
       {letter.toUpperCase()}
     </span>

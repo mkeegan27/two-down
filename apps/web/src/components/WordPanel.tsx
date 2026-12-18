@@ -44,7 +44,7 @@ export function WordPanel({
   input,
   size,
   fresh = 0,
-  knownBefore,
+  before,
 }: {
   id: string;
   title: string;
@@ -68,16 +68,27 @@ export function WordPanel({
   size: 'big' | 'small';
   /** How many of the last hints are new to this player, to set down. */
   fresh?: number;
-  /** What was known before those, so newly pinned letters can lift into place. */
-  knownBefore?: readonly (string | null)[] | undefined;
+  /** What was known before those, so letters they placed can lift into place. */
+  before?: Knowledge | undefined;
 }) {
   const firstFresh = clues.length - fresh;
   // New hints are set down block by block, a row at a time; then each letter
   // they pin lifts out of its hint and slides up into the word.
-  const ROW_MS = 750;
-  const dropDelay = (row: number, col: number) => `${(row - firstFresh) * ROW_MS + col * 90}ms`;
+  const ROW_MS = 450;
+  const dropDelay = (row: number, col: number) => `${(row - firstFresh) * ROW_MS + col * 60}ms`;
   const pinnedBy = (col: number) =>
     clues.findIndex((c, k) => k >= firstFresh && c.colors[col] === 'green');
+  // A letter newly in the word, spot unknown: the first new hint tile that showed it.
+  const foundAt = (letter: string): [number, number] | undefined => {
+    for (let k = firstFresh; k < clues.length; k++) {
+      const clue = clues[k];
+      const col = clue
+        ? Array.from(clue.word).findIndex((l, n) => l === letter && clue.colors[n] === 'yellow')
+        : -1;
+      if (col >= 0) return [k, col];
+    }
+    return undefined;
+  };
   const panelRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (fresh === 0 || !panelRef.current) return;
@@ -106,7 +117,14 @@ export function WordPanel({
         <h2 id={`${id}-title`} class={`word-panel-title seat-mark seat-mark--${owner}`}>
           {title}
         </h2>
-        {!solved && <Chips facts={facts} />}
+        {!solved && (
+          <Chips
+            facts={facts}
+            found={(l) =>
+              fresh > 0 && before && !before.elsewhere.includes(l) ? foundAt(l) : undefined
+            }
+          />
+        )}
       </div>
 
       <div class="word-row">
@@ -120,7 +138,7 @@ export function WordPanel({
             if (solved) return <Tile key={i} letter={solved[i] ?? ''} state="right" />;
             const letter = facts.known[i];
             if (letter) {
-              const risen = fresh > 0 && knownBefore && !knownBefore[i];
+              const risen = fresh > 0 && before && !before.known[i];
               return risen ? (
                 <Tile key={i} letter={letter} state="right" from={pinnedBy(i)} />
               ) : (
@@ -178,13 +196,21 @@ export function WordPanel({
 }
 
 /** Letters known to be in the word but not where, then the ones ruled out. */
-function Chips({ facts }: { facts: Knowledge }) {
+function Chips({
+  facts,
+  found,
+}: {
+  facts: Knowledge;
+  /** For a letter a new hint just showed: the hint row and column it lifts out of. */
+  found: (letter: string) => [number, number] | undefined;
+}) {
   if (facts.elsewhere.length === 0 && facts.absent.length === 0) return null;
   return (
     <span class="chips" aria-hidden="true">
-      {facts.elsewhere.map((l) => (
-        <Tile key={l} letter={l} state="present" small />
-      ))}
+      {facts.elsewhere.map((l) => {
+        const from = found(l);
+        return <Tile key={l} letter={l} state="present" small from={from?.[0]} col={from?.[1]} />;
+      })}
       {facts.absent.length > 0 && <span class="chips-gap" />}
       {facts.absent.map((l) => (
         <Tile key={l} letter={l} state="absent" small />
