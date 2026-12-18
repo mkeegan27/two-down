@@ -5,7 +5,7 @@
  */
 
 import { MAX_TURNS, MIN_HINT_LENGTH } from '@two-down/game';
-import type { MoveError, Seat, TileColor, Turn } from '@two-down/game';
+import type { RefusalReason, Seat, TileColor, Turn } from '@two-down/game';
 
 export type Names = Readonly<Record<Seat, string>>;
 
@@ -86,7 +86,7 @@ export function describeTurn(turn: Turn, names: Names): string {
 
 /** A plain sentence for a move the rules refused. */
 export function describeError(
-  error: MoveError | 'network',
+  error: RefusalReason | 'network' | 'offline',
   detail: string | undefined,
   context: { partner: string; length: number },
 ): string {
@@ -118,5 +118,15 @@ export function describeError(
       return 'This game is over.';
     case 'network':
       return 'Couldn’t reach the word list. Check your connection and try again.';
+    case 'offline':
+      return 'Not connected. Trying again…';
+    case 'stale':
+      return 'That turn was already played.';
+    case 'already-asked':
+      return 'You’ve already asked.';
+    case 'waiting-for-partner':
+      return `${context.partner} hasn’t joined yet.`;
+    case 'bad-message':
+      return 'Something went wrong. Try again.';
   }
 }

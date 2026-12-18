@@ -1,7 +1,8 @@
 /**
  * What the one-phone game keeps on the device: today's game, so a reload or
  * a locked phone doesn't lose it, and the two players' names. Nothing leaves
- * the phone. With two phones (milestone 4) the game moves to the server.
+ * the phone. A two-phone game lives on the server; the phone keeps only its
+ * seat cookie, which no script can read.
  */
 
 import type { GameState, IsoDate } from '@two-down/game';

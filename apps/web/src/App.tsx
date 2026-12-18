@@ -1,15 +1,25 @@
 import { Component, type ComponentChildren } from 'preact';
-import { announcement, restart, screen } from './store';
+import { announcement, goToStart, playMode, restart, screen, type Screen } from './store';
 import { HandoffScreen } from './screens/Handoff';
+import { CodeScreen } from './screens/Code';
+import { InviteScreen } from './screens/Invite';
+import { JoinScreen } from './screens/Join';
 import { ResultsScreen } from './screens/Results';
 import { SetupScreen } from './screens/Setup';
 import { StartScreen } from './screens/Start';
+import { TeamSettingsScreen } from './screens/TeamSettings';
+import { TeamStartScreen } from './screens/TeamStart';
 import { TurnScreen } from './screens/Turn';
 
-const SCREENS = {
+const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   start: StartScreen,
   setup: SetupScreen,
   handoff: HandoffScreen,
+  team: TeamStartScreen,
+  invite: InviteScreen,
+  join: JoinScreen,
+  code: CodeScreen,
+  'team-settings': TeamSettingsScreen,
   turn: TurnScreen,
   results: ResultsScreen,
 };
@@ -31,7 +41,8 @@ export function App() {
 
 /**
  * If a screen ever fails to draw, say so and offer a way out, rather than
- * leave a blank page. Starting over clears today's saved game.
+ * leave a blank page. On one phone, starting over clears today's saved game;
+ * on two, the game is safe on the server, so it just goes back to the start.
  */
 class Recover extends Component<{ children: ComponentChildren }, { failed: boolean }> {
   override state = { failed: false };
@@ -46,16 +57,17 @@ class Recover extends Component<{ children: ComponentChildren }, { failed: boole
     return (
       <main class="screen handoff">
         <h1 class="screen-title">Something went wrong</h1>
-        <p class="muted">Today’s saved game couldn’t be opened.</p>
+        <p class="muted">Today’s game couldn’t be opened.</p>
         <button
           type="button"
           class="button button--primary button--wide"
           onClick={() => {
             this.setState({ failed: false });
-            restart();
+            if (playMode.value === 'live') goToStart();
+            else restart();
           }}
         >
-          Start today’s game over
+          {playMode.value === 'live' ? 'Back to the start' : 'Start today’s game over'}
         </button>
       </main>
     );

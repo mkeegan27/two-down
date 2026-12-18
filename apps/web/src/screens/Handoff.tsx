@@ -1,9 +1,9 @@
 import type { Turn } from '@two-down/game';
-import { useState } from 'preact/hooks';
+import { GiveUp } from '../components/GiveUp';
 import { TopBar } from '../components/TopBar';
 import { describeTurn, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
-import { beginTurn, game, giveUp, lastTurn, names, seat } from '../store';
+import { beginTurn, lastTurn, names, seat, view } from '../store';
 import { STATE_OF, Tile } from '../Tile';
 
 /**
@@ -13,14 +13,14 @@ import { STATE_OF, Tile } from '../Tile';
  */
 export function HandoffScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const g = game.value;
-  if (!g) return null;
+  const v = view.value;
+  if (!v) return null;
   const next = names.value[seat.value];
   const last = lastTurn.value;
 
   return (
     <main class="screen handoff">
-      <TopBar game={g} />
+      <TopBar turns={v.turns} />
       <div class="handoff-body">
         {last && <LastMove turn={last} />}
         <h1
@@ -60,42 +60,5 @@ function LastMove({ turn }: { turn: Turn }) {
       )}
       <p class="visually-hidden">{text}</p>
     </section>
-  );
-}
-
-/** Ending early takes two taps, so a stray one can't throw the game away. */
-function GiveUp() {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <button
-        type="button"
-        class="button button--text"
-        onClick={() => {
-          setAsking(true);
-        }}
-      >
-        Stuck? Reveal the words
-      </button>
-    );
-  }
-  return (
-    <div class="confirm" role="group" aria-labelledby="give-up-question">
-      <p id="give-up-question">Reveal both words and end today’s game?</p>
-      <div class="actions">
-        <button
-          type="button"
-          class="button button--quiet"
-          onClick={() => {
-            setAsking(false);
-          }}
-        >
-          Keep playing
-        </button>
-        <button type="button" class="button button--primary" onClick={giveUp}>
-          Reveal
-        </button>
-      </div>
-    </div>
   );
 }

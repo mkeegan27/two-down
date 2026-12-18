@@ -26,7 +26,7 @@ async function startSample(page: Page) {
   await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
   await page.route('**/api/puzzle/*', (route) => route.fulfill({ json: SAMPLE }));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play on one phone' }).click();
   await page.getByLabel(/First player/).fill('Sam');
   await page.getByLabel(/Second player/).fill('Mike');
   await page.getByRole('button', { name: 'Start' }).click();
@@ -210,7 +210,7 @@ test('picks up at the hand-off screen after a reload', async ({ page }) => {
   ).toBeVisible();
 
   await page.reload();
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Continue on one phone' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
   ).toBeVisible();
@@ -257,5 +257,5 @@ test('starts fresh instead of breaking on a game saved by an older version', asy
     );
   });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play on one phone' })).toBeVisible();
 });

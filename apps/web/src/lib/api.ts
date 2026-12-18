@@ -1,9 +1,10 @@
 /**
- * The two calls the one-phone game makes. The schedule and the play
- * dictionary live in the Worker, never in the static site.
+ * Calls to the Worker. The schedule and the play dictionary live there, never
+ * in the static site, and so does everything about a two-phone team. The
+ * phone's seat travels in an httpOnly cookie that no script here can read.
  */
 
-import { setLexicon, type IsoDate, type Lexicon, type Puzzle } from '@two-down/game';
+import { setLexicon, type IsoDate, type Lexicon, type Puzzle, type TeamInfo } from '@two-down/game';
 
 export class ApiError extends Error {
   constructor(
@@ -14,23 +15,118 @@ export class ApiError extends Error {
   }
 }
 
-async function getJson(path: string): Promise<unknown> {
-  const res = await fetch(path, { headers: { accept: 'application/json' } });
+async function call(path: string, init?: { method: 'POST'; body?: unknown }): Promise<unknown> {
+  const res = await fetch(path, {
+    method: init?.method ?? 'GET',
+    headers: {
+      accept: 'application/json',
+      ...(init?.body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(init?.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+  });
   if (!res.ok) throw new ApiError(`${path} answered ${res.status}`, res.status);
-  return res.json();
+  return res.status === 204 ? null : res.json();
 }
+
+// One phone.
 
 /** The day's puzzle: both words and their decoys. */
 export async function fetchPuzzle(date: IsoDate): Promise<Puzzle> {
-  const body = (await getJson(`/api/puzzle/${date}`)) as { words: Puzzle['words'] };
+  const body = (await call(`/api/puzzle/${date}`)) as { words: Puzzle['words'] };
   return { words: body.words };
 }
 
 /** A lexicon that knows exactly which of `words` are real. */
 export async function checkWords(words: readonly string[]): Promise<Lexicon> {
   const unique = [...new Set(words)].sort();
-  const body = (await getJson(`/api/words?w=${unique.join(',')}`)) as {
+  const body = (await call(`/api/words?w=${unique.join(',')}`)) as {
     words: Record<string, boolean>;
   };
   return setLexicon(Object.keys(body.words).filter((w) => body.words[w]));
+}
+
+// Two phones.
+
+/** The team this phone has a seat on, or null if it has none. */
+export async function fetchTeam(): Promise<TeamInfo | null> {
+  try {
+    return (await call('/api/team')) as TeamInfo;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
+/** Starts a team with this phone in seat 1, in this phone's time zone. */
+export async function startTeam(name: string): Promise<TeamInfo> {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return (await call('/api/team', { method: 'POST', body: { name, timeZone } })) as TeamInfo;
+}
+
+/** A fresh join link for the partner's seat, replacing any open one. */
+export async function newInvite(): Promise<TeamInfo> {
+  return (await call('/api/team/invite', { method: 'POST' })) as TeamInfo;
+}
+
+/** Forgets this phone's seat. */
+export async function leaveTeam(): Promise<void> {
+  await call('/api/team/leave', { method: 'POST' });
+}
+
+/** A fresh four-letter code for the open join link, making a new link if there isn't one. */
+export async function newShortCode(): Promise<TeamInfo> {
+  return (await call('/api/team/code', { method: 'POST' })) as TeamInfo;
+}
+
+/**
+ * The join link a four-letter code stands for, 'unknown' if there's no such
+ * code, or 'wait' after too many wrong tries.
+ */
+export async function lookUpShortCode(
+  code: string,
+): Promise<{ invite: string } | 'unknown' | 'wait'> {
+  try {
+    return (await call(`/api/code/${encodeURIComponent(code)}`)) as { invite: string };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return 'unknown';
+    if (error instanceof ApiError && error.status === 429) return 'wait';
+    throw error;
+  }
+}
+
+export interface InvitePreview {
+  /** Who sent the link. */
+  from: string | null;
+  /** The seat's name, when the link moves an existing seat to a new phone. */
+  name: string | null;
+}
+
+/** Who a join link is from, or null if it has expired or been used. */
+export async function peekInvite(code: string): Promise<InvitePreview | null> {
+  try {
+    return (await call(`/api/join/${encodeURIComponent(code)}`)) as InvitePreview;
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 410)) return null;
+    throw error;
+  }
+}
+
+/** Takes the seat a join link offers. Null if the link no longer works. */
+export async function joinTeam(code: string, name: string): Promise<TeamInfo | null> {
+  try {
+    return (await call('/api/join', { method: 'POST', body: { code, name } })) as TeamInfo;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 410) return null;
+    throw error;
+  }
+}
+
+/** The link a partner opens to join, for a code from `TeamInfo.invite`. */
+export function joinLink(code: string): string {
+  return `${location.origin}/join/${code}`;
+}
+
+/** The join code in this page's address, if it was opened from a join link. */
+export function joinCodeInPath(path = location.pathname): string | null {
+  return /^\/join\/([\w-]+\.[\w-]+)\/?$/.exec(path)?.[1] ?? null;
 }

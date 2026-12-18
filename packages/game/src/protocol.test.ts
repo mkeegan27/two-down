@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { parseClientMessage } from './protocol';
+
+const parse = (value: unknown) => parseClientMessage(JSON.stringify(value));
+
+describe('parseClientMessage', () => {
+  it('reads moves, lowercasing the word', () => {
+    expect(parse({ type: 'move', turn: 3, move: { kind: 'hint', word: 'Hare' } })).toEqual({
+      type: 'move',
+      turn: 3,
+      move: { kind: 'hint', word: 'hare' },
+    });
+    expect(parse({ type: 'move', turn: 1, move: { kind: 'guess', word: 'dolphin' } })).toEqual({
+      type: 'move',
+      turn: 1,
+      move: { kind: 'guess', word: 'dolphin' },
+    });
+    expect(parse({ type: 'move', turn: 9, move: { kind: 'pass', word: 'x' } })).toEqual({
+      type: 'move',
+      turn: 9,
+      move: { kind: 'pass' },
+    });
+  });
+
+  it('reads a reveal and its answer', () => {
+    expect(parse({ type: 'reveal' })).toEqual({ type: 'reveal' });
+    expect(parse({ type: 'keep-playing' })).toEqual({ type: 'keep-playing' });
+  });
+
+  it('refuses anything else', () => {
+    for (const bad of [
+      'not json',
+      '[]',
+      'null',
+      JSON.stringify({ type: 'move', turn: 0, move: { kind: 'pass' } }),
+      JSON.stringify({ type: 'move', turn: 1.5, move: { kind: 'pass' } }),
+      JSON.stringify({ type: 'move', turn: 1, move: { kind: 'hint', word: 'ha re' } }),
+      JSON.stringify({ type: 'move', turn: 1, move: { kind: 'hint', word: '' } }),
+      JSON.stringify({ type: 'move', turn: 1, move: { kind: 'swap' } }),
+      JSON.stringify({ type: 'move', turn: 1 }),
+      JSON.stringify({ type: 'chat', text: 'its harvest' }),
+      `{"type":"reveal","pad":"${'x'.repeat(600)}"}`,
+    ]) {
+      expect(parseClientMessage(bad), bad.slice(0, 60)).toBeNull();
+    }
+    expect(parseClientMessage(42)).toBeNull();
+  });
+});

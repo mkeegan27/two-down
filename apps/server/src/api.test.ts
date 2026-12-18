@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handle } from './index';
+import { handle } from './api';
 
 const NOW = new Date('2026-12-20T15:00:00Z');
 const get = (path: string, init?: RequestInit) =>

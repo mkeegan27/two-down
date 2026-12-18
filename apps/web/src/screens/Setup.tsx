@@ -1,12 +1,12 @@
 import { useState } from 'preact/hooks';
 import { useFocusOnMount } from '../lib/focus';
-import { busy, firstSeatToday, names, notice, startGame } from '../store';
+import { busy, firstSeatToday, localNames, notice, startGame } from '../store';
 
 /** Who's playing. Names label the tiles and turns, so each knows whose is whose. */
 export function SetupScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const [one, setOne] = useState(names.value[1]);
-  const [two, setTwo] = useState(names.value[2]);
+  const [one, setOne] = useState(localNames.value[1]);
+  const [two, setTwo] = useState(localNames.value[2]);
   const first = firstSeatToday();
 
   return (

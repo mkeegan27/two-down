@@ -1,0 +1,122 @@
+import { useEffect, useState } from 'preact/hooks';
+import { peekInvite, type InvitePreview } from '../lib/api';
+import { useFocusOnMount } from '../lib/focus';
+import { busy, goToStart, join, joinCode, notice, team } from '../store';
+
+/** Opened from a join link: who it's from, your name, and Join. */
+export function JoinScreen() {
+  const code = joinCode.value;
+  const [preview, setPreview] = useState<InvitePreview | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!code) return;
+    peekInvite(code).then(setPreview, () => {
+      setFailed(true);
+    });
+  }, [code]);
+
+  if (!code || preview === null) return <BadLink />;
+  if (failed) return <Offline />;
+  if (preview === undefined) {
+    return (
+      <main class="screen setup" aria-busy="true">
+        <p class="muted" role="status">
+          Opening your invite…
+        </p>
+      </main>
+    );
+  }
+  return <JoinForm code={code} preview={preview} />;
+}
+
+function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const [name, setName] = useState(preview.name ?? '');
+  const from = preview.from ?? 'Your partner';
+  // A phone that's already on a team leaves it by joining another.
+  const leaving = team.value ? team.value.names[team.value.seat] : null;
+
+  return (
+    <main class="screen setup">
+      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+        {from} invited you
+      </h1>
+      <p class="lede">Play 2 Down together, each on your own phone.</p>
+      <form
+        class="setup-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void join(code, name);
+        }}
+      >
+        <div class="field">
+          <label htmlFor="join-name">Your name</label>
+          <input
+            id="join-name"
+            class="text-input"
+            type="text"
+            value={name}
+            required
+            maxLength={20}
+            autoComplete="given-name"
+            onInput={(e) => {
+              setName(e.currentTarget.value);
+            }}
+          />
+        </div>
+        {leaving && <p class="muted">This phone will leave its current team.</p>}
+        {notice.value && (
+          <p class="status status--error" role="alert">
+            {notice.value}
+          </p>
+        )}
+        <button type="submit" class="button button--primary button--wide" disabled={busy.value}>
+          {busy.value ? 'Joining…' : `Join ${from}`}
+        </button>
+      </form>
+    </main>
+  );
+}
+
+function BadLink() {
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  return (
+    <main class="screen setup">
+      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+        This link doesn’t work
+      </h1>
+      <p class="lede">It may have expired or been used already. Ask your partner for a new one.</p>
+      <Leave />
+    </main>
+  );
+}
+
+function Offline() {
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  return (
+    <main class="screen setup">
+      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+        Couldn’t open your invite
+      </h1>
+      <p class="lede">Check your connection, then open the link again.</p>
+      <Leave />
+    </main>
+  );
+}
+
+function Leave() {
+  return (
+    <button
+      type="button"
+      class="button button--primary button--wide"
+      onClick={() => {
+        joinCode.value = null;
+        history.replaceState(null, '', '/');
+        goToStart();
+      }}
+    >
+      Go to 2 Down
+    </button>
+  );
+}
