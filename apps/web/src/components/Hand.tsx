@@ -28,7 +28,7 @@ export function Hand({ hand, cluing }: { hand: readonly string[]; cluing: string
               class="hand-tile"
               disabled={busy.value}
               onClick={() => {
-                placeLetter(letter, { say: 'where' });
+                placeLetter(letter, { say: 'where', slot: i });
               }}
             >
               {upper(letter)}

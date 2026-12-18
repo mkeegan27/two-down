@@ -159,10 +159,13 @@ function hand(): string[] {
   return game.value?.hands[seat.value] ?? [];
 }
 
-export function placeLetter(letter: string, { say }: { say: 'where' | 'letter' }): void {
+export function placeLetter(
+  letter: string,
+  { say, slot }: { say: 'where' | 'letter'; slot?: number },
+): void {
   const g = game.value;
   if (!g) return;
-  const result = compose.place(g.board, hand(), draft.value, letter.toLowerCase());
+  const result = compose.place(g.board, hand(), draft.value, letter.toLowerCase(), slot);
   if (!result.ok) {
     announce(
       result.error === 'no-room'
@@ -275,7 +278,8 @@ export async function playHint(): Promise<void> {
     return;
   }
   const words = [read.placement.main, ...read.placement.cross].map((w) => w.word);
-  await submit({ kind: 'hint', direction, tiles: d.pending }, words);
+  const tiles = d.pending.map(({ row, col, letter }) => ({ row, col, letter }));
+  await submit({ kind: 'hint', direction, tiles }, words);
 }
 
 export async function guess(raw: string): Promise<boolean> {

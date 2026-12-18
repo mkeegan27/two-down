@@ -34,10 +34,10 @@ describe('composing a hint', () => {
   it('types across from the cursor and steps on', () => {
     const draft = typeWord(emptyBoard(), { ...emptyDraft(), cursor: { row: 4, col: 2 } }, 'hare');
     expect(draft.pending).toEqual([
-      { row: 4, col: 2, letter: 'h' },
-      { row: 4, col: 3, letter: 'a' },
-      { row: 4, col: 4, letter: 'r' },
-      { row: 4, col: 5, letter: 'e' },
+      { row: 4, col: 2, letter: 'h', slot: 2 },
+      { row: 4, col: 3, letter: 'a', slot: 0 },
+      { row: 4, col: 4, letter: 'r', slot: 3 },
+      { row: 4, col: 5, letter: 'e', slot: 1 },
     ]);
     expect(draft.cursor).toEqual({ row: 4, col: 6 });
   });
@@ -85,10 +85,19 @@ describe('composing a hint', () => {
   });
 
   it('marks the hand slots that are out on the board, one per tile', () => {
-    expect(usedSlots(['a', 'a', 'e'], [{ row: 0, col: 0, letter: 'a' }])).toEqual([
+    expect(usedSlots(['a', 'a', 'e'], [{ row: 0, col: 0, letter: 'a', slot: 1 }])).toEqual([
+      false,
       true,
       false,
-      false,
     ]);
+  });
+
+  it('takes a repeated letter from the slot that was tapped', () => {
+    const twoAs = ['a', 'a', 'e'];
+    const tapped = place(emptyBoard(), twoAs, emptyDraft(), 'a', 1);
+    expect(tapped.ok && usedSlots(twoAs, tapped.draft.pending)).toEqual([false, true, false]);
+    // Typed, or the tapped slot is already out: the first free one.
+    const typed = place(emptyBoard(), twoAs, emptyDraft(), 'a');
+    expect(typed.ok && usedSlots(twoAs, typed.draft.pending)).toEqual([true, false, false]);
   });
 });

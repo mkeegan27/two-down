@@ -17,8 +17,13 @@ import {
   type TileDrop,
 } from '@two-down/game';
 
+/** A tile put down this turn, remembering which hand slot it came from. */
+export interface DraftTile extends TileDrop {
+  slot: number;
+}
+
 export interface Draft {
-  pending: TileDrop[];
+  pending: DraftTile[];
   cursor: Cell;
   direction: Direction;
 }
@@ -42,31 +47,40 @@ export function inBounds({ row, col }: Cell): boolean {
   return row >= 0 && col >= 0 && row < GRID_SIZE && col < GRID_SIZE;
 }
 
-export function pendingAt(pending: readonly TileDrop[], cell: Cell): TileDrop | undefined {
+export function pendingAt(pending: readonly DraftTile[], cell: Cell): DraftTile | undefined {
   return pending.find((t) => sameCell(t, cell));
-}
-
-/** The letters left in a hand once the pending tiles are taken out. */
-export function remaining(hand: readonly string[], pending: readonly TileDrop[]): string[] {
-  const left = [...hand];
-  for (const { letter } of pending) {
-    const i = left.indexOf(letter);
-    if (i >= 0) left.splice(i, 1);
-  }
-  return left;
 }
 
 /**
  * Which slots of the hand are out on the board. The hand stays in a fixed
  * order and a used slot shows as a gap, so tiles don't jump around.
  */
-export function usedSlots(hand: readonly string[], pending: readonly TileDrop[]): boolean[] {
-  const used = hand.map(() => false);
-  for (const { letter } of pending) {
-    const i = hand.findIndex((l, n) => l === letter && !used[n]);
-    if (i >= 0) used[i] = true;
-  }
-  return used;
+export function usedSlots(hand: readonly string[], pending: readonly DraftTile[]): boolean[] {
+  const taken = new Set(pending.map((t) => t.slot));
+  return hand.map((_, i) => taken.has(i));
+}
+
+/** The letters left in a hand once the pending tiles are taken out. */
+export function remaining(hand: readonly string[], pending: readonly DraftTile[]): string[] {
+  const used = usedSlots(hand, pending);
+  return hand.filter((_, i) => !used[i]);
+}
+
+/**
+ * The slot to take `letter` from: `preferred` if it holds that letter and is
+ * free (the tile the player tapped), or else the first free slot with it.
+ */
+function pickSlot(
+  hand: readonly string[],
+  pending: readonly DraftTile[],
+  letter: string,
+  preferred?: number,
+): number | null {
+  const used = usedSlots(hand, pending);
+  const free = (i: number) => hand[i] === letter && !used[i];
+  if (preferred !== undefined && free(preferred)) return preferred;
+  const i = hand.findIndex((_, n) => free(n));
+  return i < 0 ? null : i;
 }
 
 /** The first square from `from` (inclusive), stepping by `sign`, with no played tile on it. */
@@ -94,14 +108,16 @@ export function place(
   hand: readonly string[],
   draft: Draft,
   letter: string,
+  slot?: number,
 ): DraftResult {
   const target = openSquare(board, draft.cursor, draft.direction, 1);
   if (!target) return { ok: false, error: 'no-room' };
 
   const kept = draft.pending.filter((t) => !sameCell(t, target));
-  if (!remaining(hand, kept).includes(letter)) return { ok: false, error: 'not-in-hand' };
+  const from = pickSlot(hand, kept, letter, slot);
+  if (from === null) return { ok: false, error: 'not-in-hand' };
 
-  const pending = [...kept, { ...target, letter }];
+  const pending = [...kept, { ...target, letter, slot: from }];
   const next = openSquare(board, neighbor(target, draft.direction, 1), draft.direction, 1);
   return { ok: true, draft: { ...draft, pending, cursor: next ?? target } };
 }
