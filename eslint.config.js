@@ -18,6 +18,17 @@ export default tseslint.config(
     },
   },
   {
+    // The rules engine runs in the browser and the Worker as well as Node.
+    files: ['packages/game/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['node:*'], message: 'The rules engine must run anywhere.' }] },
+      ],
+    },
+  },
+  {
     files: ['**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },

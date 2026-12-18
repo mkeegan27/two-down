@@ -1,4 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Node types are for the tests, which read the dictionary from disk. The engine
+    // itself runs in the browser and the Worker too; ESLint keeps node: imports out of it.
+    "types": ["node"]
+  },
   "include": ["src"]
 }
