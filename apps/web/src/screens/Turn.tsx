@@ -1,169 +1,206 @@
-import { canPass, colorWord, partnerOf, secretFor, turnNumber, type Turn } from '@two-down/game';
-import { useLayoutEffect, useState } from 'preact/hooks';
-import { ClueRow } from '../components/ClueRow';
-import { Hand } from '../components/Hand';
-import { TurnList } from '../components/TurnList';
+import { canPass, colorWord, partnerOf, secretFor, type Turn } from '@two-down/game';
+import { useLayoutEffect } from 'preact/hooks';
+import { GuessKeys, Hand } from '../components/Keys';
+import { TopBar } from '../components/TopBar';
+import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
-import { describeTurn, tally, turnLabel, upper } from '../lib/describe';
+import { describeRow, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
+import { knowledge } from '../lib/knowledge';
 import {
-  addLetter,
+  backspace,
   busy,
-  clearDraft,
+  canGuess,
+  canHint,
   draft,
   game,
-  guess,
-  lastTurn,
+  guessDraft,
+  mode,
   names,
   notice,
-  noticeAbout,
   pass,
-  playHint,
-  removeLetter,
   seat,
+  setMode,
+  submitMode,
+  typeLetter,
 } from '../store';
 
 type Hint = Extract<Turn, { kind: 'hint' }>;
 type Guess = Extract<Turn, { kind: 'guess' }>;
 
 /**
- * One player's turn. The top half is their own word: the hints their partner
- * gave, as Wordle rows, and a box to guess. The bottom half is the partner's
- * word, which they spell a hint for from their tiles.
+ * One player's turn, split in two. On top, bigger, is their own word: what
+ * the hints so far say about it, the hints themselves, and slots to type a
+ * guess. Below is their partner's word, with slots to spell a hint. Tapping
+ * either row of slots points the keyboard at it.
  */
 export function TurnScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  useTyping();
   const g = game.value;
-  const me = seat.value;
-  const them = partnerOf(me);
-  const canHint = g !== null && !g.solved[them];
-  useTyping(canHint);
   if (!g) return null;
 
   const n = names.value;
-  const last = lastTurn.value;
+  const me = seat.value;
+  const them = partnerOf(me);
   const mine = secretFor(g.puzzle, me).word;
   const theirs = secretFor(g.puzzle, them).word;
-  const hintsFor = (seat: typeof me) =>
-    g.turns.filter((t): t is Hint => t.kind === 'hint' && t.seat === seat);
-  const clues = hintsFor(them);
-  const given = hintsFor(me);
-  const misses = g.turns.filter(
-    (t): t is Guess => t.kind === 'guess' && t.seat === me && !t.correct,
+  const hintsBy = (s: typeof me) =>
+    g.turns.filter((t): t is Hint => t.kind === 'hint' && t.seat === s);
+  const forMe = hintsBy(them);
+  const forThem = hintsBy(me);
+  const misses = g.turns
+    .filter((t): t is Guess => t.kind === 'guess' && t.seat === me && !t.correct)
+    .map((t) => t.guess);
+
+  const hinting = mode.value === 'hint';
+  const hint = draftWord(draft.value);
+  const hintColors = colorWord(hint, theirs);
+  const guessing = guessDraft.value;
+  const both = canHint() && canGuess();
+  const mineFacts = knowledge(mine.length, forMe);
+  // A guess only echoes what the hints proved: a letter in a pinned spot shows
+  // green. Anything more would give the word away.
+  const guessColors = Array.from(guessing, (letter, i) =>
+    mineFacts.known[i] === letter ? ('green' as const) : undefined,
   );
+  const pinned = Array.from(guessing).filter((letter, i) => mineFacts.known[i] === letter);
 
   return (
     <main class="screen turn">
-      <header class="turn-header">
+      <TopBar game={g}>
         <h1 ref={headingRef} tabIndex={-1} class={`turn-title seat-mark seat-mark--${me}`}>
           {n[me]}’s turn
         </h1>
-        <p class="turn-count">{turnLabel(turnNumber(g))}</p>
-      </header>
+      </TopBar>
 
-      <p class="recap">
-        {last ? describeTurn(last, n) : `You go first. Give ${n[them]} a hint to start.`}
-      </p>
+      <WordPanel
+        id="mine"
+        title="Your word"
+        owner={me}
+        giver={them}
+        size="big"
+        length={mine.length}
+        facts={mineFacts}
+        solved={g.solved[me] ? mine : undefined}
+        clues={forMe}
+        cluesLabel={`Hints from ${n[them]}`}
+        misses={misses}
+        input={{
+          word: guessing,
+          colors: guessColors,
+          slots: mine.length,
+          active: !hinting,
+          label: guessing
+            ? `Guess your word: ${upper(guessing)}, ${guessing.length} of ${mine.length} letters${
+                pinned.length > 0
+                  ? `. ${pinned.map(upper).join(', ')} where the hints put them`
+                  : ''
+              }`
+            : `Guess your word, ${mine.length} letters`,
+          onActivate: () => {
+            setMode('guess');
+          },
+        }}
+      />
 
-      <section class="panel" aria-labelledby="mine-title">
-        <h2 id="mine-title" class="panel-title">
-          Your word
-        </h2>
-        {g.solved[me] ? (
-          <p class="note">You solved {upper(mine)}.</p>
-        ) : (
-          <>
-            {clues.length > 0 ? (
-              <ol class="clue-list" aria-label={`Hints from ${n[them]}`}>
-                {clues.map((t, i) => (
-                  <li key={i}>
-                    <ClueRow word={t.word} colors={t.colors} />
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p class="muted small">No hints from {n[them]} yet.</p>
-            )}
-            {misses.length > 0 && (
-              <p class="muted small">Not it: {misses.map((t) => upper(t.guess)).join(', ')}</p>
-            )}
-            <GuessForm length={mine.length} />
-          </>
-        )}
-      </section>
+      <WordPanel
+        id="theirs"
+        title={`${n[them]}’s word`}
+        owner={them}
+        giver={me}
+        size="small"
+        length={theirs.length}
+        facts={knowledge(theirs.length, forThem)}
+        intro={`${n[them]}’s word is ${upper(theirs)}. ${n[them]} knows:`}
+        ghost={theirs}
+        solved={g.solved[them] ? theirs : undefined}
+        clues={forThem}
+        cluesLabel={`Hints you gave ${n[them]}`}
+        input={{
+          word: hint,
+          colors: hintColors,
+          slots: Math.min(Math.max(theirs.length, hint.length + 1), g.hands[me].length),
+          active: hinting,
+          label: hint
+            ? `Hint for ${n[them]}: ${describeRow(hint, hintColors)}`
+            : `Hint for ${n[them]}`,
+          onActivate: () => {
+            setMode('hint');
+          },
+        }}
+      />
 
-      <section class="panel" aria-labelledby="give-title">
-        <h2 id="give-title" class="panel-title">
-          Give {n[them]} a hint
-        </h2>
-        {canHint ? (
-          <>
-            <p class="small">
-              {n[them]}’s word is <strong>{upper(theirs)}</strong>. Spell any word from your tiles.
-              Its colors show {n[them]} which letters are in their word, and where.
-            </p>
-            <HintBuilder secret={theirs} />
-            <Hand hand={g.hands[me]} />
-            <HintActions />
-            {given.length > 0 && (
-              <details class="history">
-                <summary>Hints you’ve given</summary>
-                <ol class="clue-list">
-                  {given.map((t, i) => (
-                    <li key={i}>
-                      <ClueRow word={t.word} colors={t.colors} />
-                    </li>
-                  ))}
-                </ol>
-              </details>
-            )}
-          </>
-        ) : (
-          <p class="note">
-            {n[them]} has solved, so hints won’t help now.{' '}
-            {g.solved[me] ? 'Pass to finish.' : 'Guess your word or pass.'}
+      <div class="controls">
+        {notice.value && (
+          <p class="notice" role="alert">
+            {notice.value}
           </p>
         )}
-      </section>
-
-      {canPass(g, me) && (
-        <button
-          type="button"
-          class="button button--quiet"
-          disabled={busy.value}
-          onClick={() => void pass()}
-        >
-          Pass
-        </button>
-      )}
-
-      {g.turns.length > 0 && (
-        <details class="history">
-          <summary>All moves so far</summary>
-          <TurnList turns={g.turns} names={n} />
-        </details>
-      )}
+        {both && (
+          <div class="mode-toggle" role="group" aria-label="Keyboard">
+            <button
+              type="button"
+              aria-pressed={!hinting}
+              onClick={() => {
+                setMode('guess');
+              }}
+            >
+              Guess yours
+            </button>
+            <button
+              type="button"
+              aria-pressed={hinting}
+              onClick={() => {
+                setMode('hint');
+              }}
+            >
+              Hint for {n[them]}
+            </button>
+          </div>
+        )}
+        {hinting ? <Hand hand={g.hands[me]} /> : <GuessKeys letters={mineFacts.letters} />}
+        <div class="controls-actions">
+          {canPass(g, me) && (
+            <button
+              type="button"
+              class="button button--quiet"
+              disabled={busy.value}
+              onClick={() => void pass()}
+            >
+              Pass
+            </button>
+          )}
+          <button
+            type="button"
+            class="button button--primary controls-go"
+            disabled={busy.value}
+            onClick={submitMode}
+          >
+            {hinting ? (hint ? `Play ${upper(hint)}` : 'Play hint') : 'Guess'}
+          </button>
+        </div>
+      </div>
     </main>
   );
 }
 
 /**
- * On a keyboard, typing spells the hint wherever focus is, except in a text
- * box: letters add tiles, Backspace takes the last back, Enter plays it.
+ * On a keyboard, typing goes to whichever word the keys point at: letters
+ * add, Backspace takes the last back, Enter plays it.
  */
-function useTyping(enabled: boolean) {
+function useTyping() {
   // Listen before the screen paints, so no keystroke lands between the two.
   useLayoutEffect(() => {
-    if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target?.closest('input, textarea, select, summary')) return;
-      const onControl = target?.closest('button, a') != null;
-      if (/^[a-z]$/i.test(event.key)) addLetter(event.key);
-      else if (event.key === 'Backspace') removeLetter();
-      // Enter on a button presses that button; anywhere else it plays the hint.
-      else if (event.key === 'Enter' && !onControl) void playHint();
+      if (target?.closest('input, textarea, select')) return;
+      // Enter on a button presses it, except on a row of slots, where it plays the word.
+      const onControl = target?.closest('button:not(.word-input), a') != null;
+      if (/^[a-z]$/i.test(event.key)) typeLetter(event.key);
+      else if (event.key === 'Backspace') backspace();
+      else if (event.key === 'Enter' && !onControl) submitMode();
       else return;
       event.preventDefault();
     };
@@ -171,105 +208,5 @@ function useTyping(enabled: boolean) {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [enabled]);
-}
-
-/** The hint being spelled, colored as it will be, and what it would tell the partner. */
-function HintBuilder({ secret }: { secret: string }) {
-  const word = draftWord(draft.value);
-  const colors = colorWord(word, secret);
-  const error = noticeAbout.value === 'hint' ? notice.value : null;
-  return (
-    <div class="hint-builder">
-      <div class="draft" aria-hidden="true">
-        {word ? (
-          <ClueRow word={word} colors={colors} pending />
-        ) : (
-          <span class="draft-empty">Tap your tiles to spell a hint</span>
-        )}
-      </div>
-      <p id="hint-status" class={error ? 'status status--error' : 'status'}>
-        {error ??
-          (word
-            ? `${upper(word)}: ${tally(colors)}.`
-            : 'Type or tap letters. Your tiles come back every turn.')}
-      </p>
-    </div>
-  );
-}
-
-function HintActions() {
-  const empty = draft.value.length === 0;
-  return (
-    <div class="actions">
-      <button
-        type="button"
-        class="button button--quiet"
-        aria-label="Delete last letter"
-        disabled={empty}
-        onClick={removeLetter}
-      >
-        <span aria-hidden="true">⌫</span>
-      </button>
-      <button type="button" class="button button--quiet" disabled={empty} onClick={clearDraft}>
-        Clear
-      </button>
-      <button
-        type="button"
-        class="button button--primary"
-        aria-describedby="hint-status"
-        disabled={busy.value}
-        onClick={() => void playHint()}
-      >
-        Play hint
-      </button>
-    </div>
-  );
-}
-
-function GuessForm({ length }: { length: number }) {
-  const [value, setValue] = useState('');
-  const error = noticeAbout.value === 'guess' ? notice.value : null;
-  return (
-    <form
-      class="guess"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void guess(value);
-      }}
-    >
-      <label for="guess-input" class="section-label">
-        Guess your word <span class="muted">({length} letters)</span>
-      </label>
-      <div class="guess-row">
-        <input
-          id="guess-input"
-          class="guess-input"
-          type="text"
-          value={value}
-          onInput={(e) => {
-            setValue(e.currentTarget.value.replace(/[^a-z]/gi, '').toUpperCase());
-          }}
-          maxLength={length}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellcheck={false}
-          enterKeyHint="go"
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? 'guess-error guess-help' : 'guess-help'}
-        />
-        <button type="submit" class="button button--primary" disabled={busy.value}>
-          Guess
-        </button>
-      </div>
-      {error && (
-        <p id="guess-error" class="status status--error">
-          {error}
-        </p>
-      )}
-      <p id="guess-help" class="muted small">
-        A wrong guess spends your turn. Words not in the list cost nothing.
-      </p>
-    </form>
-  );
+  }, []);
 }

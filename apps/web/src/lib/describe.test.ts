@@ -1,6 +1,13 @@
 import type { Turn } from '@two-down/game';
 import { describe, expect, it } from 'vitest';
-import { describeError, describeRow, describeTurn, tally, turnLabel } from './describe';
+import {
+  describeError,
+  describeKnowledge,
+  describeRow,
+  describeTurn,
+  tally,
+  turnLabel,
+} from './describe';
 
 const names = { 1: 'Mike', 2: 'Sam' };
 
@@ -49,5 +56,18 @@ describe('describing the game in words', () => {
       'DOLPHINS gives away Sam’s word. Try another.',
     );
     expect(describeError('too-short', undefined, context)).toBe('A hint needs at least 3 letters.');
+  });
+
+  it('reads what the hints say about a word', () => {
+    expect(
+      describeKnowledge({
+        known: [null, 'o', 'l', null, null, null, null],
+        elsewhere: ['d', 'h'],
+        absent: ['e'],
+      }),
+    ).toBe('2nd letter O, 3rd letter L. Also in it: D, H. Not in it: E.');
+    expect(describeKnowledge({ known: [null, null], elsewhere: [], absent: [] })).toBe(
+      'Nothing known yet.',
+    );
   });
 });

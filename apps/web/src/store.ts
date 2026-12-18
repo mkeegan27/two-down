@@ -44,10 +44,12 @@ export const game = signal<GameState | null>(loadGame(today)?.state ?? null);
 export const gaveUp = signal(loadGame(today)?.gaveUp ?? false);
 /** The hint being spelled this turn. */
 export const draft = signal<compose.Draft>([]);
-/** A plain-language note under the board: why a move was refused, or what went wrong. */
+/** The guess being typed this turn, lowercase. */
+export const guessDraft = signal('');
+/** Which word the keyboard is typing into: the partner's (a hint) or your own (a guess). */
+export const mode = signal<'hint' | 'guess'>('hint');
+/** A short line above the keys: why a move was refused, or what went wrong. */
 export const notice = signal<string | null>(null);
-/** Which control the notice is about, so it shows next to that control. */
-export const noticeAbout = signal<'hint' | 'guess'>('hint');
 /** Text for the polite live region. Set it to announce; it's read once. */
 export const announcement = signal('');
 export const busy = signal(false);
@@ -114,7 +116,9 @@ export async function startGame(chosen: Names): Promise<void> {
 /** The next player has the phone: show their turn. */
 export function beginTurn(): void {
   draft.value = [];
+  guessDraft.value = '';
   notice.value = null;
+  mode.value = canHint() ? 'hint' : 'guess';
   screen.value = 'turn';
   const turn = lastTurn.value;
   announce(
@@ -137,6 +141,26 @@ export function restart(): void {
 }
 
 // Spelling a hint.
+
+/** Hints only help while the partner is still solving. */
+export function canHint(): boolean {
+  const g = game.value;
+  return g !== null && !g.solved[partner.value];
+}
+
+/** Whether you still have your own word to guess. */
+export function canGuess(): boolean {
+  const g = game.value;
+  return g !== null && !g.solved[seat.value];
+}
+
+export function setMode(next: 'hint' | 'guess'): void {
+  if (next === mode.value) return;
+  if (next === 'hint' ? !canHint() : !canGuess()) return;
+  mode.value = next;
+  notice.value = null;
+  announce(next === 'hint' ? `Hint for ${names.value[partner.value]}.` : 'Guess your word.');
+}
 
 function hand(): string[] {
   return game.value?.hands[seat.value] ?? [];
@@ -171,19 +195,65 @@ export function clearDraft(): void {
   announce('Hint cleared.');
 }
 
+// Typing a guess.
+
+function secretLength(): number {
+  const g = game.value;
+  return g ? secretFor(g.puzzle, seat.value).word.length : 0;
+}
+
+export function addGuessLetter(letter: string): void {
+  if (guessDraft.value.length >= secretLength()) return;
+  guessDraft.value += letter.toLowerCase();
+  notice.value = null;
+  announce(`${upper(letter)}. ${upper(guessDraft.value)}.`);
+}
+
+export function removeGuessLetter(): void {
+  const last = guessDraft.value.at(-1);
+  if (!last) return;
+  guessDraft.value = guessDraft.value.slice(0, -1);
+  notice.value = null;
+  const left = guessDraft.value;
+  announce(left ? `${upper(last)} removed. ${upper(left)}.` : `${upper(last)} removed.`);
+}
+
+export function clearGuess(): void {
+  guessDraft.value = '';
+  notice.value = null;
+  announce('Guess cleared.');
+}
+
+// Whichever word the keyboard is on.
+
+export function typeLetter(letter: string): void {
+  if (mode.value === 'hint') addLetter(letter);
+  else addGuessLetter(letter);
+}
+
+export function backspace(): void {
+  if (mode.value === 'hint') removeLetter();
+  else removeGuessLetter();
+}
+
+export function submitMode(): void {
+  if (mode.value === 'hint') void playHint();
+  else void guess(guessDraft.value);
+}
+
 // Moves.
 
 function refuse(error: MoveError | 'network', detail?: string): void {
-  const g = game.value;
-  const length = g ? secretFor(g.puzzle, seat.value).word.length : 0;
-  notice.value = describeError(error, detail, { partner: names.value[partner.value], length });
+  notice.value = describeError(error, detail, {
+    partner: names.value[partner.value],
+    length: secretLength(),
+  });
   announce(notice.value);
 }
 
 async function submit(move: Move, words: string[]): Promise<void> {
   const g = game.value;
   if (!g || busy.value) return;
-  noticeAbout.value = move.kind === 'guess' ? 'guess' : 'hint';
   busy.value = true;
   notice.value = null;
   try {
@@ -195,6 +265,7 @@ async function submit(move: Move, words: string[]): Promise<void> {
     }
     game.value = result.state;
     draft.value = [];
+    guessDraft.value = '';
     save();
     screen.value = gameStatus(result.state) === 'won' ? 'results' : 'handoff';
   } catch {
@@ -207,7 +278,6 @@ async function submit(move: Move, words: string[]): Promise<void> {
 export async function playHint(): Promise<void> {
   const word = compose.draftWord(draft.value);
   if (word.length === 0) {
-    noticeAbout.value = 'hint';
     refuse('too-short');
     return;
   }
@@ -220,7 +290,6 @@ export async function guess(raw: string): Promise<boolean> {
   const word = raw.trim().toLowerCase();
   const secret = secretFor(g.puzzle, seat.value).word;
   if (!/^[a-z]+$/.test(word) || word.length !== secret.length) {
-    noticeAbout.value = 'guess';
     refuse('wrong-length');
     return false;
   }

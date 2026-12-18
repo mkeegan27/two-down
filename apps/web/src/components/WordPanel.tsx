@@ -1,0 +1,190 @@
+import type { Seat, TileColor } from '@two-down/game';
+import { describeKnowledge, describeRow, upper } from '../lib/describe';
+import type { Clue, Knowledge } from '../lib/knowledge';
+import { STATE_OF, Tile } from '../Tile';
+
+export interface PanelInput {
+  /** The letters typed so far. */
+  word: string;
+  /**
+   * Their colors, where the player may see them: all of a hint being spelled,
+   * and only the letters of a guess that sit where the hints have pinned them.
+   */
+  colors?: readonly (TileColor | undefined)[] | undefined;
+  /** How many slots to draw. */
+  slots: number;
+  /** The button's accessible name. */
+  label: string;
+  active: boolean;
+  onActivate: () => void;
+}
+
+/**
+ * One word on the turn screen: what's known about it, the hints played for
+ * it, and a row of tile slots to type into. Every row shares the same columns,
+ * so a hint's 2nd letter sits right under the word's 2nd letter.
+ *
+ * The tiles are decorative; each row carries a sentence for screen readers.
+ */
+export function WordPanel({
+  id,
+  title,
+  owner,
+  giver,
+  length,
+  facts,
+  intro,
+  ghost,
+  solved,
+  clues,
+  cluesLabel,
+  misses = [],
+  input,
+  size,
+}: {
+  id: string;
+  title: string;
+  /** Whose word it is, for the seat dot by the title. */
+  owner: Seat;
+  /** Who plays the hints for it, for the dot by each hint. */
+  giver: Seat;
+  length: number;
+  facts: Knowledge;
+  /** Said before the known letters, e.g. "Mike's word is HARVEST. Mike knows:". */
+  intro?: string;
+  /** The word itself, shown faintly in the unknown slots, for the one cluing it. */
+  ghost?: string | undefined;
+  /** The word, once solved. */
+  solved?: string | undefined;
+  clues: readonly Clue[];
+  /** The hint list's name, e.g. "Hints from Mike". */
+  cluesLabel: string;
+  misses?: readonly string[];
+  input?: PanelInput | null | undefined;
+  size: 'big' | 'small';
+}) {
+  const cols = Math.max(
+    length,
+    ...clues.map((c) => c.word.length),
+    input ? Math.max(input.slots, input.word.length) : 0,
+  );
+  return (
+    <section
+      class={`word-panel word-panel--${size}`}
+      aria-labelledby={`${id}-title`}
+      style={{ '--cols': cols }}
+    >
+      <div class="word-panel-head">
+        <h2 id={`${id}-title`} class={`word-panel-title seat-mark seat-mark--${owner}`}>
+          {title}
+        </h2>
+        {!solved && <Chips facts={facts} />}
+      </div>
+
+      <div class="word-row">
+        <span class="visually-hidden">
+          {solved
+            ? `Solved: ${upper(solved)}.`
+            : `${intro ? `${intro} ` : ''}${describeKnowledge(facts)}`}
+        </span>
+        <span class="word-cells" aria-hidden="true">
+          {Array.from({ length }, (_, i) => {
+            if (solved) return <Tile key={i} letter={solved[i] ?? ''} state="right" />;
+            const letter = facts.known[i];
+            if (letter) return <Tile key={i} letter={letter} state="right" />;
+            const faint = ghost?.[i];
+            return faint ? (
+              <Tile key={i} letter={faint} variant="ghost" />
+            ) : (
+              <Tile key={i} letter="" variant="empty" />
+            );
+          })}
+        </span>
+      </div>
+
+      {!solved && (clues.length > 0 || misses.length > 0) && (
+        <ol class="clue-rows" aria-label={cluesLabel}>
+          {clues.map((clue, i) => (
+            <li key={i} class="word-row word-row--clue">
+              <span class={`gutter-dot gutter-dot--${giver}`} aria-hidden="true" />
+              <span class="word-cells" aria-hidden="true">
+                {Array.from(clue.word).map((letter, n) => (
+                  <Tile key={n} letter={letter} state={STATE_OF[clue.colors[n] ?? 'grey']} />
+                ))}
+              </span>
+              <span class="visually-hidden">{describeRow(clue.word, clue.colors)}</span>
+            </li>
+          ))}
+          {misses.map((word, i) => (
+            <li key={`miss-${i}`} class="word-row word-row--clue word-row--miss">
+              <span class="word-cells" aria-hidden="true">
+                {Array.from(word).map((letter, n) => (
+                  <Tile key={n} letter={letter} variant="empty" />
+                ))}
+              </span>
+              <span class="visually-hidden">Guessed {upper(word)}. Not it.</span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {!solved && input && <InputRow input={input} />}
+    </section>
+  );
+}
+
+/** Letters known to be in the word but not where, then the ones ruled out. */
+function Chips({ facts }: { facts: Knowledge }) {
+  if (facts.elsewhere.length === 0 && facts.absent.length === 0) return null;
+  return (
+    <span class="chips" aria-hidden="true">
+      {facts.elsewhere.map((l) => (
+        <Tile key={l} letter={l} state="present" small />
+      ))}
+      {facts.absent.length > 0 && <span class="chips-gap" />}
+      {facts.absent.map((l) => (
+        <Tile key={l} letter={l} state="absent" small />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Tile slots to type into. Tapping or tabbing to it points the keyboard at
+ * this word; the letters come from the keys below, or a hardware keyboard.
+ */
+function InputRow({ input }: { input: PanelInput }) {
+  const { word, colors, slots, active } = input;
+  const total = Math.max(slots, word.length);
+  return (
+    <button
+      type="button"
+      class="word-row word-input"
+      aria-label={input.label}
+      aria-pressed={active}
+      onClick={input.onActivate}
+      onFocus={input.onActivate}
+    >
+      <span class="word-cells" aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => {
+          const letter = word[i];
+          if (letter) {
+            const color = colors?.[i];
+            return color ? (
+              <Tile key={i} letter={letter} state={STATE_OF[color]} pending />
+            ) : (
+              <Tile key={i} letter={letter} variant="input" />
+            );
+          }
+          return (
+            <Tile
+              key={i}
+              letter=""
+              variant={active ? (i === word.length ? 'cursor' : 'open') : 'empty'}
+            />
+          );
+        })}
+      </span>
+    </button>
+  );
+}
