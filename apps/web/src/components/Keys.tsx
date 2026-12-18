@@ -2,7 +2,17 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { COLOR_NAME, upper } from '../lib/describe';
 import { usedSlots } from '../lib/compose';
 import type { TileState } from '../Tile';
-import { addLetter, addGuessLetter, backspace, busy, clearGuess, draft } from '../store';
+import { shuffleIn } from '../lib/motion';
+import {
+  addLetter,
+  addGuessLetter,
+  backspace,
+  busy,
+  clearGuess,
+  draft,
+  shuffleHand,
+  tileOrder,
+} from '../store';
 
 const STATE_NAME: Record<TileState, string> = {
   right: COLOR_NAME.green,
@@ -36,15 +46,20 @@ function Backspace() {
 /**
  * The player's tiles, which work as the keyboard for a hint. A tile that's in
  * the hint leaves a gap, so the rest stay where your thumb expects them.
- * Every turn starts with all of them back.
+ * Every turn starts with all of them back. Shuffling moves tiles and gaps
+ * alike; each tile keeps its index in the hand (`data-slot`).
  */
 export function Hand({ hand }: { hand: readonly string[] }) {
   const used = usedSlots(hand, draft.value);
+  const order = tileOrder(hand);
+  const layout = order.join();
+  useLayoutEffect(shuffleIn, [layout]);
   return (
     <div class="keys keys--hand" role="group" aria-label="Your tiles">
-      {hand.map((letter, i) =>
-        used[i] ? (
-          <span key={i} class="key-slot" aria-hidden="true" />
+      {order.map((i) => {
+        const letter = hand[i] ?? '';
+        return used[i] ? (
+          <span key={i} class="key-slot" data-spot={i} aria-hidden="true" />
         ) : (
           <button
             key={i}
@@ -52,6 +67,7 @@ export function Hand({ hand }: { hand: readonly string[] }) {
             class="key"
             data-key={letter}
             data-slot={i}
+            data-spot={i}
             disabled={busy.value}
             onClick={() => {
               addLetter(letter, i);
@@ -59,10 +75,33 @@ export function Hand({ hand }: { hand: readonly string[] }) {
           >
             {upper(letter)}
           </button>
-        ),
-      )}
+        );
+      })}
       <Backspace />
     </div>
+  );
+}
+
+/** Lays the hand's tiles out in a new order. Lives beside the Play button. */
+export function ShuffleButton() {
+  return (
+    <button
+      type="button"
+      class="button button--icon"
+      aria-label="Shuffle tiles"
+      disabled={busy.value}
+      onClick={shuffleHand}
+    >
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <path
+          d="M3 7h3.5c2 0 3.2.9 4.3 2.6l2.4 4.8c1.1 1.7 2.3 2.6 4.3 2.6H21M3 17h3.5c1.4 0 2.4-.4 3.3-1.3M14.2 8.3c.9-.9 1.9-1.3 3.3-1.3H21M18 4l3 3-3 3M18 14l3 3-3 3"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
   );
 }
 

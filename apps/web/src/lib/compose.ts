@@ -44,3 +44,31 @@ export function addLetter(
 export function removeLast(draft: Draft): Draft {
   return draft.slice(0, -1);
 }
+
+/**
+ * A new layout for the hand: `order[k]` is the hand tile shown in spot `k`.
+ * Shuffling only moves tiles on screen; each keeps its index, so a draft
+ * spelled before the shuffle still points at the right tiles. The new
+ * layout always reads differently from the old one when it can.
+ */
+export function shuffleOrder(
+  hand: readonly string[],
+  order: readonly number[],
+  random: () => number = Math.random,
+): number[] {
+  const spelled = (o: readonly number[]) => o.map((i) => hand[i]).join('');
+  const before = spelled(order);
+  let next = [...order];
+  // Ten tries is plenty: only a hand of one repeated letter can't change.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    next = [...order];
+    for (let i = next.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      const held = next[i] ?? i;
+      next[i] = next[j] ?? j;
+      next[j] = held;
+    }
+    if (spelled(next) !== before) break;
+  }
+  return next;
+}

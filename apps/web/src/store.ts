@@ -98,6 +98,11 @@ let moveInFlight = false;
 export const draft = signal<compose.Draft>([]);
 /** The guess being typed this turn, lowercase. */
 export const guessDraft = signal('');
+/**
+ * How each hand is laid out on screen, after a shuffle, keyed by its letters
+ * (one phone holds two hands). Missing means the order it was dealt in.
+ */
+const handOrders = signal<ReadonlyMap<string, readonly number[]>>(new Map());
 /** Which word the keyboard is typing into: the partner's (a hint) or your own (a guess). */
 export const mode = signal<'hint' | 'guess'>('hint');
 /** A short line above the keys: why a move was refused, or what went wrong. */
@@ -627,6 +632,23 @@ export function removeLetter(): void {
   announce(
     left ? `${upper(last.letter)} removed. ${upper(left)}.` : `${upper(last.letter)} removed.`,
   );
+}
+
+/** The hand tile shown in each spot, left to right. */
+export function tileOrder(tiles: readonly string[]): readonly number[] {
+  return handOrders.value.get(tiles.join('')) ?? tiles.map((_, i) => i);
+}
+
+/** Moves the hand's tiles around, to see the letters fresh. The draft stays as it is. */
+export function shuffleHand(): void {
+  const tiles = hand();
+  if (tiles.length < 2) return;
+  const order = compose.shuffleOrder(tiles, tileOrder(tiles));
+  motion.notePlaces();
+  handOrders.value = new Map(handOrders.value).set(tiles.join(''), order);
+  const used = compose.usedSlots(tiles, draft.value);
+  const left = order.filter((i) => !used[i]).map((i) => upper(tiles[i] ?? ''));
+  announce(`Tiles shuffled: ${left.join(', ')}.`);
 }
 
 export function clearDraft(): void {

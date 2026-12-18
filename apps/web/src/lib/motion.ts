@@ -306,3 +306,64 @@ export async function waveAll(): Promise<void> {
   );
   await Promise.all(rows.map((row) => wave(row)));
 }
+
+let places: Map<string, DOMRect> | null = null;
+
+function handSpots(): HTMLElement[] {
+  return Array.from(liveKeys()?.querySelectorAll<HTMLElement>('[data-spot]') ?? []);
+}
+
+/** Before a shuffle: where each hand tile (and each gap) sits right now, mid-flight or not. */
+export function notePlaces(): void {
+  places = null;
+  if (reducedMotion()) return;
+  places = new Map(handSpots().map((el) => [el.dataset.spot ?? '', el.getBoundingClientRect()]));
+}
+
+/**
+ * After a shuffle: each tile is picked up where it was, carried over the
+ * others with a little tilt, and set down in its new spot with a small
+ * bump, like blocks moved around a rack by hand. Gaps just slide.
+ */
+export function shuffleIn(): void {
+  const from = places;
+  places = null;
+  if (!from) return;
+  handSpots().forEach((el, n) => {
+    for (const a of el.getAnimations()) a.cancel();
+    const a = from.get(el.dataset.spot ?? '');
+    if (!a) return;
+    const b = el.getBoundingClientRect();
+    const dx = a.left - b.left;
+    const dy = a.top - b.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    if (el.classList.contains('key-slot')) {
+      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], {
+        duration: 320,
+        easing: EASE,
+      });
+      return;
+    }
+    const tilt = n % 2 ? 5 : -5;
+    const resting = getComputedStyle(el).boxShadow;
+    const lifted = `${resting === 'none' ? '' : `${resting}, `}0 10px 12px rgb(0 0 0 / 20%)`;
+    el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px)`, boxShadow: resting },
+        {
+          transform: `translate(${dx * 0.85}px, ${dy * 0.85 - 10}px) scale(1.08) rotate(${tilt / 2}deg)`,
+          boxShadow: lifted,
+          offset: 0.2,
+        },
+        {
+          transform: `translate(${dx * 0.1}px, ${dy * 0.1 - 8}px) scale(1.08) rotate(${tilt}deg)`,
+          boxShadow: lifted,
+          offset: 0.7,
+        },
+        { transform: 'translateY(1px) scale(1.04, 0.93)', boxShadow: resting, offset: 0.86 },
+        { transform: 'none', boxShadow: resting },
+      ],
+      { duration: 460, delay: n * 22, easing: 'ease-in-out', fill: 'backwards' },
+    );
+  });
+}

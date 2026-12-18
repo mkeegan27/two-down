@@ -209,6 +209,47 @@ test('spells a hint by tapping tiles, and a refused one costs nothing', async ({
   await expect(tiles).toHaveCount(0);
 });
 
+test('shuffles the tiles without touching the hint being spelled', async ({ page }) => {
+  await startSample(page);
+  await page.getByRole('button', { name: 'I’m Sam' }).tap();
+
+  const tiles = page.getByRole('group', { name: 'Your tiles' });
+  const letters = () => tiles.locator('[data-slot]').allTextContents();
+  await tiles.getByRole('button', { name: 'H', exact: true }).tap();
+  const before = await letters();
+
+  await page.getByRole('button', { name: 'Shuffle tiles' }).tap();
+  await settle(page);
+  const after = await letters();
+  expect(after).not.toEqual(before);
+  expect([...after].sort()).toEqual([...before].sort());
+  // Read out in the new order, without the H that's in the hint.
+  await expect(page.getByRole('status').filter({ hasText: 'Tiles shuffled' })).toHaveText(
+    `Tiles shuffled: ${after.join(', ')}.`,
+  );
+  await expect(page.getByRole('button', { name: 'Play H' })).toBeVisible();
+
+  // Taking the H back puts it in the gap it left, wherever that went.
+  await page.getByRole('button', { name: 'Delete last letter' }).tap();
+  await expect(tiles.getByRole('button', { name: 'H', exact: true })).toHaveCount(1);
+  await expect(tiles.getByRole('button')).toHaveCount(12);
+
+  // Guessing has no tiles to shuffle.
+  await page.getByRole('button', { name: /^Guess your word/ }).tap();
+  await expect(page.getByRole('button', { name: 'Shuffle tiles' })).toHaveCount(0);
+});
+
+test('shuffles in place with Reduce Motion on', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startSample(page);
+  await page.getByRole('button', { name: 'I’m Sam' }).tap();
+  await page.getByRole('button', { name: 'Shuffle tiles' }).tap();
+  const moving = await page.evaluate(
+    () => document.querySelector('.keys--hand')?.getAnimations({ subtree: true }).length,
+  );
+  expect(moving).toBe(0);
+});
+
 test('fits a 7-letter hint on one row of the hand-off screen at 320 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await startSample(page);

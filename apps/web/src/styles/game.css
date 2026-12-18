@@ -110,6 +110,12 @@
   background: var(--color-rule);
 }
 
+.button--icon {
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+}
+
 .button--wide {
   width: 100%;
   max-width: 20rem;
