@@ -1,6 +1,6 @@
 import type { Seat, TileColor } from '@two-down/game';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { land, liftUp, wave } from '../lib/motion';
+import { land, liftUp, setDown, wave } from '../lib/motion';
 import { describeKnowledge, describeRow, upper } from '../lib/describe';
 import type { Clue, Knowledge } from '../lib/knowledge';
 import { STATE_OF, Tile } from '../Tile';
@@ -79,11 +79,11 @@ export function WordPanel({
   const pinnedBy = (col: number) =>
     clues.findIndex((c, k) => k >= firstFresh && c.colors[col] === 'green');
   // A letter newly in the word, spot unknown: the first new hint tile that showed it.
-  const foundAt = (letter: string): [number, number] | undefined => {
+  const foundAt = (letter: string, color: 'yellow' | 'grey'): [number, number] | undefined => {
     for (let k = firstFresh; k < clues.length; k++) {
       const clue = clues[k];
       const col = clue
-        ? Array.from(clue.word).findIndex((l, n) => l === letter && clue.colors[n] === 'yellow')
+        ? Array.from(clue.word).findIndex((l, n) => l === letter && clue.colors[n] === color)
         : -1;
       if (col >= 0) return [k, col];
     }
@@ -94,6 +94,15 @@ export function WordPanel({
     if (fresh === 0 || !panelRef.current) return;
     liftUp(panelRef.current, fresh * ROW_MS);
   }, [clues.length, fresh]);
+  // A wrong guess that lands while you watch (two phones) is set down too.
+  const missesRef = useRef(misses.length);
+  useLayoutEffect(() => {
+    const was = missesRef.current;
+    missesRef.current = misses.length;
+    if (misses.length <= was || !panelRef.current) return;
+    const rows = panelRef.current.querySelectorAll('.word-row--miss');
+    for (const row of Array.from(rows).slice(was)) setDown(row.querySelector('.word-cells'));
+  }, [misses.length]);
   // Solved while you watch (two phones): the word does a little wave.
   const wordRef = useRef<HTMLSpanElement>(null);
   const solvedRef = useRef(solved);
@@ -120,9 +129,13 @@ export function WordPanel({
         {!solved && (
           <Chips
             facts={facts}
-            found={(l) =>
-              fresh > 0 && before && !before.elsewhere.includes(l) ? foundAt(l) : undefined
-            }
+            found={(l, kind) => {
+              if (fresh === 0 || !before) return undefined;
+              const old = kind === 'present' ? before.elsewhere : before.absent;
+              return old.includes(l)
+                ? undefined
+                : foundAt(l, kind === 'present' ? 'yellow' : 'grey');
+            }}
           />
         )}
       </div>
@@ -202,19 +215,20 @@ function Chips({
 }: {
   facts: Knowledge;
   /** For a letter a new hint just showed: the hint row and column it lifts out of. */
-  found: (letter: string) => [number, number] | undefined;
+  found: (letter: string, kind: 'present' | 'absent') => [number, number] | undefined;
 }) {
   if (facts.elsewhere.length === 0 && facts.absent.length === 0) return null;
   return (
     <span class="chips" aria-hidden="true">
       {facts.elsewhere.map((l) => {
-        const from = found(l);
+        const from = found(l, 'present');
         return <Tile key={l} letter={l} state="present" small from={from?.[0]} col={from?.[1]} />;
       })}
       {facts.absent.length > 0 && <span class="chips-gap" />}
-      {facts.absent.map((l) => (
-        <Tile key={l} letter={l} state="absent" small />
-      ))}
+      {facts.absent.map((l) => {
+        const from = found(l, 'absent');
+        return <Tile key={l} letter={l} state="absent" small from={from?.[0]} col={from?.[1]} />;
+      })}
     </span>
   );
 }

@@ -69,7 +69,14 @@ export function Hand({ hand }: { hand: readonly string[] }) {
 const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
 /** A to Z for guessing, each key marked with what the hints say about it. */
-export function GuessKeys({ letters }: { letters: ReadonlyMap<string, TileState> }) {
+export function GuessKeys({
+  letters,
+  fresh,
+}: {
+  letters: ReadonlyMap<string, TileState>;
+  /** Letters whose color is news this turn: they stamp in when the board shows. */
+  fresh?: ReadonlySet<string> | undefined;
+}) {
   return (
     <div class="keys keys--guess" role="group" aria-label="Letters">
       {ROWS.map((row, r) => (
@@ -85,7 +92,7 @@ export function GuessKeys({ letters }: { letters: ReadonlyMap<string, TileState>
               <button
                 key={letter}
                 type="button"
-                class={state ? `key key--${state}` : 'key'}
+                class={`key${state ? ` key--${state}` : ''}${fresh?.has(letter) ? ' key--fresh' : ''}`}
                 data-key={letter}
                 aria-label={state ? `${upper(letter)}, ${STATE_NAME[state]}` : upper(letter)}
                 disabled={busy.value}
@@ -114,10 +121,12 @@ export function Keyboard({
   hinting,
   hand,
   letters,
+  fresh,
 }: {
   hinting: boolean;
   hand: readonly string[];
   letters: ReadonlyMap<string, TileState>;
+  fresh?: ReadonlySet<string> | undefined;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const shownRef = useRef(hinting);
@@ -132,7 +141,7 @@ export function Keyboard({
         <Hand hand={hand} />
       </Layer>
       <Layer live={!hinting}>
-        <GuessKeys letters={letters} />
+        <GuessKeys letters={letters} fresh={fresh} />
       </Layer>
     </div>
   );

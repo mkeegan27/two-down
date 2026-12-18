@@ -255,3 +255,40 @@ export function liftUp(panel: HTMLElement, after: number): void {
     );
   });
 }
+
+/** A row arriving while you watch: its tiles drop onto it, left to right. */
+export function setDown(row: Element | null): void {
+  if (!row || reducedMotion()) return;
+  Array.from(row.children).forEach((tile, i) => {
+    tile.animate(
+      [
+        {
+          transform: 'translateY(-26px) scale(1.1)',
+          visibility: 'hidden',
+          easing: 'cubic-bezier(0.55, 0, 1, 0.45)',
+        },
+        { visibility: 'visible', offset: 0.01 },
+        {
+          transform: 'translateY(2px) scale(1.06, 0.9)',
+          offset: 0.55,
+          easing: 'cubic-bezier(0, 0.55, 0.45, 1)',
+        },
+        { transform: 'translateY(-3px) scale(0.98, 1.03)', offset: 0.78 },
+        { transform: 'none' },
+      ],
+      { duration: 340, delay: i * 60, fill: 'backwards' },
+    );
+  });
+}
+
+/** Game won: every word on screen waves together. */
+export async function waveAll(): Promise<void> {
+  if (reducedMotion()) return;
+  // Your winning guess where you typed it; each other word in its own row.
+  const row = activeRow();
+  const typed = row?.textContent ? row : null;
+  const rows = Array.from(document.querySelectorAll('.word-panel'), (panel) =>
+    typed && panel.contains(typed) ? typed : panel.querySelector('div.word-row .word-cells'),
+  );
+  await Promise.all(rows.map((row) => wave(row)));
+}

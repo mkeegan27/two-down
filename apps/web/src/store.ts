@@ -557,7 +557,14 @@ function onRoomMessage(message: ServerMessage): void {
   }
   const latest = newTurns.at(-1);
   if (latest) {
-    if (over.value) screen.value = 'results';
+    if (over.value && status.value === 'won' && screen.value === 'turn') {
+      // Won while you watch: the words wave before the results come up.
+      requestAnimationFrame(() => {
+        void motion.waveAll().then(() => {
+          if (over.value) screen.value = 'results';
+        });
+      });
+    } else if (over.value) screen.value = 'results';
     else announce(`${describeTurn(latest, names.value)} ${turnLine()}`);
   }
 }
@@ -713,7 +720,8 @@ async function submit(move: Move, words: string[]): Promise<void> {
     }
     // Let the move land before the phone is passed on.
     await motion.straighten();
-    if (result.turn.kind === 'guess' && result.turn.correct) await motion.wave();
+    if (gameStatus(result.state) === 'won') await motion.waveAll();
+    else if (result.turn.kind === 'guess' && result.turn.correct) await motion.wave();
     game.value = result.state;
     draft.value = [];
     guessDraft.value = '';

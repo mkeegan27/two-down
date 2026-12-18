@@ -1045,3 +1045,73 @@
   color: var(--color-error);
   font-weight: 600;
 }
+
+/*
+ * Moving between screens. A new screen settles down into place (from above,
+ * so it never pokes out past an edge you could scroll to); the results
+ * rise into place piece by piece, share card included. A guess key whose
+ * color is news this turn is stamped in when the A to Z board shows.
+ * Nothing moves with Reduce Motion on.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .handoff,
+  .turn {
+    animation: screen-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  .results > * {
+    animation: rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  .results > :nth-child(2) {
+    animation-delay: 80ms;
+  }
+
+  .results > :nth-child(3) {
+    animation-delay: 160ms;
+  }
+
+  .results > :nth-child(4) {
+    animation-delay: 280ms;
+  }
+
+  .results > :nth-child(n + 5) {
+    animation-delay: 380ms;
+  }
+
+  .key--fresh {
+    animation: key-stamp 360ms cubic-bezier(0.3, 0.7, 0.4, 1) 340ms backwards;
+  }
+
+  .keyboard-layer--idle .key--fresh {
+    animation: none;
+  }
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes key-stamp {
+  0% {
+    transform: translateY(-6px) scale(1.18);
+  }
+
+  60% {
+    transform: translateY(1px) scale(0.96);
+  }
+
+  100% {
+    transform: none;
+  }
+}
