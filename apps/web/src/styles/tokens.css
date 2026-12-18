@@ -1,0 +1,92 @@
+/*
+ * 2 Down design tokens. Every color, size and font in the app comes from here.
+ *
+ * Contrast (WCAG 2.2 AA), checked for each pair below:
+ * - Tile fills against the board: at least 3:1 in both themes.
+ * - Tile letters (white) against every fill: at least 4.5:1.
+ * Tile fills are shared by the light and dark themes for that reason.
+ */
+
+:root {
+  /* Type. System faces only: nothing to download, native on every phone. */
+  --font-serif: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* The classic typographic scale (12, 14, 16, 18, 21, 24, 36, 48 px), in rem so text zoom works. */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-md: 1.125rem;
+  --text-lg: 1.3125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2.25rem;
+  --text-3xl: 3rem;
+
+  --leading-tight: 1.15;
+  --leading-sans: 1.45;
+  --leading-serif: 1.55;
+
+  /* Spacing on a 4 px rhythm. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 2.5rem;
+  --space-8: 3rem;
+
+  --measure: 34rem;
+
+  /* Board. A square is at least 30 CSS px on a 360 px phone (WCAG 2.2 asks for 24). */
+  --tile-size: 2.5rem;
+  --tile-radius: 0.125rem;
+  --tile-border: 2px;
+
+  /* Surfaces and text, light theme. */
+  --color-bg: #ffffff;
+  --color-ink: #1c1b19;
+  --color-ink-muted: #5c5a56;
+  --color-rule: #d3d6da;
+  --color-focus: #2a70c2;
+
+  /* Tile states. */
+  --tile-ink: #ffffff;
+  --tile-right: #3a7a48;
+  --tile-present: #8a6a0a;
+  --tile-absent: #6b6e71;
+
+  /* Seats, as in the share card: purple for one partner, blue for the other. */
+  --seat-1: #7a5fcb;
+  --seat-2: #2f6db5;
+
+  --motion-fast: 120ms;
+  --motion-tile: 250ms;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #161617;
+    --color-ink: #f2f1ee;
+    --color-ink-muted: #a8a6a1;
+    --color-rule: #3a3a3c;
+    color-scheme: dark;
+  }
+}
+
+/* High contrast: orange and blue instead of green and gold, as in Wordle's setting. */
+@media (prefers-contrast: more) {
+  :root {
+    --tile-right: #c2410c;
+    --tile-present: #2a70c2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-tile: 0ms;
+  }
+}

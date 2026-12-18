@@ -1,0 +1,21 @@
+// One Worker serves both the web app's static files and the game API.
+// Deployed by the `deploy` job in .github/workflows/ci.yml.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "two-down",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    // Only API routes reach the Worker; everything else is served as a static file.
+    "run_worker_first": ["/api/*"],
+  },
+  "routes": [{ "pattern": "2down.mikekeegan.com", "custom_domain": true }],
+  // PR previews live on workers.dev, which is kept out of search (see apps/web/public/_headers).
+  "workers_dev": true,
+  "preview_urls": true,
+  // `wrangler preview` needs this block even when it's empty: there are no bindings to swap out.
+  "previews": {},
+  "observability": { "enabled": true },
+}

@@ -1,0 +1,178 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-sans);
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Splash: a single centered column, like the start screen of a daily puzzle. */
+
+.splash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100dvh;
+  padding: var(--space-7) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.splash-title {
+  margin-top: var(--space-5);
+  font-family: var(--font-serif);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.01em;
+}
+
+.splash-lede {
+  max-width: 26ch;
+  margin-top: var(--space-3);
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  line-height: var(--leading-serif);
+  text-wrap: balance;
+}
+
+.splash-meta {
+  margin-top: var(--space-5);
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+/* The mark: DOWN entered down a crossword column, clue number 2 in the first square. */
+
+.mark {
+  display: grid;
+  grid-auto-rows: var(--tile-size);
+  width: var(--tile-size);
+  border: var(--tile-border) solid var(--color-ink);
+}
+
+.mark-square {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding-top: 0.25rem;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mark-square + .mark-square {
+  border-top: 1px solid var(--color-ink);
+}
+
+.mark-number {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Tiles. */
+
+.tile {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--tile-size);
+  height: var(--tile-size);
+  border-radius: var(--tile-radius);
+  color: var(--tile-ink);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.tile--right {
+  background: var(--tile-right);
+}
+
+.tile--present {
+  background: var(--tile-present);
+}
+
+.tile--absent {
+  background: var(--tile-absent);
+}
+
+/* Shape markers, so no state depends on telling colors apart. */
+.tile--right::after,
+.tile--present::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.tile--right::after {
+  background: var(--tile-ink);
+}
+
+.tile--present::after {
+  border: 1.5px solid var(--tile-ink);
+}
+
+/* Legend. */
+
+.legend {
+  width: 100%;
+  max-width: var(--measure);
+  margin-top: auto;
+  padding-top: var(--space-6);
+}
+
+.legend-title {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-rule);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.legend-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-4) 0 0;
+  list-style: none;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
