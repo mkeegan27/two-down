@@ -68,7 +68,7 @@ export function announce(text: string): void {
 
 function save(): void {
   const g = game.value;
-  if (g) saveGame({ version: 1, date: today, state: g, gaveUp: gaveUp.value });
+  if (g) saveGame({ date: today, state: g, gaveUp: gaveUp.value });
 }
 
 /** Seat 1 goes first on odd-numbered puzzles and seat 2 on even ones, so it alternates daily. */

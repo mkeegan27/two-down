@@ -11,8 +11,14 @@ const PREFIX = '2down:';
 const NAMES_KEY = `${PREFIX}names`;
 const GAME_PREFIX = `${PREFIX}game:`;
 
+/**
+ * Bumped whenever the saved game's shape changes, so a game saved by an older
+ * build is dropped instead of crashing this one. 2: hints became Wordle rows.
+ */
+const VERSION = 2;
+
 export interface SavedGame {
-  version: 1;
+  version: typeof VERSION;
   date: IsoDate;
   state: GameState;
   /** Set when the players gave up and revealed the words. */
@@ -39,12 +45,12 @@ function write(key: string, value: unknown): void {
 
 export function loadGame(date: IsoDate): SavedGame | null {
   const saved = read(GAME_PREFIX + date) as SavedGame | null;
-  return saved?.version === 1 && saved.date === date ? saved : null;
+  return saved?.version === VERSION && saved.date === date ? saved : null;
 }
 
 /** Saves today's game and forgets any other day's. */
-export function saveGame(game: SavedGame): void {
-  write(GAME_PREFIX + game.date, game);
+export function saveGame(game: Omit<SavedGame, 'version'>): void {
+  write(GAME_PREFIX + game.date, { version: VERSION, ...game });
   try {
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith(GAME_PREFIX) && key !== GAME_PREFIX + game.date) {

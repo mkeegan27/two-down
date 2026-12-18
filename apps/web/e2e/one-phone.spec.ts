@@ -193,3 +193,17 @@ test('fits a turn on a 320 px screen without sideways scrolling', async ({ page 
   // Hand tiles stay thumb-sized; WCAG 2.2 asks for at least 24 by 24 CSS px.
   expect(tile?.width).toBeGreaterThanOrEqual(44);
 });
+
+test('starts fresh instead of breaking on a game saved by an older version', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
+  await page.goto('/');
+  // The first build saved board games as version 1.
+  await page.evaluate(() => {
+    localStorage.setItem(
+      '2down:game:2026-12-18',
+      JSON.stringify({ version: 1, date: '2026-12-18', gaveUp: false, state: { turns: [{}] } }),
+    );
+  });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+});
