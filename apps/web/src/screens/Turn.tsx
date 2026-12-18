@@ -2,7 +2,7 @@ import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
 import { useLayoutEffect } from 'preact/hooks';
 import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
-import { Keyboard } from '../components/Keys';
+import { Keyboard, ShuffleButton } from '../components/Keys';
 import { TopBar } from '../components/TopBar';
 import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
@@ -199,6 +199,7 @@ export function TurnScreen() {
         )}
         <Keyboard hinting={hinting} hand={v.hand} letters={mineFacts.letters} fresh={freshKeys} />
         <div class="controls-actions">
+          {hinting && !waiting && <ShuffleButton />}
           {canPass(v, me) && !waiting && (
             <button
               type="button"
