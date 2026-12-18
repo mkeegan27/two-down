@@ -27,7 +27,7 @@ export function Tile({
   pending?: boolean;
   small?: boolean;
   /** An unknown letter, a faint one only the hinter sees, or a slot to type into. */
-  variant?: 'empty' | 'ghost' | 'idle' | 'open' | 'input' | 'cursor' | undefined;
+  variant?: 'empty' | 'ghost' | 'open' | 'input' | 'cursor' | undefined;
 }) {
   const classes = ['tile'];
   if (state) classes.push(`tile--${state}`);

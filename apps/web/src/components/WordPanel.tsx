@@ -156,7 +156,7 @@ function InputRow({ input }: { input: PanelInput }) {
   return (
     <button
       type="button"
-      class={`word-row word-input${active ? ' word-input--active' : ''}`}
+      class="word-row word-input"
       aria-label={input.label}
       aria-pressed={active}
       onClick={input.onActivate}
@@ -177,7 +177,7 @@ function InputRow({ input }: { input: PanelInput }) {
             <Tile
               key={i}
               letter=""
-              variant={active ? (i === word.length ? 'cursor' : 'open') : 'idle'}
+              variant={active ? (i === word.length ? 'cursor' : 'open') : 'empty'}
             />
           );
         })}

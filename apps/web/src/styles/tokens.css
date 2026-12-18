@@ -65,8 +65,6 @@
   --tile-absent-edge: #cbc2b1;
   --tile-absent-ink: #5f594e;
   --tile-edge: #d3cab8;
-  /* The row of slots the keys are typing into. */
-  --active-bg: rgb(34 32 28 / 7%);
   --tile-empty: #cfc6b5;
   --tile-ghost-ink: #8f8676;
 
@@ -101,7 +99,6 @@
     --tile-absent: #34312b;
     --tile-absent-edge: #22201c;
     --tile-edge: #14130f;
-    --active-bg: rgb(255 255 255 / 8%);
     --tile-absent-ink: #b0a898;
     --tile-empty: #4a463e;
     --tile-ghost-ink: #8f8676;
