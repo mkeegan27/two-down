@@ -48,6 +48,7 @@ export type Screen =
   | 'team'
   | 'invite'
   | 'join'
+  | 'code'
   | 'team-settings'
   // Both.
   | 'turn'
@@ -300,6 +301,41 @@ export async function makeInvite(): Promise<void> {
     team.value = await api.newInvite();
   } catch {
     notice.value = 'Couldn’t make a new link. Check your connection and try again.';
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** A fresh four-letter code for the partner to type, when the last one ran out. */
+export async function makeShortCode(): Promise<void> {
+  busy.value = true;
+  notice.value = null;
+  try {
+    team.value = await api.newShortCode();
+  } catch {
+    notice.value = 'Couldn’t make a code. Check your connection and try again.';
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** Opens the join screen for the link a typed four-letter code stands for. */
+export async function enterShortCode(raw: string): Promise<void> {
+  const code = raw.trim().toUpperCase();
+  busy.value = true;
+  notice.value = null;
+  try {
+    const found = /^[A-Z]{4}$/.test(code) ? await api.lookUpShortCode(code) : 'unknown';
+    if (found === 'wait') {
+      notice.value = 'Too many tries. Wait a few minutes, then try again.';
+    } else if (found === 'unknown') {
+      notice.value = 'That code doesn’t match. Check it on your partner’s phone.';
+    } else {
+      joinCode.value = found.invite;
+      screen.value = 'join';
+    }
+  } catch {
+    notice.value = 'Couldn’t check the code. Check your connection and try again.';
   } finally {
     busy.value = false;
   }

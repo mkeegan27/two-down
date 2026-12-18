@@ -6,6 +6,8 @@
  *   POST /api/team          start a team: { name, timeZone }
  *   POST /api/team/invite   a fresh join link for the partner's seat
  *   POST /api/team/leave    forget the seat on this phone
+ *   POST /api/team/code     a fresh four-letter code for the open link
+ *   GET  /api/code/:code    the join link a four-letter code stands for
  *   GET  /api/join/:code    who a join link is from
  *   POST /api/join          take the seat: { code, name }
  *   GET  /api/room          WebSocket to today's game room
@@ -16,6 +18,7 @@
 
 import type { Seat, TeamInfo } from '@two-down/game';
 import { json, notFound, puzzleOn } from './api.ts';
+import { normalizeCode } from './codes.ts';
 import {
   cleanName,
   cleanTimeZone,
@@ -57,6 +60,7 @@ export async function handleLive(
     pathname.startsWith('/api/team/') ||
     pathname === '/api/join' ||
     pathname.startsWith('/api/join/') ||
+    pathname.startsWith('/api/code/') ||
     pathname === '/api/room';
   if (!isLive) return null;
 
@@ -65,6 +69,9 @@ export async function handleLive(
   if (pathname === '/api/team' && method === 'GET') return getTeam(request, env, now);
   if (pathname === '/api/team' && method === 'POST') return startTeam(request, env, now);
   if (pathname === '/api/team/invite' && method === 'POST') return invite(request, env, now);
+  if (pathname === '/api/team/code' && method === 'POST') return shortCode(request, env, now);
+  const short = /^\/api\/code\/([^/]+)$/.exec(pathname)?.[1];
+  if (short !== undefined && method === 'GET') return lookUpCode(request, short, env, now);
   if (pathname === '/api/team/leave' && method === 'POST') {
     return new Response(null, {
       status: 204,
@@ -98,12 +105,14 @@ export function teamInfo(team: TeamRecord, seat: Seat, now: Date): TeamInfo {
   const { invite } = team;
   // Show a link only to the one who'd send it, and only while it works.
   const open = invite && invite.seat !== seat && invite.expiresAt > now.getTime();
+  const code = open && invite.code && invite.code.expiresAt > now.getTime() ? invite.code : null;
   return {
     seat,
     names: names(team),
     today,
     hasPuzzle: puzzleOn(today) !== undefined,
     invite: open ? formatInvite({ teamId: team.id, secret: invite.secret }) : null,
+    shortCode: code,
   };
 }
 
@@ -144,8 +153,9 @@ async function startTeam(request: Request, env: Env, now: Date): Promise<Respons
     const id = newTeamId();
     const stub = env.TEAMS.getByName(id);
     if (!(await stub.create({ id, ...options }))) continue;
-    const team = await stub.forSeat(1, options.tokenHash);
-    if (!team) break;
+    const created = await stub.forSeat(1, options.tokenHash);
+    if (!created) break;
+    const team = await withShortCode(env, created, now);
     return answer(teamInfo(team, 1, now), 201, {
       'set-cookie': seatCookie({ teamId: id, seat: 1, token }, new URL(request.url)),
     });
@@ -163,7 +173,49 @@ async function invite(request: Request, env: Env, now: Date): Promise<Response> 
     now.getTime(),
   );
   if (!team) return error(401, 'No team on this phone');
-  return answer(teamInfo(team, claim.seat, now));
+  return answer(teamInfo(await withShortCode(env, team, now), claim.seat, now));
+}
+
+/** Gives the team's open link a fresh short code. Returns the team as it stands. */
+async function withShortCode(env: Env, team: TeamRecord, now: Date): Promise<TeamRecord> {
+  const { invite } = team;
+  if (!invite || invite.expiresAt <= now.getTime()) return team;
+  const code = await env.CODES.getByName('all').issue(
+    { teamId: team.id, secret: invite.secret },
+    now.getTime(),
+  );
+  return (await env.TEAMS.getByName(team.id).attachCode(invite.secret, code)) ?? team;
+}
+
+/** A fresh short code for the open link, making a new link first if there isn't one. */
+async function shortCode(request: Request, env: Env, now: Date): Promise<Response> {
+  const found = await seated(request, env);
+  if (!found) return error(401, 'No team on this phone');
+  let { team } = found;
+  const { claim } = found;
+  const { invite } = team;
+  const open = invite && invite.seat !== claim.seat && invite.expiresAt > now.getTime();
+  if (!open) {
+    const fresh = await env.TEAMS.getByName(claim.teamId).invite(
+      claim.seat,
+      await sha256(claim.token),
+      newInviteSecret(),
+      now.getTime(),
+    );
+    if (!fresh) return error(401, 'No team on this phone');
+    team = fresh;
+  }
+  return answer(teamInfo(await withShortCode(env, team, now), claim.seat, now));
+}
+
+async function lookUpCode(request: Request, raw: string, env: Env, now: Date): Promise<Response> {
+  const code = normalizeCode(decodeURIComponent(raw));
+  if (!code) return error(404, 'No such code');
+  const address = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  const found = await env.CODES.getByName('all').resolve(code, address, now.getTime());
+  if (found === 'wait') return error(429, 'Too many tries. Wait a few minutes.');
+  if (found === 'unknown') return error(404, 'No such code');
+  return answer({ invite: formatInvite(found) });
 }
 
 async function peek(code: string, env: Env, now: Date): Promise<Response> {

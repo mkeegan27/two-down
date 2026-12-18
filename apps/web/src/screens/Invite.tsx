@@ -1,4 +1,5 @@
 import { InviteLink } from '../components/InviteLink';
+import { ShortCode } from '../components/ShortCode';
 import { useFocusOnMount } from '../lib/focus';
 import { busy, goToStart, makeInvite, names, notice, seat, team } from '../store';
 
@@ -23,6 +24,7 @@ export function InviteScreen() {
         <>
           <p class="lede">Send them this link. It works once, for a day.</p>
           <InviteLink code={t.invite} from={names.value[seat.value]} />
+          <ShortCode />
           <p class="muted" role="status">
             Waiting for them to join…
           </p>

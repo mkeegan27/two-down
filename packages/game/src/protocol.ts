@@ -35,6 +35,8 @@ export interface TeamInfo {
   hasPuzzle: boolean;
   /** The open join link's code, while there is one. */
   invite: string | null;
+  /** A four-letter code for the same link, and when it stops working (ms since 1970). */
+  shortCode: { code: string; expiresAt: number } | null;
 }
 
 /** Who's on the team and who has the game open right now. */

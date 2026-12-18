@@ -8,6 +8,7 @@ import {
   names,
   openInvite,
   paired,
+  withCode,
 } from './teams';
 
 const NOW = 1_000_000;
@@ -62,5 +63,11 @@ describe('teams', () => {
     expect(moved && holdsSeat(moved.team, 2, 'hash-3')).toBe(true);
     expect(moved && holdsSeat(moved.team, 2, 'hash-2')).toBe(false);
     expect(moved && holdsSeat(moved.team, 1, 'hash-1')).toBe(true);
+  });
+
+  it('attaches a short code only to the link it was made for', () => {
+    const code = { code: 'BKTR', expiresAt: NOW + 1 };
+    expect(withCode(team, 'secret-1', code)?.invite?.code).toEqual(code);
+    expect(withCode(team, 'secret-old', code)).toBeNull();
   });
 });

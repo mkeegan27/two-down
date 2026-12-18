@@ -1,6 +1,7 @@
 import { Component, type ComponentChildren } from 'preact';
 import { announcement, goToStart, playMode, restart, screen, type Screen } from './store';
 import { HandoffScreen } from './screens/Handoff';
+import { CodeScreen } from './screens/Code';
 import { InviteScreen } from './screens/Invite';
 import { JoinScreen } from './screens/Join';
 import { ResultsScreen } from './screens/Results';
@@ -17,6 +18,7 @@ const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   team: TeamStartScreen,
   invite: InviteScreen,
   join: JoinScreen,
+  code: CodeScreen,
   'team-settings': TeamSettingsScreen,
   turn: TurnScreen,
   results: ResultsScreen,

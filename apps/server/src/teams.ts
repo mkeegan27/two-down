@@ -25,7 +25,13 @@ export interface TeamRecord {
   createdAt: number;
   seats: Record<Seat, SeatRecord | null>;
   /** The one open join link, for one seat, until it's used or expires. */
-  invite: { seat: Seat; secret: string; expiresAt: number } | null;
+  invite: {
+    seat: Seat;
+    secret: string;
+    expiresAt: number;
+    /** A short code for the same link, while it lasts (see codes.ts). */
+    code?: { code: string; expiresAt: number };
+  } | null;
 }
 
 export function createTeam(options: {
@@ -90,6 +96,16 @@ export function inviteForPartner(
     ...team,
     invite: { seat: partnerOf(bySeat), secret, expiresAt: now + INVITE_TTL_MS },
   };
+}
+
+/** Records a short code for the open link, if it's still the link the code was made for. */
+export function withCode(
+  team: TeamRecord,
+  secret: string,
+  code: { code: string; expiresAt: number },
+): TeamRecord | null {
+  if (team.invite?.secret !== secret) return null;
+  return { ...team, invite: { ...team.invite, code } };
 }
 
 export function names(team: TeamRecord): Record<Seat, string | null> {

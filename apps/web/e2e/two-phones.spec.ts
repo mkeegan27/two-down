@@ -167,6 +167,39 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await m.close();
 });
 
+test('joins side by side with a four-letter code', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await s.page.goto('/');
+  await s.page.getByRole('button', { name: 'Play on two phones' }).click();
+  await s.page.getByLabel('Your name').fill('Sam');
+  await s.page.getByRole('button', { name: 'Start a team' }).click();
+  const code = (await s.page.locator('.short-code-tiles .visually-hidden').textContent()) ?? '';
+  expect(code).toMatch(/^[A-Z] [A-Z] [A-Z] [A-Z]$/);
+
+  await m.page.goto('/');
+  await m.page.getByRole('button', { name: 'Join with a code' }).click();
+  await expect(m.page.getByRole('heading', { level: 1, name: 'Join with a code' })).toBeFocused();
+  // A wrong code says so, and costs one of a handful of tries.
+  const box = m.page.getByLabel('The 4 letters on your partner’s phone');
+  await box.fill(code.replaceAll(' ', '') === 'BBBB' ? 'CCCC' : 'BBBB');
+  await m.page.getByRole('button', { name: 'Next' }).click();
+  await expect(m.page.getByRole('alert')).toHaveText(
+    'That code doesn’t match. Check it on your partner’s phone.',
+  );
+  await expectNoAxeViolations(m.page);
+  // Lowercase works too.
+  await box.fill(code.replaceAll(' ', '').toLowerCase());
+  await m.page.getByRole('button', { name: 'Next' }).click();
+  await expect(m.page.getByRole('heading', { level: 1, name: 'Sam invited you' })).toBeFocused();
+  await m.page.getByLabel('Your name').fill('Mike');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  await Promise.all([s.close(), m.close()]);
+});
+
 test('refuses a join link the second time', async ({ browser }, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);

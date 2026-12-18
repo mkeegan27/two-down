@@ -10,7 +10,7 @@ import { handle } from './api.ts';
 import { handleLive } from './live.ts';
 import type { Env } from './objects.ts';
 
-export { GameRoom, Team } from './objects.ts';
+export { GameRoom, JoinCodes, Team } from './objects.ts';
 
 export default {
   async fetch(request, env) {

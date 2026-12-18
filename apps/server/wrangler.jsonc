@@ -15,14 +15,19 @@
   // PR previews live on workers.dev, which is kept out of search (see apps/web/public/_headers).
   "workers_dev": true,
   "preview_urls": true,
-  // One Team object per team, one GameRoom per team per day. SQLite-backed, as the free plan needs.
+  // One Team per team, one GameRoom per team per day, and one JoinCodes holding every
+  // short join code. All SQLite-backed, as the free plan needs.
   "durable_objects": {
     "bindings": [
       { "name": "TEAMS", "class_name": "Team" },
       { "name": "ROOMS", "class_name": "GameRoom" },
+      { "name": "CODES", "class_name": "JoinCodes" },
     ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Team", "GameRoom"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Team", "GameRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["JoinCodes"] },
+  ],
   // Previews don't inherit bindings. Listed again, each PR preview gets its own empty
   // Durable Object namespaces, so testing a preview never touches real teams or games.
   "previews": {
@@ -30,6 +35,7 @@
       "bindings": [
         { "name": "TEAMS", "class_name": "Team" },
         { "name": "ROOMS", "class_name": "GameRoom" },
+        { "name": "CODES", "class_name": "JoinCodes" },
       ],
     },
   },

@@ -79,6 +79,18 @@ export function StartScreen() {
               {notice.value}
             </p>
           )}
+          {t === null && (
+            <button
+              type="button"
+              class="button button--text"
+              onClick={() => {
+                notice.value = null;
+                screen.value = 'code';
+              }}
+            >
+              Join with a code
+            </button>
+          )}
           {t && (
             <button
               type="button"

@@ -73,6 +73,27 @@ export async function leaveTeam(): Promise<void> {
   await call('/api/team/leave', { method: 'POST' });
 }
 
+/** A fresh four-letter code for the open join link, making a new link if there isn't one. */
+export async function newShortCode(): Promise<TeamInfo> {
+  return (await call('/api/team/code', { method: 'POST' })) as TeamInfo;
+}
+
+/**
+ * The join link a four-letter code stands for, 'unknown' if there's no such
+ * code, or 'wait' after too many wrong tries.
+ */
+export async function lookUpShortCode(
+  code: string,
+): Promise<{ invite: string } | 'unknown' | 'wait'> {
+  try {
+    return (await call(`/api/code/${encodeURIComponent(code)}`)) as { invite: string };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return 'unknown';
+    if (error instanceof ApiError && error.status === 429) return 'wait';
+    throw error;
+  }
+}
+
 export interface InvitePreview {
   /** Who sent the link. */
   from: string | null;

@@ -20,17 +20,28 @@ import {
 import { lexicon, puzzleOn } from './api.ts';
 import { judge, newRoom, viewMessage, type RoomRecord } from './referee.ts';
 import {
+  CODE_TTL_MS,
+  TRY_WINDOW_MS,
+  countWrong,
+  mayTry,
+  randomCode,
+  type CodeTarget,
+  type TryCount,
+} from './codes.ts';
+import {
   claimSeat,
   createTeam,
   holdsSeat,
   inviteForPartner,
   openInvite,
+  withCode,
   type TeamRecord,
 } from './teams.ts';
 
 export interface Env {
   TEAMS: DurableObjectNamespace<Team>;
   ROOMS: DurableObjectNamespace<GameRoom>;
+  CODES: DurableObjectNamespace<JoinCodes>;
 }
 
 export class Team extends DurableObject<Env> {
@@ -84,6 +95,81 @@ export class Team extends DurableObject<Env> {
     const next = inviteForPartner(team, seat, secret, now);
     await this.save(next);
     return next;
+  }
+
+  /** Shows a short code with the open link, if `secret` is still that link's. */
+  async attachCode(
+    secret: string,
+    code: { code: string; expiresAt: number },
+  ): Promise<TeamRecord | null> {
+    const team = await this.load();
+    const next = team && withCode(team, secret, code);
+    if (!next) return null;
+    await this.save(next);
+    return next;
+  }
+}
+
+/**
+ * Every live short join code, in one object: codes are global, so one place
+ * has to hand them out without clashes. It also counts wrong tries per
+ * address. An alarm sweeps out what has expired.
+ */
+export class JoinCodes extends DurableObject<Env> {
+  /** A fresh code for a team's open link. */
+  async issue(
+    target: Omit<CodeTarget, 'expiresAt'>,
+    now: number,
+  ): Promise<{ code: string; expiresAt: number }> {
+    const expiresAt = now + CODE_TTL_MS;
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const code = randomCode();
+      const taken = await this.ctx.storage.get<CodeTarget>(`code:${code}`);
+      if (taken && taken.expiresAt > now) continue;
+      await this.ctx.storage.put(`code:${code}`, { ...target, expiresAt } satisfies CodeTarget);
+      await this.sweepLater(now);
+      return { code, expiresAt };
+    }
+    throw new Error('No free join code');
+  }
+
+  /**
+   * The link a code points to, or why not: 'unknown' for a wrong or expired
+   * code, 'wait' once `address` has had too many wrong tries.
+   */
+  async resolve(
+    code: string,
+    address: string,
+    now: number,
+  ): Promise<Omit<CodeTarget, 'expiresAt'> | 'unknown' | 'wait'> {
+    const triesKey = `tries:${address}`;
+    const tries = await this.ctx.storage.get<TryCount>(triesKey);
+    if (!mayTry(tries, now)) return 'wait';
+    const target = await this.ctx.storage.get<CodeTarget>(`code:${code}`);
+    if (target && target.expiresAt > now) return { teamId: target.teamId, secret: target.secret };
+    await this.ctx.storage.put(triesKey, countWrong(tries, now));
+    await this.sweepLater(now);
+    return 'unknown';
+  }
+
+  override async alarm(): Promise<void> {
+    const now = Date.now();
+    const stale: string[] = [];
+    for (const [key, value] of await this.ctx.storage.list<CodeTarget | TryCount>()) {
+      const done =
+        'expiresAt' in value ? value.expiresAt <= now : now - value.windowStart >= TRY_WINDOW_MS;
+      if (done) stale.push(key);
+    }
+    for (let i = 0; i < stale.length; i += 128)
+      await this.ctx.storage.delete(stale.slice(i, i + 128));
+    const left = (await this.ctx.storage.list({ limit: 1 })).size;
+    if (left > 0) await this.ctx.storage.setAlarm(now + CODE_TTL_MS);
+  }
+
+  private async sweepLater(now: number): Promise<void> {
+    if ((await this.ctx.storage.getAlarm()) === null) {
+      await this.ctx.storage.setAlarm(now + CODE_TTL_MS);
+    }
   }
 }
 
