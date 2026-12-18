@@ -70,6 +70,13 @@ export function TurnScreen() {
   const guessing = guessDraft.value;
   const both = canHint() && canGuess();
   const mineFacts = knowledge(mineLength, forMe);
+  // Hints played since your last move are news: they flip in, and any letter
+  // they pin rises into your word.
+  const lastMine = v.turns.findLastIndex((t) => t.seat === me);
+  const fresh = v.turns.filter(
+    (t, i) => i > lastMine && t.kind === 'hint' && t.seat === them,
+  ).length;
+  const knownBefore = knowledge(mineLength, forMe.slice(0, forMe.length - fresh)).known;
   const waiting = !myTurn.value;
   // A guess only echoes what the hints proved: a letter in a pinned spot shows
   // green. Anything more would give the word away.
@@ -100,6 +107,8 @@ export function TurnScreen() {
         facts={mineFacts}
         solved={v.solved[me] ? (v.words[me] ?? undefined) : undefined}
         clues={forMe}
+        fresh={fresh}
+        knownBefore={knownBefore}
         cluesLabel={`Hints from ${n[them]}`}
         misses={misses}
         input={{

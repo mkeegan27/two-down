@@ -1,4 +1,6 @@
 import type { Seat, TileColor } from '@two-down/game';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { land, wave } from '../lib/motion';
 import { describeKnowledge, describeRow, upper } from '../lib/describe';
 import type { Clue, Knowledge } from '../lib/knowledge';
 import { STATE_OF, Tile } from '../Tile';
@@ -41,6 +43,8 @@ export function WordPanel({
   misses = [],
   input,
   size,
+  fresh = 0,
+  knownBefore,
 }: {
   id: string;
   title: string;
@@ -62,7 +66,21 @@ export function WordPanel({
   misses?: readonly string[];
   input?: PanelInput | null | undefined;
   size: 'big' | 'small';
+  /** How many of the last hints are new to this player, to flip in. */
+  fresh?: number;
+  /** What was known before those, so newly pinned letters can rise in. */
+  knownBefore?: readonly (string | null)[] | undefined;
 }) {
+  const firstFresh = clues.length - fresh;
+  const flipDelay = (row: number, col: number) => `${(row - firstFresh) * 600 + col * 90}ms`;
+  const riseDelay = `${fresh * 600 + 200}ms`;
+  // Solved while you watch (two phones): the word does a little wave.
+  const wordRef = useRef<HTMLSpanElement>(null);
+  const solvedRef = useRef(solved);
+  useLayoutEffect(() => {
+    if (solved && !solvedRef.current) void wave(wordRef.current);
+    solvedRef.current = solved;
+  }, [solved]);
   const cols = Math.max(
     length,
     ...clues.map((c) => c.word.length),
@@ -87,11 +105,18 @@ export function WordPanel({
             ? `Solved: ${upper(solved)}.`
             : `${intro ? `${intro} ` : ''}${describeKnowledge(facts)}`}
         </span>
-        <span class="word-cells" aria-hidden="true">
+        <span class="word-cells" aria-hidden="true" ref={wordRef}>
           {Array.from({ length }, (_, i) => {
             if (solved) return <Tile key={i} letter={solved[i] ?? ''} state="right" />;
             const letter = facts.known[i];
-            if (letter) return <Tile key={i} letter={letter} state="right" />;
+            if (letter) {
+              const risen = fresh > 0 && knownBefore && !knownBefore[i];
+              return risen ? (
+                <Tile key={i} letter={letter} state="right" motion="rise" delay={riseDelay} />
+              ) : (
+                <Tile key={i} letter={letter} state="right" />
+              );
+            }
             const faint = ghost?.[i];
             return faint ? (
               <Tile key={i} letter={faint} variant="ghost" />
@@ -108,9 +133,19 @@ export function WordPanel({
             <li key={i} class="word-row word-row--clue">
               <span class={`gutter-dot gutter-dot--${giver}`} aria-hidden="true" />
               <span class="word-cells" aria-hidden="true">
-                {Array.from(clue.word).map((letter, n) => (
-                  <Tile key={n} letter={letter} state={STATE_OF[clue.colors[n] ?? 'grey']} />
-                ))}
+                {Array.from(clue.word).map((letter, n) =>
+                  i >= firstFresh ? (
+                    <Tile
+                      key={n}
+                      letter={letter}
+                      state={STATE_OF[clue.colors[n] ?? 'grey']}
+                      motion="flip"
+                      delay={flipDelay(i, n)}
+                    />
+                  ) : (
+                    <Tile key={n} letter={letter} state={STATE_OF[clue.colors[n] ?? 'grey']} />
+                  ),
+                )}
               </span>
               <span class="visually-hidden">{describeRow(clue.word, clue.colors)}</span>
             </li>
@@ -156,6 +191,19 @@ function Chips({ facts }: { facts: Knowledge }) {
 function InputRow({ input }: { input: PanelInput }) {
   const { word, colors, slots, active } = input;
   const total = Math.max(slots, word.length);
+  const cellsRef = useRef<HTMLSpanElement>(null);
+  const lengthRef = useRef(word.length);
+  // A letter just placed flies in from its key.
+  useLayoutEffect(() => {
+    const grew = word.length > lengthRef.current;
+    lengthRef.current = word.length;
+    const cells = cellsRef.current;
+    // Played or cleared: let go of the straightened look before new letters come.
+    if (word.length === 0)
+      for (const a of cells?.getAnimations({ subtree: true }) ?? []) a.cancel();
+    const tile = cells?.children[word.length - 1];
+    if (grew && tile instanceof HTMLElement) land(tile);
+  }, [word]);
   return (
     <button
       type="button"
@@ -165,7 +213,7 @@ function InputRow({ input }: { input: PanelInput }) {
       onClick={input.onActivate}
       onFocus={input.onActivate}
     >
-      <span class="word-cells" aria-hidden="true">
+      <span class="word-cells" aria-hidden="true" ref={cellsRef}>
         {Array.from({ length: total }, (_, i) => {
           const letter = word[i];
           if (letter) {

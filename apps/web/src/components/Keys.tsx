@@ -51,6 +51,7 @@ export function Hand({ hand }: { hand: readonly string[] }) {
             type="button"
             class="key"
             data-key={letter}
+            data-slot={i}
             disabled={busy.value}
             onClick={() => {
               addLetter(letter, i);
