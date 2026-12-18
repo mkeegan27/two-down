@@ -54,7 +54,8 @@ export type Screen =
   | 'turn'
   | 'results';
 
-export const today = localToday();
+/** Today's date on this phone. It moves on at midnight (see `rollOver`). */
+export const today = signal<IsoDate>(localToday());
 
 const DEFAULT_NAMES: Names = { 1: 'Player 1', 2: 'Player 2' };
 
@@ -68,8 +69,10 @@ export const screen = signal<Screen>('start');
 
 // One phone.
 export const localNames = signal<Names>(loadNames() ?? DEFAULT_NAMES);
-export const game = signal<GameState | null>(loadGame(today)?.state ?? null);
-export const gaveUp = signal(loadGame(today)?.gaveUp ?? false);
+/** The day of the one-phone game. Today's, unless a game was on screen at midnight. */
+export const localDate = signal<IsoDate>(today.value);
+export const game = signal<GameState | null>(loadGame(localDate.value)?.state ?? null);
+export const gaveUp = signal(loadGame(localDate.value)?.gaveUp ?? false);
 
 // Two phones.
 /** This phone's team: undefined until asked, null if it has none. */
@@ -82,8 +85,11 @@ export const connection = signal<SocketStatus>('closed');
 /** On two phones, the seat asking to reveal the words, until the other answers. */
 export const revealAsk = signal<Seat | null>(null);
 let socket: RoomSocket | null = null;
-/** The date of the room the socket is in, to notice when the day turns over. */
-let roomDate: IsoDate | null = null;
+/**
+ * The date of the room the socket is in. A reconnect asks for this same room,
+ * so a game on screen at midnight stays put until it's left (see `rollOver`).
+ */
+const roomDate = signal<IsoDate | null>(null);
 /** True from sending a move until the server plays or refuses it. */
 let moveInFlight = false;
 
@@ -105,6 +111,11 @@ export const view = computed<PlayerView | null>(() => {
   const g = game.value;
   return g ? viewFor(g, currentSeat(g), gaveUp.value) : null;
 });
+
+/** The day of the game the turn and results screens show. */
+export const viewDate = computed<IsoDate>(() =>
+  playMode.value === 'live' ? (roomDate.value ?? today.value) : localDate.value,
+);
 
 export const names = computed<Names>(() => {
   if (playMode.value === 'local') return localNames.value;
@@ -141,12 +152,12 @@ export function announce(text: string): void {
 
 function save(): void {
   const g = game.value;
-  if (g) saveGame({ date: today, state: g, gaveUp: gaveUp.value });
+  if (g) saveGame({ date: localDate.value, state: g, gaveUp: gaveUp.value });
 }
 
 /** Seat 1 goes first on odd-numbered puzzles and seat 2 on even ones, so it alternates daily. */
 export function firstSeatToday(): Seat {
-  return (puzzleNumber(today)?.number ?? 1) % 2 === 1 ? 1 : 2;
+  return (puzzleNumber(today.value)?.number ?? 1) % 2 === 1 ? 1 : 2;
 }
 
 // Navigation.
@@ -156,13 +167,54 @@ export function init(): void {
   if (joinCode.value) screen.value = 'join';
   void checkTeam();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void refreshRoom();
+    if (document.visibilityState === 'visible') void rollOver();
   });
+  atEachMidnight(() => void rollOver());
 }
 
 export function goToStart(): void {
   notice.value = null;
   screen.value = 'start';
+  void rollOver();
+}
+
+/** Calls `run` just after each local midnight while the page is open. */
+function atEachMidnight(run: () => void): void {
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+  setTimeout(() => {
+    run();
+    atEachMidnight(run);
+  }, next.getTime() - now.getTime());
+}
+
+/** Screens that show one day's game. Midnight never pulls a game out from under them. */
+const GAME_SCREENS: ReadonlySet<Screen> = new Set(['handoff', 'turn', 'results']);
+
+/**
+ * Moves to a new day's puzzle once the date has changed. A game on screen
+ * when midnight passes stays until it's left, so it can be finished;
+ * everything else (the start screen, a saved game nobody has open, a room
+ * waiting for a partner) moves to today.
+ */
+export async function rollOver(): Promise<void> {
+  today.value = localToday();
+  if (GAME_SCREENS.has(screen.value)) return;
+
+  if (localDate.value !== today.value) {
+    localDate.value = today.value;
+    const saved = loadGame(today.value);
+    game.value = saved?.state ?? null;
+    gaveUp.value = saved?.gaveUp ?? false;
+  }
+
+  // Two phones: the team's day, in its own time zone, is the server's to say.
+  if (!socket || roomDate.value === null) return;
+  const t = await checkTeam();
+  if (!t || t.today === roomDate.value || GAME_SCREENS.has(screen.value)) return;
+  const waiting = screen.value === 'invite';
+  leaveRoom();
+  if (waiting && t.hasPuzzle) enterRoom(t);
 }
 
 /** Opens the one-phone game. */
@@ -195,7 +247,8 @@ export async function startGame(chosen: Names): Promise<void> {
   busy.value = true;
   notice.value = null;
   try {
-    const puzzle = await api.fetchPuzzle(today);
+    localDate.value = today.value;
+    const puzzle = await api.fetchPuzzle(localDate.value);
     game.value = newGame(puzzle, { firstSeat: firstSeatToday(), maxTurns: MAX_TURNS });
     gaveUp.value = false;
     save();
@@ -238,7 +291,8 @@ export function keepPlaying(): void {
 
 /** Throws away today's one-phone game, for playing it again while testing. */
 export function restart(): void {
-  clearGame(today);
+  clearGame(localDate.value);
+  localDate.value = today.value;
   game.value = null;
   gaveUp.value = false;
   screen.value = 'setup';
@@ -259,15 +313,13 @@ export async function checkTeam(): Promise<TeamInfo | null | undefined> {
 /** Opens the two-phone game: starting a team, inviting, or straight into today's room. */
 export async function playTogether(): Promise<void> {
   notice.value = null;
-  let t = team.value;
+  // Ask afresh: the team's day may have turned over since the page opened.
+  busy.value = true;
+  const t = await checkTeam();
+  busy.value = false;
   if (t === undefined) {
-    busy.value = true;
-    t = await checkTeam();
-    busy.value = false;
-    if (t === undefined) {
-      notice.value = 'Couldn’t reach 2 Down. Check your connection and try again.';
-      return;
-    }
+    notice.value = 'Couldn’t reach 2 Down. Check your connection and try again.';
+    return;
   }
   if (!t) {
     screen.value = 'team';
@@ -390,21 +442,25 @@ export function partnerJoined(t: TeamInfo | null | undefined = team.value): bool
 function enterRoom(t: TeamInfo): void {
   playMode.value = 'live';
   if (!partnerJoined(t)) screen.value = 'invite';
-  if (socket && roomDate === t.today) {
+  if (socket && roomDate.value === t.today) {
     // Already connected: show what we have.
     if (liveView.value && partnerJoined(t)) showRoom();
     return;
   }
   leaveRoom();
-  roomDate = t.today;
+  roomDate.value = t.today;
   busy.value = partnerJoined(t);
-  socket = openRoom({ onMessage: onRoomMessage, onStatus: onSocketStatus });
+  socket = openRoom({
+    date: () => roomDate.value,
+    onMessage: onRoomMessage,
+    onStatus: onSocketStatus,
+  });
 }
 
 function leaveRoom(): void {
   socket?.close();
   socket = null;
-  roomDate = null;
+  roomDate.value = null;
   liveView.value = null;
   liveTeam.value = null;
   revealAsk.value = null;
@@ -448,13 +504,16 @@ function onRoomMessage(message: ServerMessage): void {
     return;
   }
 
-  const before = liveView.value;
+  // A view from another day's room (the server moved us on) starts afresh.
+  const sameDay = message.date === roomDate.value;
+  const before = sameDay ? liveView.value : null;
   const askBefore = revealAsk.value;
   revealAsk.value = message.revealAsk;
   const wasPaired = liveTeam.value !== null && bothSeated(liveTeam.value);
   liveView.value = message.view;
   liveTeam.value = message.team;
-  roomDate = message.date;
+  roomDate.value = message.date;
+  if (!sameDay && screen.value === 'turn') resetTurn();
   if (team.value) team.value = { ...team.value, names: message.team.names };
 
   // The first view, or the partner just joined: open the game.
@@ -509,21 +568,6 @@ function bothSeated(t: TeamView): boolean {
 /** "Your turn." or "Sam’s turn." */
 function turnLine(): string {
   return myTurn.value ? 'Your turn.' : `${names.value[partner.value]}’s turn.`;
-}
-
-/**
- * When the phone wakes, check the day hasn't changed under an open room. If
- * it has, move to the new day's room.
- */
-export async function refreshRoom(): Promise<void> {
-  if (playMode.value !== 'live' || !socket) return;
-  await checkTeam();
-  const t = team.value;
-  if (t && roomDate !== null && t.today !== roomDate) {
-    leaveRoom();
-    screen.value = 'start';
-    if (t.hasPuzzle) enterRoom(t);
-  }
 }
 
 // Spelling a hint.

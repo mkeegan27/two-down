@@ -1,5 +1,5 @@
 /**
- * The WebSocket to today's game room, kept open. If it drops (a tunnel, a
+ * The WebSocket to a day's game room, kept open. If it drops (a tunnel, a
  * locked phone, a deploy) it reconnects on its own, backing off up to half a
  * minute, and right away when the page comes back into view or the network
  * returns. Each connect gets a full view from the server, so nothing is
@@ -20,6 +20,8 @@ export interface RoomSocket {
 const MAX_BACKOFF_MS = 30_000;
 
 export function openRoom(handlers: {
+  /** The day's room to ask for on each connect; null for today's. */
+  date: () => string | null;
   onMessage: (message: ServerMessage) => void;
   onStatus: (status: SocketStatus) => void;
 }): RoomSocket {
@@ -28,13 +30,14 @@ export function openRoom(handlers: {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
 
-  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room`;
+  const base = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room`;
 
   function connect() {
     clearTimeout(timer);
     if (closed) return;
     handlers.onStatus('connecting');
-    const socket = new WebSocket(url);
+    const date = handlers.date();
+    const socket = new WebSocket(date ? `${base}?date=${date}` : base);
     ws = socket;
     socket.addEventListener('open', () => {
       retries = 0;

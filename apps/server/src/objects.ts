@@ -229,6 +229,11 @@ export class GameRoom extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /** Whether this room's game has begun, so a phone may come back to it after midnight. */
+  started(): boolean {
+    return this.room !== null;
+  }
+
   /** Called by the Worker when a partner joins or moves phones, so names stay current. */
   async refresh(names: TeamView['names']): Promise<void> {
     await this.setNames(names);

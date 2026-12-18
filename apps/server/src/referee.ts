@@ -5,6 +5,7 @@
  */
 
 import {
+  addDays,
   applyMove,
   newGame,
   puzzleNumber,
@@ -103,4 +104,19 @@ export function viewMessage(room: RoomRecord, seat: Seat, team: TeamView): Serve
     team,
     revealAsk: room.revealAsk ?? null,
   };
+}
+
+/**
+ * Which day's room a phone connects to. A phone asks for the room it was in,
+ * so a reconnect just after midnight finds the game it had open. Today's
+ * room is always allowed, and yesterday's only to resume a game that exists;
+ * anything else gets today's.
+ */
+export async function roomDateFor(
+  asked: string | null,
+  today: IsoDate,
+  yesterdayStarted: () => Promise<boolean>,
+): Promise<IsoDate> {
+  if (asked !== addDays(today, -1)) return today;
+  return (await yesterdayStarted()) ? asked : today;
 }

@@ -46,3 +46,12 @@ test("names today's puzzle", async ({ page }) => {
   // Before launch every puzzle is a test puzzle; numbering restarts at No. 1 on launch day.
   await expect(page.getByText(/(Test puzzle|No\.) \d+ · [78] letters/)).toBeVisible();
 });
+
+test('moves on to the next puzzle at midnight', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-18T23:59:00') });
+  await page.goto('/');
+  await expect(page.getByText('Test puzzle 1 · 7 letters')).toBeVisible();
+  await page.clock.fastForward('02:00');
+  await expect(page.getByText('Test puzzle 2 · 7 letters')).toBeVisible();
+  await expect(page.getByText(/Saturday, December 19, 2026/)).toBeVisible();
+});

@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import type { Turn } from './game';
+import { shareRows, shareScore, shareText } from './share';
+
+/** The ruleset's sample: Sam (seat 1) solves DOLPHIN, Mike (seat 2) solves HARVEST. */
+const SAMPLE: Turn[] = [
+  { kind: 'hint', seat: 1, word: 'hare', colors: ['green', 'green', 'green', 'yellow'] },
+  { kind: 'hint', seat: 2, word: 'hold', colors: ['yellow', 'green', 'green', 'yellow'] },
+  { kind: 'guess', seat: 1, guess: 'dolphin', correct: true },
+  { kind: 'guess', seat: 2, guess: 'harvest', correct: true },
+];
+
+describe('shareText', () => {
+  it('draws one row per turn, with no letters', () => {
+    const text = shareText({ date: '2026-12-18', turns: SAMPLE, won: true, maxTurns: 9 });
+    expect(text).toBe(
+      ['2 Down · Test puzzle 1', '4/9', '', '🟣 🟩🟩🟩🟧', '🔵 🟧🟩🟩🟧', '🟣 ✅', '🔵 ✅'].join(
+        '\n',
+      ),
+    );
+    expect(text).not.toMatch(/hare|hold|dolphin|harvest/i);
+  });
+
+  it('marks a missed guess and a pass', () => {
+    const turns: Turn[] = [
+      { kind: 'guess', seat: 2, guess: 'harvest', correct: true },
+      { kind: 'guess', seat: 1, guess: 'dolphon', correct: false },
+      { kind: 'pass', seat: 2 },
+    ];
+    expect(shareText({ date: '2026-12-19', turns, won: false, maxTurns: 9 })).toBe(
+      ['2 Down · Test puzzle 2', 'X/9', '', '🔵 ✅', '🟣 ❌', '🔵 ➖'].join('\n'),
+    );
+  });
+
+  it('ends with the link when given one', () => {
+    const text = shareText({
+      date: '2026-12-18',
+      turns: SAMPLE,
+      won: true,
+      maxTurns: 9,
+      url: 'https://2down.mikekeegan.com',
+    });
+    expect(text.split('\n').slice(-2)).toEqual(['', 'https://2down.mikekeegan.com']);
+  });
+
+  it('has no number before the first puzzle', () => {
+    expect(shareText({ date: '2026-01-01', turns: [], won: false, maxTurns: 9 })).toMatch(
+      /^2 Down\n/,
+    );
+  });
+});
+
+describe('shareScore', () => {
+  it('counts turns out of the cap, past it while playtesting, X when unsolved', () => {
+    expect(shareScore(6, true, 9)).toBe('6/9');
+    expect(shareScore(12, true, 9)).toBe('12/9');
+    expect(shareScore(9, false, 9)).toBe('X/9');
+  });
+});
+
+describe('shareRows', () => {
+  it('keeps the seat and drops the letters', () => {
+    expect(shareRows(SAMPLE.slice(0, 1))).toEqual([
+      { seat: 1, kind: 'hint', colors: ['green', 'green', 'green', 'yellow'] },
+    ]);
+  });
+});

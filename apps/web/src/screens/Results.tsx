@@ -1,8 +1,9 @@
 import { MAX_TURNS, type Seat } from '@two-down/game';
+import { ShareCard } from '../components/ShareCard';
 import { TurnList } from '../components/TurnList';
 import { upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
-import { goToStart, names, playMode, restart, status, view } from '../store';
+import { goToStart, names, playMode, restart, status, view, viewDate } from '../store';
 
 /** The end of the day's game: how it went, both words, and every move. */
 export function ResultsScreen() {
@@ -33,6 +34,8 @@ export function ResultsScreen() {
           </li>
         ))}
       </ul>
+
+      <ShareCard date={viewDate.value} turns={v.turns} won={won} maxTurns={MAX_TURNS} />
 
       {turns > 0 && (
         <section aria-labelledby="turns-title" class="results-turns">
