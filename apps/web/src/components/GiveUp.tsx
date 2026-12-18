@@ -7,8 +7,21 @@ import { giveUp, keepPlaying, names, playMode, revealAsk, seat } from '../store'
  * one can't throw the game away. On two phones it ends the game for both of
  * you, so one asks and the other has to agree.
  */
-export function GiveUp() {
+export function GiveUp({
+  label = 'Stuck? Reveal the words',
+  onDone,
+}: {
+  /** The first button's text. */
+  label?: string;
+  /** Called once the player has backed out, withdrawn an ask, or answered one. */
+  onDone?: () => void;
+}) {
   const [asking, setAsking] = useState(false);
+  const done = (act?: () => void) => () => {
+    act?.();
+    setAsking(false);
+    onDone?.();
+  };
   const live = playMode.value === 'live';
   const me = seat.value;
   const them = names.value[partnerOf(me)];
@@ -19,7 +32,7 @@ export function GiveUp() {
       <div class="confirm" role="group" aria-labelledby="reveal-wait">
         <p id="reveal-wait">Waiting for {them} to agree to reveal the words.</p>
         <div class="actions">
-          <button type="button" class="button button--quiet" onClick={keepPlaying}>
+          <button type="button" class="button button--quiet" onClick={done(keepPlaying)}>
             Keep playing
           </button>
         </div>
@@ -32,10 +45,10 @@ export function GiveUp() {
       <div class="confirm" role="group" aria-labelledby="reveal-asked">
         <p id="reveal-asked">{them} wants to reveal both words and end today’s game.</p>
         <div class="actions">
-          <button type="button" class="button button--quiet" onClick={keepPlaying}>
+          <button type="button" class="button button--quiet" onClick={done(keepPlaying)}>
             Keep playing
           </button>
-          <button type="button" class="button button--primary" onClick={giveUp}>
+          <button type="button" class="button button--primary" onClick={done(giveUp)}>
             Reveal
           </button>
         </div>
@@ -52,7 +65,7 @@ export function GiveUp() {
           setAsking(true);
         }}
       >
-        Stuck? Reveal the words
+        {label}
       </button>
     );
   }
@@ -64,19 +77,14 @@ export function GiveUp() {
           : 'Reveal both words and end today’s game?'}
       </p>
       <div class="actions">
-        <button
-          type="button"
-          class="button button--quiet"
-          onClick={() => {
-            setAsking(false);
-          }}
-        >
+        <button type="button" class="button button--quiet" onClick={done()}>
           Keep playing
         </button>
         <button
           type="button"
           class="button button--primary"
           onClick={() => {
+            // An ask stays open, showing that it's waiting on the partner.
             setAsking(false);
             giveUp();
           }}

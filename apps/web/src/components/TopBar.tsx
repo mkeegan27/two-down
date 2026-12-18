@@ -6,25 +6,31 @@ import { turnLabel } from '../lib/describe';
 export function TopBar({
   turns,
   children,
+  menu,
 }: {
   turns: readonly Turn[];
   children?: ComponentChildren;
+  /** A menu button at the far end, after the turn dots. */
+  menu?: ComponentChildren;
 }) {
   const n = turns.length + 1;
   const slots = Math.max(MAX_TURNS, turns.length);
   return (
     <div class="top-bar">
       {children ?? <span class="brand">2 Down</span>}
-      <span class="turn-dots" role="img" aria-label={turnLabel(n)}>
-        <span class="turn-dots-row" aria-hidden="true">
-          {Array.from({ length: slots }, (_, i) => {
-            const seat = turns[i]?.seat;
-            return <span key={i} class={seat ? `turn-dot turn-dot--${seat}` : 'turn-dot'} />;
-          })}
+      <span class="top-bar-end">
+        <span class="turn-dots" role="img" aria-label={turnLabel(n)}>
+          <span class="turn-dots-row" aria-hidden="true">
+            {Array.from({ length: slots }, (_, i) => {
+              const seat = turns[i]?.seat;
+              return <span key={i} class={seat ? `turn-dot turn-dot--${seat}` : 'turn-dot'} />;
+            })}
+          </span>
+          <span aria-hidden="true">
+            {n}/{MAX_TURNS}
+          </span>
         </span>
-        <span aria-hidden="true">
-          {n}/{MAX_TURNS}
-        </span>
+        {menu}
       </span>
     </div>
   );

@@ -488,7 +488,9 @@ function onRoomMessage(message: ServerMessage): void {
     return;
   }
   const them = names.value[partner.value];
-  if (message.revealAsk === partner.value && askBefore !== partner.value) {
+  if (message.revealAsk === seat.value && askBefore !== seat.value) {
+    announce(`Asked ${them} to reveal the words.`);
+  } else if (message.revealAsk === partner.value && askBefore !== partner.value) {
     announce(`${them} wants to reveal the words.`);
   } else if (askBefore === seat.value && message.revealAsk === null) {
     announce(`${them} wants to keep playing.`);

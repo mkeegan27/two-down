@@ -221,10 +221,19 @@ test('reveals the words only when both players agree', async ({ browser }, info)
   await pair(s.page, m.page);
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
 
-  // Mike asks; Sam turns it down, and the game goes on.
-  await m.page.getByRole('button', { name: 'Stuck? Reveal the words' }).click();
+  // Mike asks from the menu; Sam turns it down, and the game goes on.
+  await expect(m.page.getByRole('button', { name: /Reveal/ })).toHaveCount(0);
+  await m.page.getByRole('button', { name: 'Game menu' }).click();
+  await m.page.getByRole('button', { name: 'Reveal the words' }).click();
   await m.page.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(m.page.getByText('Waiting for Sam to agree to reveal the words.')).toBeVisible();
+  // Escape closes the menu and puts focus back on its button; the ask stays.
+  await m.page.keyboard.press('Escape');
+  await expect(m.page.getByRole('button', { name: 'Game menu' })).toBeFocused();
+  await expect(m.page.getByRole('button', { name: 'Game menu' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
   await expect(
     s.page.getByText('Mike wants to reveal both words and end today’s game.'),
   ).toBeVisible();
@@ -236,10 +245,11 @@ test('reveals the words only when both players agree', async ({ browser }, info)
   await expect(m.page.getByRole('status').filter({ hasText: 'wants' })).toHaveText(
     'Sam wants to keep playing.',
   );
-  await expect(m.page.getByRole('button', { name: 'Stuck? Reveal the words' })).toBeVisible();
 
   // Mike asks again; this time Sam agrees.
-  await m.page.getByRole('button', { name: 'Stuck? Reveal the words' }).click();
+  await m.page.getByRole('button', { name: 'Game menu' }).click();
+  await expectNoAxeViolations(m.page);
+  await m.page.getByRole('button', { name: 'Reveal the words' }).click();
   await m.page.getByRole('button', { name: 'Ask', exact: true }).click();
   await s.page.getByRole('button', { name: 'Reveal', exact: true }).click();
   for (const p of [s.page, m.page]) {

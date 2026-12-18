@@ -1,5 +1,6 @@
 import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
 import { useLayoutEffect } from 'preact/hooks';
+import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
 import { GuessKeys, Hand } from '../components/Keys';
 import { TopBar } from '../components/TopBar';
@@ -23,6 +24,7 @@ import {
   partnerOnline,
   pass,
   playMode,
+  revealAsk,
   setMode,
   submitMode,
   typeLetter,
@@ -78,7 +80,7 @@ export function TurnScreen() {
 
   return (
     <main class="screen turn">
-      <TopBar turns={v.turns}>
+      <TopBar turns={v.turns} menu={live && <GameMenu />}>
         <h1
           ref={headingRef}
           tabIndex={-1}
@@ -146,6 +148,8 @@ export function TurnScreen() {
       />
 
       <div class="controls">
+        {/* Your partner asking to reveal is the one thing from the menu that shows here. */}
+        {live && revealAsk.value === them && <GiveUp />}
         {notice.value ? (
           <p class="notice" role="alert">
             {notice.value}
@@ -209,7 +213,6 @@ export function TurnScreen() {
                 : 'Guess'}
           </button>
         </div>
-        {live && <GiveUp />}
       </div>
     </main>
   );
