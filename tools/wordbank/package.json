@@ -1,0 +1,18 @@
+{
+  "name": "@two-down/wordbank",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dictionary": "node src/cli/dictionary.ts",
+    "freq": "python3 freq.py",
+    "bank": "node src/cli/bank.ts",
+    "review": "node src/cli/review.ts",
+    "schedule": "node src/cli/schedule.ts",
+    "preview": "node src/cli/preview.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@two-down/game": "workspace:*"
+  }
+}

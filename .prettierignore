@@ -3,3 +3,7 @@ dist/
 .wrangler/
 playwright-report/
 test-results/
+data/bank.json
+data/schedule.json
+data/dictionary.txt
+data/familiarity.tsv

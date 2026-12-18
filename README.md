@@ -8,7 +8,7 @@ A daily co-op word puzzle for two. Each of you is solving a secret word, and you
 apps/web/          Preact app: screens, grid, hand, share card
 apps/server/       Cloudflare Worker: serves the app and the game API
 packages/game/     Rules engine shared by both, pure TypeScript
-tools/wordbank/    Word bank, decoy and schedule scripts
+tools/wordbank/    Word bank, decoy and schedule scripts (see its README)
 data/              Committed outputs of those scripts
 ```
 

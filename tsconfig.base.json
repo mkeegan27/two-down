@@ -13,6 +13,8 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    // Source runs as-is (Vite, Wrangler and Node's type stripping), so imports name real .ts files.
+    "allowImportingTsExtensions": true
   }
 }

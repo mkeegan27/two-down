@@ -40,3 +40,9 @@ test('reflows at 320 px without sideways scrolling', async ({ page }) => {
   );
   expect(overflow).toBe(0);
 });
+
+test("names today's puzzle", async ({ page }) => {
+  await page.goto('/');
+  // Before launch every puzzle is a test puzzle; numbering restarts at No. 1 on launch day.
+  await expect(page.getByText(/(Test puzzle|No\.) \d+ · [78] letters/)).toBeVisible();
+});
