@@ -21,6 +21,9 @@ export function Tile({
   pending = false,
   small = false,
   variant,
+  delay,
+  from,
+  col,
 }: {
   letter: string;
   state?: TileState | undefined;
@@ -28,14 +31,27 @@ export function Tile({
   small?: boolean;
   /** An unknown letter, a faint one only the hinter sees, or a slot to type into. */
   variant?: 'empty' | 'ghost' | 'open' | 'input' | 'cursor' | undefined;
+  /** A new hint's tile, set down on the row after this long. */
+  delay?: string | undefined;
+  /** A letter just pinned: the hint row (by index) it lifts out of. */
+  from?: number | undefined;
+  /** Which tile of that row, when it isn't the one in this tile's own column. */
+  col?: number | undefined;
 }) {
   const classes = ['tile'];
   if (state) classes.push(`tile--${state}`);
   if (pending) classes.push('tile--pending');
   if (small) classes.push('tile--small');
   if (variant) classes.push(`tile--${variant}`);
+  if (delay) classes.push('tile--drop');
   return (
-    <span class={classes.join(' ')} aria-hidden="true">
+    <span
+      class={classes.join(' ')}
+      aria-hidden="true"
+      style={delay ? { '--delay': delay } : undefined}
+      data-from={from}
+      data-col={col}
+    >
       {letter.toUpperCase()}
     </span>
   );

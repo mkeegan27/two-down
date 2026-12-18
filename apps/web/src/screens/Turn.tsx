@@ -2,7 +2,7 @@ import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
 import { useLayoutEffect } from 'preact/hooks';
 import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
-import { GuessKeys, Hand } from '../components/Keys';
+import { Keyboard } from '../components/Keys';
 import { TopBar } from '../components/TopBar';
 import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
@@ -70,6 +70,16 @@ export function TurnScreen() {
   const guessing = guessDraft.value;
   const both = canHint() && canGuess();
   const mineFacts = knowledge(mineLength, forMe);
+  // Hints played since your last move are news: they flip in, and any letter
+  // they pin rises into your word.
+  const lastMine = v.turns.findLastIndex((t) => t.seat === me);
+  const fresh = v.turns.filter(
+    (t, i) => i > lastMine && t.kind === 'hint' && t.seat === them,
+  ).length;
+  const before = knowledge(mineLength, forMe.slice(0, forMe.length - fresh));
+  const freshKeys = new Set(
+    Array.from(mineFacts.letters).flatMap(([l, st]) => (before.letters.get(l) === st ? [] : [l])),
+  );
   const waiting = !myTurn.value;
   // A guess only echoes what the hints proved: a letter in a pinned spot shows
   // green. Anything more would give the word away.
@@ -100,6 +110,8 @@ export function TurnScreen() {
         facts={mineFacts}
         solved={v.solved[me] ? (v.words[me] ?? undefined) : undefined}
         clues={forMe}
+        fresh={fresh}
+        before={before}
         cluesLabel={`Hints from ${n[them]}`}
         misses={misses}
         input={{
@@ -164,6 +176,7 @@ export function TurnScreen() {
         )}
         {both && (
           <div class="mode-toggle" role="group" aria-label="Keyboard">
+            <span class={`mode-toggle-thumb${hinting ? ' mode-toggle-thumb--end' : ''}`} />
             <button
               type="button"
               aria-pressed={!hinting}
@@ -184,7 +197,7 @@ export function TurnScreen() {
             </button>
           </div>
         )}
-        {hinting ? <Hand hand={v.hand} /> : <GuessKeys letters={mineFacts.letters} />}
+        <Keyboard hinting={hinting} hand={v.hand} letters={mineFacts.letters} fresh={freshKeys} />
         <div class="controls-actions">
           {canPass(v, me) && !waiting && (
             <button

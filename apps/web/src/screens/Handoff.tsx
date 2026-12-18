@@ -50,7 +50,12 @@ function LastMove({ turn }: { turn: Turn }) {
       {turn.kind === 'hint' ? (
         <span class="handoff-tiles" aria-hidden="true" style={{ '--n': turn.word.length }}>
           {Array.from(turn.word).map((letter, i) => (
-            <Tile key={i} letter={letter} state={STATE_OF[turn.colors[i] ?? 'grey']} />
+            <Tile
+              key={i}
+              letter={letter}
+              state={STATE_OF[turn.colors[i] ?? 'grey']}
+              delay={`${200 + i * 60}ms`}
+            />
           ))}
         </span>
       ) : (

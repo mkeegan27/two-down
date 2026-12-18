@@ -16,7 +16,14 @@ const SAMPLE = {
   ],
 };
 
+/** Waits for every screen, tile and key animation to finish. */
+async function settle(page: Page) {
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+}
+
 async function expectNoAxeViolations(page: Page) {
+  // Mid-motion, keys overlap and screens are see-through; check where they land.
+  await settle(page);
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
   expect(violations).toEqual([]);
 }
@@ -213,6 +220,7 @@ test('fits a 7-letter hint on one row of the hand-off screen at 320 px', async (
   ).toBeFocused();
   const tiles = page.locator('.handoff-tiles .tile');
   await expect(tiles).toHaveCount(7);
+  await settle(page);
   const tops = await tiles.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
   expect(new Set(tops).size).toBe(1);
   const overflow = await page.evaluate(

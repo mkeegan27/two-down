@@ -35,6 +35,7 @@ import {
 } from '@two-down/game';
 import * as api from './lib/api';
 import * as compose from './lib/compose';
+import * as motion from './lib/motion';
 import { describeError, describeTurn, upper, type Names } from './lib/describe';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { clearGame, loadGame, loadNames, saveGame, saveNames } from './lib/storage';
@@ -556,7 +557,14 @@ function onRoomMessage(message: ServerMessage): void {
   }
   const latest = newTurns.at(-1);
   if (latest) {
-    if (over.value) screen.value = 'results';
+    if (over.value && status.value === 'won' && screen.value === 'turn') {
+      // Won while you watch: the words wave before the results come up.
+      requestAnimationFrame(() => {
+        void motion.waveAll().then(() => {
+          if (over.value) screen.value = 'results';
+        });
+      });
+    } else if (over.value) screen.value = 'results';
     else announce(`${describeTurn(latest, names.value)} ${turnLine()}`);
   }
 }
@@ -603,6 +611,7 @@ export function addLetter(letter: string, slot?: number): void {
     announce(`No ${upper(letter)} left in your tiles.`);
     return;
   }
+  motion.launchFrom(motion.findKey(letter, next.at(-1)?.slot));
   draft.value = next;
   notice.value = null;
   announce(`${upper(letter)}. ${upper(compose.draftWord(next))}.`);
@@ -611,6 +620,7 @@ export function addLetter(letter: string, slot?: number): void {
 export function removeLetter(): void {
   const last = draft.value.at(-1);
   if (!last) return;
+  motion.sendBack(last.letter, last.slot);
   draft.value = compose.removeLast(draft.value);
   notice.value = null;
   const left = compose.draftWord(draft.value);
@@ -633,6 +643,7 @@ function secretLength(): number {
 
 export function addGuessLetter(letter: string): void {
   if (guessDraft.value.length >= secretLength()) return;
+  motion.launchFrom(motion.findKey(letter));
   guessDraft.value += letter.toLowerCase();
   notice.value = null;
   announce(`${upper(letter)}. ${upper(guessDraft.value)}.`);
@@ -641,6 +652,7 @@ export function addGuessLetter(letter: string): void {
 export function removeGuessLetter(): void {
   const last = guessDraft.value.at(-1);
   if (!last) return;
+  motion.sendBack(last);
   guessDraft.value = guessDraft.value.slice(0, -1);
   notice.value = null;
   const left = guessDraft.value;
@@ -678,11 +690,20 @@ function refuse(reason: RefusalReason | 'network' | 'offline', detail?: string):
     length: secretLength(),
   });
   announce(notice.value);
+  motion.shake();
 }
 
 async function submit(move: Move, words: string[]): Promise<void> {
   if (busy.value) return;
   if (playMode.value === 'live') {
+    if (!myTurn.value) {
+      refuse('not-your-turn');
+      return;
+    }
+    // The server checks the word; the tiles straighten while it's on its way.
+    busy.value = true;
+    await motion.straighten();
+    busy.value = false;
     sendMove(move);
     return;
   }
@@ -697,6 +718,10 @@ async function submit(move: Move, words: string[]): Promise<void> {
       refuse(result.error, result.detail);
       return;
     }
+    // Let the move land before the phone is passed on.
+    await motion.straighten(result.turn.kind === 'guess' && result.turn.correct);
+    if (gameStatus(result.state) === 'won') await motion.waveAll();
+    else if (result.turn.kind === 'guess' && result.turn.correct) await motion.wave();
     game.value = result.state;
     draft.value = [];
     guessDraft.value = '';

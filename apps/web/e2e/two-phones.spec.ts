@@ -63,6 +63,8 @@ async function phone(browser: Browser, info: TestInfo) {
 }
 
 async function expectNoAxeViolations(page: Page) {
+  // Let screens and tiles finish moving; mid-motion they're see-through or overlapping.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
   expect(violations).toEqual([]);
 }
