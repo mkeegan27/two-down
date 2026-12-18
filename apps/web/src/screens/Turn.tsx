@@ -120,7 +120,7 @@ export function TurnScreen() {
         input={{
           word: hint,
           colors: hintColors,
-          slots: Math.min(Math.max(theirs.length, hint.length + 1), g.hands[me].length),
+          slots: theirs.length,
           active: hinting,
           label: hint
             ? `Hint for ${n[them]}: ${describeRow(hint, hintColors)}`

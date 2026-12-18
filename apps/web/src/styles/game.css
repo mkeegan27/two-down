@@ -238,15 +238,19 @@
   margin-bottom: var(--space-5);
 }
 
+/* One row however long the word: the tiles shrink to fit, up to 52 px each. */
 .handoff-tiles {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 3.25rem));
   justify-content: center;
   gap: 6px;
-  --tile-size: 3.25rem;
+  width: 100%;
 }
 
 .handoff-tiles .tile {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
   font-size: var(--text-xl);
 }
 

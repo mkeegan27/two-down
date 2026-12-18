@@ -48,7 +48,7 @@ function LastMove({ turn }: { turn: Turn }) {
     <section class="handoff-last" aria-label="Last move">
       <span class={`seat-dot seat-dot--${turn.seat}`} aria-hidden="true" />
       {turn.kind === 'hint' ? (
-        <span class="handoff-tiles" aria-hidden="true">
+        <span class="handoff-tiles" aria-hidden="true" style={{ '--n': turn.word.length }}>
           {Array.from(turn.word).map((letter, i) => (
             <Tile key={i} letter={letter} state={STATE_OF[turn.colors[i] ?? 'grey']} />
           ))}

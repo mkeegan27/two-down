@@ -172,6 +172,33 @@ test('spells a hint by tapping tiles, and a refused one costs nothing', async ({
   await expect(tiles).toHaveCount(0);
 });
 
+test('stops a hint at the length of the partner’s word', async ({ page }) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  // Mike's word has 7 letters, so the 8th is turned away.
+  await page.keyboard.type('hareounc');
+  await expect(page.getByRole('button', { name: 'Play HAREOUN' })).toBeVisible();
+});
+
+test('fits a 7-letter hint on one row of the hand-off screen at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  await page.keyboard.type('torches');
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+  ).toBeFocused();
+  const tiles = page.locator('.handoff-tiles .tile');
+  await expect(tiles).toHaveCount(7);
+  const tops = await tiles.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});
+
 test('keeps private things off the hand-off screen', async ({ page }) => {
   await startSample(page);
   const text = (await page.locator('main').textContent()) ?? '';
