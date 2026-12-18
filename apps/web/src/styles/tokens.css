@@ -60,14 +60,9 @@
   --seat-1: #7a5fcb;
   --seat-2: #2f6db5;
 
-  /* Board squares: the typing line and the cursor, as in the NYT Crossword. */
-  --cell-bg: #ffffff;
-  --cell-rule: #c4c7cb;
-  --cell-line: #d8e8f8;
-  --cell-cursor: #ffda00;
-  --cell-cursor-ink: #1c1b19;
+  --input-bg: #ffffff;
 
-  /* Hand tiles and buttons. */
+  /* Hand tiles (the hint keyboard) and errors. */
   --key-bg: #d3d6da;
   --key-ink: #1c1b19;
   --color-error: #b3261e;
@@ -84,11 +79,7 @@
     --color-ink: #f2f1ee;
     --color-ink-muted: #a8a6a1;
     --color-rule: #3a3a3c;
-    --cell-bg: #1f1f21;
-    --cell-rule: #4a4a4d;
-    --cell-line: #233447;
-    --cell-cursor: #7a6400;
-    --cell-cursor-ink: #f2f1ee;
+    --input-bg: #1f1f21;
     --key-bg: #5d5f62;
     --key-ink: #ffffff;
     --color-error: #ff8a80;

@@ -12,8 +12,8 @@ export type WordLength = (typeof WORD_LENGTHS)[number];
 /** Each hand is the partner's secret word plus this many decoy letters. */
 export const DECOY_COUNT = 4;
 
-/** The shared board is a fixed square grid. */
-export const GRID_SIZE = 11;
+/** A hint word needs at least this many letters. */
+export const MIN_HINT_LENGTH = 3;
 
 /** Turns the two players share before the game is lost. Provisional until playtesting. */
 export const MAX_TURNS = 9;
@@ -25,7 +25,6 @@ export function handSize(wordLength: WordLength): number {
   return wordLength + DECOY_COUNT;
 }
 
-export * from './board.ts';
 export * from './calendar.ts';
 export * from './color.ts';
 export * from './game.ts';

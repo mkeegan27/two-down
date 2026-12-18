@@ -13,9 +13,9 @@ export function TurnList({ turns, names }: { turns: readonly Turn[]; names: Name
           </span>
           <div class="turn-item-body">
             {turn.kind === 'hint' && (
-              <span class="turn-item-tiles">
-                {turn.tiles.map((t, n) => (
-                  <Tile key={n} letter={t.letter} state={STATE_OF[t.color]} small />
+              <span class="turn-item-tiles" aria-hidden="true">
+                {Array.from(turn.word).map((letter, n) => (
+                  <Tile key={n} letter={letter} state={STATE_OF[turn.colors[n] ?? 'grey']} small />
                 ))}
               </span>
             )}

@@ -24,7 +24,7 @@ const lexicon = sortedLexicon(dictionary);
 
 /** The most words one check may ask about: a hint's main word plus one per tile. */
 const MAX_WORDS_PER_CHECK = 16;
-/** Longer than any word the 11-square board can hold. */
+/** Longer than any hint a 12-tile hand can spell. */
 const WORD = /^[a-z]{1,15}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 

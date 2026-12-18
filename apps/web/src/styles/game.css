@@ -159,7 +159,7 @@
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-ink-muted);
   border-radius: 0.25rem;
-  background: var(--cell-bg);
+  background: var(--input-bg);
   color: var(--color-ink);
   font: inherit;
   /* 16 px or more, or iOS zooms in on focus. */
@@ -191,15 +191,23 @@
   border-radius: 0.5rem;
 }
 
-/* Turn. The board runs nearly edge to edge so squares stay big on small phones. */
+/* Turn: your word on top, the hint you're giving below. */
 
 .turn {
-  gap: var(--space-3);
-  padding-inline: var(--space-2);
+  gap: var(--space-4);
 }
 
-.turn > :not(.board) {
-  margin-inline: var(--space-2);
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-rule);
+}
+
+.panel-title {
+  font-size: var(--text-md);
+  font-weight: 700;
 }
 
 .turn-header {
@@ -243,102 +251,42 @@
   font-weight: 600;
 }
 
-/* The board. Squares are 30 CSS px or more on a 360 px phone, and at least 24 at 320. */
+/* Hint rows: Wordle tiles, one per letter. */
 
-.board {
-  --cell: min(2.75rem, calc((100vw - 1rem - 12px) / 11));
-
-  display: grid;
-  grid-template-columns: repeat(11, var(--cell));
-  grid-auto-rows: var(--cell);
-  gap: 1px;
-  width: max-content;
-  margin-inline: auto;
-  border: 1px solid var(--cell-rule);
-  background: var(--cell-rule);
+.clue-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
 }
 
-.board-row {
-  display: contents;
+.clue-row-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
 }
 
-.board-cell {
-  position: relative;
-  display: grid;
-  place-items: center;
-  background: var(--cell-bg);
-  color: var(--cell-cursor-ink);
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.board-cell--line {
-  background: var(--cell-line);
-}
-
-.board-cell--cursor {
-  background: var(--cell-cursor);
-}
-
-/* The cursor also gets a ring, so it shows over a tile and without color. */
-.board-cell--cursor::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border: 3px solid var(--cell-cursor-ink);
-  pointer-events: none;
-}
-
-.board-cell:focus-visible {
-  z-index: 2;
-  outline-offset: 1px;
-}
-
-.board .tile {
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-  font-size: calc(var(--cell) * 0.55);
-}
-
-.board--final {
-  --cell: min(1.75rem, calc((100vw - 2rem - 12px) / 11));
-}
-
-.board--final .board-cell {
-  cursor: default;
-}
-
-/* Whose tile: a light underline, solid for the first seat and dashed for the second. */
-.tile--seat-1::before,
-.tile--seat-2::before {
-  content: '';
-  position: absolute;
-  right: 18%;
-  bottom: 9%;
-  left: 18%;
-  border-bottom: 2px solid var(--tile-ink);
-}
-
-.tile--seat-2::before {
-  border-bottom-style: dashed;
-}
-
-/* Put down but not played: an inset dashed outline. Uncolored until it would make a word. */
+/* Still being spelled: an inset dashed outline, colored as it will be. */
 .tile--pending {
   outline: 2px dashed currentColor;
   outline-offset: -5px;
 }
 
 .tile--pending:not(.tile--right, .tile--present, .tile--absent) {
-  color: var(--cell-cursor-ink);
+  border: 2px solid var(--color-rule);
+  color: var(--color-ink);
 }
 
-.tile--pending.tile--seat-1::before,
-.tile--pending.tile--seat-2::before {
-  content: none;
+.draft {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--tile-size) + 2px);
+}
+
+.draft-empty {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
 }
 
 .tile--small {
@@ -354,62 +302,7 @@
   height: 4px;
 }
 
-.board-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  padding: 0;
-  color: var(--color-ink-muted);
-  font-size: var(--text-xs);
-  list-style: none;
-}
-
-.board-key li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.key-swatch {
-  width: 1.25rem;
-  height: 0.75rem;
-  border-radius: 2px;
-  background: var(--tile-absent);
-}
-
-.key-swatch--1 {
-  background:
-    linear-gradient(var(--tile-ink), var(--tile-ink)) center 80% / 70% 2px no-repeat,
-    var(--tile-absent);
-}
-
-.key-swatch--2 {
-  background:
-    repeating-linear-gradient(90deg, var(--tile-ink) 0 3px, transparent 3px 5px) center 80% / 70%
-      2px no-repeat,
-    var(--tile-absent);
-}
-
 /* The hand: big keys, six to a row, like a phone keyboard. */
-
-.hand {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.hand-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--space-3);
-}
-
-.hand-cluing {
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-}
 
 .hand-tiles {
   display: grid;
@@ -443,18 +336,12 @@
   border: 1px dashed var(--color-rule);
 }
 
-.direction {
-  min-width: 6.5rem;
-}
-
 /* Guessing. */
 
 .guess {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-rule);
 }
 
 .guess-row {

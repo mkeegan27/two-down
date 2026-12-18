@@ -1,5 +1,4 @@
 import { MAX_TURNS, secretFor, type Seat } from '@two-down/game';
-import { FinalBoard } from '../components/Board';
 import { TurnList } from '../components/TurnList';
 import { upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
@@ -34,8 +33,6 @@ export function ResultsScreen() {
           </li>
         ))}
       </ul>
-
-      <FinalBoard game={g} />
 
       {turns > 0 && (
         <section aria-labelledby="turns-title" class="results-turns">

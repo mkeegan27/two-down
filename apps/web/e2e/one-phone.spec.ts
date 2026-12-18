@@ -51,63 +51,41 @@ async function startTurn(page: Page, player: string) {
   await expect(page.getByRole('heading', { level: 1, name: `${player}’s turn` })).toBeFocused();
 }
 
-const cursor = (page: Page) => page.locator('[role="gridcell"][tabindex="0"]');
-
-/** Moves the board cursor to a square (0-based) and the typing direction, by arrow keys alone. */
-async function goTo(page: Page, row: number, col: number, direction: 'across' | 'down') {
-  await cursor(page).focus();
-  for (let i = 0; i < 40; i++) {
-    const label = (await cursor(page).getAttribute('aria-label')) ?? '';
-    const [, r, c] = /^Row (\d+), column (\d+)/.exec(label) ?? [];
-    const dr = row + 1 - Number(r);
-    const dc = col + 1 - Number(c);
-    if (dr === 0 && dc === 0) break;
-    if (dc !== 0) await page.keyboard.press(dc > 0 ? 'ArrowRight' : 'ArrowLeft');
-    else await page.keyboard.press(dr > 0 ? 'ArrowDown' : 'ArrowUp');
-  }
-  const button = page.getByRole('button', { name: /^(Across|Down)$/ });
-  if (!(await button.textContent())?.toLowerCase().includes(direction)) {
-    await page.keyboard.press('Space');
-  }
-  await expect(cursor(page)).toBeFocused();
-}
-
 test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) => {
   await startSample(page);
   await expectNoAxeViolations(page);
 
-  // Turn 1, Sam: HARE across from row 5, column 3.
+  // Turn 1, Sam types HARE as a hint for Mike's word, HARVEST.
   await startTurn(page, 'Sam');
-  await goTo(page, 4, 2, 'across');
   await page.keyboard.type('hare');
-  await expect(page.locator('#hint-status')).toHaveText(
-    'HARE, across: 3 right spot, 1 in the word.',
-  );
+  await expect(page.locator('#hint-status')).toHaveText('HARE: 3 right spot, 1 in the word.');
   await expectNoAxeViolations(page);
   await page.keyboard.press('Enter');
 
-  // Turn 2, Mike hears what Sam did, then plays HOLD down through Sam's H.
+  // Turn 2, Mike hears Sam's hint, sees it as a row, and hints HOLD for DOLPHIN.
   await expect(
     page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
   ).toBeVisible();
   await expectNoAxeViolations(page);
   await startTurn(page, 'Mike');
   await expect(page.getByRole('status')).toHaveText(
-    'Sam played HARE, across from row 5, column 3. H right spot, A right spot, R right spot, E in the word. Your turn.',
+    'Sam played HARE. H right spot, A right spot, R right spot, E in the word. Your turn.',
   );
-  await goTo(page, 5, 2, 'down');
-  await page.keyboard.type('old');
+  await expect(page.getByRole('list', { name: 'Hints from Sam' })).toMatchAriaSnapshot(`
+    - list "Hints from Sam":
+      - listitem: "HARE: H right spot, A right spot, R right spot, E in the word."
+  `);
+  await page.keyboard.type('hold');
   await page.keyboard.press('Enter');
 
-  // Turn 3, Sam: STOVE down onto the E.
+  // Turn 3, Sam: STOVE.
   await startTurn(page, 'Sam');
   await expect(page.getByRole('status')).toHaveText(
-    'Mike played HOLD, down from row 5, column 3. O right spot, L right spot, D in the word. Your turn.',
+    'Mike played HOLD. H in the word, O right spot, L right spot, D in the word. Your turn.',
   );
-  await goTo(page, 0, 5, 'down');
-  await page.keyboard.type('stov');
+  await page.keyboard.type('stove');
   await expect(page.locator('#hint-status')).toHaveText(
-    'STOVE, down: 1 right spot, 2 in the word, 1 not in the word.',
+    'STOVE: 2 right spot, 2 in the word, 1 not in the word.',
   );
   await page.keyboard.press('Enter');
 
@@ -127,55 +105,50 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
   await expect(page.getByRole('region', { name: 'Turn by turn' })).toMatchAriaSnapshot(`
     - heading "Turn by turn" [level=2]
     - list:
-      - listitem: Sam played HARE, across from row 5, column 3. H right spot, A right spot, R right spot, E in the word.
-      - listitem: Mike played HOLD, down from row 5, column 3. O right spot, L right spot, D in the word.
-      - listitem: Sam played STOVE, down from row 1, column 6. S in the word, T in the word, O not in the word, V right spot.
+      - listitem: Sam played HARE. H right spot, A right spot, R right spot, E in the word.
+      - listitem: Mike played HOLD. H in the word, O right spot, L right spot, D in the word.
+      - listitem: Sam played STOVE. S in the word, T in the word, O not in the word, V right spot, E right spot.
       - listitem: Mike guessed HARVEST. Solved!
       - listitem: Sam guessed DOLPHIN. Solved!
   `);
   await expectNoAxeViolations(page);
 });
 
-test('builds a hint by tapping squares and tiles, and a refused one costs nothing', async ({
-  page,
-}) => {
+test('spells a hint by tapping tiles, and a refused one costs nothing', async ({ page }) => {
   await startSample(page);
   await page.getByRole('button', { name: 'Start Sam’s turn' }).tap();
 
-  await page.getByRole('gridcell', { name: 'Row 5, column 3, empty' }).tap();
-  for (const letter of 'HC') {
-    await page.getByRole('button', { name: letter, exact: true }).tap();
-  }
-  await expect(
-    page.getByRole('gridcell', { name: 'Row 5, column 4, C, not played yet' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Play word' }).tap();
-  await expect(page.locator('#hint-status')).toHaveText('HC isn’t in the word list.');
+  const tiles = page.getByRole('group', { name: 'Your tiles' });
+  for (const letter of 'HC') await tiles.getByRole('button', { name: letter, exact: true }).tap();
+  await page.getByRole('button', { name: 'Play hint' }).tap();
+  await expect(page.locator('#hint-status')).toHaveText('A hint needs at least 3 letters.');
   await expect(page.getByText('Turn 1 of 9')).toBeVisible();
 
-  // Tapping a pending tile takes it back; then finish HARE.
-  await page.getByRole('gridcell', { name: 'Row 5, column 4, C, not played yet' }).tap();
-  for (const letter of 'ARE') {
-    await page.getByRole('button', { name: letter, exact: true }).tap();
-  }
-  await page.getByRole('button', { name: 'Play word' }).tap();
+  // A used tile leaves the hand until it's taken back.
+  await expect(tiles.getByRole('button', { name: 'C', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Delete last letter' }).tap();
+  await expect(tiles.getByRole('button', { name: 'C', exact: true })).toHaveCount(1);
+  for (const letter of 'ARE') await tiles.getByRole('button', { name: letter, exact: true }).tap();
+  await page.getByRole('button', { name: 'Play hint' }).tap();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
   ).toBeVisible();
+
+  // Mike's tiles are all there; Sam's come back on Sam's next turn.
+  await page.getByRole('button', { name: 'Start Mike’s turn' }).tap();
+  await expect(tiles.getByRole('button')).toHaveCount(11);
 });
 
 test('keeps private things off the hand-off screen', async ({ page }) => {
   await startSample(page);
   const text = (await page.locator('main').textContent()) ?? '';
   expect(text).not.toMatch(/dolphin|harvest/i);
-  await expect(page.getByRole('grid')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Your tiles' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Your tiles' })).toHaveCount(0);
 });
 
 test('picks up at the hand-off screen after a reload', async ({ page }) => {
   await startSample(page);
   await page.getByRole('button', { name: 'Start Sam’s turn' }).click();
-  await page.getByRole('gridcell', { name: 'Row 5, column 3, empty' }).click();
   await page.keyboard.type('hare');
   await page.keyboard.press('Enter');
   await expect(
@@ -200,7 +173,6 @@ for (const { name, colorScheme, contrast } of themes) {
     await page.emulateMedia({ colorScheme, contrast });
     await startSample(page);
     await page.getByRole('button', { name: 'Start Sam’s turn' }).click();
-    await page.getByRole('gridcell', { name: 'Row 5, column 3, empty' }).click();
     await page.keyboard.type('hare');
     await expectNoAxeViolations(page);
   });
@@ -214,7 +186,7 @@ test('fits a turn on a 320 px screen without sideways scrolling', async ({ page 
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBe(0);
-  const square = await page.getByRole('gridcell').first().boundingBox();
-  // WCAG 2.2 target size: at least 24 by 24 CSS px.
-  expect(square?.width).toBeGreaterThanOrEqual(24);
+  const tile = await page.getByRole('button', { name: 'A', exact: true }).boundingBox();
+  // Hand tiles stay thumb-sized; WCAG 2.2 asks for at least 24 by 24 CSS px.
+  expect(tile?.width).toBeGreaterThanOrEqual(44);
 });

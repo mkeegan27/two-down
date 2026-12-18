@@ -1,11 +1,11 @@
 # 2 Down
 
-A daily co-op word puzzle for two. Each of you is solving a secret word, and your partner holds its letters. You take turns playing hint words onto a shared grid, and each tile shows how it fits your partner's word. Solve both words together in as few turns as you can.
+A daily co-op word puzzle for two. Each of you is solving a secret word, and your partner holds its letters. You take turns spelling hint words from your tiles, and each hint shows as a Wordle-style row colored against your partner's word. Solve both words together in as few turns as you can.
 
 ## Layout
 
 ```
-apps/web/          Preact app: screens, grid, hand, share card
+apps/web/          Preact app: screens, hint rows, hand, share card
 apps/server/       Cloudflare Worker: serves the app and the game API
 packages/game/     Rules engine shared by both, pure TypeScript
 tools/wordbank/    Word bank, decoy and schedule scripts (see its README)

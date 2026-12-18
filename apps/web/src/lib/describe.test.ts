@@ -1,27 +1,19 @@
 import type { Turn } from '@two-down/game';
 import { describe, expect, it } from 'vitest';
-import { describeError, describeSquare, describeTurn, tally, turnLabel } from './describe';
+import { describeError, describeRow, describeTurn, tally, turnLabel } from './describe';
 
 const names = { 1: 'Mike', 2: 'Sam' };
 
 describe('describing the game in words', () => {
-  it('reads a hint tile by tile, from where its word starts', () => {
+  it('reads a hint letter by letter', () => {
     const turn: Turn = {
       kind: 'hint',
       seat: 2,
       word: 'stove',
-      start: { row: 0, col: 5 },
-      direction: 'down',
-      tiles: [
-        { row: 0, col: 5, letter: 's', color: 'yellow' },
-        { row: 1, col: 5, letter: 't', color: 'yellow' },
-        { row: 2, col: 5, letter: 'o', color: 'grey' },
-        { row: 3, col: 5, letter: 'v', color: 'green' },
-      ],
-      crossWords: [],
+      colors: ['yellow', 'yellow', 'grey', 'green', 'green'],
     };
     expect(describeTurn(turn, names)).toBe(
-      'Sam played STOVE, down from row 1, column 6. S in the word, T in the word, O not in the word, V right spot.',
+      'Sam played STOVE. S in the word, T in the word, O not in the word, V right spot, E right spot.',
     );
   });
 
@@ -35,12 +27,9 @@ describe('describing the game in words', () => {
     expect(describeTurn({ kind: 'pass', seat: 2 }, names)).toBe('Sam passed.');
   });
 
-  it('names every square, played, pending or empty', () => {
-    const cell = { row: 4, col: 2 };
-    expect(describeSquare({ cell })).toBe('Row 5, column 3, empty');
-    expect(describeSquare({ cell, pending: 'h' })).toBe('Row 5, column 3, H, not played yet');
-    expect(describeSquare({ cell, played: { letter: 'h', color: 'green', by: 'Sam' } })).toBe(
-      'Row 5, column 3, H, right spot, from Sam',
+  it('reads a clue row', () => {
+    expect(describeRow('hare', ['green', 'green', 'green', 'yellow'])).toBe(
+      'HARE: H right spot, A right spot, R right spot, E in the word.',
     );
   });
 
@@ -59,5 +48,6 @@ describe('describing the game in words', () => {
     expect(describeError('gives-away-secret', 'dolphins', context)).toBe(
       'DOLPHINS gives away Sam’s word. Try another.',
     );
+    expect(describeError('too-short', undefined, context)).toBe('A hint needs at least 3 letters.');
   });
 });
