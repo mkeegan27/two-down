@@ -645,6 +645,7 @@
 }
 
 .mode-toggle {
+  position: relative;
   display: flex;
   gap: 4px;
   padding: 4px;
@@ -652,7 +653,25 @@
   background: var(--key-bg);
 }
 
+/* The white pill behind the pressed side. It slides; the buttons stay put. */
+.mode-toggle-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
+  transition: transform var(--motion-keys) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.mode-toggle-thumb--end {
+  transform: translateX(calc(100% + 4px));
+}
+
 .mode-toggle button {
+  position: relative;
   flex: 1;
   min-height: 2.25rem;
   border: 0;
@@ -664,12 +683,34 @@
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
+  transition: color var(--motion-keys);
 }
 
 .mode-toggle button[aria-pressed='true'] {
-  background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
   color: var(--color-ink);
+}
+
+/*
+ * One box for both keyboards, as tall as the A to Z one, so switching moves
+ * nothing above it. The board not in use waits hidden in the same spot.
+ */
+.keyboard {
+  position: relative;
+  height: calc(3 * var(--key-height) + 2 * 6px);
+}
+
+.keyboard-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.keyboard-layer--idle {
+  visibility: hidden;
+}
+
+.keyboard-layer--leaving {
+  visibility: visible;
+  pointer-events: none;
 }
 
 .keys {
@@ -681,8 +722,10 @@
 /* Six to a row, and still 44 px wide on a 320 px phone. */
 .keys--hand {
   display: grid;
-  gap: 4px;
+  gap: 6px 4px;
   grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  height: 100%;
 }
 
 .keys-row {
@@ -694,7 +737,7 @@
 .key,
 .key-slot {
   min-width: 0;
-  height: 2.625rem;
+  height: var(--key-height);
   border-radius: var(--tile-radius);
 }
 
@@ -709,8 +752,14 @@
   max-width: 3.75rem;
 }
 
+/* Two rows fill the box, so hand tiles come out close to square blocks. */
+.keys--hand .key,
+.keys--hand .key-slot {
+  height: auto;
+}
+
 .keys--hand .key {
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
 }
 
 .key {

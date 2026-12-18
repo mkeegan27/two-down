@@ -2,7 +2,7 @@ import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
 import { useLayoutEffect } from 'preact/hooks';
 import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
-import { GuessKeys, Hand } from '../components/Keys';
+import { Keyboard } from '../components/Keys';
 import { TopBar } from '../components/TopBar';
 import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
@@ -164,6 +164,7 @@ export function TurnScreen() {
         )}
         {both && (
           <div class="mode-toggle" role="group" aria-label="Keyboard">
+            <span class={`mode-toggle-thumb${hinting ? ' mode-toggle-thumb--end' : ''}`} />
             <button
               type="button"
               aria-pressed={!hinting}
@@ -184,7 +185,7 @@ export function TurnScreen() {
             </button>
           </div>
         )}
-        {hinting ? <Hand hand={v.hand} /> : <GuessKeys letters={mineFacts.letters} />}
+        <Keyboard hinting={hinting} hand={v.hand} letters={mineFacts.letters} />
         <div class="controls-actions">
           {canPass(v, me) && !waiting && (
             <button

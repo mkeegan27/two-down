@@ -17,6 +17,8 @@ const SAMPLE = {
 };
 
 async function expectNoAxeViolations(page: Page) {
+  // Mid-switch, keys are in flight and overlap; check the board they land on.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
   expect(violations).toEqual([]);
 }

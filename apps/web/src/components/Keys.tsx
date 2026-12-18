@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { COLOR_NAME, upper } from '../lib/describe';
 import { usedSlots } from '../lib/compose';
 import type { TileState } from '../Tile';
@@ -14,6 +15,7 @@ function Backspace() {
     <button
       type="button"
       class="key key--wide"
+      data-key="⌫"
       aria-label="Delete last letter"
       disabled={busy.value}
       onClick={backspace}
@@ -48,6 +50,7 @@ export function Hand({ hand }: { hand: readonly string[] }) {
             key={i}
             type="button"
             class="key"
+            data-key={letter}
             disabled={busy.value}
             onClick={() => {
               addLetter(letter, i);
@@ -82,6 +85,7 @@ export function GuessKeys({ letters }: { letters: ReadonlyMap<string, TileState>
                 key={letter}
                 type="button"
                 class={state ? `key key--${state}` : 'key'}
+                data-key={letter}
                 aria-label={state ? `${upper(letter)}, ${STATE_NAME[state]}` : upper(letter)}
                 disabled={busy.value}
                 onClick={() => {
@@ -96,5 +100,126 @@ export function GuessKeys({ letters }: { letters: ReadonlyMap<string, TileState>
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * Both keyboards, in one box the height of the A to Z one, so switching never
+ * moves anything around it. Only one is live; the other waits hidden. On a
+ * switch, each hand tile glides between its own spot and its letter's key on
+ * the A to Z board, and the keys with no partner fade.
+ */
+export function Keyboard({
+  hinting,
+  hand,
+  letters,
+}: {
+  hinting: boolean;
+  hand: readonly string[];
+  letters: ReadonlyMap<string, TileState>;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const shownRef = useRef(hinting);
+  useLayoutEffect(() => {
+    if (shownRef.current === hinting || !boxRef.current) return;
+    shownRef.current = hinting;
+    morph(boxRef.current);
+  }, [hinting]);
+  return (
+    <div class="keyboard" ref={boxRef}>
+      <Layer live={hinting}>
+        <Hand hand={hand} />
+      </Layer>
+      <Layer live={!hinting}>
+        <GuessKeys letters={letters} />
+      </Layer>
+    </div>
+  );
+}
+
+function Layer({ live, children }: { live: boolean; children: preact.ComponentChildren }) {
+  return (
+    <div class={live ? 'keyboard-layer' : 'keyboard-layer keyboard-layer--idle'} inert={!live}>
+      {children}
+    </div>
+  );
+}
+
+const GLIDE_MS = 320;
+const GLIDE = {
+  duration: GLIDE_MS,
+  easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+};
+
+/**
+ * Called once the new keyboard is in place. Measures where each of its keys
+ * came from on the old one and plays them back from there (FLIP).
+ */
+function morph(root: HTMLElement): void {
+  for (const a of root.getAnimations({ subtree: true })) a.cancel();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const live = root.querySelector<HTMLElement>('.keyboard-layer:not(.keyboard-layer--idle)');
+  const old = root.querySelector<HTMLElement>('.keyboard-layer--idle');
+  if (!live || !old) return;
+
+  const from = new Map<string, HTMLElement>();
+  for (const el of old.querySelectorAll<HTMLElement>('[data-key]')) {
+    const key = el.dataset.key ?? '';
+    if (!from.has(key)) from.set(key, el);
+  }
+  const matched = new Set<HTMLElement>();
+
+  live.querySelectorAll<HTMLElement>('[data-key]').forEach((el, i) => {
+    const source = from.get(el.dataset.key ?? '');
+    if (!source) {
+      el.animate(
+        [
+          { opacity: 0, transform: 'scale(0.85)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { ...GLIDE, delay: 120, fill: 'backwards' },
+      );
+      return;
+    }
+    matched.add(source);
+    const a = source.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    const look = getComputedStyle(source);
+    el.animate(
+      [
+        {
+          transformOrigin: 'top left',
+          transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`,
+          backgroundColor: look.backgroundColor,
+          color: look.color,
+          opacity: look.opacity,
+        },
+        { transformOrigin: 'top left', transform: 'none' },
+      ],
+      { ...GLIDE, delay: i * 8, fill: 'backwards' },
+    );
+  });
+
+  // The old board stays visible just long enough for its spare keys to fade.
+  // Keys that flew across are already gone: their twins are in the air.
+  old.classList.add('keyboard-layer--leaving');
+  const fades = Array.from(old.querySelectorAll<HTMLElement>('[data-key], .key-slot, .key'), (el) =>
+    el.animate(
+      matched.has(el) ? [{ opacity: 0 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 0 }],
+      {
+        duration: matched.has(el) ? GLIDE_MS : 160,
+        fill: 'forwards',
+      },
+    ),
+  );
+  void Promise.all(fades.map((f) => f.finished)).then(
+    () => {
+      old.classList.remove('keyboard-layer--leaving');
+      for (const f of fades) f.cancel();
+    },
+    () => {
+      old.classList.remove('keyboard-layer--leaving');
+    },
   );
 }

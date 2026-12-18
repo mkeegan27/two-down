@@ -76,11 +76,13 @@
 
   /* Keys (the hand and the guess keyboard) and errors. */
   --key-bg: #e6e0d4;
+  --key-height: 2.625rem;
   --key-ink: #22201c;
   --color-error: #b3261e;
 
   --motion-fast: 120ms;
   --motion-tile: 250ms;
+  --motion-keys: 320ms;
 
   color-scheme: light;
 }
@@ -124,5 +126,6 @@
   :root {
     --motion-fast: 0ms;
     --motion-tile: 0ms;
+    --motion-keys: 0ms;
   }
 }
