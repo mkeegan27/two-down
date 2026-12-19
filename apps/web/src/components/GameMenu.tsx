@@ -1,7 +1,7 @@
 import type { TeamInfo } from '@two-down/game';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GiveUp } from './GiveUp';
-import { notice, screen, teams } from '../store';
+import { notice, openPractice, practiceVisible, screen, teams } from '../store';
 import { NudgePartner } from './NudgePartner';
 import { ThemePicker } from './ThemePicker';
 
@@ -17,7 +17,7 @@ export function GameMenu({
   teamsLink = false,
 }: {
   reveal?: boolean;
-  /** Offer "Your teams", on screens you can leave for it. */
+  /** Offer "Your teams" (and practice games, once unlocked), on screens you can leave for them. */
   teamsLink?: boolean;
   /** The team whose partner "Invite … to play" calls. The one being played, by default. */
   nudge?: TeamInfo | null;
@@ -77,6 +77,11 @@ export function GameMenu({
               }}
             >
               {(teams.value?.length ?? 0) > 1 ? 'Your teams' : 'Your team'}
+            </button>
+          )}
+          {teamsLink && practiceVisible.value && (
+            <button type="button" class="button menu-item" onClick={openPractice}>
+              Practice game
             </button>
           )}
           {reveal && <GiveUp label="Reveal the words" onDone={close} />}

@@ -1676,3 +1676,36 @@
   height: 1.875rem;
   font-size: var(--text-sm);
 }
+
+/* Practice games: a quiet tag, so nobody mistakes one for the daily. */
+
+.top-bar-tag,
+.results-tag {
+  padding: 0.125rem var(--space-2);
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.results-tag {
+  align-self: flex-start;
+}
+
+.practice-games {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.practice-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

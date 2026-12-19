@@ -33,6 +33,8 @@ import {
   newSeatToken,
   newTeamId,
   parseInvite,
+  practiceSeatCookie,
+  practiceSeatsFromRequest,
   sameOrigin,
   seatCookie,
   seatFromRequest,
@@ -45,15 +47,15 @@ import {
 } from './auth.ts';
 import { arrivalRequest, type Env } from './objects.ts';
 import { roomDateFor, roomName } from './referee.ts';
-import { names, type TeamRecord } from './teams.ts';
+import { names, roomDay, type TeamRecord } from './teams.ts';
 
 /** No team route answer should ever be cached: they're about one phone. */
 const PRIVATE = { 'cache-control': 'private, no-store' };
 const MAX_BODY_BYTES = 1024;
 
-const answer = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+export const answer = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   json(body, { status, headers: { ...PRIVATE, ...headers } });
-const error = (status: number, message: string) => answer({ error: message }, status);
+export const error = (status: number, message: string) => answer({ error: message }, status);
 
 /** Handles a two-phone route, or returns null for the stateless routes to take. */
 export async function handleLive(
@@ -89,6 +91,16 @@ export async function handleLive(
   if (pathname === '/api/team/leave' && method === 'POST') {
     // Forgets one team's seat; the phone stays on any others.
     const leaving = seatFromRequest(request);
+    const practice = practiceSeatsFromRequest(request);
+    if (leaving && practice.some((s) => s.teamId === leaving.teamId)) {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          ...PRIVATE,
+          'set-cookie': practiceSeatCookie(withoutSeat(practice, leaving.teamId), url),
+        },
+      });
+    }
     const seats = seatsFromRequest(request);
     const left = leaving ? withoutSeat(seats, leaving.teamId) : seats;
     return new Response(null, {
@@ -105,7 +117,7 @@ export async function handleLive(
 }
 
 /** The team a request's cookie holds a seat on, checked against the stored hash. */
-async function seated(
+export async function seated(
   request: Request,
   env: Env,
 ): Promise<{ claim: SeatClaim; team: TeamRecord } | null> {
@@ -119,7 +131,7 @@ async function seated(
 }
 
 export function teamInfo(team: TeamRecord, seat: Seat, now: Date): TeamInfo {
-  const today = todayIn(team.timeZone, now);
+  const today = roomDay(team, todayIn(team.timeZone, now));
   const { invite } = team;
   // Show a link only to the one who'd send it, and only while it works.
   const open = invite && invite.seat !== seat && invite.expiresAt > now.getTime();
@@ -129,13 +141,14 @@ export function teamInfo(team: TeamRecord, seat: Seat, now: Date): TeamInfo {
     seat,
     names: names(team),
     today,
-    hasPuzzle: puzzleOn(today) !== undefined,
+    hasPuzzle: team.practice !== undefined || puzzleOn(today) !== undefined,
     invite: open ? formatInvite({ teamId: team.id, secret: invite.secret }) : null,
     shortCode: code,
+    ...(team.practice && { practice: true as const }),
   };
 }
 
-async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+export async function readBody(request: Request): Promise<Record<string, unknown> | null> {
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) return null;
   try {
@@ -186,6 +199,8 @@ async function getTeams(request: Request, env: Env, now: Date): Promise<Response
 async function stats(request: Request, env: Env, now: Date): Promise<Response> {
   const found = await seated(request, env);
   if (!found) return error(401, 'No team on this phone');
+  // Practice games are kept out of stats.
+  if (found.team.practice) return error(404, 'No stats for a practice game');
   const today = todayIn(found.team.timeZone, now);
   const result = await env.TEAMS.getByName(found.team.id).stats(today);
   if (!result) return error(401, 'No team on this phone');
@@ -200,7 +215,7 @@ async function stats(request: Request, env: Env, now: Date): Promise<Response> {
 async function todayGame(request: Request, env: Env, now: Date): Promise<Response> {
   const found = await seated(request, env);
   if (!found) return error(401, 'No team on this phone');
-  const date = todayIn(found.team.timeZone, now);
+  const date = roomDay(found.team, todayIn(found.team.timeZone, now));
   const view = await env.ROOMS.getByName(roomName(found.team.id, date)).peek(found.claim.seat);
   return answer({ date, view });
 }
@@ -304,6 +319,7 @@ async function peek(code: string, env: Env, now: Date): Promise<Response> {
     from: team.seats[other]?.name ?? null,
     // A seat moving to a new phone keeps its name.
     name: team.seats[seat]?.name ?? null,
+    ...(team.practice && { practice: true }),
   });
 }
 
@@ -313,14 +329,19 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
   const name = cleanName(body?.name);
   if (!parsed || !name) return error(400, 'Send { code, name }');
   // Joining adds a team to the phone; it never takes it off another.
-  const seats = seatsFromRequest(request);
+  const stub = env.TEAMS.getByName(parsed.teamId);
+  const invited = await stub.peek(parsed.secret, now.getTime());
+  if (!invited) return error(410, 'This link has expired or was already used');
+  const practice = invited.team.practice !== undefined;
+  const seats = practice ? practiceSeatsFromRequest(request) : seatsFromRequest(request);
   const rejoining = seats.some((s) => s.teamId === parsed.teamId);
-  if (!rejoining && seats.length >= MAX_SEATS) {
+  // A practice game seat never counts against the daily teams; the oldest one just drops off.
+  if (!practice && !rejoining && seats.length >= MAX_SEATS) {
     return error(409, 'This phone is on too many teams');
   }
 
   const token = newSeatToken();
-  const claimed = await env.TEAMS.getByName(parsed.teamId).claim({
+  const claimed = await stub.claim({
     secret: parsed.secret,
     name,
     tokenHash: await sha256(token),
@@ -330,14 +351,13 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
 
   const { team, seat } = claimed;
   // Tell today's room, so a partner waiting on the invite screen sees the join.
-  const today = todayIn(team.timeZone, now);
+  const today = roomDay(team, todayIn(team.timeZone, now));
   await env.ROOMS.getByName(roomName(team.id, today)).refresh(names(team));
 
+  const nextSeats = withSeat(seats, { teamId: team.id, seat, token });
+  const url = new URL(request.url);
   return answer(teamInfo(team, seat, now), 200, {
-    'set-cookie': seatCookie(
-      withSeat(seats, { teamId: team.id, seat, token }),
-      new URL(request.url),
-    ),
+    'set-cookie': practice ? practiceSeatCookie(nextSeats, url) : seatCookie(nextSeats, url),
   });
 }
 
@@ -351,6 +371,19 @@ async function room(request: Request, env: Env, now: Date): Promise<Response> {
   if (!found) return error(401, 'No team on this phone');
   // Seat 1 connects before the partner joins, to hear the moment they do.
   const { team, claim } = found;
+
+  if (team.practice) {
+    const { date, puzzle } = team.practice;
+    return env.ROOMS.getByName(roomName(team.id, date)).fetch(
+      arrivalRequest(request, {
+        teamId: team.id,
+        date,
+        seat: claim.seat,
+        names: names(team),
+        practice: puzzle,
+      }),
+    );
+  }
 
   const today = todayIn(team.timeZone, now);
   const date = await roomDateFor(new URL(request.url).searchParams.get('date'), today, () =>

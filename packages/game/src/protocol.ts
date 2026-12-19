@@ -39,6 +39,12 @@ export interface TeamInfo {
   invite: string | null;
   /** A four-letter code for the same link, and when it stops working (ms since 1970). */
   shortCode: { code: string; expiresAt: number } | null;
+  /**
+   * Set on a practice game: a one-off game outside the daily, on a puzzle the
+   * schedule never uses, kept out of stats and the share card. `today` is then
+   * the day it started, which it keeps.
+   */
+  practice?: true;
 }
 
 /** Who's on the team and who has the game open right now. */

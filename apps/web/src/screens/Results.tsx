@@ -9,8 +9,11 @@ import {
   goToStart,
   loadStats,
   names,
+  openPractice,
   openStats,
   playMode,
+  practice,
+  practicing,
   restart,
   seat,
   stats,
@@ -23,12 +26,14 @@ import {
 export function ResultsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const live = playMode.value === 'live';
+  // Practice games aren't the daily: no share card, no stats.
+  const practiceGame = practicing.value;
   // Two phones: today's game is already in the team's stats, so show where it leaves them.
   useEffect(() => {
-    if (!live) return;
+    if (!live || practiceGame) return;
     stats.value = undefined;
     void loadStats();
-  }, [live]);
+  }, [live, practiceGame]);
   const v = view.value;
   if (!v) return null;
   const won = status.value === 'won';
@@ -43,6 +48,7 @@ export function ResultsScreen() {
   return (
     <main class="screen results">
       <WhoIsWho live={live} />
+      {practiceGame && <p class="results-tag">Practice game</p>}
       <h1 ref={headingRef} tabIndex={-1} class="results-title">
         {won ? 'Solved together' : 'The words were…'}
       </h1>
@@ -57,9 +63,11 @@ export function ResultsScreen() {
         ))}
       </ul>
 
-      <ShareCard date={viewDate.value} turns={v.turns} won={won} maxTurns={MAX_TURNS} />
+      {!practiceGame && (
+        <ShareCard date={viewDate.value} turns={v.turns} won={won} maxTurns={MAX_TURNS} />
+      )}
 
-      {live && stats.value && (
+      {live && !practiceGame && stats.value && (
         <section aria-labelledby="stats-title" class="results-stats">
           <h2 id="stats-title" class="visually-hidden">
             Your stats
@@ -90,6 +98,11 @@ export function ResultsScreen() {
         {!live && (
           <button type="button" class="button button--quiet" onClick={restart}>
             Play it again
+          </button>
+        )}
+        {practiceGame && practice.value?.unlocked && (
+          <button type="button" class="button button--quiet" onClick={openPractice}>
+            Practice again
           </button>
         )}
         <button type="button" class="button button--primary" onClick={goToStart}>

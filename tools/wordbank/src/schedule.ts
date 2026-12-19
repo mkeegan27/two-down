@@ -105,10 +105,17 @@ export interface ScheduleOptions {
   /** The schedule being replaced, whose puzzles up to `frozenThrough` must not change. */
   previous?: Schedule;
   frozenThrough?: IsoDate;
+  /**
+   * Words set aside for practice games (see practice.ts), never scheduled.
+   * A pick that lands on one moves to the next word in line, without another
+   * draw, so setting aside words the schedule never chose leaves it unchanged.
+   */
+  reserved?: ReadonlySet<string>;
 }
 
 export function buildSchedule(options: ScheduleOptions): Schedule {
   const { bank, start, days, launched, previous, frozenThrough } = options;
+  const reserved = options.reserved ?? new Set<string>();
   const pool = schedulable(bank, launched);
   const ranks = rankDifficulty(pool);
   const difficulty = (w: BankWord) => ranks.get(w.word) ?? 0;
@@ -148,8 +155,11 @@ export function buildSchedule(options: ScheduleOptions): Schedule {
             fits(w)
           );
         });
-        const choice = options[Math.floor(random() * options.length)];
-        if (choice) return choice;
+        const at = Math.floor(random() * options.length);
+        for (let step = 0; step < options.length; step++) {
+          const choice = options[(at + step) % options.length];
+          if (choice && !reserved.has(choice.word)) return choice;
+        }
       }
       throw new Error(`Ran out of ${length}-letter words on ${date}. Approve more words.`);
     };
@@ -169,7 +179,11 @@ export function buildSchedule(options: ScheduleOptions): Schedule {
 }
 
 /** Problems with a schedule, as sentences; empty when it's sound. */
-export function checkSchedule(schedule: Schedule, bank: readonly BankWord[]): string[] {
+export function checkSchedule(
+  schedule: Schedule,
+  bank: readonly BankWord[],
+  reserved: ReadonlySet<string> = new Set(),
+): string[] {
   const problems: string[] = [];
   const byWord = new Map(bank.map((w) => [w.word, w]));
   const seen = new Set<string>();
@@ -184,6 +198,7 @@ export function checkSchedule(schedule: Schedule, bank: readonly BankWord[]): st
       else if (entry.giveaways.length) problems.push(`${date}: ${word} gives itself away`);
       if (word.length !== wordLengthOn(date)) problems.push(`${date}: ${word} is the wrong length`);
       if (seen.has(word)) problems.push(`${date}: ${word} was already used`);
+      if (reserved.has(word)) problems.push(`${date}: ${word} is set aside for practice`);
       seen.add(word);
     }
     if (clash(words[0].word, words[1].word)) problems.push(`${date}: the two words clash`);

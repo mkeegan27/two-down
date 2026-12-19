@@ -19,6 +19,24 @@ There are two ways to play:
 
 Either way the schedule and the dictionary never ship in the static site.
 
+### Practice games (hidden)
+
+For extra games beyond the daily, without it showing to everyone else. Nothing in the app mentions practice until a phone opens a practice link.
+
+```sh
+export PRACTICE_ADMIN_TOKEN=...        # the token the site was deployed with
+pnpm practice:key new --phones 15 --hours 24 --label "family chat"   # prints the link
+pnpm practice:key list
+pnpm practice:key revoke <id>
+```
+
+- **A link** has an expiry and a cap on phones. Opening it unlocks that phone for good; once the key expires, is revoked or is full, a forwarded link does nothing. Phones it already unlocked stay unlocked.
+- **An unlocked phone** gets "Practice game" in the ⋯ menu. It starts a game and sends the usual one-use join link, so the partner doesn't need to be unlocked (but can't start games of their own), and a forwarded invite can't let a third person in.
+- **Puzzles** come from `data/practice.json`, a pool the scheduler never draws from, so practice can't spoil a daily. `pnpm puzzles:practice` adds to it; it never changes or drops a puzzle already there.
+- **Practice games** stay out of stats, streaks and the share card.
+
+The token is the `PRACTICE_ADMIN_TOKEN` repository secret, which the deploy job hands to the Worker. Without it the key routes don't exist.
+
 One Worker serves the built web app as static files and handles `/api/*` itself, so the app and API share an origin.
 
 ## Working on it

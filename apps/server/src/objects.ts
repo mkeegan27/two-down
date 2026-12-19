@@ -24,9 +24,9 @@ import {
   type TeamStats,
   type TeamView,
 } from '@two-down/game';
-import { lexicon, puzzleOn } from './api.ts';
+import { lexicon, practicePuzzle, puzzleOn } from './api.ts';
 import { backfillDays, judge, newRoom, roomName, viewMessage, type RoomRecord } from './referee.ts';
-import { todayIn } from './auth.ts';
+import { sameString, todayIn } from './auth.ts';
 import {
   CODE_TTL_MS,
   TRY_WINDOW_MS,
@@ -46,10 +46,24 @@ import {
   type TeamRecord,
 } from './teams.ts';
 
+import {
+  pickPuzzle,
+  revokeKey,
+  summarizeKey,
+  useKey,
+  type KeyRecord,
+  type KeyStatus,
+  type KeySummary,
+  type PhoneRecord,
+} from './practice.ts';
+
 export interface Env {
   TEAMS: DurableObjectNamespace<Team>;
   ROOMS: DurableObjectNamespace<GameRoom>;
   CODES: DurableObjectNamespace<JoinCodes>;
+  PRACTICE: DurableObjectNamespace<Practice>;
+  /** Lets `pnpm practice:key` make, list and revoke practice keys. Unset: those routes don't exist. */
+  PRACTICE_ADMIN_TOKEN?: string;
 }
 
 export class Team extends DurableObject<Env> {
@@ -205,12 +219,79 @@ export class JoinCodes extends DurableObject<Env> {
   }
 }
 
+/**
+ * Practice keys and unlocked phones, in one object (see practice.ts). Small:
+ * a few keys and the phones they unlocked.
+ */
+export class Practice extends DurableObject<Env> {
+  async createKey(key: KeyRecord): Promise<boolean> {
+    if (await this.ctx.storage.get(`key:${key.id}`)) return false;
+    await this.ctx.storage.put(`key:${key.id}`, key);
+    return true;
+  }
+
+  async listKeys(now: number): Promise<KeySummary[]> {
+    const keys = await this.ctx.storage.list<KeyRecord>({ prefix: 'key:' });
+    return [...keys.values()]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((k) => summarizeKey(k, now));
+  }
+
+  async revokeKey(id: string, now: number): Promise<KeySummary | null> {
+    const key = await this.ctx.storage.get<KeyRecord>(`key:${id}`);
+    if (!key) return null;
+    const next = revokeKey(key, now);
+    await this.ctx.storage.put(`key:${id}`, next);
+    return summarizeKey(next, now);
+  }
+
+  async isUnlocked(phoneHash: string): Promise<boolean> {
+    return (await this.ctx.storage.get(`phone:${phoneHash}`)) !== undefined;
+  }
+
+  /**
+   * Unlocks a new phone with a key, counting it against the key's cap.
+   * 'unknown' for a key that doesn't exist or a wrong secret.
+   */
+  async unlock(
+    keyId: string,
+    secretHash: string,
+    phoneHash: string,
+    now: number,
+  ): Promise<'unlocked' | 'unknown' | Exclude<KeyStatus, 'open'>> {
+    const key = await this.ctx.storage.get<KeyRecord>(`key:${keyId}`);
+    if (!key || !sameString(key.secretHash, secretHash)) return 'unknown';
+    const used = useKey(key, now);
+    if (typeof used === 'string') return used;
+    await this.ctx.storage.put({
+      [`key:${keyId}`]: used,
+      [`phone:${phoneHash}`]: { unlockedAt: now, keyId, played: [] } satisfies PhoneRecord,
+    });
+    return 'unlocked';
+  }
+
+  /** The practice puzzle an unlocked phone's next game gets, or null if the phone isn't unlocked. */
+  async takePuzzle(phoneHash: string, size: number): Promise<number | null> {
+    const phone = await this.ctx.storage.get<PhoneRecord>(`phone:${phoneHash}`);
+    if (!phone || size < 1) return null;
+    const next = (await this.ctx.storage.get<number>('next')) ?? 0;
+    const { index, played } = pickPuzzle(phone.played, next, size);
+    await this.ctx.storage.put({
+      next: (index + 1) % size,
+      [`phone:${phoneHash}`]: { ...phone, played } satisfies PhoneRecord,
+    });
+    return index;
+  }
+}
+
 /** What the Worker tells a room about the phone it's connecting. */
 export interface Arrival {
   teamId: string;
   date: IsoDate;
   seat: Seat;
   names: TeamView['names'];
+  /** A practice game's puzzle, by index into the practice pool. */
+  practice?: number;
 }
 
 /** Request headers the Worker sets when it hands a room a WebSocket. Never from a phone. */
@@ -247,9 +328,11 @@ export class GameRoom extends DurableObject<Env> {
     const arrival = JSON.parse(raw) as Arrival;
 
     if (!this.room) {
-      const puzzle = puzzleOn(arrival.date);
+      const practice = arrival.practice !== undefined;
+      const puzzle =
+        arrival.practice !== undefined ? practicePuzzle(arrival.practice) : puzzleOn(arrival.date);
       if (!puzzle) return new Response('No puzzle today', { status: 404 });
-      this.room = newRoom(arrival.teamId, arrival.date, puzzle);
+      this.room = newRoom(arrival.teamId, arrival.date, puzzle, practice);
       await this.ctx.storage.put('room', this.room);
     }
     await this.setNames(arrival.names);
@@ -275,7 +358,7 @@ export class GameRoom extends DurableObject<Env> {
   /** The finished game's summary, or null if there's no game or it's still going. */
   summary(): GameSummary | null {
     const room = this.room;
-    return room ? summarize(room.date, room.state, room.gaveUp) : null;
+    return room && !room.practice ? summarize(room.date, room.state, room.gaveUp) : null;
   }
 
   /** Called by the Worker when a partner joins or moves phones, so names stay current. */
@@ -308,7 +391,8 @@ export class GameRoom extends DurableObject<Env> {
     this.room = outcome.room;
     await this.ctx.storage.put('room', outcome.room);
     // Before the phones hear the game is over, so stats they ask for include it.
-    const summary = this.summary();
+    // Practice games never count.
+    const summary = outcome.room.practice ? null : this.summary();
     if (summary) await this.recordForTeam(outcome.room.teamId, summary);
     this.broadcast();
   }

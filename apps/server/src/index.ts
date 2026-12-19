@@ -4,16 +4,20 @@
  *
  * - `api.ts`: stateless routes (health, the one-phone puzzle, word checks).
  * - `live.ts`: two-phone routes (teams, join links, the game room socket).
- * - `objects.ts`: the Team and GameRoom Durable Objects those routes reach.
+ * - `practice-live.ts`: practice mode, hidden until a practice link unlocks a phone.
+ * - `objects.ts`: the Durable Objects those routes reach.
  */
 import { handle } from './api.ts';
 import { handleLive } from './live.ts';
+import { handlePractice } from './practice-live.ts';
 import type { Env } from './objects.ts';
 
-export { GameRoom, JoinCodes, Team } from './objects.ts';
+export { GameRoom, JoinCodes, Practice, Team } from './objects.ts';
 
 export default {
   async fetch(request, env) {
-    return (await handleLive(request, env)) ?? handle(request);
+    return (
+      (await handlePractice(request, env)) ?? (await handleLive(request, env)) ?? handle(request)
+    );
   },
 } satisfies ExportedHandler<Env>;

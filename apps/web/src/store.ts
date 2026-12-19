@@ -53,6 +53,9 @@ export type Screen =
   | 'code'
   | 'team-settings'
   | 'stats'
+  // Practice games, once a practice link has unlocked the phone.
+  | 'practice-unlock'
+  | 'practice'
   // Both.
   | 'turn'
   | 'results';
@@ -94,6 +97,20 @@ export const homeTeam = computed<TeamInfo | null>(
 );
 /** Each team's game today as this phone sees it, for the start screen: null if not begun. */
 export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(new Map());
+/**
+ * Practice games: whether this phone may start them, and the ones it's in.
+ * Undefined until asked. Nothing shows any of it until a practice link has
+ * unlocked the phone or a partner has invited it to a practice game.
+ */
+export const practice = signal<api.PracticeStatus | undefined>(undefined);
+/** The practice link's key this page was opened with, if any, until it's been used. */
+export const practiceKey = signal<string | null>(null);
+/** Whether the ⋯ menu offers practice games. */
+export const practiceVisible = computed(
+  () => (practice.value?.unlocked ?? false) || (practice.value?.games.length ?? 0) > 0,
+);
+/** Whether the game being played is a practice game. */
+export const practicing = computed(() => playMode.value === 'live' && !!team.value?.practice);
 /** The join code this page was opened with, if any. */
 export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
@@ -191,6 +208,13 @@ export function firstSeatToday(): Seat {
 /** Runs once on load: a join link opens its screen; otherwise, see if this phone has a team. */
 export function init(): void {
   if (joinCode.value) screen.value = 'join';
+  const key = api.practiceKeyInPath();
+  if (key !== null) {
+    // Out of the address bar and history at once: the link is a secret.
+    history.replaceState(null, '', '/');
+    practiceKey.value = key;
+    screen.value = 'practice-unlock';
+  } else void checkPractice();
   const playFor = api.playLinkTeam();
   if (playFor !== null) {
     // A partner's "come play" link: straight into today's game when this phone is on the team.
@@ -337,7 +361,8 @@ export function restart(): void {
 /** Fetches the team's lifetime stats, keeping the last ones on screen until the new ones land. */
 export async function loadStats(): Promise<void> {
   const t = team.value;
-  if (!t) return;
+  // Practice games are kept out of stats.
+  if (!t || t.practice) return;
   try {
     stats.value = await api.fetchStats(t.id);
   } catch {
@@ -386,7 +411,11 @@ export async function checkTeam(): Promise<TeamInfo | null | undefined> {
   try {
     const all = await api.fetchTeams();
     teams.value = all;
-    team.value = all.find((t) => t.id === team.value?.id) ?? all[0] ?? null;
+    // A practice game being played isn't among the teams; it stays the current one.
+    const current = team.value;
+    team.value = current?.practice
+      ? current
+      : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
   } catch {
     // Offline: the start screen still offers two phones, and asks again when tapped.
   }
@@ -395,7 +424,8 @@ export async function checkTeam(): Promise<TeamInfo | null | undefined> {
 
 /** Makes one of this phone's teams the current one. */
 function selectTeam(teamId: string): void {
-  const t = teams.value?.find((x) => x.id === teamId);
+  const t =
+    teams.value?.find((x) => x.id === teamId) ?? practice.value?.games.find((x) => x.id === teamId);
   if (!t || t.id === team.value?.id) return;
   if (team.value) leaveRoom();
   team.value = t;
@@ -404,6 +434,18 @@ function selectTeam(teamId: string): void {
 
 /** Puts a fresh copy of a team in place, as the current team; a new one goes at the end. */
 function keepTeam(t: TeamInfo): void {
+  if (t.practice) {
+    // Practice games are listed apart, newest first, and never among the teams.
+    const p = practice.value ?? { unlocked: false, games: [] };
+    const others = p.games.filter((g) => g.id !== t.id);
+    const known = p.games.some((g) => g.id === t.id);
+    practice.value = {
+      ...p,
+      games: known ? p.games.map((g) => (g.id === t.id ? t : g)) : [t, ...others],
+    };
+    team.value = t;
+    return;
+  }
   const all = teams.value ?? [];
   teams.value = all.some((x) => x.id === t.id)
     ? all.map((x) => (x.id === t.id ? t : x))
@@ -559,6 +601,69 @@ export async function join(code: string, name: string): Promise<boolean> {
 
 export function partnerJoined(t: TeamInfo | null | undefined = team.value): boolean {
   return !!t && t.names[partnerOf(t.seat)] !== null;
+}
+
+// Practice games.
+
+/** Finds out whether this phone may start practice games, and which ones it's in. Quiet when offline. */
+export async function checkPractice(): Promise<void> {
+  try {
+    practice.value = await api.fetchPractice();
+  } catch {
+    // Offline: the menu just doesn't offer practice yet.
+  }
+}
+
+/**
+ * Unlocks practice games with the key from a practice link. True if this
+ * phone may now start them; false if the link has expired, been revoked, or
+ * unlocked as many phones as it may.
+ */
+export async function unlockPractice(): Promise<boolean | 'offline'> {
+  const key = practiceKey.value ?? '';
+  try {
+    const ok = key !== '' && (await api.unlockPractice(key));
+    // Used up either way; offline keeps it, to try again.
+    practiceKey.value = null;
+    await checkPractice();
+    return ok || (practice.value?.unlocked ?? false);
+  } catch {
+    return 'offline';
+  }
+}
+
+/** Opens the practice screen: games in progress, and starting a new one. */
+export function openPractice(): void {
+  notice.value = null;
+  screen.value = 'practice';
+  void checkPractice();
+}
+
+/** Starts a practice game, then waits on the invite screen for the partner. */
+export async function startPracticeGame(name: string): Promise<void> {
+  busy.value = true;
+  notice.value = null;
+  try {
+    const t = await api.startPractice(name.trim());
+    leaveRoom();
+    keepTeam(t);
+    enterRoom(t);
+  } catch {
+    notice.value = 'Couldn’t start a practice game. Check your connection and try again.';
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** Opens a practice game this phone is in. */
+export function playPractice(teamId: string): void {
+  notice.value = null;
+  const t = practice.value?.games.find((g) => g.id === teamId);
+  if (!t) return;
+  if (team.value?.id !== t.id) leaveRoom();
+  team.value = t;
+  stats.value = undefined;
+  enterRoom(t);
 }
 
 // Two phones: the game room.

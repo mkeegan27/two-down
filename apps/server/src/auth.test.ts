@@ -11,6 +11,8 @@ import {
   parseSeat,
   sameOrigin,
   parseSeats,
+  practiceSeatCookie,
+  practiceSeatsFromRequest,
   seatCookie,
   seatFromRequest,
   seatsFromRequest,
@@ -135,5 +137,29 @@ describe('sameOrigin', () => {
     expect(sameOrigin(at('https://2down.example'))).toBe(true);
     expect(sameOrigin(at())).toBe(true);
     expect(sameOrigin(at('https://evil.example'))).toBe(false);
+  });
+});
+
+describe('practice game seats', () => {
+  const seat = () => ({ teamId: newTeamId(), seat: 1 as const, token: newSeatToken() });
+
+  it('live in their own cookie, found by ?team= but never as the default team', () => {
+    const daily = seat();
+    const practice = seat();
+    const cookie = `seat=${formatSeat(daily)}; pseat=${formatSeat(practice)}`;
+    const plain = new Request('https://x.test/api/team', { headers: { cookie } });
+    expect(seatFromRequest(plain)).toEqual(daily);
+    expect(seatsFromRequest(plain)).toEqual([daily]);
+    const named = new Request(`https://x.test/api/room?team=${practice.teamId}`, {
+      headers: { cookie },
+    });
+    expect(seatFromRequest(named)).toEqual(practice);
+  });
+
+  it('keeps only the newest three', () => {
+    const four = [seat(), seat(), seat(), seat()];
+    const value = practiceSeatCookie(four, new URL('https://x.test/')).split(';')[0] ?? '';
+    const request = new Request('https://x.test/', { headers: { cookie: value } });
+    expect(practiceSeatsFromRequest(request)).toEqual(four.slice(1));
   });
 });

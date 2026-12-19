@@ -98,26 +98,50 @@ export function parseSeats(value: string | undefined): SeatClaim[] {
   return seats.slice(0, MAX_SEATS);
 }
 
-/** Every seat this phone holds, from the request's cookie. */
-export function seatsFromRequest(request: Request): SeatClaim[] {
+/** A cookie's raw value from a request, or undefined if it wasn't sent. */
+export function cookieValue(request: Request, name: string): string | undefined {
   const header = request.headers.get('cookie') ?? '';
   for (const part of header.split(';')) {
     const eq = part.indexOf('=');
     if (eq < 0) continue;
-    if (part.slice(0, eq).trim() === SEAT_COOKIE) return parseSeats(part.slice(eq + 1).trim());
+    if (part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
   }
-  return [];
+  return undefined;
+}
+
+/** Every seat this phone holds on a daily team, from the request's cookie. */
+export function seatsFromRequest(request: Request): SeatClaim[] {
+  return parseSeats(cookieValue(request, SEAT_COOKIE));
 }
 
 /**
- * The seat a request acts for: the team named in `?team=`, or the phone's
- * first team when it names none. Null if the phone holds no seat on it.
+ * Seats on practice games live in a cookie of their own, so they never take
+ * a daily team's place or show among the phone's teams.
+ */
+export const PRACTICE_SEAT_COOKIE = 'pseat';
+
+/** The most practice games a phone keeps a seat in; starting or joining one more drops the oldest. */
+export const MAX_PRACTICE_SEATS = 3;
+
+/** Every practice game seat this phone holds, oldest first. */
+export function practiceSeatsFromRequest(request: Request): SeatClaim[] {
+  return parseSeats(cookieValue(request, PRACTICE_SEAT_COOKIE)).slice(-MAX_PRACTICE_SEATS);
+}
+
+/**
+ * The seat a request acts for: the team named in `?team=` (a daily team or a
+ * practice game), or the phone's first daily team when it names none. Null
+ * if the phone holds no seat on it.
  */
 export function seatFromRequest(request: Request): SeatClaim | null {
   const seats = seatsFromRequest(request);
   const wanted = new URL(request.url).searchParams.get('team');
   if (wanted === null) return seats[0] ?? null;
-  return seats.find((s) => s.teamId === wanted) ?? null;
+  return (
+    seats.find((s) => s.teamId === wanted) ??
+    practiceSeatsFromRequest(request).find((s) => s.teamId === wanted) ??
+    null
+  );
 }
 
 /** The seats with `claim` in place of any seat on its team, or added at the end. */
@@ -133,20 +157,31 @@ export function withoutSeat(seats: readonly SeatClaim[], teamId: string): SeatCl
 }
 
 /**
- * The Set-Cookie header that gives a phone its seats: httpOnly so no script
- * can read it, SameSite=Lax so other sites can't send it, Secure over https.
- * No seats clears it.
+ * A long-lived Set-Cookie header: httpOnly so no script can read it,
+ * SameSite=Lax so other sites can't send it, Secure over https. An empty
+ * value clears it.
  */
-export function seatCookie(seats: readonly SeatClaim[], url: URL): string {
+export function privateCookie(name: string, value: string, url: URL): string {
   const parts = [
-    `${SEAT_COOKIE}=${seats.map(formatSeat).join(SEAT_SEPARATOR)}`,
+    `${name}=${value}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
-    `Max-Age=${seats.length > 0 ? COOKIE_MAX_AGE : 0}`,
+    `Max-Age=${value ? COOKIE_MAX_AGE : 0}`,
   ];
   if (url.protocol === 'https:') parts.push('Secure');
   return parts.join('; ');
+}
+
+/** The Set-Cookie header that gives a phone its daily team seats. No seats clears it. */
+export function seatCookie(seats: readonly SeatClaim[], url: URL): string {
+  return privateCookie(SEAT_COOKIE, seats.map(formatSeat).join(SEAT_SEPARATOR), url);
+}
+
+/** The Set-Cookie header for a phone's practice game seats, keeping only the newest few. */
+export function practiceSeatCookie(seats: readonly SeatClaim[], url: URL): string {
+  const kept = seats.slice(-MAX_PRACTICE_SEATS);
+  return privateCookie(PRACTICE_SEAT_COOKIE, kept.map(formatSeat).join(SEAT_SEPARATOR), url);
 }
 
 /** A join link's code: `teamId.secret`. */

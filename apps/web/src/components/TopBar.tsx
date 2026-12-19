@@ -7,9 +7,12 @@ export function TopBar({
   turns,
   children,
   menu,
+  tag,
 }: {
   turns: readonly Turn[];
   children?: ComponentChildren;
+  /** A quiet word before the turn dots, like "Practice". */
+  tag?: string | undefined;
   /** A menu button at the far end, after the turn dots. */
   menu?: ComponentChildren;
 }) {
@@ -19,6 +22,7 @@ export function TopBar({
     <div class="top-bar">
       {children ?? <span class="brand">2 Down</span>}
       <span class="top-bar-end">
+        {tag && <span class="top-bar-tag">{tag}</span>}
         <span class="turn-dots" role="img" aria-label={turnLabel(n)}>
           <span class="turn-dots-row" aria-hidden="true">
             {Array.from({ length: slots }, (_, i) => {

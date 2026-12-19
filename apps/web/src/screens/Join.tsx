@@ -44,7 +44,11 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {from} invited you
       </h1>
-      <p class="lede">Play 2 Down together, each on your own phone.</p>
+      <p class="lede">
+        {preview.practice
+          ? 'A practice game of 2 Down, each on your own phone. It doesn’t count toward your stats.'
+          : 'Play 2 Down together, each on your own phone.'}
+      </p>
       <form
         class="setup-form"
         onSubmit={(event) => {
@@ -67,7 +71,9 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
             }}
           />
         </div>
-        {keeping && keeping !== from && <p class="muted">You’ll still play with {keeping} too.</p>}
+        {!preview.practice && keeping && keeping !== from && (
+          <p class="muted">You’ll still play with {keeping} too.</p>
+        )}
         {notice.value && (
           <p class="status status--error" role="alert">
             {notice.value}
