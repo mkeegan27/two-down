@@ -31,6 +31,7 @@ import {
   type Seat,
   type ServerMessage,
   type TeamInfo,
+  type TeamStats,
   type TeamView,
 } from '@two-down/game';
 import * as api from './lib/api';
@@ -51,6 +52,7 @@ export type Screen =
   | 'join'
   | 'code'
   | 'team-settings'
+  | 'stats'
   // Both.
   | 'turn'
   | 'results';
@@ -85,6 +87,10 @@ export const liveTeam = signal<TeamView | null>(null);
 export const connection = signal<SocketStatus>('closed');
 /** On two phones, the seat asking to reveal the words, until the other answers. */
 export const revealAsk = signal<Seat | null>(null);
+/** The team's lifetime stats: undefined until loaded, null if they couldn't be. */
+export const stats = signal<TeamStats | null | undefined>(undefined);
+/** The screen the stats screen goes back to. */
+let statsFrom: Screen = 'start';
 let socket: RoomSocket | null = null;
 /**
  * The date of the room the socket is in. A reconnect asks for this same room,
@@ -306,6 +312,26 @@ export function restart(): void {
 
 // Two phones: the team.
 
+/** Fetches the team's lifetime stats, keeping the last ones on screen until the new ones land. */
+export async function loadStats(): Promise<void> {
+  try {
+    stats.value = await api.fetchStats();
+  } catch {
+    stats.value ??= null;
+  }
+}
+
+export function openStats(): void {
+  statsFrom = screen.value;
+  notice.value = null;
+  screen.value = 'stats';
+  void loadStats();
+}
+
+export function closeStats(): void {
+  screen.value = statsFrom;
+}
+
 /** Finds out whether this phone is on a team. Quietly leaves it unknown when offline. */
 export async function checkTeam(): Promise<TeamInfo | null | undefined> {
   try {
@@ -406,6 +432,7 @@ export async function leave(): Promise<void> {
     await api.leaveTeam();
     leaveRoom();
     team.value = null;
+    stats.value = undefined;
     playMode.value = 'local';
     screen.value = 'start';
   } catch {

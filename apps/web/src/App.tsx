@@ -6,6 +6,7 @@ import { InviteScreen } from './screens/Invite';
 import { JoinScreen } from './screens/Join';
 import { ResultsScreen } from './screens/Results';
 import { SetupScreen } from './screens/Setup';
+import { StatsScreen } from './screens/Stats';
 import { StartScreen } from './screens/Start';
 import { TeamSettingsScreen } from './screens/TeamSettings';
 import { TeamStartScreen } from './screens/TeamStart';
@@ -20,6 +21,7 @@ const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   join: JoinScreen,
   code: CodeScreen,
   'team-settings': TeamSettingsScreen,
+  stats: StatsScreen,
   turn: TurnScreen,
   results: ResultsScreen,
 };

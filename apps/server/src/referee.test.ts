@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, Move, Seat, TeamView } from '@two-down/game';
 import { lexicon } from './api';
-import { firstSeatOn, judge, newRoom, roomDateFor, viewMessage, type RoomRecord } from './referee';
+import {
+  backfillDays,
+  firstSeatOn,
+  judge,
+  newRoom,
+  roomDateFor,
+  viewMessage,
+  type RoomRecord,
+} from './referee';
 
 /**
  * The ruleset's sample game. Sam (seat 1) solves DOLPHIN and holds HARVEST +
@@ -135,5 +143,26 @@ describe('roomDateFor', () => {
     expect(await roomDateFor('2026-12-17', today, yes)).toBe(today);
     expect(await roomDateFor('2026-12-20', today, yes)).toBe(today);
     expect(await roomDateFor('nonsense', today, yes)).toBe(today);
+  });
+});
+
+describe('backfillDays', () => {
+  it('lists every day from the team’s first through today', () => {
+    expect(backfillDays('2026-12-18', '2026-12-20')).toEqual([
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-20',
+    ]);
+    expect(backfillDays('2026-12-20', '2026-12-20')).toEqual(['2026-12-20']);
+  });
+
+  it('looks back a bounded number of days', () => {
+    const days = backfillDays('2020-01-01', '2026-12-20');
+    expect(days).toHaveLength(400);
+    expect(days.at(-1)).toBe('2026-12-20');
+  });
+
+  it('is empty for a team from the future', () => {
+    expect(backfillDays('2026-12-21', '2026-12-20')).toEqual([]);
   });
 });

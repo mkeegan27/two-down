@@ -2,7 +2,8 @@
  * The two Durable Objects. Each is a thin shell: storage and sockets here,
  * every rule in `teams.ts` and `referee.ts`, which are tested on their own.
  *
- * - `Team`, one per team: the seats, the time zone and the open join link.
+ * - `Team`, one per team: the seats, the time zone, the open join link, and
+ *   a summary of every finished game, for lifetime stats.
  * - `GameRoom`, one per team per day: the game, refereed. Both phones hold a
  *   WebSocket to it. It uses WebSocket hibernation, so a game nobody is
  *   playing costs nothing while the sockets stay open.
@@ -12,13 +13,18 @@ import { DurableObject } from 'cloudflare:workers';
 import {
   MAX_MESSAGE_BYTES,
   parseClientMessage,
+  summarize,
+  teamStats,
+  type GameSummary,
   type IsoDate,
   type Seat,
   type ServerMessage,
+  type TeamStats,
   type TeamView,
 } from '@two-down/game';
 import { lexicon, puzzleOn } from './api.ts';
-import { judge, newRoom, viewMessage, type RoomRecord } from './referee.ts';
+import { backfillDays, judge, newRoom, roomName, viewMessage, type RoomRecord } from './referee.ts';
+import { todayIn } from './auth.ts';
 import {
   CODE_TTL_MS,
   TRY_WINDOW_MS,
@@ -95,6 +101,30 @@ export class Team extends DurableObject<Env> {
     const next = inviteForPartner(team, seat, secret, now);
     await this.save(next);
     return next;
+  }
+
+  /** Keeps a finished game's summary. A day has one game, so this replaces any earlier one. */
+  async record(summary: GameSummary): Promise<void> {
+    await this.ctx.storage.put(`game:${summary.date}`, summary);
+  }
+
+  /**
+   * The team's lifetime stats, as of `today` in its time zone. The first time,
+   * it gathers any games finished before stats were kept from their rooms.
+   */
+  async stats(today: IsoDate): Promise<TeamStats | null> {
+    const team = await this.load();
+    if (!team) return null;
+    if (!(await this.ctx.storage.get<boolean>('backfilled'))) {
+      const startedOn = todayIn(team.timeZone, new Date(team.createdAt));
+      for (const date of backfillDays(startedOn, today)) {
+        const summary = await this.env.ROOMS.getByName(roomName(team.id, date)).summary();
+        if (summary) await this.record(summary);
+      }
+      await this.ctx.storage.put('backfilled', true);
+    }
+    const games = await this.ctx.storage.list<GameSummary>({ prefix: 'game:' });
+    return teamStats([...games.values()], today);
   }
 
   /** Shows a short code with the open link, if `secret` is still that link's. */
@@ -234,6 +264,12 @@ export class GameRoom extends DurableObject<Env> {
     return this.room !== null;
   }
 
+  /** The finished game's summary, or null if there's no game or it's still going. */
+  summary(): GameSummary | null {
+    const room = this.room;
+    return room ? summarize(room.date, room.state, room.gaveUp) : null;
+  }
+
   /** Called by the Worker when a partner joins or moves phones, so names stay current. */
   async refresh(names: TeamView['names']): Promise<void> {
     await this.setNames(names);
@@ -263,6 +299,9 @@ export class GameRoom extends DurableObject<Env> {
     }
     this.room = outcome.room;
     await this.ctx.storage.put('room', outcome.room);
+    // Before the phones hear the game is over, so stats they ask for include it.
+    const summary = this.summary();
+    if (summary) await this.recordForTeam(outcome.room.teamId, summary);
     this.broadcast();
   }
 
@@ -277,6 +316,15 @@ export class GameRoom extends DurableObject<Env> {
 
   override webSocketError(ws: WebSocket): void {
     this.broadcast(ws);
+  }
+
+  private async recordForTeam(teamId: string, summary: GameSummary): Promise<void> {
+    try {
+      await this.env.TEAMS.getByName(teamId).record(summary);
+    } catch (error) {
+      // The game itself is saved; stats just miss it. Never let that block the game.
+      console.error('Couldn’t record the game for stats', error);
+    }
   }
 
   private async setNames(names: TeamView['names']): Promise<void> {

@@ -7,6 +7,7 @@
  *   POST /api/team/invite   a fresh join link for the partner's seat
  *   POST /api/team/leave    forget the seat on this phone
  *   POST /api/team/code     a fresh four-letter code for the open link
+ *   GET  /api/team/stats    lifetime stats for the pair and each player
  *   GET  /api/code/:code    the join link a four-letter code stands for
  *   GET  /api/join/:code    who a join link is from
  *   POST /api/join          take the seat: { code, name }
@@ -35,7 +36,7 @@ import {
   type SeatClaim,
 } from './auth.ts';
 import { arrivalRequest, type Env } from './objects.ts';
-import { roomDateFor } from './referee.ts';
+import { roomDateFor, roomName } from './referee.ts';
 import { names, type TeamRecord } from './teams.ts';
 
 /** No team route answer should ever be cached: they're about one phone. */
@@ -71,6 +72,7 @@ export async function handleLive(
   if (pathname === '/api/team' && method === 'POST') return startTeam(request, env, now);
   if (pathname === '/api/team/invite' && method === 'POST') return invite(request, env, now);
   if (pathname === '/api/team/code' && method === 'POST') return shortCode(request, env, now);
+  if (pathname === '/api/team/stats' && method === 'GET') return stats(request, env, now);
   const short = /^\/api\/code\/([^/]+)$/.exec(pathname)?.[1];
   if (short !== undefined && method === 'GET') return lookUpCode(request, short, env, now);
   if (pathname === '/api/team/leave' && method === 'POST') {
@@ -134,6 +136,15 @@ async function getTeam(request: Request, env: Env, now: Date): Promise<Response>
   const found = await seated(request, env);
   if (!found) return error(401, 'No team on this phone');
   return answer(teamInfo(found.team, found.claim.seat, now));
+}
+
+async function stats(request: Request, env: Env, now: Date): Promise<Response> {
+  const found = await seated(request, env);
+  if (!found) return error(401, 'No team on this phone');
+  const today = todayIn(found.team.timeZone, now);
+  const result = await env.TEAMS.getByName(found.team.id).stats(today);
+  if (!result) return error(401, 'No team on this phone');
+  return answer(result);
 }
 
 async function startTeam(request: Request, env: Env, now: Date): Promise<Response> {
@@ -257,8 +268,6 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
     'set-cookie': seatCookie({ teamId: team.id, seat, token }, new URL(request.url)),
   });
 }
-
-export const roomName = (teamId: string, date: string) => `${teamId}:${date}`;
 
 async function room(request: Request, env: Env, now: Date): Promise<Response> {
   if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {

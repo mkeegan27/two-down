@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import type { Progress, Turn } from './game';
+import { summarize, teamStats, type GameSummary } from './stats';
+
+/** Seat 1 solves DOLPHIN, seat 2 solves HARVEST, as in the ruleset's sample. */
+const WON: Turn[] = [
+  { kind: 'hint', seat: 1, word: 'hare', colors: ['green', 'green', 'green', 'yellow'] },
+  { kind: 'hint', seat: 2, word: 'hold', colors: ['yellow', 'green', 'green', 'yellow'] },
+  { kind: 'guess', seat: 1, guess: 'dolphon', correct: false },
+  { kind: 'guess', seat: 2, guess: 'harvest', correct: true },
+  { kind: 'guess', seat: 1, guess: 'dolphin', correct: true },
+];
+
+const progress = (turns: Turn[], maxTurns: number | null = null): Progress => ({
+  firstSeat: 1,
+  maxTurns,
+  turns,
+  solved: {
+    1: turns.some((t) => t.kind === 'guess' && t.seat === 1 && t.correct),
+    2: turns.some((t) => t.kind === 'guess' && t.seat === 2 && t.correct),
+  },
+});
+
+/** A summary for `date`, won in `turns` unless `result` says otherwise. */
+function game(date: string, turns: number, result: GameSummary['result'] = 'won'): GameSummary {
+  const won = result === 'won';
+  return {
+    date,
+    result,
+    turns,
+    solvedOn: { 1: won ? turns : null, 2: won ? turns - 1 : turns },
+    misses: { 1: 0, 2: 1 },
+    hints: { 1: 2, 2: 2 },
+  };
+}
+
+describe('summarize', () => {
+  it('waits for the game to end', () => {
+    expect(summarize('2026-12-18', progress(WON.slice(0, 4)), false)).toBeNull();
+  });
+
+  it('counts turns, solves, misses and hints for each seat', () => {
+    expect(summarize('2026-12-18', progress(WON), false)).toEqual({
+      date: '2026-12-18',
+      result: 'won',
+      turns: 5,
+      solvedOn: { 1: 5, 2: 4 },
+      misses: { 1: 1, 2: 0 },
+      hints: { 1: 1, 2: 1 },
+    });
+  });
+
+  it('records a reveal, keeping the word that was solved', () => {
+    const summary = summarize('2026-12-18', progress(WON.slice(0, 4)), true);
+    expect(summary).toMatchObject({ result: 'revealed', turns: 4, solvedOn: { 1: null, 2: 4 } });
+  });
+
+  it('records a game lost at the cap', () => {
+    expect(summarize('2026-12-18', progress(WON.slice(0, 3), 3), false)?.result).toBe('lost');
+  });
+
+  it('never holds a letter of the puzzle', () => {
+    expect(JSON.stringify(summarize('2026-12-18', progress(WON), false))).not.toMatch(
+      /hare|hold|dolph|harvest/i,
+    );
+  });
+});
+
+describe('teamStats', () => {
+  it('starts empty', () => {
+    const stats = teamStats([], '2026-12-20');
+    expect(stats.pair).toMatchObject({ played: 0, won: 0, streak: 0, averageTurns: null });
+    expect(stats.players[1]).toEqual({ played: 0, solved: 0, averageSolvedOn: null, firstTry: 0 });
+    expect(stats.latest).toBeNull();
+  });
+
+  it('totals the pair, with a chart of turns to solve', () => {
+    const games = [game('2026-12-18', 6), game('2026-12-19', 8), game('2026-12-20', 6)];
+    const { pair } = teamStats(games, '2026-12-20');
+    expect(pair).toMatchObject({ played: 3, won: 3, averageTurns: 20 / 3 });
+    expect(pair.distribution).toEqual([0, 0, 0, 0, 0, 2, 0, 1, 0, 0]);
+  });
+
+  it('puts wins past the cap in the last bar, and leaves losses off the chart', () => {
+    const { pair } = teamStats(
+      [game('2026-12-18', 12), game('2026-12-19', 5, 'revealed')],
+      '2026-12-19',
+    );
+    expect(pair.distribution.at(-1)).toBe(1);
+    expect(pair.distribution.reduce((a, b) => a + b)).toBe(1);
+    expect(pair.won).toBe(1);
+  });
+
+  it('keeps a streak alive until today is played', () => {
+    const games = [game('2026-12-18', 6), game('2026-12-19', 7)];
+    expect(teamStats(games, '2026-12-19').pair.streak).toBe(2);
+    expect(teamStats(games, '2026-12-20').pair.streak).toBe(2);
+    expect(teamStats(games, '2026-12-21').pair.streak).toBe(0);
+  });
+
+  it('breaks a streak on a reveal or a missed day, and remembers the longest', () => {
+    const games = [
+      game('2026-12-18', 6),
+      game('2026-12-19', 6),
+      game('2026-12-20', 6),
+      game('2026-12-21', 9, 'revealed'),
+      game('2026-12-22', 6),
+      game('2026-12-24', 6),
+    ];
+    const { pair } = teamStats(games, '2026-12-24');
+    expect(pair).toMatchObject({ streak: 1, longestStreak: 3, played: 6, won: 5 });
+  });
+
+  it('gives each player their own solves', () => {
+    const games = [game('2026-12-18', 6), game('2026-12-19', 8, 'revealed')];
+    const { players, latest } = teamStats(games, '2026-12-19');
+    expect(players[1]).toEqual({ played: 2, solved: 1, averageSolvedOn: 6, firstTry: 1 });
+    expect(players[2]).toEqual({ played: 2, solved: 2, averageSolvedOn: 6.5, firstTry: 0 });
+    expect(latest?.date).toBe('2026-12-19');
+  });
+});
