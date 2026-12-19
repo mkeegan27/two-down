@@ -15,8 +15,10 @@ import {
   parseClientMessage,
   summarize,
   teamStats,
+  viewFor,
   type GameSummary,
   type IsoDate,
+  type PlayerView,
   type Seat,
   type ServerMessage,
   type TeamStats,
@@ -262,6 +264,12 @@ export class GameRoom extends DurableObject<Env> {
   /** Whether this room's game has begun, so a phone may come back to it after midnight. */
   started(): boolean {
     return this.room !== null;
+  }
+
+  /** `seat`'s view of the game, for the start screen, or null if nobody has opened it yet. */
+  peek(seat: Seat): PlayerView | null {
+    const room = this.room;
+    return room ? viewFor(room.state, seat, room.gaveUp) : null;
   }
 
   /** The finished game's summary, or null if there's no game or it's still going. */

@@ -1,12 +1,27 @@
+import type { TeamInfo } from '@two-down/game';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GiveUp } from './GiveUp';
+import { notice, screen, teams } from '../store';
+import { NudgePartner } from './NudgePartner';
+import { ThemePicker } from './ThemePicker';
 
 /**
- * The quiet ⋯ button in the top bar, for the things you rarely need mid-game.
- * For now that's asking to reveal the words, kept out of the way so it isn't
- * the first thing you see when a word is hard. Escape closes it.
+ * The quiet ⋯ button in the top bar, for the things you rarely need: light or
+ * dark, a link that calls your partner to today's game, and, mid-game on two
+ * phones, asking to reveal the words, kept out of the way so it isn't the
+ * first thing you see when a word is hard. Escape closes it.
  */
-export function GameMenu() {
+export function GameMenu({
+  reveal = false,
+  nudge,
+  teamsLink = false,
+}: {
+  reveal?: boolean;
+  /** Offer "Your teams", on screens you can leave for it. */
+  teamsLink?: boolean;
+  /** The team whose partner "Invite … to play" calls. The one being played, by default. */
+  nudge?: TeamInfo | null;
+}) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -35,7 +50,7 @@ export function GameMenu() {
         ref={buttonRef}
         type="button"
         class="game-menu-button"
-        aria-label="Game menu"
+        aria-label="Menu"
         aria-expanded={open}
         aria-controls="game-menu-panel"
         onClick={() => {
@@ -50,7 +65,21 @@ export function GameMenu() {
       </button>
       {open && (
         <div id="game-menu-panel" class="game-menu-panel">
-          <GiveUp label="Reveal the words" onDone={close} />
+          <ThemePicker />
+          <NudgePartner of={nudge} />
+          {teamsLink && (teams.value?.length ?? 0) > 0 && (
+            <button
+              type="button"
+              class="button menu-item"
+              onClick={() => {
+                notice.value = null;
+                screen.value = 'team-settings';
+              }}
+            >
+              {(teams.value?.length ?? 0) > 1 ? 'Your teams' : 'Your team'}
+            </button>
+          )}
+          {reveal && <GiveUp label="Reveal the words" onDone={close} />}
         </div>
       )}
     </div>

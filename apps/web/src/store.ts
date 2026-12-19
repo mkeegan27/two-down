@@ -78,8 +78,22 @@ export const game = signal<GameState | null>(loadGame(localDate.value)?.state ??
 export const gaveUp = signal(loadGame(localDate.value)?.gaveUp ?? false);
 
 // Two phones.
-/** This phone's team: undefined until asked, null if it has none. */
+/**
+ * Every team this phone is on, its saved partner first: undefined until
+ * asked. A phone can play with someone new without leaving its saved partner.
+ */
+export const teams = signal<readonly TeamInfo[] | undefined>(undefined);
+/** The team being played or looked at now: undefined until asked, null if the phone has none. */
 export const team = signal<TeamInfo | null | undefined>(undefined);
+/** The phone's saved partner's team: the first one it joined or started. */
+export const savedTeam = computed(() => teams.value?.[0] ?? null);
+/** The team picked on the start screen's "Playing with" chips; the saved partner until one is tapped. */
+const pickedId = signal<string | null>(null);
+export const homeTeam = computed<TeamInfo | null>(
+  () => teams.value?.find((t) => t.id === pickedId.value) ?? savedTeam.value,
+);
+/** Each team's game today as this phone sees it, for the start screen: null if not begun. */
+export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(new Map());
 /** The join code this page was opened with, if any. */
 export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
@@ -177,7 +191,15 @@ export function firstSeatToday(): Seat {
 /** Runs once on load: a join link opens its screen; otherwise, see if this phone has a team. */
 export function init(): void {
   if (joinCode.value) screen.value = 'join';
-  void checkTeam();
+  const playFor = api.playLinkTeam();
+  if (playFor !== null) {
+    // A partner's "come play" link: straight into today's game when this phone is on the team.
+    history.replaceState(null, '', '/');
+    void checkTeam().then(() => {
+      const t = playFor ? teams.value?.find((x) => x.id === playFor) : savedTeam.value;
+      if (t && partnerJoined(t) && screen.value === 'start') void playTogether(t.id);
+    });
+  } else void checkTeam();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void rollOver();
   });
@@ -314,14 +336,38 @@ export function restart(): void {
 
 /** Fetches the team's lifetime stats, keeping the last ones on screen until the new ones land. */
 export async function loadStats(): Promise<void> {
+  const t = team.value;
+  if (!t) return;
   try {
-    stats.value = await api.fetchStats();
+    stats.value = await api.fetchStats(t.id);
   } catch {
     stats.value ??= null;
   }
 }
 
-export function openStats(): void {
+/** Picks who the start screen's Play button plays with, and fetches where that game stands. */
+export function pickHomeTeam(teamId: string): void {
+  pickedId.value = teamId;
+  void loadToday(teamId);
+}
+
+/** Fetches where a team's game stands today, for the start screen. Quiet when offline. */
+export async function loadToday(teamId: string | undefined = homeTeam.value?.id): Promise<void> {
+  if (!teamId) return;
+  try {
+    const { view } = await api.fetchToday(teamId);
+    todayViews.value = new Map(todayViews.value).set(teamId, view);
+  } catch {
+    // The card just shows no progress.
+  }
+}
+
+/** Opens the stats screen, for one team (by default the one being played). */
+export function openStats(teamId?: string): void {
+  if (teamId !== undefined && teamId !== team.value?.id) {
+    selectTeam(teamId);
+    stats.value = undefined;
+  }
   statsFrom = screen.value;
   notice.value = null;
   screen.value = 'stats';
@@ -332,19 +378,55 @@ export function closeStats(): void {
   screen.value = statsFrom;
 }
 
-/** Finds out whether this phone is on a team. Quietly leaves it unknown when offline. */
+/**
+ * Finds out which teams this phone is on, keeping the one being played (or
+ * the saved partner's) as the current team. Quietly leaves it unknown when offline.
+ */
 export async function checkTeam(): Promise<TeamInfo | null | undefined> {
   try {
-    team.value = await api.fetchTeam();
+    const all = await api.fetchTeams();
+    teams.value = all;
+    team.value = all.find((t) => t.id === team.value?.id) ?? all[0] ?? null;
   } catch {
     // Offline: the start screen still offers two phones, and asks again when tapped.
   }
   return team.value;
 }
 
-/** Opens the two-phone game: starting a team, inviting, or straight into today's room. */
-export async function playTogether(): Promise<void> {
+/** Makes one of this phone's teams the current one. */
+function selectTeam(teamId: string): void {
+  const t = teams.value?.find((x) => x.id === teamId);
+  if (!t || t.id === team.value?.id) return;
+  if (team.value) leaveRoom();
+  team.value = t;
+  stats.value = undefined;
+}
+
+/** Puts a fresh copy of a team in place, as the current team; a new one goes at the end. */
+function keepTeam(t: TeamInfo): void {
+  const all = teams.value ?? [];
+  teams.value = all.some((x) => x.id === t.id)
+    ? all.map((x) => (x.id === t.id ? t : x))
+    : [...all, t];
+  team.value = t;
+}
+
+/** Starts a team with someone new. The saved partner, and any other team, stays. */
+export function playWithSomeoneNew(): void {
+  leaveRoom();
   notice.value = null;
+  team.value = null;
+  screen.value = 'team';
+}
+
+/**
+ * Opens the two-phone game for one team (the saved partner's, unless told
+ * otherwise): starting a team, inviting, or straight into today's room.
+ */
+export async function playTogether(teamId?: string): Promise<void> {
+  notice.value = null;
+  const wanted = teamId ?? team.value?.id ?? savedTeam.value?.id;
+  if (wanted !== undefined) selectTeam(wanted);
   // Ask afresh: the team's day may have turned over since the page opened.
   busy.value = true;
   const t = await checkTeam();
@@ -368,8 +450,10 @@ export async function createTeam(name: string): Promise<void> {
   busy.value = true;
   notice.value = null;
   try {
-    team.value = await api.startTeam(name.trim());
-    enterRoom(team.value);
+    const t = await api.startTeam(name.trim());
+    leaveRoom();
+    keepTeam(t);
+    enterRoom(t);
   } catch {
     notice.value = 'Couldn’t start a team. Check your connection and try again.';
   } finally {
@@ -378,11 +462,12 @@ export async function createTeam(name: string): Promise<void> {
 }
 
 /** A fresh join link for the partner's seat: for a link that expired, or a new phone. */
-export async function makeInvite(): Promise<void> {
+export async function makeInvite(teamId = team.value?.id): Promise<void> {
+  if (!teamId) return;
   busy.value = true;
   notice.value = null;
   try {
-    team.value = await api.newInvite();
+    keepTeam(await api.newInvite(teamId));
   } catch {
     notice.value = 'Couldn’t make a new link. Check your connection and try again.';
   } finally {
@@ -392,10 +477,12 @@ export async function makeInvite(): Promise<void> {
 
 /** A fresh four-letter code for the partner to type, when the last one ran out. */
 export async function makeShortCode(): Promise<void> {
+  const teamId = team.value?.id;
+  if (!teamId) return;
   busy.value = true;
   notice.value = null;
   try {
-    team.value = await api.newShortCode();
+    keepTeam(await api.newShortCode(teamId));
   } catch {
     notice.value = 'Couldn’t make a code. Check your connection and try again.';
   } finally {
@@ -425,16 +512,20 @@ export async function enterShortCode(raw: string): Promise<void> {
   }
 }
 
-/** Forgets this phone's seat. The partner can send a link to bring it back. */
-export async function leave(): Promise<void> {
+/** Forgets this phone's seat on one team. The partner can send a link to bring it back. */
+export async function leave(teamId: string): Promise<void> {
   busy.value = true;
   try {
-    await api.leaveTeam();
-    leaveRoom();
-    team.value = null;
-    stats.value = undefined;
-    playMode.value = 'local';
-    screen.value = 'start';
+    await api.leaveTeam(teamId);
+    if (team.value?.id === teamId) {
+      leaveRoom();
+      stats.value = undefined;
+      playMode.value = 'local';
+    }
+    teams.value = (teams.value ?? []).filter((t) => t.id !== teamId);
+    if (team.value?.id === teamId) team.value = teams.value[0] ?? null;
+    // Still on another team: stay on the teams screen to see what's left.
+    if (teams.value.length === 0) screen.value = 'start';
   } catch {
     notice.value = 'Couldn’t leave the team. Check your connection and try again.';
   } finally {
@@ -451,7 +542,8 @@ export async function join(code: string, name: string): Promise<boolean> {
       notice.value = 'This link has expired or was already used. Ask for a new one.';
       return false;
     }
-    team.value = joined;
+    leaveRoom();
+    keepTeam(joined);
     joinCode.value = null;
     history.replaceState(null, '', '/');
     announce(`You joined ${names.value[partnerOf(joined.seat)]}.`);
@@ -484,6 +576,7 @@ function enterRoom(t: TeamInfo): void {
   roomDate.value = t.today;
   busy.value = partnerJoined(t);
   socket = openRoom({
+    team: t.id,
     date: () => roomDate.value,
     onMessage: onRoomMessage,
     onStatus: onSocketStatus,
@@ -547,7 +640,7 @@ function onRoomMessage(message: ServerMessage): void {
   liveTeam.value = message.team;
   roomDate.value = message.date;
   if (!sameDay && screen.value === 'turn') resetTurn();
-  if (team.value) team.value = { ...team.value, names: message.team.names };
+  if (team.value) keepTeam({ ...team.value, names: message.team.names });
 
   // The first view, or the partner just joined: open the game.
   if (!before || (!wasPaired && bothSeated(message.team))) {

@@ -142,6 +142,11 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
 
   // A reload picks the game back up from the server.
   await second.page.reload();
+  // The start screen says where the game stands before you go in.
+  await expect(second.page.getByText(`${firstName} played. Your turn.`)).toBeVisible();
+  await expect(
+    second.page.getByText(/^Your word so far: \d of \d letters found\.$/),
+  ).toBeAttached();
   await second.page.getByRole('button', { name: `Play with ${firstName}` }).click();
   await expect(second.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(
@@ -251,14 +256,14 @@ test('reveals the words only when both players agree', async ({ browser }, info)
 
   // Mike asks from the menu; Sam turns it down, and the game goes on.
   await expect(m.page.getByRole('button', { name: /Reveal/ })).toHaveCount(0);
-  await m.page.getByRole('button', { name: 'Game menu' }).click();
+  await m.page.getByRole('button', { name: 'Menu' }).click();
   await m.page.getByRole('button', { name: 'Reveal the words' }).click();
   await m.page.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(m.page.getByText('Waiting for Sam to agree to reveal the words.')).toBeVisible();
   // Escape closes the menu and puts focus back on its button; the ask stays.
   await m.page.keyboard.press('Escape');
-  await expect(m.page.getByRole('button', { name: 'Game menu' })).toBeFocused();
-  await expect(m.page.getByRole('button', { name: 'Game menu' })).toHaveAttribute(
+  await expect(m.page.getByRole('button', { name: 'Menu' })).toBeFocused();
+  await expect(m.page.getByRole('button', { name: 'Menu' })).toHaveAttribute(
     'aria-expanded',
     'false',
   );
@@ -275,7 +280,7 @@ test('reveals the words only when both players agree', async ({ browser }, info)
   );
 
   // Mike asks again; this time Sam agrees.
-  await m.page.getByRole('button', { name: 'Game menu' }).click();
+  await m.page.getByRole('button', { name: 'Menu' }).click();
   await expectNoAxeViolations(m.page);
   await m.page.getByRole('button', { name: 'Reveal the words' }).click();
   await m.page.getByRole('button', { name: 'Ask', exact: true }).click();
@@ -288,5 +293,105 @@ test('reveals the words only when both players agree', async ({ browser }, info)
     await expect(stat(p, 'Solved')).toHaveText('0%');
     await expect(stat(p, 'Streak')).toHaveText('0');
   }
+  // Each phone says which dot is yours.
+  await expect(s.page.getByText('You’re the purple dot, Mike is blue.')).toBeAttached();
+  await expect(m.page.getByText('You’re the blue dot, Sam is purple.')).toBeAttached();
   await Promise.all([s.close(), m.close()]);
+});
+
+test('calls a partner already on the team straight into today’s game', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  // Sam copies a play link from the menu; it isn't a join link, so it moves nobody's seat.
+  await s.page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: (text: string) => {
+          (window as unknown as { copied: string }).copied = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: 'Invite Mike to play' }).click();
+  await expect(s.page.getByRole('button', { name: 'Link copied' })).toBeVisible();
+  const link = await s.page.evaluate(() => (window as unknown as { copied: string }).copied);
+  const path = new URL(link).pathname;
+  expect(path).toMatch(/^\/play\/[\w-]+$/);
+
+  // Mike opens it later: straight past the start screen into the game, with a clean address.
+  await m.page.goto(path);
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  await expect(m.page).toHaveURL(/\/$/);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('plays with someone new without losing the saved partner', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const a = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  // Alex starts a team of their own and sends Mike the link.
+  await a.page.goto('/');
+  await a.page.getByRole('button', { name: 'Play on two phones' }).click();
+  await a.page.getByLabel('Your name').fill('Alex');
+  await a.page.getByRole('button', { name: 'Start a team' }).click();
+  const link = (await a.page.locator('.invite-link-url').textContent()) ?? '';
+
+  // Joining Alex adds a team to Mike's phone; Sam stays.
+  await m.page.goto(new URL(link).pathname);
+  await expect(m.page.getByRole('heading', { level: 1, name: 'Alex invited you' })).toBeFocused();
+  await expect(m.page.getByText('You’ll still play with Sam too.')).toBeVisible();
+  await expect(m.page.getByLabel('Your name')).toHaveValue('Mike');
+  await m.page.getByRole('button', { name: 'Join Alex' }).click();
+  for (const p of [m.page, a.page]) {
+    await expect(p.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  }
+
+  // Back at the start: Sam, the saved partner, is picked; Alex is a chip away.
+  await m.page.goto('/');
+  const playingWith = m.page.getByRole('group', { name: 'Playing with' });
+  await expect(playingWith.getByRole('radio', { name: 'Sam' })).toBeChecked();
+  await expect(playingWith.getByRole('radio', { name: 'Alex' })).not.toBeChecked();
+  await expect(m.page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
+  await expectNoAxeViolations(m.page);
+  await m.page.getByRole('button', { name: 'Menu' }).click();
+  await m.page.getByRole('button', { name: 'Your teams' }).click();
+  await expect(
+    m.page.getByRole('heading', { level: 2, name: 'With Sam (saved partner)' }),
+  ).toBeVisible();
+  await expect(m.page.getByRole('heading', { level: 2, name: 'With Alex' })).toBeVisible();
+  await expectNoAxeViolations(m.page);
+  await m.page.getByRole('button', { name: 'Back' }).click();
+
+  // Each opens its own game: Sam's phone sees Mike arrive in theirs.
+  await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  await expect(m.page.getByRole('region', { name: /Sam/ }).first()).toBeVisible();
+  await m.page.goto('/');
+  await m.page
+    .getByRole('group', { name: 'Playing with' })
+    .getByRole('radio', { name: 'Alex' })
+    .check();
+  await m.page.getByRole('button', { name: 'Play with Alex' }).click();
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  await expect(m.page.getByRole('region', { name: /Alex/ }).first()).toBeVisible();
+
+  // Starting yet another team comes from the start screen, with Mike's name filled in.
+  await m.page.goto('/');
+  await m.page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(
+    m.page.getByRole('heading', { level: 1, name: 'Play with someone new' }),
+  ).toBeFocused();
+  await expect(m.page.getByLabel('Your name')).toHaveValue('Mike');
+  await Promise.all([s.close(), m.close(), a.close()]);
 });

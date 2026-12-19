@@ -1,22 +1,18 @@
-import { partnerOf, type Seat } from '@two-down/game';
+import { partnerOf, type Seat, type TeamInfo } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { InviteLink } from '../components/InviteLink';
 import { useFocusOnMount } from '../lib/focus';
-import { busy, goToStart, leave, makeInvite, notice, team } from '../store';
+import { busy, goToStart, leave, makeInvite, notice, teams } from '../store';
 
 /**
- * Your team: who's on it, a link to move your partner to a new phone, and a
- * way to take this phone off the team. Your own new phone needs a link from
- * your partner, made here on theirs.
+ * Your teams: for each, who's on it, a link to move your partner to a new
+ * phone, and a way to take this phone off it. Your saved partner comes first.
+ * Your own new phone needs a link from your partner, made here on theirs.
  */
 export function TeamSettingsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const [leaving, setLeaving] = useState(false);
-  const t = team.value;
-  if (!t) return null;
-  const me = t.seat;
-  const them = partnerOf(me);
-  const partnerName = t.names[them];
+  const all = teams.value ?? [];
+  const several = all.length > 1;
 
   return (
     <main class="screen setup">
@@ -24,8 +20,42 @@ export function TeamSettingsScreen() {
         Back
       </button>
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        Your team
+        {several ? 'Your teams' : 'Your team'}
       </h1>
+      {all.map((t, i) => (
+        <TeamSection key={t.id} t={t} heading={several ? sectionTitle(t, i === 0) : null} />
+      ))}
+      {all.length === 0 && <p class="lede">This phone isn’t on a team.</p>}
+      {notice.value && (
+        <p class="status status--error" role="alert">
+          {notice.value}
+        </p>
+      )}
+    </main>
+  );
+}
+
+function sectionTitle(t: TeamInfo, saved: boolean): string {
+  const name = t.names[partnerOf(t.seat)];
+  const who = name ? `With ${name}` : 'Waiting for a partner';
+  return saved ? `${who} (saved partner)` : who;
+}
+
+function TeamSection({ t, heading }: { t: TeamInfo; heading: string | null }) {
+  const [leaving, setLeaving] = useState(false);
+  const me = t.seat;
+  const partnerName = t.names[partnerOf(me)];
+  const id = `team-${t.id}`;
+  // Under a team's own heading, a level down; alone on the screen, right under the h1.
+  const Label = heading ? 'h3' : 'h2';
+
+  return (
+    <section class="team-section" aria-labelledby={heading ? id : undefined}>
+      {heading && (
+        <h2 id={id} class="section-title">
+          {heading}
+        </h2>
+      )}
       <ul class="team-list">
         {([1, 2] as Seat[]).map((s) => (
           <li key={s} class={`seat-mark seat-mark--${s}`}>
@@ -35,10 +65,10 @@ export function TeamSettingsScreen() {
         ))}
       </ul>
 
-      <section class="invite-link" aria-labelledby="move-title">
-        <h2 id="move-title" class="section-label">
+      <div class="invite-link">
+        <Label class="section-label">
           {partnerName ? `${partnerName} has a new phone?` : 'Invite your partner'}
-        </h2>
+        </Label>
         {t.invite ? (
           <InviteLink code={t.invite} from={t.names[me] ?? ''} />
         ) : (
@@ -46,7 +76,7 @@ export function TeamSettingsScreen() {
             type="button"
             class="button button--wide"
             disabled={busy.value}
-            onClick={() => void makeInvite()}
+            onClick={() => void makeInvite(t.id)}
           >
             Make a link for {partnerName ?? 'your partner'}
           </button>
@@ -57,17 +87,11 @@ export function TeamSettingsScreen() {
             signed out.
           </p>
         )}
-      </section>
-
-      {notice.value && (
-        <p class="status status--error" role="alert">
-          {notice.value}
-        </p>
-      )}
+      </div>
 
       {leaving ? (
-        <div class="confirm" role="group" aria-labelledby="leave-question">
-          <p id="leave-question">
+        <div class="confirm" role="group" aria-labelledby={`${id}-leave`}>
+          <p id={`${id}-leave`}>
             Take this phone off the team? {partnerName ?? 'Your partner'} can send a link to bring
             it back.
           </p>
@@ -85,7 +109,7 @@ export function TeamSettingsScreen() {
               type="button"
               class="button button--primary"
               disabled={busy.value}
-              onClick={() => void leave()}
+              onClick={() => void leave(t.id)}
             >
               Leave
             </button>
@@ -102,6 +126,6 @@ export function TeamSettingsScreen() {
           Leave this team on this phone
         </button>
       )}
-    </main>
+    </section>
   );
 }

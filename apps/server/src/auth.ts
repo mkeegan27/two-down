@@ -75,28 +75,75 @@ export function parseSeat(value: string | undefined): SeatClaim | null {
   return { teamId, seat: seat === '1' ? 1 : 2, token };
 }
 
-/** The seat cookie from a request, if it's there and well formed. */
-export function seatFromRequest(request: Request): SeatClaim | null {
+/**
+ * The most teams one phone can be on: a saved partner and a few others. Each
+ * seat is about 62 characters of cookie, far under the 4 KB a browser keeps.
+ */
+export const MAX_SEATS = 6;
+
+/** Seats in the cookie are joined with `~`, which none of their parts can hold. */
+const SEAT_SEPARATOR = '~';
+
+/**
+ * Every seat in a cookie value, first one first: the phone's saved partner,
+ * then the teams it joined or started after. Malformed entries are dropped,
+ * and so is a second seat on the same team.
+ */
+export function parseSeats(value: string | undefined): SeatClaim[] {
+  const seats: SeatClaim[] = [];
+  for (const part of value?.split(SEAT_SEPARATOR) ?? []) {
+    const claim = parseSeat(part);
+    if (claim && !seats.some((s) => s.teamId === claim.teamId)) seats.push(claim);
+  }
+  return seats.slice(0, MAX_SEATS);
+}
+
+/** Every seat this phone holds, from the request's cookie. */
+export function seatsFromRequest(request: Request): SeatClaim[] {
   const header = request.headers.get('cookie') ?? '';
   for (const part of header.split(';')) {
     const eq = part.indexOf('=');
     if (eq < 0) continue;
-    if (part.slice(0, eq).trim() === SEAT_COOKIE) return parseSeat(part.slice(eq + 1).trim());
+    if (part.slice(0, eq).trim() === SEAT_COOKIE) return parseSeats(part.slice(eq + 1).trim());
   }
-  return null;
+  return [];
 }
 
 /**
- * The Set-Cookie header that gives a phone its seat: httpOnly so no script
- * can read it, SameSite=Lax so other sites can't send it, Secure over https.
+ * The seat a request acts for: the team named in `?team=`, or the phone's
+ * first team when it names none. Null if the phone holds no seat on it.
  */
-export function seatCookie(claim: SeatClaim | null, url: URL): string {
+export function seatFromRequest(request: Request): SeatClaim | null {
+  const seats = seatsFromRequest(request);
+  const wanted = new URL(request.url).searchParams.get('team');
+  if (wanted === null) return seats[0] ?? null;
+  return seats.find((s) => s.teamId === wanted) ?? null;
+}
+
+/** The seats with `claim` in place of any seat on its team, or added at the end. */
+export function withSeat(seats: readonly SeatClaim[], claim: SeatClaim): SeatClaim[] {
+  const at = seats.findIndex((s) => s.teamId === claim.teamId);
+  if (at < 0) return [...seats, claim];
+  return seats.map((s, i) => (i === at ? claim : s));
+}
+
+/** The seats without the one on `teamId`. */
+export function withoutSeat(seats: readonly SeatClaim[], teamId: string): SeatClaim[] {
+  return seats.filter((s) => s.teamId !== teamId);
+}
+
+/**
+ * The Set-Cookie header that gives a phone its seats: httpOnly so no script
+ * can read it, SameSite=Lax so other sites can't send it, Secure over https.
+ * No seats clears it.
+ */
+export function seatCookie(seats: readonly SeatClaim[], url: URL): string {
   const parts = [
-    `${SEAT_COOKIE}=${claim ? formatSeat(claim) : ''}`,
+    `${SEAT_COOKIE}=${seats.map(formatSeat).join(SEAT_SEPARATOR)}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
-    `Max-Age=${claim ? COOKIE_MAX_AGE : 0}`,
+    `Max-Age=${seats.length > 0 ? COOKIE_MAX_AGE : 0}`,
   ];
   if (url.protocol === 'https:') parts.push('Secure');
   return parts.join('; ');

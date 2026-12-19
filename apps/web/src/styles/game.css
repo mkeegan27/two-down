@@ -137,15 +137,6 @@
   gap: var(--space-2);
 }
 
-.splash-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  margin-top: var(--space-6);
-}
-
 /* Two phones: the join link, in a box you can read and select, with Share under it. */
 
 .invite-link {
@@ -182,6 +173,24 @@
   font-weight: 700;
   letter-spacing: 0.3em;
   text-transform: uppercase;
+}
+
+.team-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Several teams: a rule between them. */
+.team-section + .team-section {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-rule);
+}
+
+.section-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .team-list {
@@ -286,6 +295,74 @@
   border-radius: 0.75rem;
   background: var(--color-bg);
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.12);
+}
+
+.game-menu-panel .button--text {
+  align-self: stretch;
+  justify-content: flex-start;
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+
+.game-menu-panel > * + * {
+  border-top: 1px solid var(--color-rule);
+}
+
+.menu-item {
+  justify-content: flex-start;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  font-weight: 400;
+}
+
+.theme-picker {
+  margin: 0;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border: 0;
+}
+
+.theme-picker legend {
+  padding: 0 0 var(--space-2);
+}
+
+/* A segmented control: radio buttons in one rounded track, the picked one raised. */
+.segmented {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 3px;
+  border-radius: 0.625rem;
+  background: var(--key-bg);
+}
+
+.segmented-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented-option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented-option:has(input:checked) {
+  background: var(--color-bg);
+  box-shadow: 0 1px 0 var(--color-rule);
+}
+
+.segmented-option:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
 }
 
 .game-menu-panel .confirm {
@@ -927,6 +1004,27 @@
   text-align: center;
 }
 
+.who-is-who {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.who-chip {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* You: the chip that's yours is filled, so it reads first. */
+.who-chip--you {
+  border-color: transparent;
+  background: var(--key-bg);
+}
+
 .results-score {
   font-family: var(--font-serif);
   font-size: var(--text-lg);
@@ -1042,12 +1140,6 @@
 }
 
 /* Stats: big numbers in a row, the pair's chart of turns to solve, then each player. */
-
-.splash-links {
-  display: flex;
-  justify-content: center;
-  gap: var(--space-2);
-}
 
 .stats-section {
   display: flex;
@@ -1246,4 +1338,341 @@
   100% {
     transform: none;
   }
+}
+
+/* Start screen: today's puzzle as one card, one big way in, the rest just below. */
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 26rem;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: max(var(--space-2), env(safe-area-inset-top)) var(--space-4)
+    max(var(--space-6), env(safe-area-inset-bottom));
+}
+
+.home-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.home-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.home-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 2px solid currentColor;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+
+.home-mark .mark-number {
+  top: 0;
+  left: 2px;
+  font-size: 0.45rem;
+}
+
+.today-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  border: 1px solid var(--color-rule);
+  border-radius: 1.5rem;
+  background: var(--color-surface);
+  box-shadow: 0 3px 0 var(--color-rule);
+  text-align: center;
+}
+
+.today-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.today-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+}
+
+.word-so-far {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.word-so-far-row {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  --tile-size: 2.25rem;
+}
+
+.word-so-far-row .tile {
+  width: min(var(--tile-size), calc((100vw - 7rem) / 8));
+  height: auto;
+  aspect-ratio: 1 / 1.05;
+}
+
+/* Blanks are slots cut into the card: page-colored, so they read on its lighter face. */
+.word-so-far-row .tile--open {
+  background: var(--color-bg);
+  box-shadow:
+    inset 0 0 0 2px var(--tile-edge),
+    0 var(--tile-depth) 0 var(--tile-edge);
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.who legend {
+  width: 100%;
+  padding: 0 0 var(--space-2);
+}
+
+.who-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.who-option,
+.who-new {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.who-option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border-radius: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.who-option:has(input:checked) {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-bg);
+}
+
+.who-option:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.who-new {
+  border-style: dashed;
+  border-color: var(--color-ink-muted);
+}
+
+.button--big {
+  min-height: 3.5rem;
+  font-size: var(--text-md);
+}
+
+.today-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 0.3em;
+}
+
+.link-button {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.home-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.home-howto {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: center;
+  min-height: 2.75rem;
+  margin-top: auto;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-howto-mark {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: var(--text-sm);
+}
+
+/* A sheet: a modal dialog that rises from the bottom edge, over a dimmed page. */
+
+.sheet {
+  width: 100%;
+  max-width: 30rem;
+  max-height: calc(100dvh - var(--space-6));
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.sheet[open] {
+  animation: sheet-rise var(--motion-keys) ease-out;
+}
+
+@keyframes sheet-rise {
+  from {
+    transform: translateY(2rem);
+    opacity: 0;
+  }
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5) max(var(--space-6), env(safe-area-inset-bottom));
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+}
+
+.sheet-close {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: calc(-1 * var(--space-2));
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.howto-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.howto-steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: 2.5rem;
+  counter-increment: step;
+}
+
+.howto-steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: var(--color-bg);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.howto-steps h3 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.howto-steps p {
+  color: var(--color-ink-muted);
+}
+
+.howto-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.howto-tiles .tile--small {
+  width: 1.75rem;
+  height: 1.875rem;
+  font-size: var(--text-sm);
 }

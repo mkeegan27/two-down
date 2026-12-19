@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { peekInvite, type InvitePreview } from '../lib/api';
 import { useFocusOnMount } from '../lib/focus';
-import { busy, goToStart, join, joinCode, notice, team } from '../store';
+import { partnerOf } from '@two-down/game';
+import { busy, goToStart, join, joinCode, notice, savedTeam } from '../store';
 
 /** Opened from a join link: who it's from, your name, and Join. */
 export function JoinScreen() {
@@ -32,10 +33,11 @@ export function JoinScreen() {
 
 function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const [name, setName] = useState(preview.name ?? '');
+  // A phone that's already on a team keeps it: this adds a second.
+  const saved = savedTeam.value;
+  const [name, setName] = useState(preview.name ?? saved?.names[saved.seat] ?? '');
   const from = preview.from ?? 'Your partner';
-  // A phone that's already on a team leaves it by joining another.
-  const leaving = team.value ? team.value.names[team.value.seat] : null;
+  const keeping = saved ? saved.names[partnerOf(saved.seat)] : null;
 
   return (
     <main class="screen setup">
@@ -65,7 +67,7 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
             }}
           />
         </div>
-        {leaving && <p class="muted">This phone will leave its current team.</p>}
+        {keeping && keeping !== from && <p class="muted">You’ll still play with {keeping} too.</p>}
         {notice.value && (
           <p class="status status--error" role="alert">
             {notice.value}
