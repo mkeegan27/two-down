@@ -251,14 +251,14 @@ test('reveals the words only when both players agree', async ({ browser }, info)
 
   // Mike asks from the menu; Sam turns it down, and the game goes on.
   await expect(m.page.getByRole('button', { name: /Reveal/ })).toHaveCount(0);
-  await m.page.getByRole('button', { name: 'Game menu' }).click();
+  await m.page.getByRole('button', { name: 'Menu' }).click();
   await m.page.getByRole('button', { name: 'Reveal the words' }).click();
   await m.page.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(m.page.getByText('Waiting for Sam to agree to reveal the words.')).toBeVisible();
   // Escape closes the menu and puts focus back on its button; the ask stays.
   await m.page.keyboard.press('Escape');
-  await expect(m.page.getByRole('button', { name: 'Game menu' })).toBeFocused();
-  await expect(m.page.getByRole('button', { name: 'Game menu' })).toHaveAttribute(
+  await expect(m.page.getByRole('button', { name: 'Menu' })).toBeFocused();
+  await expect(m.page.getByRole('button', { name: 'Menu' })).toHaveAttribute(
     'aria-expanded',
     'false',
   );
@@ -275,7 +275,7 @@ test('reveals the words only when both players agree', async ({ browser }, info)
   );
 
   // Mike asks again; this time Sam agrees.
-  await m.page.getByRole('button', { name: 'Game menu' }).click();
+  await m.page.getByRole('button', { name: 'Menu' }).click();
   await expectNoAxeViolations(m.page);
   await m.page.getByRole('button', { name: 'Reveal the words' }).click();
   await m.page.getByRole('button', { name: 'Ask', exact: true }).click();
@@ -288,5 +288,41 @@ test('reveals the words only when both players agree', async ({ browser }, info)
     await expect(stat(p, 'Solved')).toHaveText('0%');
     await expect(stat(p, 'Streak')).toHaveText('0');
   }
+  // Each phone says which dot is yours.
+  await expect(s.page.getByText('You’re the purple dot, Mike is blue.')).toBeAttached();
+  await expect(m.page.getByText('You’re the blue dot, Sam is purple.')).toBeAttached();
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('calls a partner already on the team straight into today’s game', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  // Sam copies a play link from the menu; it isn't a join link, so it moves nobody's seat.
+  await s.page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: (text: string) => {
+          (window as unknown as { copied: string }).copied = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: 'Invite Mike to play' }).click();
+  await expect(s.page.getByRole('button', { name: 'Link copied' })).toBeVisible();
+  const link = await s.page.evaluate(() => (window as unknown as { copied: string }).copied);
+  expect(new URL(link).pathname).toBe('/play');
+
+  // Mike opens it later: straight past the start screen into the game, with a clean address.
+  await m.page.goto('/play');
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  await expect(m.page).toHaveURL(/\/$/);
   await Promise.all([s.close(), m.close()]);
 });

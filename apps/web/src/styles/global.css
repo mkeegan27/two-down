@@ -42,6 +42,16 @@ ul {
   text-align: center;
 }
 
+.splash {
+  position: relative;
+}
+
+.splash-menu {
+  position: absolute;
+  top: max(var(--space-2), env(safe-area-inset-top));
+  right: var(--space-4);
+}
+
 .splash-title {
   margin-top: var(--space-5);
   font-family: var(--font-serif);

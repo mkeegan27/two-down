@@ -1,4 +1,5 @@
 import { partnerOf, puzzleLabel, wordLengthOn } from '@two-down/game';
+import { GameMenu } from '../components/GameMenu';
 import { longDate } from '../lib/daily';
 import { useFocusOnMount } from '../lib/focus';
 import {
@@ -41,6 +42,9 @@ export function StartScreen() {
 
   return (
     <main class="splash">
+      <div class="splash-menu">
+        <GameMenu />
+      </div>
       <Mark />
       <h1 ref={headingRef} tabIndex={-1} class="splash-title">
         2 Down

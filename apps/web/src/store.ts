@@ -177,7 +177,13 @@ export function firstSeatToday(): Seat {
 /** Runs once on load: a join link opens its screen; otherwise, see if this phone has a team. */
 export function init(): void {
   if (joinCode.value) screen.value = 'join';
-  void checkTeam();
+  if (api.isPlayLink()) {
+    // A partner's "come play" link: straight into today's game when this phone is on the team.
+    history.replaceState(null, '', '/');
+    void checkTeam().then((t) => {
+      if (t && partnerJoined(t) && screen.value === 'start') void playTogether();
+    });
+  } else void checkTeam();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void rollOver();
   });

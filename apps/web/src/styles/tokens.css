@@ -87,29 +87,28 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #1a1917;
-    --color-surface: #262420;
-    --color-ink: #f2efe8;
-    --color-ink-muted: #b0a898;
-    --color-rule: #3d3a34;
-    --tile-right: #1f7a70;
-    --tile-right-edge: #0f3f3a;
-    --tile-present: #b4530f;
-    --tile-present-edge: #6a2f06;
-    --tile-absent: #34312b;
-    --tile-absent-edge: #22201c;
-    --tile-edge: #14130f;
-    --tile-absent-ink: #b0a898;
-    --tile-empty: #4a463e;
-    --tile-ghost-ink: #8f8676;
-    --input-bg: #262420;
-    --key-bg: #3d3a34;
-    --key-ink: #f2efe8;
-    --color-error: #ff8a80;
-    color-scheme: dark;
-  }
+/* Dark: set on <html> by public/theme.js and lib/theme.ts, following the phone unless the menu says otherwise. */
+:root[data-theme='dark'] {
+  --color-bg: #1a1917;
+  --color-surface: #262420;
+  --color-ink: #f2efe8;
+  --color-ink-muted: #b0a898;
+  --color-rule: #3d3a34;
+  --tile-right: #1f7a70;
+  --tile-right-edge: #0f3f3a;
+  --tile-present: #b4530f;
+  --tile-present-edge: #6a2f06;
+  --tile-absent: #34312b;
+  --tile-absent-edge: #22201c;
+  --tile-edge: #14130f;
+  --tile-absent-ink: #b0a898;
+  --tile-empty: #4a463e;
+  --tile-ghost-ink: #8f8676;
+  --input-bg: #262420;
+  --key-bg: #3d3a34;
+  --key-ink: #f2efe8;
+  --color-error: #ff8a80;
+  color-scheme: dark;
 }
 
 /* High contrast: darker fills. */

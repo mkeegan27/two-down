@@ -90,7 +90,7 @@ export function TurnScreen() {
 
   return (
     <main class="screen turn">
-      <TopBar turns={v.turns} menu={live && <GameMenu />}>
+      <TopBar turns={v.turns} menu={<GameMenu reveal={live} />}>
         <h1
           ref={headingRef}
           tabIndex={-1}

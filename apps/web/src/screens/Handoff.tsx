@@ -1,5 +1,6 @@
 import type { Turn } from '@two-down/game';
 import { GiveUp } from '../components/GiveUp';
+import { GameMenu } from '../components/GameMenu';
 import { TopBar } from '../components/TopBar';
 import { describeTurn, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
@@ -20,7 +21,7 @@ export function HandoffScreen() {
 
   return (
     <main class="screen handoff">
-      <TopBar turns={v.turns} />
+      <TopBar turns={v.turns} menu={<GameMenu />} />
       <div class="handoff-body">
         {last && <LastMove turn={last} />}
         <h1

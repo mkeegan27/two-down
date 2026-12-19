@@ -147,6 +147,9 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
   `);
   await expectNoAxeViolations(page);
 
+  // Which dot is whose, for reading the card.
+  await expect(page.getByText('Sam is the purple dot, Mike is blue.')).toBeAttached();
+
   // Sharing copies the game's shape, with no letters, where the phone has no share sheet.
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'share', { value: undefined });

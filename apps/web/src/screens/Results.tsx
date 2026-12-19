@@ -1,4 +1,4 @@
-import { MAX_TURNS, type Seat } from '@two-down/game';
+import { MAX_TURNS, partnerOf, type Seat } from '@two-down/game';
 import { useEffect } from 'preact/hooks';
 import { ShareCard } from '../components/ShareCard';
 import { PairNumbers } from '../components/StatNumbers';
@@ -12,6 +12,7 @@ import {
   openStats,
   playMode,
   restart,
+  seat,
   stats,
   status,
   view,
@@ -41,6 +42,7 @@ export function ResultsScreen() {
 
   return (
     <main class="screen results">
+      <WhoIsWho live={live} />
       <h1 ref={headingRef} tabIndex={-1} class="results-title">
         {won ? 'Solved together' : 'The words were…'}
       </h1>
@@ -89,5 +91,38 @@ export function ResultsScreen() {
         </button>
       </div>
     </main>
+  );
+}
+
+const COLOR_NAMES: Record<Seat, string> = { 1: 'purple', 2: 'blue' };
+
+/**
+ * Which dot is whose, for reading the share card: "● You  ● Sam" on two
+ * phones, both names on one. Seat colors stay the same all game, so this is
+ * the key to the dots in the card and in the pasted 🟣🔵 text.
+ */
+function WhoIsWho({ live }: { live: boolean }) {
+  const n = names.value;
+  const me = seat.value;
+  const them = partnerOf(me);
+  // On one phone, seat 1 first; on two, you first.
+  const order: Seat[] = live ? [me, them] : [1, 2];
+  const label = (s: Seat) => (live && s === me ? 'You' : n[s]);
+  const spoken = live
+    ? `You’re the ${COLOR_NAMES[me]} dot, ${n[them]} is ${COLOR_NAMES[them]}.`
+    : `${n[1]} is the ${COLOR_NAMES[1]} dot, ${n[2]} is ${COLOR_NAMES[2]}.`;
+  return (
+    <p class="who-is-who">
+      {order.map((s) => (
+        <span
+          key={s}
+          aria-hidden="true"
+          class={`who-chip seat-mark seat-mark--${s}${live && s === me ? ' who-chip--you' : ''}`}
+        >
+          {label(s)}
+        </span>
+      ))}
+      <span class="visually-hidden">{spoken}</span>
+    </p>
   );
 }

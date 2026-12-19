@@ -1,0 +1,47 @@
+import { partnerOf } from '@two-down/game';
+import { useState } from 'preact/hooks';
+import { playLink } from '../lib/api';
+import { announce, partnerJoined, team } from '../store';
+
+/**
+ * "Invite Sam to play": a link for a partner who's already on your team. It
+ * opens straight into today's game on their phone, rather than a join link,
+ * which would move their seat. Shares where the phone can, copies where it can't.
+ */
+export function NudgePartner() {
+  const [copied, setCopied] = useState(false);
+  const t = team.value;
+  if (!t || !partnerJoined(t)) return null;
+  const me = t.names[t.seat] ?? '';
+  const them = t.names[partnerOf(t.seat)] ?? 'your partner';
+  const link = playLink();
+
+  async function send() {
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: '2 Down',
+          text: `${me} is ready for today’s 2 Down.`,
+          url: link,
+        });
+        return;
+      } catch (error) {
+        // Closing the share sheet isn't a failure.
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      announce(`Link copied. Send it to ${them}.`);
+    } catch {
+      announce('Couldn’t copy the link.');
+    }
+  }
+
+  return (
+    <button type="button" class="button menu-item" onClick={() => void send()}>
+      {copied ? 'Link copied' : `Invite ${them} to play`}
+    </button>
+  );
+}

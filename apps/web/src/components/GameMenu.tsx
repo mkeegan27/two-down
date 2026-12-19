@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GiveUp } from './GiveUp';
+import { NudgePartner } from './NudgePartner';
+import { ThemePicker } from './ThemePicker';
 
 /**
- * The quiet ⋯ button in the top bar, for the things you rarely need mid-game.
- * For now that's asking to reveal the words, kept out of the way so it isn't
- * the first thing you see when a word is hard. Escape closes it.
+ * The quiet ⋯ button in the top bar, for the things you rarely need: light or
+ * dark, a link that calls your partner to today's game, and, mid-game on two
+ * phones, asking to reveal the words, kept out of the way so it isn't the
+ * first thing you see when a word is hard. Escape closes it.
  */
-export function GameMenu() {
+export function GameMenu({ reveal = false }: { reveal?: boolean }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -35,7 +38,7 @@ export function GameMenu() {
         ref={buttonRef}
         type="button"
         class="game-menu-button"
-        aria-label="Game menu"
+        aria-label="Menu"
         aria-expanded={open}
         aria-controls="game-menu-panel"
         onClick={() => {
@@ -50,7 +53,9 @@ export function GameMenu() {
       </button>
       {open && (
         <div id="game-menu-panel" class="game-menu-panel">
-          <GiveUp label="Reveal the words" onDone={close} />
+          <ThemePicker />
+          <NudgePartner />
+          {reveal && <GiveUp label="Reveal the words" onDone={close} />}
         </div>
       )}
     </div>

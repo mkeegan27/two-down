@@ -138,6 +138,16 @@ export function joinLink(code: string): string {
   return `${location.origin}/join/${code}`;
 }
 
+/** The link that opens today's game on a partner's phone that's already on the team. */
+export function playLink(): string {
+  return `${location.origin}/play`;
+}
+
+/** Whether this page was opened from a play link. */
+export function isPlayLink(path = location.pathname): boolean {
+  return /^\/play\/?$/.test(path);
+}
+
 /** The join code in this page's address, if it was opened from a join link. */
 export function joinCodeInPath(path = location.pathname): string | null {
   return /^\/join\/([\w-]+\.[\w-]+)\/?$/.exec(path)?.[1] ?? null;

@@ -55,3 +55,33 @@ test('moves on to the next puzzle at midnight', async ({ page }) => {
   await expect(page.getByText('Test puzzle 2 · 7 letters')).toBeVisible();
   await expect(page.getByText(/Saturday, December 19, 2026/)).toBeVisible();
 });
+
+test('switches between light and dark from the menu, and remembers it', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const theme = page.getByRole('group', { name: 'Theme' });
+  await expect(theme.getByRole('radio', { name: 'Auto' })).toBeChecked();
+  await theme.getByRole('radio', { name: 'Dark' }).check();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+  expect(violations).toEqual([]);
+
+  // Set before the first paint on the next visit, whatever the phone says.
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute(
+    'content',
+    '#1a1917',
+  );
+
+  // Auto follows the phone again.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('group', { name: 'Theme' }).getByRole('radio', { name: 'Auto' }).check();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+});
