@@ -10,6 +10,8 @@
  *   GET  /api/practice/keys             every key, newest first
  *   POST /api/practice/keys             make a key: { label, hours, phones }
  *   POST /api/practice/keys/:id/revoke  stop a key early
+ *   POST /api/practice/keys/:id/lock    stop a key, and lock every phone it unlocked
+ *   POST /api/practice/keys/lock-all    stop every key, and lock every phone
  *
  * Without the admin token set, or with a wrong one, the key routes answer
  * 404 like any route that doesn't exist.
@@ -192,11 +194,18 @@ async function keys(request: Request, env: Env, now: Date): Promise<Response> {
     }
     return error(500, 'Couldn’t make a key');
   }
-  const revoking = /^\/api\/practice\/keys\/([^/]+)\/revoke$/.exec(pathname)?.[1];
-  const id = revoking === undefined ? null : parseKeyId(revoking);
-  if (id && method === 'POST') {
+  if (method !== 'POST') return notFound();
+  // Locked phones can't start practice games or see them offered. Games already going can be finished.
+  if (pathname === '/api/practice/keys/lock-all') {
+    return answer({ locked: await practice.lockPhones(null, now.getTime()) });
+  }
+  const [, raw, action] = /^\/api\/practice\/keys\/([^/]+)\/(revoke|lock)$/.exec(pathname) ?? [];
+  const id = raw === undefined ? null : parseKeyId(raw);
+  if (id) {
     const revoked = await practice.revokeKey(id, now.getTime());
-    return revoked ? answer(revoked) : error(404, 'No such key');
+    if (!revoked) return error(404, 'No such key');
+    if (action === 'revoke') return answer(revoked);
+    return answer({ ...revoked, locked: await practice.lockPhones(id, now.getTime()) });
   }
   return notFound();
 }

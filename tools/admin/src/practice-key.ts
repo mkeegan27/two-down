@@ -5,7 +5,9 @@
  *
  *   pnpm practice:key new --phones 15 --hours 24 --label "family chat"
  *   pnpm practice:key list
- *   pnpm practice:key revoke <id>
+ *   pnpm practice:key revoke <id>                 stop the link; unlocked phones stay unlocked
+ *   pnpm practice:key revoke <id> --lock-phones   ...and lock every phone it unlocked
+ *   pnpm practice:key lock-all                    stop every link and lock every phone (e.g. at launch)
  *
  * --url points it at another deploy, such as a PR preview or local dev
  * (default https://2down.mikekeegan.com).
@@ -20,6 +22,7 @@ const { positionals, values } = parseArgs({
     hours: { type: 'string', default: '24' },
     label: { type: 'string', default: '' },
     url: { type: 'string', default: 'https://2down.mikekeegan.com' },
+    'lock-phones': { type: 'boolean', default: false },
   },
 });
 
@@ -80,12 +83,24 @@ if (command === 'new') {
     );
   }
 } else if (command === 'revoke' && id) {
-  const k = (await call(`/${encodeURIComponent(id)}/revoke`, {})) as Summary;
-  console.log(`Key ${k.id} revoked. Phones it already unlocked stay unlocked.`);
+  const lock = values['lock-phones'];
+  const action = lock ? 'lock' : 'revoke';
+  const k = (await call(`/${encodeURIComponent(id)}/${action}`, {})) as Summary & {
+    locked?: number;
+  };
+  console.log(
+    lock
+      ? `Key ${k.id} revoked, and ${k.locked ?? 0} phone${k.locked === 1 ? '' : 's'} it unlocked locked again.`
+      : `Key ${k.id} revoked. Phones it already unlocked stay unlocked (add --lock-phones to lock them).`,
+  );
+} else if (command === 'lock-all') {
+  const { locked } = (await call('/lock-all', {})) as { locked: number };
+  console.log(`Every key revoked, and ${locked} phone${locked === 1 ? '' : 's'} locked again.`);
 } else {
   console.log('Usage: pnpm practice:key new [--phones 15] [--hours 24] [--label "family chat"]');
   console.log('       pnpm practice:key list');
-  console.log('       pnpm practice:key revoke <id>');
+  console.log('       pnpm practice:key revoke <id> [--lock-phones]');
+  console.log('       pnpm practice:key lock-all');
   console.log('Add --url <site> to use a preview or local dev.');
   process.exit(command ? 1 : 0);
 }

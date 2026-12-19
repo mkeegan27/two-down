@@ -27,10 +27,11 @@ For extra games beyond the daily, without it showing to everyone else. Nothing i
 export PRACTICE_ADMIN_TOKEN=...        # the token the site was deployed with
 pnpm practice:key new --phones 15 --hours 24 --label "family chat"   # prints the link
 pnpm practice:key list
-pnpm practice:key revoke <id>
+pnpm practice:key revoke <id>        # stop a link; add --lock-phones to lock the phones it unlocked too
+pnpm practice:key lock-all           # stop every link and lock every phone, e.g. at launch
 ```
 
-- **A link** has an expiry and a cap on phones. Opening it unlocks that phone for good; once the key expires, is revoked or is full, a forwarded link does nothing. Phones it already unlocked stay unlocked.
+- **A link** has an expiry and a cap on phones. Opening it unlocks that phone for good; once the key expires, is revoked or is full, a forwarded link does nothing. Phones it already unlocked stay unlocked, unless you lock them (`revoke --lock-phones`, or `lock-all`). A locked phone loses the menu item and can't start games; a game already going can still be finished. The token is only applied when the site deploys: after setting or changing the secret, the next deploy picks it up, and from then on keys can be made any time.
 - **An unlocked phone** gets "Practice game" in the ⋯ menu. It starts a game and sends the usual one-use join link, so the partner doesn't need to be unlocked (but can't start games of their own), and a forwarded invite can't let a third person in.
 - **Puzzles** come from `data/practice.json`, a pool the scheduler never draws from, so practice can't spoil a daily. `pnpm puzzles:practice` adds to it; it never changes or drops a puzzle already there.
 - **Practice games** stay out of stats, streaks and the share card.

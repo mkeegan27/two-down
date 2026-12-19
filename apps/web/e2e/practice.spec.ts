@@ -156,6 +156,19 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
   await expect(mike.page.getByRole('button', { name: 'Start a practice game' })).toHaveCount(0);
   await expectNoAxeViolations(mike.page);
 
+  // Revoking with --lock-phones takes practice away from the phones the key unlocked.
+  const id = new URLSearchParams(path.split('?')[1]).get('key')?.split('.')[0] ?? '';
+  const locked = await request.post(`/api/practice/keys/${id}/lock`, {
+    headers: { authorization: `Bearer ${PRACTICE_ADMIN_TOKEN}` },
+  });
+  expect(((await locked.json()) as { locked: number }).locked).toBe(1);
+  await sam.page.goto('/');
+  await sam.page.getByRole('button', { name: 'Menu' }).click();
+  // Sam can still get back to the game that was going, but can't start a new one.
+  await sam.page.getByRole('button', { name: 'Practice game' }).click();
+  await expect(sam.page.getByRole('button', { name: 'With Mike' })).toBeVisible();
+  await expect(sam.page.getByRole('button', { name: 'Start a practice game' })).toHaveCount(0);
+
   await sam.close();
   await mike.close();
   await cy.close();

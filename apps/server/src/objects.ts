@@ -245,6 +245,23 @@ export class Practice extends DurableObject<Env> {
     return summarizeKey(next, now);
   }
 
+  /**
+   * Locks phones again: the ones `keyId` unlocked, or every phone when it's
+   * null, which also revokes every key. Returns how many phones were locked.
+   */
+  async lockPhones(keyId: string | null, now: number): Promise<number> {
+    const phones = await this.ctx.storage.list<PhoneRecord>({ prefix: 'phone:' });
+    const locking = [...phones].filter(([, p]) => keyId === null || p.keyId === keyId);
+    for (let i = 0; i < locking.length; i += 128) {
+      await this.ctx.storage.delete(locking.slice(i, i + 128).map(([k]) => k));
+    }
+    if (keyId === null) {
+      const keys = await this.ctx.storage.list<KeyRecord>({ prefix: 'key:' });
+      for (const [k, key] of keys) await this.ctx.storage.put(k, revokeKey(key, now));
+    }
+    return locking.length;
+  }
+
   async isUnlocked(phoneHash: string): Promise<boolean> {
     return (await this.ctx.storage.get(`phone:${phoneHash}`)) !== undefined;
   }
