@@ -65,7 +65,13 @@ export function ResultsScreen() {
             Your stats
           </h2>
           <PairNumbers pair={stats.value.pair} />
-          <button type="button" class="button button--text" onClick={openStats}>
+          <button
+            type="button"
+            class="button button--text"
+            onClick={() => {
+              openStats();
+            }}
+          >
             All stats
           </button>
         </section>

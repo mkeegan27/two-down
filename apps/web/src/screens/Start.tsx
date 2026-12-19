@@ -1,4 +1,4 @@
-import { partnerOf, puzzleLabel, wordLengthOn } from '@two-down/game';
+import { partnerOf, puzzleLabel, wordLengthOn, type TeamInfo } from '@two-down/game';
 import { GameMenu } from '../components/GameMenu';
 import { longDate } from '../lib/daily';
 import { useFocusOnMount } from '../lib/focus';
@@ -11,8 +11,10 @@ import {
   partnerJoined,
   play,
   playTogether,
+  playWithSomeoneNew,
+  savedTeam,
   screen,
-  team,
+  teams,
   today,
 } from '../store';
 import { Tile, type TileState } from '../Tile';
@@ -27,13 +29,10 @@ export function StartScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const todayIso = today.value;
   const label = puzzleLabel(todayIso);
-  const t = team.value;
-  const partnerName = t ? t.names[partnerOf(t.seat)] : null;
-  const together = !t
-    ? 'Play on two phones'
-    : partnerJoined(t) && partnerName
-      ? `Play with ${partnerName}`
-      : 'Invite your partner';
+  // Your saved partner gets the big button; anyone else you play with, a row below.
+  const t = savedTeam.value;
+  const others = teams.value?.slice(1) ?? [];
+  const together = t ? playLabel(t, 'Invite your partner') : 'Play on two phones';
   const onePhone = !game.value
     ? 'Play on one phone'
     : localOver.value
@@ -43,7 +42,7 @@ export function StartScreen() {
   return (
     <main class="splash">
       <div class="splash-menu">
-        <GameMenu />
+        <GameMenu nudge={t} />
       </div>
       <Mark />
       <h1 ref={headingRef} tabIndex={-1} class="splash-title">
@@ -66,10 +65,21 @@ export function StartScreen() {
             type="button"
             class="button button--primary button--wide"
             disabled={busy.value}
-            onClick={() => void playTogether()}
+            onClick={() => void playTogether(t?.id)}
           >
             {busy.value ? 'Opening today’s game…' : together}
           </button>
+          {others.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              class="button button--quiet button--wide"
+              disabled={busy.value}
+              onClick={() => void playTogether(o.id)}
+            >
+              {playLabel(o, 'Invite your new partner')}
+            </button>
+          ))}
           <button type="button" class="button button--quiet button--wide" onClick={play}>
             {onePhone}
           </button>
@@ -78,7 +88,12 @@ export function StartScreen() {
               {notice.value}
             </p>
           )}
-          {t === null && (
+          <div class="splash-links">
+            {t && (
+              <button type="button" class="button button--text" onClick={playWithSomeoneNew}>
+                Play with someone new
+              </button>
+            )}
             <button
               type="button"
               class="button button--text"
@@ -89,11 +104,17 @@ export function StartScreen() {
             >
               Join with a code
             </button>
-          )}
+          </div>
           {t && (
             <div class="splash-links">
               {partnerJoined(t) && (
-                <button type="button" class="button button--text" onClick={openStats}>
+                <button
+                  type="button"
+                  class="button button--text"
+                  onClick={() => {
+                    openStats(t.id);
+                  }}
+                >
                   Stats
                 </button>
               )}
@@ -105,7 +126,7 @@ export function StartScreen() {
                   screen.value = 'team-settings';
                 }}
               >
-                Your team
+                {others.length > 0 ? 'Your teams' : 'Your team'}
               </button>
             </div>
           )}
@@ -127,6 +148,12 @@ export function StartScreen() {
       </section>
     </main>
   );
+}
+
+/** "Play with Sam", or `waiting` while nobody has taken the link yet. */
+function playLabel(t: TeamInfo, waiting: string): string {
+  const name = t.names[partnerOf(t.seat)];
+  return partnerJoined(t) && name ? `Play with ${name}` : waiting;
 }
 
 /** The word DOWN entered down a crossword column, numbered 2. Decorative: the h1 names the game. */

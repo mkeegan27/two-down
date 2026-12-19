@@ -2,7 +2,8 @@
  * The Worker's two-phone routes: starting a team, joining one by link, and
  * opening today's game room.
  *
- *   GET  /api/team          the team this phone has a seat on (401 if none)
+ *   GET  /api/teams         every team this phone has a seat on, saved partner first
+ *   GET  /api/team          one team this phone has a seat on (401 if none)
  *   POST /api/team          start a team: { name, timeZone }
  *   POST /api/team/invite   a fresh join link for the partner's seat
  *   POST /api/team/leave    forget the seat on this phone
@@ -13,8 +14,10 @@
  *   POST /api/join          take the seat: { code, name }
  *   GET  /api/room          WebSocket to today's game room (?date= to resume last night's)
  *
- * A phone proves its seat with the httpOnly cookie; every route that changes
- * something also checks the request came from this site.
+ * A phone proves its seats with the httpOnly cookie. It can hold a seat on a
+ * few teams: the routes act for the team named in `?team=<id>`, or the
+ * phone's first team (its saved partner) when none is named. Every route that
+ * changes something also checks the request came from this site.
  */
 
 import { addDays, type Seat, type TeamInfo } from '@two-down/game';
@@ -24,6 +27,7 @@ import {
   cleanName,
   cleanTimeZone,
   formatInvite,
+  MAX_SEATS,
   newInviteSecret,
   newSeatToken,
   newTeamId,
@@ -31,8 +35,11 @@ import {
   sameOrigin,
   seatCookie,
   seatFromRequest,
+  seatsFromRequest,
   sha256,
   todayIn,
+  withoutSeat,
+  withSeat,
   type SeatClaim,
 } from './auth.ts';
 import { arrivalRequest, type Env } from './objects.ts';
@@ -58,6 +65,7 @@ export async function handleLive(
   const method = request.method;
 
   const isLive =
+    pathname === '/api/teams' ||
     pathname === '/api/team' ||
     pathname.startsWith('/api/team/') ||
     pathname === '/api/join' ||
@@ -68,6 +76,7 @@ export async function handleLive(
 
   if (method !== 'GET' && !sameOrigin(request)) return error(403, 'Wrong origin');
 
+  if (pathname === '/api/teams' && method === 'GET') return getTeams(request, env, now);
   if (pathname === '/api/team' && method === 'GET') return getTeam(request, env, now);
   if (pathname === '/api/team' && method === 'POST') return startTeam(request, env, now);
   if (pathname === '/api/team/invite' && method === 'POST') return invite(request, env, now);
@@ -76,9 +85,13 @@ export async function handleLive(
   const short = /^\/api\/code\/([^/]+)$/.exec(pathname)?.[1];
   if (short !== undefined && method === 'GET') return lookUpCode(request, short, env, now);
   if (pathname === '/api/team/leave' && method === 'POST') {
+    // Forgets one team's seat; the phone stays on any others.
+    const leaving = seatFromRequest(request);
+    const seats = seatsFromRequest(request);
+    const left = leaving ? withoutSeat(seats, leaving.teamId) : seats;
     return new Response(null, {
       status: 204,
-      headers: { ...PRIVATE, 'set-cookie': seatCookie(null, url) },
+      headers: { ...PRIVATE, 'set-cookie': seatCookie(left, url) },
     });
   }
   const code = /^\/api\/join\/([^/]+)$/.exec(pathname)?.[1];
@@ -110,6 +123,7 @@ export function teamInfo(team: TeamRecord, seat: Seat, now: Date): TeamInfo {
   const open = invite && invite.seat !== seat && invite.expiresAt > now.getTime();
   const code = open && invite.code && invite.code.expiresAt > now.getTime() ? invite.code : null;
   return {
+    id: team.id,
     seat,
     names: names(team),
     today,
@@ -138,6 +152,35 @@ async function getTeam(request: Request, env: Env, now: Date): Promise<Response>
   return answer(teamInfo(found.team, found.claim.seat, now));
 }
 
+/**
+ * Every team this phone is on, saved partner first. A seat that no longer
+ * works (moved to another phone, say) is dropped from the cookie.
+ */
+async function getTeams(request: Request, env: Env, now: Date): Promise<Response> {
+  const seats = seatsFromRequest(request);
+  const found = await Promise.all(
+    seats.map(async (claim) => ({
+      claim,
+      team: await env.TEAMS.getByName(claim.teamId).forSeat(claim.seat, await sha256(claim.token)),
+    })),
+  );
+  const live = found.filter((f): f is { claim: SeatClaim; team: TeamRecord } => f.team !== null);
+  const headers =
+    live.length === seats.length
+      ? {}
+      : {
+          'set-cookie': seatCookie(
+            live.map((f) => f.claim),
+            new URL(request.url),
+          ),
+        };
+  return answer(
+    live.map(({ claim, team }) => teamInfo(team, claim.seat, now)),
+    200,
+    headers,
+  );
+}
+
 async function stats(request: Request, env: Env, now: Date): Promise<Response> {
   const found = await seated(request, env);
   if (!found) return error(401, 'No team on this phone');
@@ -151,6 +194,8 @@ async function startTeam(request: Request, env: Env, now: Date): Promise<Respons
   const body = await readBody(request);
   const name = cleanName(body?.name);
   if (!body || !name) return error(400, 'Send { name, timeZone }');
+  const seats = seatsFromRequest(request);
+  if (seats.length >= MAX_SEATS) return error(409, 'This phone is on too many teams');
 
   const token = newSeatToken();
   const options = {
@@ -169,7 +214,10 @@ async function startTeam(request: Request, env: Env, now: Date): Promise<Respons
     if (!created) break;
     const team = await withShortCode(env, created, now);
     return answer(teamInfo(team, 1, now), 201, {
-      'set-cookie': seatCookie({ teamId: id, seat: 1, token }, new URL(request.url)),
+      'set-cookie': seatCookie(
+        withSeat(seats, { teamId: id, seat: 1, token }),
+        new URL(request.url),
+      ),
     });
   }
   return error(500, 'Couldn’t start a team');
@@ -249,6 +297,12 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
   const parsed = parseInvite(typeof body?.code === 'string' ? body.code : undefined);
   const name = cleanName(body?.name);
   if (!parsed || !name) return error(400, 'Send { code, name }');
+  // Joining adds a team to the phone; it never takes it off another.
+  const seats = seatsFromRequest(request);
+  const rejoining = seats.some((s) => s.teamId === parsed.teamId);
+  if (!rejoining && seats.length >= MAX_SEATS) {
+    return error(409, 'This phone is on too many teams');
+  }
 
   const token = newSeatToken();
   const claimed = await env.TEAMS.getByName(parsed.teamId).claim({
@@ -265,7 +319,10 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
   await env.ROOMS.getByName(roomName(team.id, today)).refresh(names(team));
 
   return answer(teamInfo(team, seat, now), 200, {
-    'set-cookie': seatCookie({ teamId: team.id, seat, token }, new URL(request.url)),
+    'set-cookie': seatCookie(
+      withSeat(seats, { teamId: team.id, seat, token }),
+      new URL(request.url),
+    ),
   });
 }
 

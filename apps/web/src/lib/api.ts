@@ -54,40 +54,38 @@ export async function checkWords(words: readonly string[]): Promise<Lexicon> {
 
 // Two phones.
 
-/** The team this phone has a seat on, or null if it has none. */
-export async function fetchTeam(): Promise<TeamInfo | null> {
-  try {
-    return (await call('/api/team')) as TeamInfo;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) return null;
-    throw error;
-  }
+/** The query that points a team route at one of this phone's teams. */
+export const forTeam = (teamId: string) => `?team=${encodeURIComponent(teamId)}`;
+
+/** Every team this phone has a seat on, its saved partner first. Empty if none. */
+export async function fetchTeams(): Promise<TeamInfo[]> {
+  return (await call('/api/teams')) as TeamInfo[];
 }
 
-/** Lifetime stats for this phone's team: the pair, and each player. */
-export async function fetchStats(): Promise<TeamStats> {
-  return (await call('/api/team/stats')) as TeamStats;
+/** Lifetime stats for one of this phone's teams: the pair, and each player. */
+export async function fetchStats(teamId: string): Promise<TeamStats> {
+  return (await call(`/api/team/stats${forTeam(teamId)}`)) as TeamStats;
 }
 
-/** Starts a team with this phone in seat 1, in this phone's time zone. */
+/** Starts a team with this phone in seat 1, in this phone's time zone. Its other teams stay. */
 export async function startTeam(name: string): Promise<TeamInfo> {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (await call('/api/team', { method: 'POST', body: { name, timeZone } })) as TeamInfo;
 }
 
 /** A fresh join link for the partner's seat, replacing any open one. */
-export async function newInvite(): Promise<TeamInfo> {
-  return (await call('/api/team/invite', { method: 'POST' })) as TeamInfo;
+export async function newInvite(teamId: string): Promise<TeamInfo> {
+  return (await call(`/api/team/invite${forTeam(teamId)}`, { method: 'POST' })) as TeamInfo;
 }
 
-/** Forgets this phone's seat. */
-export async function leaveTeam(): Promise<void> {
-  await call('/api/team/leave', { method: 'POST' });
+/** Forgets this phone's seat on one team. */
+export async function leaveTeam(teamId: string): Promise<void> {
+  await call(`/api/team/leave${forTeam(teamId)}`, { method: 'POST' });
 }
 
 /** A fresh four-letter code for the open join link, making a new link if there isn't one. */
-export async function newShortCode(): Promise<TeamInfo> {
-  return (await call('/api/team/code', { method: 'POST' })) as TeamInfo;
+export async function newShortCode(teamId: string): Promise<TeamInfo> {
+  return (await call(`/api/team/code${forTeam(teamId)}`, { method: 'POST' })) as TeamInfo;
 }
 
 /**
@@ -138,14 +136,18 @@ export function joinLink(code: string): string {
   return `${location.origin}/join/${code}`;
 }
 
-/** The link that opens today's game on a partner's phone that's already on the team. */
-export function playLink(): string {
-  return `${location.origin}/play`;
+/** The link that opens a team's game today on a partner's phone that's already on it. */
+export function playLink(teamId: string): string {
+  return `${location.origin}/play/${teamId}`;
 }
 
-/** Whether this page was opened from a play link. */
-export function isPlayLink(path = location.pathname): boolean {
-  return /^\/play\/?$/.test(path);
+/**
+ * Whether this page was opened from a play link: the team it's for, '' for a
+ * bare /play (the saved partner), or null if it wasn't.
+ */
+export function playLinkTeam(path = location.pathname): string | null {
+  const match = /^\/play(?:\/([\w-]+))?\/?$/.exec(path);
+  return match ? (match[1] ?? '') : null;
 }
 
 /** The join code in this page's address, if it was opened from a join link. */

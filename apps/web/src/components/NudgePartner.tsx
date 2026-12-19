@@ -1,4 +1,4 @@
-import { partnerOf } from '@two-down/game';
+import { partnerOf, type TeamInfo } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { playLink } from '../lib/api';
 import { announce, partnerJoined, team } from '../store';
@@ -8,13 +8,13 @@ import { announce, partnerJoined, team } from '../store';
  * opens straight into today's game on their phone, rather than a join link,
  * which would move their seat. Shares where the phone can, copies where it can't.
  */
-export function NudgePartner() {
+export function NudgePartner({ of }: { of?: TeamInfo | null | undefined }) {
   const [copied, setCopied] = useState(false);
-  const t = team.value;
+  const t = of === undefined ? team.value : of;
   if (!t || !partnerJoined(t)) return null;
   const me = t.names[t.seat] ?? '';
   const them = t.names[partnerOf(t.seat)] ?? 'your partner';
-  const link = playLink();
+  const link = playLink(t.id);
 
   async function send() {
     if (typeof navigator.share === 'function') {

@@ -1,3 +1,4 @@
+import type { TeamInfo } from '@two-down/game';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GiveUp } from './GiveUp';
 import { NudgePartner } from './NudgePartner';
@@ -9,7 +10,14 @@ import { ThemePicker } from './ThemePicker';
  * phones, asking to reveal the words, kept out of the way so it isn't the
  * first thing you see when a word is hard. Escape closes it.
  */
-export function GameMenu({ reveal = false }: { reveal?: boolean }) {
+export function GameMenu({
+  reveal = false,
+  nudge,
+}: {
+  reveal?: boolean;
+  /** The team whose partner "Invite … to play" calls. The one being played, by default. */
+  nudge?: TeamInfo | null;
+}) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -54,7 +62,7 @@ export function GameMenu({ reveal = false }: { reveal?: boolean }) {
       {open && (
         <div id="game-menu-panel" class="game-menu-panel">
           <ThemePicker />
-          <NudgePartner />
+          <NudgePartner of={nudge} />
           {reveal && <GiveUp label="Reveal the words" onDone={close} />}
         </div>
       )}

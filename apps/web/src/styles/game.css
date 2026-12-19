@@ -184,6 +184,24 @@
   text-transform: uppercase;
 }
 
+.team-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Several teams: a rule between them. */
+.team-section + .team-section {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-rule);
+}
+
+.section-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
 .team-list {
   display: flex;
   flex-direction: column;
@@ -1134,6 +1152,7 @@
 
 .splash-links {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
 }

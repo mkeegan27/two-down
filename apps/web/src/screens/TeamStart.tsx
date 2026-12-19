@@ -1,11 +1,18 @@
+import { partnerOf } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { useFocusOnMount } from '../lib/focus';
-import { busy, createTeam, goToStart, notice } from '../store';
+import { busy, createTeam, goToStart, notice, savedTeam } from '../store';
 
-/** Two phones, first time: your name, then a team and a link for your partner. */
+/**
+ * Two phones, first time: your name, then a team and a link for your partner.
+ * With a saved partner already, the same thing starts a second team, for
+ * someone new, and the saved partner stays.
+ */
 export function TeamStartScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const [name, setName] = useState('');
+  const saved = savedTeam.value;
+  const savedName = saved ? saved.names[partnerOf(saved.seat)] : null;
+  const [name, setName] = useState(saved?.names[saved.seat] ?? '');
 
   return (
     <main class="screen setup">
@@ -13,10 +20,12 @@ export function TeamStartScreen() {
         Back
       </button>
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        Play on two phones
+        {saved ? 'Play with someone new' : 'Play on two phones'}
       </h1>
       <p class="lede">
-        You each play on your own phone. Start a team, then send your partner a link.
+        {saved
+          ? `Start a team with them, then send them a link. ${savedName ?? 'Your saved partner'} stays your partner too, with your own stats.`
+          : 'You each play on your own phone. Start a team, then send your partner a link.'}
       </p>
       <form
         class="setup-form"

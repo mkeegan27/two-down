@@ -318,11 +318,68 @@ test('calls a partner already on the team straight into today’s game', async (
   await s.page.getByRole('button', { name: 'Invite Mike to play' }).click();
   await expect(s.page.getByRole('button', { name: 'Link copied' })).toBeVisible();
   const link = await s.page.evaluate(() => (window as unknown as { copied: string }).copied);
-  expect(new URL(link).pathname).toBe('/play');
+  const path = new URL(link).pathname;
+  expect(path).toMatch(/^\/play\/[\w-]+$/);
 
   // Mike opens it later: straight past the start screen into the game, with a clean address.
-  await m.page.goto('/play');
+  await m.page.goto(path);
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(m.page).toHaveURL(/\/$/);
   await Promise.all([s.close(), m.close()]);
+});
+
+test('plays with someone new without losing the saved partner', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const a = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  // Alex starts a team of their own and sends Mike the link.
+  await a.page.goto('/');
+  await a.page.getByRole('button', { name: 'Play on two phones' }).click();
+  await a.page.getByLabel('Your name').fill('Alex');
+  await a.page.getByRole('button', { name: 'Start a team' }).click();
+  const link = (await a.page.locator('.invite-link-url').textContent()) ?? '';
+
+  // Joining Alex adds a team to Mike's phone; Sam stays.
+  await m.page.goto(new URL(link).pathname);
+  await expect(m.page.getByRole('heading', { level: 1, name: 'Alex invited you' })).toBeFocused();
+  await expect(m.page.getByText('You’ll still play with Sam too.')).toBeVisible();
+  await expect(m.page.getByLabel('Your name')).toHaveValue('Mike');
+  await m.page.getByRole('button', { name: 'Join Alex' }).click();
+  for (const p of [m.page, a.page]) {
+    await expect(p.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  }
+
+  // Back at the start: Sam is still the big button, Alex the row under it.
+  await m.page.goto('/');
+  await expect(m.page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
+  await expect(m.page.getByRole('button', { name: 'Play with Alex' })).toBeVisible();
+  await expectNoAxeViolations(m.page);
+  await m.page.getByRole('button', { name: 'Your teams' }).click();
+  await expect(
+    m.page.getByRole('heading', { level: 2, name: 'With Sam (saved partner)' }),
+  ).toBeVisible();
+  await expect(m.page.getByRole('heading', { level: 2, name: 'With Alex' })).toBeVisible();
+  await expectNoAxeViolations(m.page);
+  await m.page.getByRole('button', { name: 'Back' }).click();
+
+  // Each opens its own game: Sam's phone sees Mike arrive in theirs.
+  await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  await expect(m.page.getByRole('region', { name: /Sam/ }).first()).toBeVisible();
+  await m.page.goto('/');
+  await m.page.getByRole('button', { name: 'Play with Alex' }).click();
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  await expect(m.page.getByRole('region', { name: /Alex/ }).first()).toBeVisible();
+
+  // Starting yet another team comes from the start screen, with Mike's name filled in.
+  await m.page.goto('/');
+  await m.page.getByRole('button', { name: 'Play with someone new' }).click();
+  await expect(
+    m.page.getByRole('heading', { level: 1, name: 'Play with someone new' }),
+  ).toBeFocused();
+  await expect(m.page.getByLabel('Your name')).toHaveValue('Mike');
+  await Promise.all([s.close(), m.close(), a.close()]);
 });

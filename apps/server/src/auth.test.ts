@@ -10,8 +10,12 @@ import {
   parseInvite,
   parseSeat,
   sameOrigin,
+  parseSeats,
   seatCookie,
   seatFromRequest,
+  seatsFromRequest,
+  withSeat,
+  withoutSeat,
   sha256,
   todayIn,
 } from './auth';
@@ -35,12 +39,48 @@ describe('seat cookie', () => {
   });
 
   it('is httpOnly and same-site, and Secure over https', () => {
-    const cookie = seatCookie(claim, new URL('https://2down.example/'));
+    const cookie = seatCookie([claim], new URL('https://2down.example/'));
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Lax');
     expect(cookie).toContain('Secure');
-    expect(seatCookie(claim, new URL('http://localhost:8787/'))).not.toContain('Secure');
-    expect(seatCookie(null, new URL('https://2down.example/'))).toContain('Max-Age=0');
+    expect(seatCookie([claim], new URL('http://localhost:8787/'))).not.toContain('Secure');
+    expect(seatCookie([], new URL('https://2down.example/'))).toContain('Max-Age=0');
+  });
+});
+
+describe('a phone on several teams', () => {
+  const saved = { teamId: newTeamId(), seat: 1 as const, token: newSeatToken() };
+  const other = { teamId: newTeamId(), seat: 2 as const, token: newSeatToken() };
+  const cookieFor = (seats: (typeof saved | typeof other)[]) =>
+    seatCookie(seats, new URL('https://x.test/')).split(';')[0] ?? '';
+  const request = (query = '') =>
+    new Request(`https://x.test/api/team${query}`, {
+      headers: { cookie: cookieFor([saved, other]) },
+    });
+
+  it('keeps every seat, saved partner first', () => {
+    expect(seatsFromRequest(request())).toEqual([saved, other]);
+  });
+
+  it('acts for the team asked for, or the saved partner when none is', () => {
+    expect(seatFromRequest(request())).toEqual(saved);
+    expect(seatFromRequest(request(`?team=${other.teamId}`))).toEqual(other);
+    expect(seatFromRequest(request(`?team=${newTeamId()}`))).toBeNull();
+  });
+
+  it('replaces a seat on the same team, adds a new team at the end, and removes one', () => {
+    const moved = { ...saved, token: newSeatToken() };
+    expect(withSeat([saved, other], moved)).toEqual([moved, other]);
+    const third = { teamId: newTeamId(), seat: 1 as const, token: newSeatToken() };
+    expect(withSeat([saved, other], third)).toEqual([saved, other, third]);
+    expect(withoutSeat([saved, other], saved.teamId)).toEqual([other]);
+  });
+
+  it('reads an old one-seat cookie, and drops junk and repeats', () => {
+    expect(parseSeats(formatSeat(saved))).toEqual([saved]);
+    expect(parseSeats(`junk~${formatSeat(saved)}~${formatSeat({ ...saved, seat: 2 })}`)).toEqual([
+      saved,
+    ]);
   });
 });
 

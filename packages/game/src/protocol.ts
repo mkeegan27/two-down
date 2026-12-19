@@ -25,6 +25,8 @@ export type ClientMessage =
 
 /** What `/api/team` tells a phone about the team it has a seat on. */
 export interface TeamInfo {
+  /** The team's id. Not a secret: acting for a team takes its seat cookie. */
+  id: string;
   /** This phone's seat. */
   seat: Seat;
   /** Each seat's player, or null for a seat nobody has claimed yet. */

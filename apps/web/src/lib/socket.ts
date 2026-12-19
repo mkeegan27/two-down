@@ -20,6 +20,8 @@ export interface RoomSocket {
 const MAX_BACKOFF_MS = 30_000;
 
 export function openRoom(handlers: {
+  /** The team whose room it is. */
+  team: string;
   /** The day's room to ask for on each connect; null for today's. */
   date: () => string | null;
   onMessage: (message: ServerMessage) => void;
@@ -37,7 +39,8 @@ export function openRoom(handlers: {
     if (closed) return;
     handlers.onStatus('connecting');
     const date = handlers.date();
-    const socket = new WebSocket(date ? `${base}?date=${date}` : base);
+    const team = `team=${encodeURIComponent(handlers.team)}`;
+    const socket = new WebSocket(date ? `${base}?${team}&date=${date}` : `${base}?${team}`);
     ws = socket;
     socket.addEventListener('open', () => {
       retries = 0;
