@@ -87,6 +87,13 @@ export const teams = signal<readonly TeamInfo[] | undefined>(undefined);
 export const team = signal<TeamInfo | null | undefined>(undefined);
 /** The phone's saved partner's team: the first one it joined or started. */
 export const savedTeam = computed(() => teams.value?.[0] ?? null);
+/** The team picked on the start screen's "Playing with" chips; the saved partner until one is tapped. */
+const pickedId = signal<string | null>(null);
+export const homeTeam = computed<TeamInfo | null>(
+  () => teams.value?.find((t) => t.id === pickedId.value) ?? savedTeam.value,
+);
+/** Each team's game today as this phone sees it, for the start screen: null if not begun. */
+export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(new Map());
 /** The join code this page was opened with, if any. */
 export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
@@ -335,6 +342,23 @@ export async function loadStats(): Promise<void> {
     stats.value = await api.fetchStats(t.id);
   } catch {
     stats.value ??= null;
+  }
+}
+
+/** Picks who the start screen's Play button plays with, and fetches where that game stands. */
+export function pickHomeTeam(teamId: string): void {
+  pickedId.value = teamId;
+  void loadToday(teamId);
+}
+
+/** Fetches where a team's game stands today, for the start screen. Quiet when offline. */
+export async function loadToday(teamId: string | undefined = homeTeam.value?.id): Promise<void> {
+  if (!teamId) return;
+  try {
+    const { view } = await api.fetchToday(teamId);
+    todayViews.value = new Map(todayViews.value).set(teamId, view);
+  } catch {
+    // The card just shows no progress.
   }
 }
 

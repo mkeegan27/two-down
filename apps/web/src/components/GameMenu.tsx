@@ -1,6 +1,7 @@
 import type { TeamInfo } from '@two-down/game';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GiveUp } from './GiveUp';
+import { notice, screen, teams } from '../store';
 import { NudgePartner } from './NudgePartner';
 import { ThemePicker } from './ThemePicker';
 
@@ -13,8 +14,11 @@ import { ThemePicker } from './ThemePicker';
 export function GameMenu({
   reveal = false,
   nudge,
+  teamsLink = false,
 }: {
   reveal?: boolean;
+  /** Offer "Your teams", on screens you can leave for it. */
+  teamsLink?: boolean;
   /** The team whose partner "Invite … to play" calls. The one being played, by default. */
   nudge?: TeamInfo | null;
 }) {
@@ -63,6 +67,18 @@ export function GameMenu({
         <div id="game-menu-panel" class="game-menu-panel">
           <ThemePicker />
           <NudgePartner of={nudge} />
+          {teamsLink && (teams.value?.length ?? 0) > 0 && (
+            <button
+              type="button"
+              class="button menu-item"
+              onClick={() => {
+                notice.value = null;
+                screen.value = 'team-settings';
+              }}
+            >
+              {(teams.value?.length ?? 0) > 1 ? 'Your teams' : 'Your team'}
+            </button>
+          )}
           {reveal && <GiveUp label="Reveal the words" onDone={close} />}
         </div>
       )}

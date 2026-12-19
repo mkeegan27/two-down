@@ -9,6 +9,7 @@
  *   POST /api/team/leave    forget the seat on this phone
  *   POST /api/team/code     a fresh four-letter code for the open link
  *   GET  /api/team/stats    lifetime stats for the pair and each player
+ *   GET  /api/team/today    this phone's view of today's game, for the start screen
  *   GET  /api/code/:code    the join link a four-letter code stands for
  *   GET  /api/join/:code    who a join link is from
  *   POST /api/join          take the seat: { code, name }
@@ -82,6 +83,7 @@ export async function handleLive(
   if (pathname === '/api/team/invite' && method === 'POST') return invite(request, env, now);
   if (pathname === '/api/team/code' && method === 'POST') return shortCode(request, env, now);
   if (pathname === '/api/team/stats' && method === 'GET') return stats(request, env, now);
+  if (pathname === '/api/team/today' && method === 'GET') return todayGame(request, env, now);
   const short = /^\/api\/code\/([^/]+)$/.exec(pathname)?.[1];
   if (short !== undefined && method === 'GET') return lookUpCode(request, short, env, now);
   if (pathname === '/api/team/leave' && method === 'POST') {
@@ -188,6 +190,19 @@ async function stats(request: Request, env: Env, now: Date): Promise<Response> {
   const result = await env.TEAMS.getByName(found.team.id).stats(today);
   if (!result) return error(401, 'No team on this phone');
   return answer(result);
+}
+
+/**
+ * Today's game as this phone sees it, without joining the room: the start
+ * screen shows your word so far and whose turn it is. Null until either of
+ * you opens today's game. Same view the room would send, so nothing extra leaks.
+ */
+async function todayGame(request: Request, env: Env, now: Date): Promise<Response> {
+  const found = await seated(request, env);
+  if (!found) return error(401, 'No team on this phone');
+  const date = todayIn(found.team.timeZone, now);
+  const view = await env.ROOMS.getByName(roomName(found.team.id, date)).peek(found.claim.seat);
+  return answer({ date, view });
 }
 
 async function startTeam(request: Request, env: Env, now: Date): Promise<Response> {

@@ -20,16 +20,35 @@ for (const { name, colorScheme, contrast } of themes) {
   });
 }
 
-test('names every tile state in words, not only color', async ({ page }) => {
+test('explains how to play in a sheet, and names every tile state in words', async ({ page }) => {
   await page.goto('/');
+  const open = page.getByRole('button', { name: 'How to play' });
+  await open.click();
+  const sheet = page.getByRole('dialog', { name: 'How to play' });
+  await expect(sheet).toBeVisible();
   // The accessibility tree is what a screen reader gets: the decorative tiles drop out.
-  await expect(page.getByRole('region', { name: 'How tiles read' })).toMatchAriaSnapshot(`
-    - heading "How tiles read" [level=2]
+  await expect(sheet.getByRole('list')).toMatchAriaSnapshot(`
     - list:
-      - listitem: Right spot
-      - listitem: In the word
-      - listitem: Not in the word
+      - listitem:
+        - heading "You each have a secret word" [level=3]
+        - paragraph: /Same length, [78] letters, but different words\\. You can’t see yours\\./
+      - listitem:
+        - heading "You hold your partner’s letters" [level=3]
+        - paragraph: Your 11 tiles are every letter of their word, mixed with 4 extra decoy letters. They hold yours.
+      - listitem:
+        - heading "Spell a hint, or guess yours" [level=3]
+        - paragraph: /any length from 3 letters up/
+      - listitem:
+        - heading "Hints light up their word" [level=3]
+        - paragraph: Teal is the right spot, orange is in the word, grey is not. Solve both words within 9 turns.
   `);
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+  expect(violations).toEqual([]);
+  // Escape closes it and puts focus back where it was.
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(open).toBeFocused();
 });
 
 test('reflows at 320 px without sideways scrolling', async ({ page }) => {
@@ -44,15 +63,18 @@ test('reflows at 320 px without sideways scrolling', async ({ page }) => {
 test("names today's puzzle", async ({ page }) => {
   await page.goto('/');
   // Before launch every puzzle is a test puzzle; numbering restarts at No. 1 on launch day.
-  await expect(page.getByText(/(Test puzzle|No\.) \d+ · [78] letters/)).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: /^(Test puzzle|No\.) \d+$/ }),
+  ).toBeVisible();
+  await expect(page.getByText(/^[78] letters each$/)).toBeVisible();
 });
 
 test('moves on to the next puzzle at midnight', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-18T23:59:00') });
   await page.goto('/');
-  await expect(page.getByText('Test puzzle 1 · 7 letters')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Test puzzle 1' })).toBeVisible();
   await page.clock.fastForward('02:00');
-  await expect(page.getByText('Test puzzle 2 · 7 letters')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Test puzzle 2' })).toBeVisible();
   await expect(page.getByText(/Saturday, December 19, 2026/)).toBeVisible();
 });
 

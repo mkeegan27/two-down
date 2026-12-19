@@ -8,6 +8,7 @@ import {
   setLexicon,
   type IsoDate,
   type Lexicon,
+  type PlayerView,
   type Puzzle,
   type TeamInfo,
   type TeamStats,
@@ -65,6 +66,16 @@ export async function fetchTeams(): Promise<TeamInfo[]> {
 /** Lifetime stats for one of this phone's teams: the pair, and each player. */
 export async function fetchStats(teamId: string): Promise<TeamStats> {
   return (await call(`/api/team/stats${forTeam(teamId)}`)) as TeamStats;
+}
+
+/** This phone's view of a team's game today, for the start screen. Null until one of you opens it. */
+export async function fetchToday(
+  teamId: string,
+): Promise<{ date: IsoDate; view: PlayerView | null }> {
+  return (await call(`/api/team/today${forTeam(teamId)}`)) as {
+    date: IsoDate;
+    view: PlayerView | null;
+  };
 }
 
 /** Starts a team with this phone in seat 1, in this phone's time zone. Its other teams stay. */

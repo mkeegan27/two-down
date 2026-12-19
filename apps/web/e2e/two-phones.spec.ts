@@ -142,6 +142,11 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
 
   // A reload picks the game back up from the server.
   await second.page.reload();
+  // The start screen says where the game stands before you go in.
+  await expect(second.page.getByText(`${firstName} played. Your turn.`)).toBeVisible();
+  await expect(
+    second.page.getByText(/^Your word so far: \d of \d letters found\.$/),
+  ).toBeAttached();
   await second.page.getByRole('button', { name: `Play with ${firstName}` }).click();
   await expect(second.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(
@@ -352,11 +357,14 @@ test('plays with someone new without losing the saved partner', async ({ browser
     await expect(p.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   }
 
-  // Back at the start: Sam is still the big button, Alex the row under it.
+  // Back at the start: Sam, the saved partner, is picked; Alex is a chip away.
   await m.page.goto('/');
+  const playingWith = m.page.getByRole('group', { name: 'Playing with' });
+  await expect(playingWith.getByRole('radio', { name: 'Sam' })).toBeChecked();
+  await expect(playingWith.getByRole('radio', { name: 'Alex' })).not.toBeChecked();
   await expect(m.page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
-  await expect(m.page.getByRole('button', { name: 'Play with Alex' })).toBeVisible();
   await expectNoAxeViolations(m.page);
+  await m.page.getByRole('button', { name: 'Menu' }).click();
   await m.page.getByRole('button', { name: 'Your teams' }).click();
   await expect(
     m.page.getByRole('heading', { level: 2, name: 'With Sam (saved partner)' }),
@@ -370,13 +378,17 @@ test('plays with someone new without losing the saved partner', async ({ browser
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(m.page.getByRole('region', { name: /Sam/ }).first()).toBeVisible();
   await m.page.goto('/');
+  await m.page
+    .getByRole('group', { name: 'Playing with' })
+    .getByRole('radio', { name: 'Alex' })
+    .check();
   await m.page.getByRole('button', { name: 'Play with Alex' }).click();
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(m.page.getByRole('region', { name: /Alex/ }).first()).toBeVisible();
 
   // Starting yet another team comes from the start screen, with Mike's name filled in.
   await m.page.goto('/');
-  await m.page.getByRole('button', { name: 'Play with someone new' }).click();
+  await m.page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(
     m.page.getByRole('heading', { level: 1, name: 'Play with someone new' }),
   ).toBeFocused();
