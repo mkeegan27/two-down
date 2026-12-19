@@ -80,7 +80,11 @@ ul {
   color: var(--tile-state-ink);
 }
 
-/* In the word, somewhere else: a small ring in the corner as well as the color. */
+/*
+ * A mark in the corner as well as the color, so no state depends on telling
+ * teal from orange: right spot gets a filled dot, in the word a small ring.
+ */
+.tile--right::after,
 .tile--present::after {
   content: '';
   position: absolute;
@@ -88,8 +92,15 @@ ul {
   right: 4px;
   width: 6px;
   height: 6px;
-  border: 1.5px solid var(--tile-state-ink);
   border-radius: 50%;
+}
+
+.tile--right::after {
+  background: var(--tile-state-ink);
+}
+
+.tile--present::after {
+  border: 1.5px solid var(--tile-state-ink);
 }
 
 /* Not in the word: faded into the table. */
