@@ -9,8 +9,9 @@ export const STATE_OF: Record<TileColor, TileState> = {
 };
 
 /**
- * A lettered tile. Color is never the only signal: a right-spot tile is
- * filled, an in-the-word tile is ringed, and a not-in-the-word tile fades.
+ * A lettered tile. Color is never the only signal: a right-spot tile has a
+ * filled dot in its corner, an in-the-word tile a small ring, and a
+ * not-in-the-word tile fades.
  * The tile itself is decorative; whoever renders it supplies the text.
  *
  * A pending tile, still being spelled, has a dashed inner outline.
