@@ -20,7 +20,9 @@
     "bank:build": "pnpm --filter @two-down/wordbank bank",
     "bank:review": "pnpm --filter @two-down/wordbank review",
     "puzzles:schedule": "pnpm --filter @two-down/wordbank schedule",
-    "puzzles:preview": "pnpm --filter @two-down/wordbank preview"
+    "puzzles:preview": "pnpm --filter @two-down/wordbank preview",
+    "puzzles:practice": "pnpm --filter @two-down/wordbank practice",
+    "practice:key": "pnpm --silent --filter @two-down/admin practice-key"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

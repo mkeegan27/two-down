@@ -32,6 +32,11 @@ export interface TeamRecord {
     /** A short code for the same link, while it lasts (see codes.ts). */
     code?: { code: string; expiresAt: number };
   } | null;
+  /**
+   * Set on a practice game: a team of its own, for one game, on a puzzle
+   * from the practice pool. `date` is the day it started, which names its room.
+   */
+  practice?: { puzzle: number; date: string };
 }
 
 export function createTeam(options: {
@@ -41,8 +46,10 @@ export function createTeam(options: {
   tokenHash: string;
   inviteSecret: string;
   now: number;
+  practice?: TeamRecord['practice'];
 }): TeamRecord {
   return {
+    ...(options.practice && { practice: options.practice }),
     version: 1,
     id: options.id,
     timeZone: options.timeZone,
@@ -110,6 +117,11 @@ export function withCode(
 
 export function names(team: TeamRecord): Record<Seat, string | null> {
   return { 1: team.seats[1]?.name ?? null, 2: team.seats[2]?.name ?? null };
+}
+
+/** The day whose game room a team plays in now: today, or a practice game's own day. */
+export function roomDay(team: TeamRecord, today: string): string {
+  return team.practice?.date ?? today;
 }
 
 export function paired(team: TeamRecord): boolean {

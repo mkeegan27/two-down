@@ -41,4 +41,14 @@ describe('scheduler', () => {
       /Approve more words/,
     );
   });
+
+  it('never schedules a word set aside for practice', () => {
+    const before = build('2027-01-04', 14);
+    const reserved = new Set(before.puzzles.slice(5).flatMap((p) => p.words.map((w) => w.word)));
+    const after = buildSchedule({ bank, start: '2027-01-04', days: 14, launched: false, reserved });
+    // Days before the first set-aside word was picked don't change.
+    expect(after.puzzles.slice(0, 5)).toEqual(before.puzzles.slice(0, 5));
+    expect(checkSchedule(after, bank, reserved)).toEqual([]);
+    expect(checkSchedule(before, bank, reserved)).not.toEqual([]);
+  });
 });

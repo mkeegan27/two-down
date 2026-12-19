@@ -22,6 +22,7 @@ import {
   names,
   notice,
   partnerOnline,
+  practicing,
   pass,
   playMode,
   revealAsk,
@@ -90,7 +91,11 @@ export function TurnScreen() {
 
   return (
     <main class="screen turn">
-      <TopBar turns={v.turns} menu={<GameMenu reveal={live} />}>
+      <TopBar
+        turns={v.turns}
+        menu={<GameMenu reveal={live} />}
+        tag={practicing.value ? 'Practice' : undefined}
+      >
         <h1
           ref={headingRef}
           tabIndex={-1}

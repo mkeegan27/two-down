@@ -38,6 +38,13 @@ describe('referee', () => {
     expect(firstSeatOn('2026-12-19')).toBe(2);
   });
 
+  it('lets whoever started a practice game go first, any day, and marks it practice', () => {
+    const room = newRoom('practice-team', '2026-12-19', SAMPLE, true);
+    expect(room.practice).toBe(true);
+    expect(room.state.firstSeat).toBe(1);
+    expect(newRoom('team', '2026-12-19', SAMPLE).practice).toBeUndefined();
+  });
+
   it('referees the ruleset sample to 5 turns, never telling a phone its own word', () => {
     let room = newRoom('team', '2026-12-18', SAMPLE);
     const seen: Record<Seat, string[]> = { 1: [], 2: [] };

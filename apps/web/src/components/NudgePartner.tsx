@@ -11,7 +11,8 @@ import { announce, partnerJoined, team } from '../store';
 export function NudgePartner({ of }: { of?: TeamInfo | null | undefined }) {
   const [copied, setCopied] = useState(false);
   const t = of === undefined ? team.value : of;
-  if (!t || !partnerJoined(t)) return null;
+  // A practice game's partner comes back through the practice screen, not a play link.
+  if (!t || !partnerJoined(t) || t.practice) return null;
   const me = t.names[t.seat] ?? '';
   const them = t.names[partnerOf(t.seat)] ?? 'your partner';
   const link = playLink(t.id);

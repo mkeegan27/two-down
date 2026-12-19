@@ -18,11 +18,15 @@ export function InviteScreen() {
         Back
       </button>
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        Invite your partner
+        {t.practice ? 'Invite someone to practice' : 'Invite your partner'}
       </h1>
       {t.invite ? (
         <>
-          <p class="lede">Send them this link. It works once, for a day.</p>
+          <p class="lede">
+            {t.practice
+              ? 'Send them this link. It works once, for a day, and only for this game.'
+              : 'Send them this link. It works once, for a day.'}
+          </p>
           <InviteLink code={t.invite} from={names.value[seat.value]} />
           <ShortCode />
           <p class="muted" role="status">

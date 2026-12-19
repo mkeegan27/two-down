@@ -120,6 +120,8 @@ export interface InvitePreview {
   from: string | null;
   /** The seat's name, when the link moves an existing seat to a new phone. */
   name: string | null;
+  /** Set when the link is to a practice game. */
+  practice?: true;
 }
 
 /** Who a join link is from, or null if it has expired or been used. */
@@ -164,4 +166,46 @@ export function playLinkTeam(path = location.pathname): string | null {
 /** The join code in this page's address, if it was opened from a join link. */
 export function joinCodeInPath(path = location.pathname): string | null {
   return /^\/join\/([\w-]+\.[\w-]+)\/?$/.exec(path)?.[1] ?? null;
+}
+
+// Practice games, for phones a practice link has unlocked.
+
+export interface PracticeStatus {
+  /** Whether this phone may start practice games. */
+  unlocked: boolean;
+  /** The practice games it has a seat in, newest first. */
+  games: TeamInfo[];
+}
+
+/** Whether this phone may start practice games, and the ones it's in. */
+export async function fetchPractice(): Promise<PracticeStatus> {
+  return (await call('/api/practice')) as PracticeStatus;
+}
+
+/** Unlocks practice games on this phone. False if the link no longer works. */
+export async function unlockPractice(key: string): Promise<boolean> {
+  try {
+    await call('/api/practice/unlock', { method: 'POST', body: { key } });
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 410) return false;
+    throw error;
+  }
+}
+
+/** Starts a practice game with this phone in seat 1, and a join link for the partner. */
+export async function startPractice(name: string): Promise<TeamInfo> {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return (await call('/api/practice/game', {
+    method: 'POST',
+    body: { name, timeZone },
+  })) as TeamInfo;
+}
+
+/** The key in this page's address, if it was opened from a practice link. */
+export function practiceKeyInPath(
+  loc: Pick<Location, 'pathname' | 'search'> = location,
+): string | null {
+  if (!/^\/practice\/?$/.test(loc.pathname)) return null;
+  return new URLSearchParams(loc.search).get('key') ?? '';
 }

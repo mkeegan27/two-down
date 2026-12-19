@@ -6,12 +6,15 @@ import { readFileSync } from 'node:fs';
 import { LAUNCH_DATE, puzzleNumber, scheduleStart } from '@two-down/game';
 import { describe, expect, it } from 'vitest';
 import { buildBank, readBank, readReview, serializeBank } from './bank.ts';
+import { buildPractice, checkPractice, practiceWords, type Practice } from './practice.ts';
 import { buildSchedule, checkSchedule, serializeSchedule, type Schedule } from './schedule.ts';
 import { countVowels, dataPath, readDictionary, readFamiliarity } from './words.ts';
 
 const read = (name: string) => readFileSync(dataPath(name), 'utf8');
 const bank = readBank();
 const schedule = JSON.parse(read('schedule.json')) as Schedule;
+const practice = JSON.parse(read('practice.json')) as Practice;
+const reserved = practiceWords(practice);
 
 describe('committed data', () => {
   it('rebuilds the bank byte for byte', { timeout: 180_000 }, () => {
@@ -40,7 +43,7 @@ describe('schedule', () => {
   });
 
   it('passes every puzzle check', () => {
-    expect(checkSchedule(schedule, bank)).toEqual([]);
+    expect(checkSchedule(schedule, bank, reserved)).toEqual([]);
   });
 
   it('gives every hand at least 3 vowels', () => {
@@ -61,7 +64,20 @@ describe('schedule', () => {
       start: schedule.start,
       days: schedule.puzzles.length,
       launched: false,
+      reserved,
     });
     expect(serializeSchedule(rebuilt) === read('schedule.json')).toBe(true);
+  });
+});
+
+describe('practice pool', () => {
+  it('passes every check, and shares no word with the schedule', () => {
+    expect(checkPractice(practice, bank, schedule)).toEqual([]);
+    expect(practice.puzzles.length).toBeGreaterThan(0);
+  });
+
+  it('is complete: building it again adds nothing', () => {
+    const rebuilt = buildPractice({ bank, schedule, previous: practice });
+    expect(rebuilt.puzzles.length).toBe(practice.puzzles.length);
   });
 });

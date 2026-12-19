@@ -10,6 +10,7 @@
     "review": "node src/cli/review.ts",
     "schedule": "node src/cli/schedule.ts",
     "preview": "node src/cli/preview.ts",
+    "practice": "node src/cli/practice.ts",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

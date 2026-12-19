@@ -106,6 +106,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+          # Lets `pnpm practice:key` make practice keys. Optional: without it, practice links can't be made.
+          PRACTICE_ADMIN_TOKEN: ${{ secrets.PRACTICE_ADMIN_TOKEN }}
+          SECRETS_FILE: ${{ runner.temp }}/secrets.json
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
           MESSAGE: ${{ github.event_name == 'push' && github.event.head_commit.message || github.event.pull_request.title }}
@@ -113,11 +116,17 @@ jobs:
           # Cloudflare shows this next to the version: short commit, then the first line.
           message="${GITHUB_SHA::7} ${MESSAGE%%$'\n'*}"
           message="${message:0:100}"
+          secrets=()
+          if [ -n "$PRACTICE_ADMIN_TOKEN" ]; then
+            # JSON, so nothing in the token is expanded. The file never leaves the runner.
+            jq -n --arg token "$PRACTICE_ADMIN_TOKEN" '{PRACTICE_ADMIN_TOKEN: $token}' > "$SECRETS_FILE"
+            secrets=(--secrets-file "$SECRETS_FILE")
+          fi
           if [ "$EVENT" = push ]; then
-            pnpm exec wrangler deploy --message "$message"
+            pnpm exec wrangler deploy --message "$message" "${secrets[@]}"
             url=https://2down.mikekeegan.com
           else
-            pnpm exec wrangler preview --name "pr-$PR" --message "$message"
+            pnpm exec wrangler preview --name "pr-$PR" --message "$message" "${secrets[@]}"
             url=$(jq -r 'select(.type == "preview") | .preview_urls[0]' "$WRANGLER_OUTPUT_FILE_PATH")
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"

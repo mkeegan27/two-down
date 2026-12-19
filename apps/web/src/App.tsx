@@ -4,6 +4,8 @@ import { HandoffScreen } from './screens/Handoff';
 import { CodeScreen } from './screens/Code';
 import { InviteScreen } from './screens/Invite';
 import { JoinScreen } from './screens/Join';
+import { PracticeScreen } from './screens/Practice';
+import { PracticeUnlockScreen } from './screens/PracticeUnlock';
 import { ResultsScreen } from './screens/Results';
 import { SetupScreen } from './screens/Setup';
 import { StatsScreen } from './screens/Stats';
@@ -22,6 +24,8 @@ const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   code: CodeScreen,
   'team-settings': TeamSettingsScreen,
   stats: StatsScreen,
+  'practice-unlock': PracticeUnlockScreen,
+  practice: PracticeScreen,
   turn: TurnScreen,
   results: ResultsScreen,
 };

@@ -79,6 +79,8 @@ importers:
 
   packages/game: {}
 
+  tools/admin: {}
+
   tools/wordbank:
     dependencies:
       '@two-down/game':

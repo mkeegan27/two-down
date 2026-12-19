@@ -31,6 +31,8 @@ export interface RoomRecord {
   gaveUp: boolean;
   /** A seat that asked to reveal the words. The game ends only when the other agrees. */
   revealAsk?: Seat | null;
+  /** A practice game: kept out of stats, and the one who started it goes first. */
+  practice?: true;
 }
 
 // Playtesting, as on one phone: play on past the 9-turn cap and count the real total.
@@ -41,13 +43,20 @@ export function firstSeatOn(date: IsoDate): Seat {
   return (puzzleNumber(date)?.number ?? 1) % 2 === 1 ? 1 : 2;
 }
 
-export function newRoom(teamId: string, date: IsoDate, puzzle: Puzzle): RoomRecord {
+export function newRoom(
+  teamId: string,
+  date: IsoDate,
+  puzzle: Puzzle,
+  practice = false,
+): RoomRecord {
+  const firstSeat = practice ? 1 : firstSeatOn(date);
   return {
     version: 1,
     teamId,
     date,
-    state: newGame(puzzle, { firstSeat: firstSeatOn(date), maxTurns: MAX_TURNS }),
+    state: newGame(puzzle, { firstSeat, maxTurns: MAX_TURNS }),
     gaveUp: false,
+    ...(practice && { practice: true as const }),
   };
 }
 

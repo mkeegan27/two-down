@@ -7,6 +7,7 @@
  */
 import { addDays, sortedLexicon, type IsoDate, type PuzzleWord } from '@two-down/game';
 import dictionary from '../../../data/dictionary.txt';
+import practice from '../../../data/practice.json';
 import schedule from '../../../data/schedule.json';
 
 interface ScheduledPuzzle {
@@ -21,6 +22,19 @@ const puzzles = new Map<IsoDate, ScheduledPuzzle>(
 /** The scheduled puzzle for `date`, if there is one. */
 export function puzzleOn(date: IsoDate): ScheduledPuzzle | undefined {
   return puzzles.get(date);
+}
+
+const practicePuzzles = (practice.puzzles as unknown as { words: ScheduledPuzzle['words'] }[]).map(
+  (p) => p.words,
+);
+
+/** How many puzzles the practice pool holds. */
+export const PRACTICE_COUNT = practicePuzzles.length;
+
+/** Practice puzzle `index`'s two words, from the pool the schedule never uses. */
+export function practicePuzzle(index: number): { words: ScheduledPuzzle['words'] } | undefined {
+  const words = practicePuzzles[index];
+  return words && { words };
 }
 
 /** The play dictionary, searched in place. */
