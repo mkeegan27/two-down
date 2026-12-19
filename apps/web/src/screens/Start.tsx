@@ -6,6 +6,7 @@ import {
   game,
   localOver,
   notice,
+  openStats,
   partnerJoined,
   play,
   playTogether,
@@ -86,16 +87,23 @@ export function StartScreen() {
             </button>
           )}
           {t && (
-            <button
-              type="button"
-              class="button button--text"
-              onClick={() => {
-                notice.value = null;
-                screen.value = 'team-settings';
-              }}
-            >
-              Your team
-            </button>
+            <div class="splash-links">
+              {partnerJoined(t) && (
+                <button type="button" class="button button--text" onClick={openStats}>
+                  Stats
+                </button>
+              )}
+              <button
+                type="button"
+                class="button button--text"
+                onClick={() => {
+                  notice.value = null;
+                  screen.value = 'team-settings';
+                }}
+              >
+                Your team
+              </button>
+            </div>
           )}
         </div>
       )}

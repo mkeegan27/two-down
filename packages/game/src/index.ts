@@ -31,4 +31,5 @@ export * from './game.ts';
 export * from './lexicon.ts';
 export * from './protocol.ts';
 export * from './share.ts';
+export * from './stats.ts';
 export * from './view.ts';

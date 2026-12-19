@@ -1041,6 +1041,132 @@
   text-align: left;
 }
 
+/* Stats: big numbers in a row, the pair's chart of turns to solve, then each player. */
+
+.splash-links {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.stats-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.stats-section + .stats-section {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-rule);
+}
+
+.stats-player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.stats-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.stat-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.stat-value {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-2xl);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.stat-label {
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+}
+
+.stat-numbers--small .stat-value {
+  font-size: var(--text-xl);
+}
+
+.turn-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.turn-chart-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.turn-chart-label {
+  flex: none;
+  width: 1.75rem;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.turn-chart-track {
+  flex: 1;
+}
+
+/* A block like a tile: wide enough for its count even at zero, flat end on the axis. */
+.turn-chart-bar {
+  display: block;
+  box-sizing: border-box;
+  width: calc(1.75rem + (100% - 1.75rem) * var(--share, 0));
+  min-height: 1.5rem;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 0 4px 4px 0;
+  background: var(--tile-absent);
+  box-shadow: inset 0 calc(-1 * var(--tile-depth)) 0 var(--tile-absent-edge);
+  color: var(--tile-absent-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+
+/* The latest game: filled like a right-spot tile, and its label in bold too. */
+.turn-chart-row--latest .turn-chart-bar {
+  background: var(--tile-right);
+  box-shadow: inset 0 calc(-1 * var(--tile-depth)) 0 var(--tile-right-edge);
+  color: var(--tile-state-ink);
+}
+
+.turn-chart-row--latest .turn-chart-label {
+  font-weight: 700;
+}
+
+.results-stats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 /* Setup errors. */
 
 .status {

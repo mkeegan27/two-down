@@ -43,6 +43,13 @@ function hintFrom(word: PuzzleWord): string {
   return found;
 }
 
+/** The value of the stat labeled `label` (a dt), wherever it's shown. */
+const stat = (page: Page, label: string) =>
+  page
+    .locator('.stat')
+    .filter({ has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) })
+    .locator('dd');
+
 /** A phone: a context of its own (its own cookie jar), sized like the project's device. */
 async function phone(browser: Browser, info: TestInfo) {
   const device = info.project.name === 'iphone' ? devices['iPhone 15'] : devices['Pixel 7'];
@@ -163,8 +170,27 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
     await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
     await expect(p.getByText('3 of 9 turns.')).toBeVisible();
     await expect(p.getByRole('button', { name: 'Play it again' })).toHaveCount(0);
+    // The game is already in the team's lifetime stats.
+    await expect(stat(p, 'Played')).toHaveText('1');
+    await expect(stat(p, 'Solved')).toHaveText('100%');
+    await expect(stat(p, 'Streak')).toHaveText('1');
   }
   await expectNoAxeViolations(first.page);
+
+  await first.page.getByRole('button', { name: 'All stats' }).click();
+  await expect(first.page.getByRole('heading', { level: 1, name: 'Stats' })).toBeFocused();
+  await expect(
+    first.page
+      .getByRole('list', { name: /Turns to solve/ })
+      .getByRole('listitem')
+      .nth(2),
+  ).toContainText('3 turns: 1 game, including your last game');
+  await expect(stat(first.page, 'Words solved').first()).toHaveText('1/1');
+  await expectNoAxeViolations(first.page);
+  await first.page.getByRole('button', { name: 'Back' }).click();
+  await expect(
+    first.page.getByRole('heading', { level: 1, name: 'Solved together' }),
+  ).toBeVisible();
   await s.close();
   await m.close();
 });
@@ -258,6 +284,9 @@ test('reveals the words only when both players agree', async ({ browser }, info)
     await expect(p.getByRole('heading', { level: 1, name: 'The words were…' })).toBeVisible();
     await expect(p.getByText(`Sam’s word: ${samWord.toUpperCase()}, not solved`)).toBeVisible();
     await expect(p.getByText(`Mike’s word: ${mikeWord.toUpperCase()}, not solved`)).toBeVisible();
+    await expect(stat(p, 'Played')).toHaveText('1');
+    await expect(stat(p, 'Solved')).toHaveText('0%');
+    await expect(stat(p, 'Streak')).toHaveText('0');
   }
   await Promise.all([s.close(), m.close()]);
 });

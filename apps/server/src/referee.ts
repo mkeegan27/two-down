@@ -6,6 +6,7 @@
 
 import {
   addDays,
+  daysBetween,
   applyMove,
   newGame,
   puzzleNumber,
@@ -119,4 +120,20 @@ export async function roomDateFor(
 ): Promise<IsoDate> {
   if (asked !== addDays(today, -1)) return today;
   return (await yesterdayStarted()) ? asked : today;
+}
+
+/** The name of a team's game room for one day. */
+export const roomName = (teamId: string, date: IsoDate) => `${teamId}:${date}`;
+
+/** The most days of old games a team's stats will look back through, once. */
+const BACKFILL_DAYS = 400;
+
+/**
+ * The days a team may have played before its stats were kept: from the day
+ * it started (or `BACKFILL_DAYS` ago, if longer) through today, oldest first.
+ */
+export function backfillDays(startedOn: IsoDate, today: IsoDate): IsoDate[] {
+  const span = Math.min(daysBetween(startedOn, today), BACKFILL_DAYS - 1);
+  if (span < 0) return [];
+  return Array.from({ length: span + 1 }, (_, i) => addDays(today, i - span));
 }

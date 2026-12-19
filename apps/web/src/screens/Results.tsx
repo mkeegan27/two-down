@@ -1,13 +1,33 @@
 import { MAX_TURNS, type Seat } from '@two-down/game';
+import { useEffect } from 'preact/hooks';
 import { ShareCard } from '../components/ShareCard';
+import { PairNumbers } from '../components/StatNumbers';
 import { TurnList } from '../components/TurnList';
 import { upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
-import { goToStart, names, playMode, restart, status, view, viewDate } from '../store';
+import {
+  goToStart,
+  loadStats,
+  names,
+  openStats,
+  playMode,
+  restart,
+  stats,
+  status,
+  view,
+  viewDate,
+} from '../store';
 
 /** The end of the day's game: how it went, both words, and every move. */
 export function ResultsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const live = playMode.value === 'live';
+  // Two phones: today's game is already in the team's stats, so show where it leaves them.
+  useEffect(() => {
+    if (!live) return;
+    stats.value = undefined;
+    void loadStats();
+  }, [live]);
   const v = view.value;
   if (!v) return null;
   const won = status.value === 'won';
@@ -37,6 +57,18 @@ export function ResultsScreen() {
 
       <ShareCard date={viewDate.value} turns={v.turns} won={won} maxTurns={MAX_TURNS} />
 
+      {live && stats.value && (
+        <section aria-labelledby="stats-title" class="results-stats">
+          <h2 id="stats-title" class="visually-hidden">
+            Your stats
+          </h2>
+          <PairNumbers pair={stats.value.pair} />
+          <button type="button" class="button button--text" onClick={openStats}>
+            All stats
+          </button>
+        </section>
+      )}
+
       {turns > 0 && (
         <section aria-labelledby="turns-title" class="results-turns">
           <h2 id="turns-title" class="section-label">
@@ -47,7 +79,7 @@ export function ResultsScreen() {
       )}
 
       <div class="actions">
-        {playMode.value === 'local' && (
+        {!live && (
           <button type="button" class="button button--quiet" onClick={restart}>
             Play it again
           </button>

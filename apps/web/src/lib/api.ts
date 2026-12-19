@@ -4,7 +4,14 @@
  * phone's seat travels in an httpOnly cookie that no script here can read.
  */
 
-import { setLexicon, type IsoDate, type Lexicon, type Puzzle, type TeamInfo } from '@two-down/game';
+import {
+  setLexicon,
+  type IsoDate,
+  type Lexicon,
+  type Puzzle,
+  type TeamInfo,
+  type TeamStats,
+} from '@two-down/game';
 
 export class ApiError extends Error {
   constructor(
@@ -55,6 +62,11 @@ export async function fetchTeam(): Promise<TeamInfo | null> {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
   }
+}
+
+/** Lifetime stats for this phone's team: the pair, and each player. */
+export async function fetchStats(): Promise<TeamStats> {
+  return (await call('/api/team/stats')) as TeamStats;
 }
 
 /** Starts a team with this phone in seat 1, in this phone's time zone. */
