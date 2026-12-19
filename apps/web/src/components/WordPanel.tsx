@@ -13,8 +13,10 @@ export interface PanelInput {
    * and only the letters of a guess that sit where the hints have pinned them.
    */
   colors?: readonly (TileColor | undefined)[] | undefined;
-  /** How many slots to draw. */
+  /** How many slots to draw; for an open-ended row, the most letters it takes. */
   slots: number;
+  /** A hint can be any length, so its row draws no fixed slots. */
+  open?: boolean;
   /** The button's accessible name. */
   label: string;
   active: boolean;
@@ -110,11 +112,7 @@ export function WordPanel({
     if (solved && !solvedRef.current) void wave(wordRef.current);
     solvedRef.current = solved;
   }, [solved]);
-  const cols = Math.max(
-    length,
-    ...clues.map((c) => c.word.length),
-    input ? Math.max(input.slots, input.word.length) : 0,
-  );
+  const cols = Math.max(length, ...clues.map((c) => c.word.length), input ? inputCells(input) : 0);
   return (
     <section
       ref={panelRef}
@@ -234,12 +232,22 @@ function Chips({
 }
 
 /**
- * Tile slots to type into. Tapping or tabbing to it points the keyboard at
+ * How many cells an input row draws. An open-ended row shows only its letters,
+ * plus the next slot while the keys are typing into it.
+ */
+function inputCells({ word, slots, active, open }: PanelInput) {
+  return open ? Math.min(slots, word.length + (active ? 1 : 0)) : Math.max(slots, word.length);
+}
+
+/**
+ * Tile slots to type into, or for a hint, which can be any length, a rack
+ * the letters stand on. Tapping or tabbing to it points the keyboard at
  * this word; the letters come from the keys below, or a hardware keyboard.
  */
 function InputRow({ input }: { input: PanelInput }) {
-  const { word, colors, slots, active } = input;
-  const total = Math.max(slots, word.length);
+  const { word, colors, active } = input;
+  const open = input.open === true;
+  const total = inputCells(input);
   const cellsRef = useRef<HTMLSpanElement>(null);
   const lengthRef = useRef(word.length);
   // A letter just placed flies in from its key.
@@ -256,7 +264,7 @@ function InputRow({ input }: { input: PanelInput }) {
   return (
     <button
       type="button"
-      class="word-row word-input"
+      class={`word-row word-input${open ? ' word-input--open' : ''}`}
       aria-label={input.label}
       aria-pressed={active}
       onClick={input.onActivate}

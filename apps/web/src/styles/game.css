@@ -1709,3 +1709,29 @@
   padding: 0;
   list-style: none;
 }
+
+/*
+ * A hint can be any length, so its row has no fixed slots. Its letters stand
+ * on a rack that runs the width of the row; while the keys type into it, the
+ * rack is a raised ledge with the next slot on it, and otherwise an outline.
+ */
+.word-input--open .word-cells {
+  position: relative;
+  isolation: isolate;
+  min-height: var(--cell);
+}
+
+.word-input--open .word-cells::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 -7px -5px;
+  height: max(46%, 1.25rem);
+  border-radius: 0.5rem;
+  box-shadow: inset 0 0 0 2px var(--tile-empty);
+}
+
+.word-input--open[aria-pressed='true'] .word-cells::before {
+  background: var(--tile-empty);
+  box-shadow: 0 var(--tile-depth) 0 var(--tile-edge);
+}
