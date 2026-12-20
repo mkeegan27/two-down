@@ -842,11 +842,14 @@
   gap: 6px;
 }
 
-/* Six to a row, and still 44 px wide on a 320 px phone. */
+/*
+ * Two rows, as many to a row as the tiles and delete need: six on most days
+ * (still 44 px wide on a 320 px phone), seven when there are 12 or 13 tiles.
+ */
 .keys--hand {
   display: grid;
   gap: 6px 4px;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--hand-cols, 6), minmax(0, 1fr));
   grid-auto-rows: 1fr;
   height: 100%;
 }
@@ -875,6 +878,10 @@
   max-width: 3.75rem;
 }
 
+.keys--hand .key--wide {
+  grid-column: span 2;
+}
+
 /* Two rows fill the box, so hand tiles come out close to square blocks. */
 .keys--hand .key,
 .keys--hand .key-slot {
@@ -900,6 +907,36 @@
 
 .key:active {
   filter: brightness(0.9);
+}
+
+/* A long press is the key's own gesture, not a cue to select or show a menu. */
+.key--delete {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Held down: after a beat, a fill sweeps across; full means the word clears. */
+.key--delete::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: color-mix(in srgb, var(--key-ink) 22%, transparent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.key--holding::before {
+  animation: hold-fill 450ms linear 150ms forwards;
+}
+
+@keyframes hold-fill {
+  to {
+    transform: scaleX(1);
+  }
 }
 
 .key--small-text {

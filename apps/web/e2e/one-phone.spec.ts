@@ -29,9 +29,9 @@ async function expectNoAxeViolations(page: Page) {
 }
 
 /** Opens the app on test puzzle 1 with the sample swapped in, and names the players. */
-async function startSample(page: Page) {
+async function startSample(page: Page, puzzle: typeof SAMPLE = SAMPLE) {
   await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
-  await page.route('**/api/puzzle/*', (route) => route.fulfill({ json: SAMPLE }));
+  await page.route('**/api/puzzle/*', (route) => route.fulfill({ json: puzzle }));
   await page.goto('/');
   await page.getByRole('button', { name: 'Play on one phone' }).click();
   await page.getByLabel(/First player/).fill('Sam');
@@ -203,13 +203,64 @@ test('spells a hint by tapping tiles, and a refused one costs nothing', async ({
 
   // Mike's tiles are all there; Sam's come back on Sam's next turn.
   await page.getByRole('button', { name: 'I’m Mike' }).tap();
-  // Eleven tiles, plus the delete key.
+  // Eleven tiles, plus the delete key, in two rows of 6.
   await expect(tiles.getByRole('button')).toHaveCount(12);
+  expect(await handRows(page)).toBe(2);
 
   // Tapping Mike's own row of slots swaps the tiles for A to Z.
   await page.getByRole('button', { name: /^Guess your word/ }).tap();
   await expect(page.getByRole('group', { name: 'Letters' })).toBeVisible();
   await expect(tiles).toHaveCount(0);
+});
+
+test('holding delete takes the whole hint back; a tap takes one', async ({ page }) => {
+  await startSample(page);
+  await page.getByRole('button', { name: 'I’m Sam' }).tap();
+
+  const tiles = page.getByRole('group', { name: 'Your tiles' });
+  for (const letter of 'HARE') await tiles.getByRole('button', { name: letter, exact: true }).tap();
+  const del = page.getByRole('button', { name: 'Delete last letter, hold to clear' });
+  await del.tap();
+  await expect(page.getByRole('button', { name: 'Play HAR' })).toBeVisible();
+
+  // Let go early and it's just a tap.
+  await del.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Play HA' })).toBeVisible();
+
+  await page.mouse.down();
+  await page.waitForTimeout(800);
+  await page.mouse.up();
+  await expect(page.getByRole('status').filter({ hasText: 'Hint cleared' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play hint' })).toBeVisible();
+  await expect(tiles.getByRole('button')).toHaveCount(12);
+});
+
+/** How many rows the hand's keys sit on. */
+async function handRows(page: Page) {
+  await settle(page);
+  const tops = await page
+    .getByRole('group', { name: 'Your tiles' })
+    .locator('.key, .key-slot')
+    .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  return new Set(tops).size;
+}
+
+test('keeps every key on two rows when the word has 8 letters', async ({ page }) => {
+  // Twelve tiles: rows of 7, delete taking the spare spot too.
+  await startSample(page, {
+    date: '2026-12-18',
+    words: [
+      { word: 'mountain', decoys: 'eslp' },
+      { word: 'pancakes', decoys: 'ritu' },
+    ],
+  });
+  await page.getByRole('button', { name: 'I’m Sam' }).tap();
+  await expect(page.getByRole('group', { name: 'Your tiles' }).getByRole('button')).toHaveCount(13);
+  expect(await handRows(page)).toBe(2);
+  await expectNoAxeViolations(page);
 });
 
 test('shuffles the tiles without touching the hint being spelled', async ({ page }) => {

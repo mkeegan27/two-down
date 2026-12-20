@@ -877,6 +877,8 @@ export function shuffleHand(): void {
 }
 
 export function clearDraft(): void {
+  if (!draft.value.length) return;
+  motion.sendAllBack(draft.value);
   draft.value = [];
   notice.value = null;
   announce('Hint cleared.');
@@ -907,6 +909,8 @@ export function removeGuessLetter(): void {
 }
 
 export function clearGuess(): void {
+  if (!guessDraft.value) return;
+  motion.sendAllBack(Array.from(guessDraft.value, (letter) => ({ letter })));
   guessDraft.value = '';
   notice.value = null;
   announce('Guess cleared.');
@@ -922,6 +926,12 @@ export function typeLetter(letter: string): void {
 export function backspace(): void {
   if (mode.value === 'hint') removeLetter();
   else removeGuessLetter();
+}
+
+/** Holding the delete key: the whole hint, or the whole guess, goes back. */
+export function clearAll(): void {
+  if (mode.value === 'hint') clearDraft();
+  else clearGuess();
 }
 
 export function submitMode(): void {

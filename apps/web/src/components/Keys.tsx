@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { COLOR_NAME, upper } from '../lib/describe';
 import { usedSlots } from '../lib/compose';
 import type { TileState } from '../Tile';
@@ -8,6 +8,7 @@ import {
   addGuessLetter,
   backspace,
   busy,
+  clearAll,
   clearGuess,
   draft,
   shuffleHand,
@@ -20,15 +21,53 @@ const STATE_NAME: Record<TileState, string> = {
   absent: COLOR_NAME.grey,
 };
 
-function Backspace() {
+/** How long a press on delete has to last before it clears everything. */
+const HOLD_MS = 600;
+
+/**
+ * Tap to take back the last letter. Hold to take them all back: after a
+ * moment the key fills from the left, and once it's full the word clears.
+ * Letting go early is just a tap. On a hardware keyboard, Backspace repeats.
+ */
+function Backspace({ wide = true }: { wide?: boolean }) {
+  const timerRef = useRef<number>(0);
+  const clearedRef = useRef(false);
+  const keyRef = useRef<HTMLButtonElement>(null);
+  const stop = () => {
+    window.clearTimeout(timerRef.current);
+    keyRef.current?.classList.remove('key--holding');
+  };
+  useEffect(() => stop, []);
   return (
     <button
+      ref={keyRef}
       type="button"
-      class="key key--wide"
+      class={wide ? 'key key--wide key--delete' : 'key key--delete'}
       data-key="⌫"
-      aria-label="Delete last letter"
+      aria-label="Delete last letter, hold to clear"
       disabled={busy.value}
-      onClick={backspace}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        clearedRef.current = false;
+        stop();
+        event.currentTarget.classList.add('key--holding');
+        timerRef.current = window.setTimeout(() => {
+          stop();
+          clearedRef.current = true;
+          clearAll();
+        }, HOLD_MS);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={(event) => {
+        event.preventDefault();
+      }}
+      onClick={() => {
+        // A hold that cleared already did its job; the click it ends adds nothing.
+        if (clearedRef.current) clearedRef.current = false;
+        else backspace();
+      }}
     >
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">
         <path
@@ -54,8 +93,16 @@ export function Hand({ hand }: { hand: readonly string[] }) {
   const order = tileOrder(hand);
   const layout = order.join();
   useLayoutEffect(shuffleIn, [layout]);
+  // Tiles and delete share two even rows. With a spot to spare, delete takes it too.
+  const spots = hand.length + 1;
+  const cols = Math.ceil(spots / 2);
   return (
-    <div class="keys keys--hand" role="group" aria-label="Your tiles">
+    <div
+      class="keys keys--hand"
+      role="group"
+      aria-label="Your tiles"
+      style={{ '--hand-cols': cols }}
+    >
       {order.map((i) => {
         const letter = hand[i] ?? '';
         return used[i] ? (
@@ -77,7 +124,7 @@ export function Hand({ hand }: { hand: readonly string[] }) {
           </button>
         );
       })}
-      <Backspace />
+      <Backspace wide={spots < cols * 2} />
     </div>
   );
 }
