@@ -77,50 +77,64 @@ export function land(tile: HTMLElement): void {
  * came from once the key is there again, while the row drops the original.
  */
 export function sendBack(letter: string | undefined, slot?: number): void {
-  if (!letter || reducedMotion()) return;
+  if (letter) sendAllBack([{ letter, slot }]);
+}
+
+/**
+ * Before a clear: the same, for the last `items.length` tiles in the row,
+ * each home to its own key, the rightmost first.
+ */
+export function sendAllBack(items: readonly { letter: string; slot?: number | undefined }[]): void {
+  if (!items.length || reducedMotion()) return;
   const row = activeRow();
-  const tiles = row ? Array.from(row.children) : [];
-  const typed = tiles.filter((t) => t.textContent);
-  const tile = typed.at(-1);
-  if (!(tile instanceof HTMLElement)) return;
-  const start = tile.getBoundingClientRect();
-  const ghost = tile.cloneNode(true) as HTMLElement;
-  Object.assign(ghost.style, {
-    position: 'fixed',
-    left: `${start.left}px`,
-    top: `${start.top}px`,
-    width: `${start.width}px`,
-    height: `${start.height}px`,
-    margin: '0',
-    transform: 'none',
-    zIndex: '10',
-    pointerEvents: 'none',
+  const typed = row ? Array.from(row.children).filter((t) => t.textContent) : [];
+  const tiles = typed.slice(-items.length);
+  const ghosts = tiles.map((tile) => {
+    if (!(tile instanceof HTMLElement)) return null;
+    const start = tile.getBoundingClientRect();
+    const ghost = tile.cloneNode(true) as HTMLElement;
+    Object.assign(ghost.style, {
+      position: 'fixed',
+      left: `${start.left}px`,
+      top: `${start.top}px`,
+      width: `${start.width}px`,
+      height: `${start.height}px`,
+      margin: '0',
+      transform: 'none',
+      zIndex: '10',
+      pointerEvents: 'none',
+    });
+    document.body.append(ghost);
+    return { ghost, start, tilt: tiltOf(tile) };
   });
-  document.body.append(ghost);
-  // The key reappears on the next render; aim for it then.
+  // The keys reappear on the next render; aim for them then.
   requestAnimationFrame(() => {
-    const key = findKey(letter, slot);
-    if (!key) {
-      ghost.remove();
-      return;
-    }
-    const end = key.getBoundingClientRect();
-    key.style.visibility = 'hidden';
-    const flight = ghost.animate(
-      [
-        { transformOrigin: 'top left', transform: `rotate(${tiltOf(tile)})` },
-        {
-          transformOrigin: 'top left',
-          transform: `translate(${end.left - start.left}px, ${end.top - start.top}px) scale(${end.width / start.width}, ${end.height / start.height})`,
-        },
-      ],
-      { duration: 260, easing: EASE },
-    );
-    const done = () => {
-      ghost.remove();
-      key.style.visibility = '';
-    };
-    flight.finished.then(done, done);
+    ghosts.forEach((g, i) => {
+      if (!g) return;
+      const item = items[i];
+      const key = item ? findKey(item.letter, item.slot) : null;
+      if (!key) {
+        g.ghost.remove();
+        return;
+      }
+      const end = key.getBoundingClientRect();
+      key.style.visibility = 'hidden';
+      const flight = g.ghost.animate(
+        [
+          { transformOrigin: 'top left', transform: `rotate(${g.tilt})` },
+          {
+            transformOrigin: 'top left',
+            transform: `translate(${end.left - g.start.left}px, ${end.top - g.start.top}px) scale(${end.width / g.start.width}, ${end.height / g.start.height})`,
+          },
+        ],
+        { duration: 260, easing: EASE, delay: (ghosts.length - 1 - i) * 35, fill: 'backwards' },
+      );
+      const done = () => {
+        g.ghost.remove();
+        key.style.visibility = '';
+      };
+      flight.finished.then(done, done);
+    });
   });
 }
 
