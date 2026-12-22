@@ -15,7 +15,7 @@
  * opens it alone. It lives here and isn't saved (see `lib/solo.ts`).
  */
 
-import { computed, effect, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import {
   addDays,
   applyMove,
@@ -50,6 +50,8 @@ import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/s
 import {
   clearGame,
   forgetTeam,
+  loadHome,
+  saveHome,
   saveSeen,
   loadDraft,
   loadGame,
@@ -117,11 +119,15 @@ const opening = signal<api.Opening | null>(null);
 export const openingHint = signal<Extract<Turn, { kind: 'hint' }> | null>(null);
 
 // Two phones.
+/** What the start screen showed last time. It opens on this, then catches up. */
+const lastHome = loadHome();
+const lastGames = Object.entries(lastHome?.games ?? {}).filter(([, g]) => g.date === today.value);
 /**
- * Every team this phone is on, its saved partner first: undefined until
- * asked. A phone can play with someone new without leaving its saved partner.
+ * Every team this phone is on, its saved partner first: as they were last
+ * time until the server answers, or undefined if this phone has never asked. A
+ * phone can play with someone new without leaving its saved partner.
  */
-export const teams = signal<readonly TeamInfo[] | undefined>(undefined);
+export const teams = signal<readonly TeamInfo[] | undefined>(lastHome?.teams);
 /** The team being played or looked at now: undefined until asked, null if the phone has none. */
 export const team = signal<TeamInfo | null | undefined>(undefined);
 /** Which teams this phone is on, as text, so it only changes when they do. */
@@ -144,11 +150,46 @@ export const firstVisit = computed(
   () => !played.value && !game.value && (teams.value?.length ?? 0) === 0,
 );
 /** Each team's game today as this phone sees it, for the start screen: null if not begun. */
-export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(new Map());
+export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(
+  new Map(lastGames.map(([id, g]) => [id, g.view])),
+);
 /** Each team's extra game that's going, as this phone sees it. */
-export const extraViews = signal<ReadonlyMap<string, PlayerView | null>>(new Map());
+export const extraViews = signal<ReadonlyMap<string, PlayerView | null>>(
+  new Map(lastGames.map(([id, g]) => [id, g.extra])),
+);
 /** Each team's game from yesterday, if it was left unfinished and can still be finished. */
-export const yesterdayGames = signal<ReadonlyMap<string, api.TodayGames['yesterday']>>(new Map());
+export const yesterdayGames = signal<ReadonlyMap<string, api.TodayGames['yesterday']>>(
+  new Map(lastGames.map(([id, g]) => [id, g.yesterday])),
+);
+/** Whether the server has said which teams this phone is on since the page opened. */
+let teamsChecked = false;
+/** Whether the last try at that, or at a team's games today, failed. */
+const teamsFailed = signal(false);
+const todayFailed = signal(false);
+/** The start screen doesn't know yet who this phone plays with. */
+export const teamsLoading = computed(() => teams.value === undefined && !teamsFailed.value);
+/** It knows who, but not yet where their game stands: true while asking, false if that failed. */
+export const todayLoading = computed(
+  () => !!homeTeam.value && !todayViews.value.has(homeTeam.value.id) && !todayFailed.value,
+);
+effect(() => {
+  if (!teams.value) return;
+  const date = today.value;
+  const games: Record<string, api.TodayGames> = {};
+  for (const { id } of teams.value) {
+    const view = todayViews.value.get(id);
+    if (view === undefined) continue;
+    games[id] = {
+      date,
+      view,
+      yesterday: yesterdayGames.value.get(id) ?? null,
+      extra: extraViews.value.get(id) ?? null,
+    };
+  }
+  saveHome({ teams: teams.value, games });
+});
+/** Set while a link goes straight into a game, so the start screen doesn't flash by first. */
+export const openingLink = signal(false);
 /**
  * Practice games: whether this phone may start them, and the ones it's in.
  * Undefined until asked. Nothing shows any of it until a practice link has
@@ -307,11 +348,23 @@ export function init(): void {
     const day = query.get('day');
     const extra = Number(query.get('extra'));
     history.replaceState(null, '', '/');
-    void checkTeam().then(() => {
+    openingLink.value = true;
+    // On a connection this slow, the start screen is more use than waiting.
+    setTimeout(() => (openingLink.value = false), 6000);
+    void checkTeam().then(async () => {
       const t = playFor ? teams.value?.find((x) => x.id === playFor) : savedTeam.value;
-      if (!t || !partnerJoined(t) || screen.value !== 'start') return;
-      if (extra > 0) openExtra(t, extra);
-      else void playTogether(t.id, day);
+      if (t && partnerJoined(t) && screen.value === 'start') {
+        if (extra > 0) openExtra(t, extra);
+        else await playTogether(t.id, day);
+      }
+      // Entering the room: done once it opens, or says it can't.
+      const stop = effect(() => {
+        if (busy.value) return;
+        openingLink.value = false;
+        queueMicrotask(() => {
+          stop();
+        });
+      });
     });
   } else void checkTeam();
   document.addEventListener('visibilitychange', () => {
@@ -363,7 +416,15 @@ const GAME_SCREENS: ReadonlySet<Screen> = new Set(['handoff', 'turn', 'results']
  * waiting for a partner) moves to today.
  */
 export async function rollOver(): Promise<void> {
-  today.value = localToday();
+  if (today.value !== localToday()) {
+    // Yesterday's words don't belong under today's date, even for a moment.
+    batch(() => {
+      today.value = localToday();
+      todayViews.value = new Map();
+      extraViews.value = new Map();
+      yesterdayGames.value = new Map();
+    });
+  }
   if (GAME_SCREENS.has(screen.value)) return;
 
   if (localDate.value !== today.value) {
@@ -517,13 +578,17 @@ export function pickHomeTeam(teamId: string): void {
 /** Fetches where a team's game stands today, for the start screen. Quiet when offline. */
 export async function loadToday(teamId: string | undefined = homeTeam.value?.id): Promise<void> {
   if (!teamId) return;
+  todayFailed.value = false;
   try {
     const { view, yesterday, extra } = await api.fetchToday(teamId);
-    todayViews.value = new Map(todayViews.value).set(teamId, view);
-    yesterdayGames.value = new Map(yesterdayGames.value).set(teamId, yesterday);
-    extraViews.value = new Map(extraViews.value).set(teamId, extra);
+    batch(() => {
+      todayViews.value = new Map(todayViews.value).set(teamId, view);
+      yesterdayGames.value = new Map(yesterdayGames.value).set(teamId, yesterday);
+      extraViews.value = new Map(extraViews.value).set(teamId, extra);
+    });
   } catch {
-    // The card just shows no progress.
+    // The card shows what it last knew, or no progress.
+    todayFailed.value = true;
   }
 }
 
@@ -550,6 +615,7 @@ export function closeStats(): void {
 export async function checkTeam(): Promise<TeamInfo | null | undefined> {
   try {
     const all = await api.fetchTeams();
+    teamsChecked = true;
     teams.value = all;
     if (all.length > 0) markPlayed();
     // A practice game being played isn't among the teams; it stays the current one.
@@ -559,6 +625,9 @@ export async function checkTeam(): Promise<TeamInfo | null | undefined> {
       : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
   } catch {
     // Offline: the start screen still offers two phones, and asks again when tapped.
+    teamsFailed.value = true;
+    // Last time's teams are fine to look at, but too old to play on.
+    if (!teamsChecked) return undefined;
   }
   return team.value;
 }
@@ -1053,6 +1122,18 @@ effect(() => {
   }
 });
 
+// The start screen's copy keeps up with the game being played, so going back to it shows where
+// things stand at once.
+effect(() => {
+  const v = liveView.value;
+  const t = team.peek();
+  if (!v || !t || t.practice || extraNumber.peek() !== null) return;
+  const day = roomDate.value;
+  if (day === today.peek()) todayViews.value = new Map(todayViews.peek()).set(t.id, v);
+  else if (day === addDays(today.peek(), -1) && (v.gaveUp || v.status === 'won'))
+    yesterdayGames.value = new Map(yesterdayGames.peek()).set(t.id, null);
+});
+
 function onSocketStatus(next: SocketStatus): void {
   connection.value = next;
   if (next !== 'closed') return;
@@ -1115,9 +1196,12 @@ function onRoomMessage(message: ServerMessage): void {
   revealAsk.value = message.revealAsk;
   partnerNotified.value = message.notified;
   const wasPaired = liveTeam.value !== null && bothSeated(liveTeam.value);
-  liveView.value = message.view;
-  liveTeam.value = message.team;
-  roomDate.value = message.date;
+  // Together, so nothing sees one day's view under another's date.
+  batch(() => {
+    liveView.value = message.view;
+    liveTeam.value = message.team;
+    roomDate.value = message.date;
+  });
   if (!sameDay && screen.value === 'turn') resetTurn();
   if (team.value) keepTeam({ ...team.value, names: message.team.names });
 

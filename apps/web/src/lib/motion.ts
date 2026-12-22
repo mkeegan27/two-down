@@ -1,6 +1,6 @@
 /**
- * Tile motion on the turn screen: a tile flying from its key into the row,
- * flying back on delete, straightening when played, and a shake when refused.
+ * Tile motion on the turn screen: a key flying into the row as a tile,
+ * flying back as a key on delete, straightening when played, and a shake when refused.
  *
  * These work on the DOM directly, with the browser's own animations, so the
  * game state never waits on them except where a move would otherwise leave
@@ -35,41 +35,137 @@ export function findKey(letter: string, slot?: number): HTMLElement | null {
   return keys.querySelector<HTMLElement>(`[data-key="${letter.toLowerCase()}"]`);
 }
 
-let origin: DOMRect | null = null;
+/**
+ * How a block looks and where it is at this moment, mid-motion or not:
+ * enough to redraw it as something else, and turn one into the other.
+ */
+interface Pose {
+  x: number;
+  y: number;
+  angle: number;
+  look: {
+    width: string;
+    height: string;
+    fontSize: string;
+    borderRadius: string;
+    backgroundColor: string;
+    color: string;
+    boxShadow: string;
+    opacity: string;
+  };
+}
+
+function poseOf(el: HTMLElement): Pose {
+  const css = getComputedStyle(el);
+  // Turned or scaled, a block's middle stays put; its corners don't.
+  const box = el.getBoundingClientRect();
+  const m = new DOMMatrixReadOnly(css.transform);
+  const shadow = css.boxShadow;
+  const none = '0 0 0 0 transparent';
+  return {
+    x: box.left + box.width / 2,
+    y: box.top + box.height / 2,
+    angle: (Math.atan2(m.b, m.a) * 180) / Math.PI,
+    look: {
+      width: css.width,
+      height: css.height,
+      fontSize: css.fontSize,
+      borderRadius: css.borderRadius,
+      backgroundColor: css.backgroundColor,
+      color: css.color,
+      // A tile's side is an outer shadow and a key's an inner one. Give both
+      // kinds to each, so one melts into the other instead of switching.
+      boxShadow: shadow.includes('inset')
+        ? `${none}, ${shadow}`
+        : `${shadow === 'none' ? none : shadow}, inset ${none}`,
+      opacity: css.opacity,
+    },
+  };
+}
+
+function frame({ x, y, look }: Pose, angle: number): Keyframe {
+  return {
+    ...look,
+    transform: `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${angle}deg)`,
+  };
+}
+
+/** A block in the air. */
+interface Flight {
+  ghost: HTMLElement;
+  /** Ends it here: the ghost goes, and what it stood in for shows again. */
+  end: () => void;
+  done: Promise<unknown>;
+}
+
+/** Blocks on their way to the row, by the tile each will become. */
+const landing = new Map<HTMLElement, Flight>();
+/** Blocks on their way back to the keys. */
+const leaving = new Set<Flight>();
+
+/**
+ * Flies a copy of `letter`'s block through `frames`, above everything on the
+ * page, while `hidden` (the real one, waiting at the other end) stays unseen.
+ * Unseen, but still there: a key can be tapped again before its tile is back.
+ */
+function fly(
+  letter: string,
+  frames: Keyframe[],
+  timing: KeyframeAnimationOptions,
+  hidden: HTMLElement | null,
+  hiddenLook: Keyframe,
+): Flight {
+  const ghost = document.createElement('span');
+  ghost.className = 'tile-flying';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.textContent = letter;
+  document.body.append(ghost);
+  const cover = hidden?.animate([hiddenLook, hiddenLook], { duration: 60_000 });
+  const flight = ghost.animate(frames, { ...timing, fill: 'both' });
+  const end = () => {
+    ghost.remove();
+    cover?.cancel();
+    flight.cancel();
+  };
+  return { ghost, end, done: flight.finished.then(end, end) };
+}
+
+/** Puts every block in the air where it was going, before the board moves under it. */
+export function endFlights(): void {
+  for (const f of [...landing.values(), ...leaving]) f.end();
+  landing.clear();
+  leaving.clear();
+}
+
+let origin: Pose | null = null;
 
 /** Notes where the next placed tile comes from: the key just pressed. */
-export function launchFrom(key: Element | null): void {
-  origin = key && !reducedMotion() ? key.getBoundingClientRect() : null;
-}
-
-function tiltOf(el: Element): string {
-  return getComputedStyle(el).getPropertyValue('--tilt').trim() || '-3deg';
-}
-
-function fromRect(a: DOMRect, b: DOMRect): string {
-  return `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`;
+export function launchFrom(key: HTMLElement | null): void {
+  origin = key && !reducedMotion() ? poseOf(key) : null;
 }
 
 /**
  * Called by the row once a placed tile is in the DOM: it flies in from the
- * key, lands straight, then tips askew like a block set down by hand.
+ * key, turning from key to tile on the way, lands straight, then tips askew
+ * like a block set down by hand.
  */
 export function land(tile: HTMLElement): void {
   const from = origin;
   origin = null;
   if (!from) return;
-  const tilt = tiltOf(tile);
-  tile.animate(
-    [
-      {
-        transformOrigin: 'top left',
-        transform: `${fromRect(from, tile.getBoundingClientRect())} rotate(0deg)`,
-      },
-      { transformOrigin: 'top left', transform: 'none', offset: 0.72 },
-      { transformOrigin: 'top left', transform: `rotate(${tilt})` },
-    ],
+  landing.get(tile)?.end();
+  const to = poseOf(tile);
+  const flight = fly(
+    tile.textContent,
+    [frame(from, 0), { ...frame(to, 0), offset: 0.72 }, frame(to, to.angle)],
     { duration: 340, easing: EASE },
+    tile,
+    { opacity: 0 },
   );
+  landing.set(tile, flight);
+  void flight.done.then(() => {
+    if (landing.get(tile) === flight) landing.delete(tile);
+  });
 }
 
 /**
@@ -82,58 +178,49 @@ export function sendBack(letter: string | undefined, slot?: number): void {
 
 /**
  * Before a clear: the same, for the last `items.length` tiles in the row,
- * each home to its own key, the rightmost first.
+ * each home to its own key, the rightmost first. Each turns back into its key
+ * on the way, so nothing changes size or color once it's there.
  */
 export function sendAllBack(items: readonly { letter: string; slot?: number | undefined }[]): void {
   if (!items.length || reducedMotion()) return;
   const row = activeRow();
   const typed = row ? Array.from(row.children).filter((t) => t.textContent) : [];
-  const tiles = typed.slice(-items.length);
-  const ghosts = tiles.map((tile) => {
+  const starts = typed.slice(-items.length).map((tile) => {
     if (!(tile instanceof HTMLElement)) return null;
-    const start = tile.getBoundingClientRect();
-    const ghost = tile.cloneNode(true) as HTMLElement;
-    Object.assign(ghost.style, {
-      position: 'fixed',
-      left: `${start.left}px`,
-      top: `${start.top}px`,
-      width: `${start.width}px`,
-      height: `${start.height}px`,
-      margin: '0',
-      transform: 'none',
-      zIndex: '10',
-      pointerEvents: 'none',
-    });
-    document.body.append(ghost);
-    return { ghost, start, tilt: tiltOf(tile) };
+    // Taken back before it landed: it turns around where it is.
+    const flight = landing.get(tile);
+    const pose = poseOf(flight?.ghost ?? tile);
+    flight?.end();
+    landing.delete(tile);
+    return pose;
   });
-  // The keys reappear on the next render; aim for them then.
+  // The keys are back after the next render, which comes before the next frame.
   requestAnimationFrame(() => {
-    ghosts.forEach((g, i) => {
-      if (!g) return;
+    starts.forEach((from, i) => {
       const item = items[i];
-      const key = item ? findKey(item.letter, item.slot) : null;
-      if (!key) {
-        g.ghost.remove();
-        return;
-      }
-      const end = key.getBoundingClientRect();
-      key.style.visibility = 'hidden';
-      const flight = g.ghost.animate(
-        [
-          { transformOrigin: 'top left', transform: `rotate(${g.tilt})` },
-          {
-            transformOrigin: 'top left',
-            transform: `translate(${end.left - g.start.left}px, ${end.top - g.start.top}px) scale(${end.width / g.start.width}, ${end.height / g.start.height})`,
-          },
-        ],
-        { duration: 260, easing: EASE, delay: (ghosts.length - 1 - i) * 35, fill: 'backwards' },
+      const key = item && from ? findKey(item.letter, item.slot) : null;
+      if (!item || !from || !key) return;
+      const flight = fly(
+        item.letter.toUpperCase(),
+        [frame(from, from.angle), frame(poseOf(key), 0)],
+        {
+          duration: 280,
+          // Lifts off gently; the last stretch is a glide.
+          easing: 'cubic-bezier(0.35, 0.1, 0.2, 1)',
+          delay: (starts.length - 1 - i) * 35,
+        },
+        // A hand tile leaves its gap showing until it's home. A to Z keys never go anywhere.
+        item.slot === undefined ? null : key,
+        {
+          backgroundColor: 'transparent',
+          boxShadow: 'none',
+          color: 'transparent',
+          outline: '1px dashed var(--tile-empty)',
+          outlineOffset: '-1px',
+        },
       );
-      const done = () => {
-        g.ghost.remove();
-        key.style.visibility = '';
-      };
-      flight.finished.then(done, done);
+      leaving.add(flight);
+      void flight.done.then(() => leaving.delete(flight));
     });
   });
 }
@@ -146,6 +233,8 @@ export async function straighten(solved = false): Promise<void> {
   if (reducedMotion()) return;
   const row = activeRow();
   if (!row) return;
+  // Played as the last letter was still on its way: let it land first.
+  await Promise.all(Array.from(landing.values(), (f) => f.done));
   const tiles = Array.from(row.children).filter(
     (t): t is HTMLElement => t instanceof HTMLElement && !!t.textContent,
   );
@@ -154,28 +243,37 @@ export async function straighten(solved = false): Promise<void> {
   const moves = tiles.map((tile, i) =>
     tile.animate(
       [
-        { transform: `rotate(${tiltOf(tile)})` },
         { transform: 'translateY(-3px) rotate(0deg)', offset: 0.5 },
         { ...green, transform: 'none' },
       ],
+      // With no start given, each sets off from however it's lying.
       { duration: 220, delay: i * 70, easing: EASE, fill: 'forwards' },
     ),
   );
   await Promise.allSettled(moves.map((m) => m.finished));
 }
 
-/** Puts a straightened row back askew, after the move was refused. */
-export function unstraighten(): void {
-  const row = activeRow();
-  if (!row) return;
-  for (const a of row.getAnimations({ subtree: true })) a.cancel();
+/** Tips a straightened row back askew, after the move was refused. */
+function unstraighten(row: HTMLElement): void {
+  for (const tile of row.children) {
+    const straight = tile.getAnimations();
+    if (!straight.length) continue;
+    const { transform } = getComputedStyle(tile);
+    for (const a of straight) a.cancel();
+    // With no end given, it ends as the tile rests.
+    if (!reducedMotion()) tile.animate([{ transform }], { duration: 220, easing: EASE });
+  }
 }
 
 /** A refused move: the row shakes no, and its tiles stay where they were. */
 export function shake(): void {
-  unstraighten();
+  const row = activeRow();
+  if (!row) return;
+  // A letter still on its way would miss a row that's moving.
+  endFlights();
+  unstraighten(row);
   if (reducedMotion()) return;
-  activeRow()?.animate(
+  row.animate(
     [
       { transform: 'none' },
       { transform: 'translateX(-6px)' },
@@ -331,6 +429,7 @@ function handSpots(): HTMLElement[] {
 export function notePlaces(): void {
   places = null;
   if (reducedMotion()) return;
+  endFlights();
   places = new Map(handSpots().map((el) => [el.dataset.spot ?? '', el.getBoundingClientRect()]));
 }
 

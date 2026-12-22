@@ -25,6 +25,7 @@ import {
   loadToday,
   localOver,
   notice,
+  openingLink,
   openStats,
   partnerJoined,
   pickHomeTeam,
@@ -33,7 +34,9 @@ import {
   playWithSomeoneNew,
   screen,
   teams,
+  teamsLoading,
   today,
+  todayLoading,
   todayViews,
   yesterdayGames,
 } from '../store';
@@ -42,7 +45,19 @@ import { FirstVisit } from './FirstVisit';
 
 /** The start screen, or on a first visit, what the game is and how to begin. */
 export function StartScreen() {
+  if (openingLink.value) return <Opening />;
   return firstVisit.value && puzzleLabel(today.value) ? <FirstVisit /> : <Today />;
+}
+
+/** A link goes straight into a game: a quiet page until it's there. */
+function Opening() {
+  return (
+    <main class="screen handoff">
+      <div class="handoff-body">
+        <h1 class="screen-title late">Opening your game…</h1>
+      </div>
+    </main>
+  );
 }
 
 /**
@@ -138,19 +153,29 @@ function Today() {
               </fieldset>
             )}
 
-            {!extraLeads && (
-              <button
-                type="button"
-                class="button button--primary button--big"
-                disabled={busy.value}
-                onClick={() => void playTogether(t?.id)}
-              >
-                {busy.value ? 'Opening today’s game…' : playLabel(t, view ?? null)}
+            {teamsLoading.value ? (
+              <button type="button" class="button button--big button--blank" disabled>
+                <span class="late">Loading…</span>
               </button>
+            ) : (
+              !extraLeads && (
+                <button
+                  type="button"
+                  class="button button--primary button--big"
+                  disabled={busy.value}
+                  onClick={() => void playTogether(t?.id)}
+                >
+                  {busy.value ? 'Opening today’s game…' : playLabel(t, view ?? null)}
+                </button>
+              )
             )}
             {t && partnerJoined(t) && (
               <p class="today-status muted small">
-                {statusLine(t, view ?? null)}
+                {todayLoading.value ? (
+                  <span class="late">Checking today’s game…</span>
+                ) : (
+                  statusLine(t, view ?? null)
+                )}
                 {' · '}
                 {extraLeads && (
                   <>

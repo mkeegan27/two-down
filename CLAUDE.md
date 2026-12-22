@@ -30,6 +30,7 @@ Mike plays the daily blind. The real puzzles are encrypted in `data/puzzles.enc.
 - Voice is plain and warm: what happened, then whose turn it is ("Sam left you a hint. Your turn."). Only the win gets excited. Notifications never include letters from the game.
 - `/privacy` (`screens/Privacy.tsx`) must match what the code keeps and sends. Change both in the same pull request. No analytics, recording, ad pixels or fonts from other sites.
 - All motion is off under Reduce Motion.
+- Game keys act on touch, not on click (`onPress` in `Keys.tsx`): browsers drop clicks when two taps overlap.
 - Buttons are blocks like the tiles, not pills. Corners come from `--radius-control` and `--radius-card`, and Back is `components/BackButton.tsx`.
 - Past puzzles are never changed or dropped, so they can be played again later. Rebuilds keep them and the next 3 days.
 - Preact is the only runtime dependency. Ask before adding another.

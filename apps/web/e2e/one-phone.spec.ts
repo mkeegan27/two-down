@@ -201,6 +201,31 @@ test('holding delete takes the whole hint back; a tap takes one', async ({ page 
   await expect(tiles.getByRole('button')).toHaveCount(12);
 });
 
+test('counts every press, even when the next finger lands before the last one lifts', async ({
+  page,
+}) => {
+  await startSample(page);
+  await page.getByRole('button', { name: 'I’m Sam' }).tap();
+
+  const tiles = page.getByRole('group', { name: 'Your tiles' });
+  // Two fingers down at once: the browser reports the touches but never a click.
+  const touch = (name: string) =>
+    tiles.getByRole('button', { name, exact: true }).dispatchEvent('pointerdown', { button: 0 });
+  for (const letter of 'HARE') await touch(letter);
+  await expect(page.getByRole('button', { name: 'Play HARE' })).toBeVisible();
+
+  const del = page.getByRole('button', { name: 'Delete last letter' });
+  for (let i = 0; i < 3; i++) await del.dispatchEvent('pointerdown', { button: 0 });
+  await del.dispatchEvent('pointerup');
+  await expect(page.getByRole('button', { name: 'Play H', exact: true })).toBeVisible();
+
+  // A click with no touch, as a screen reader sends, still counts, and only once.
+  await tiles.getByRole('button', { name: 'O', exact: true }).dispatchEvent('click');
+  await expect(page.getByRole('button', { name: 'Play HO' })).toBeVisible();
+  await del.press('Enter');
+  await expect(page.getByRole('button', { name: 'Play H', exact: true })).toBeVisible();
+});
+
 /** How many rows the hand's keys sit on. */
 async function handRows(page: Page) {
   await settle(page);

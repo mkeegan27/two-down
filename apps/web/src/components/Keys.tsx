@@ -1,8 +1,9 @@
+import type { TargetedMouseEvent, TargetedPointerEvent } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { COLOR_NAME, upper } from '../lib/describe';
 import { usedSlots } from '../lib/compose';
 import type { TileState } from '../Tile';
-import { shuffleIn } from '../lib/motion';
+import { endFlights, reducedMotion, shuffleIn } from '../lib/motion';
 import {
   addLetter,
   addGuessLetter,
@@ -21,23 +22,50 @@ const STATE_NAME: Record<TileState, string> = {
   absent: COLOR_NAME.grey,
 };
 
+/** The key whose press has already counted, so the click that ends it doesn't count again. */
+let pressed: EventTarget | null = null;
+
+/**
+ * Makes a key act the moment it's touched, like a phone's own keyboard.
+ * Browsers only send a click when one finger goes down and up in one spot, so
+ * typing fast, with a second thumb landing before the first lifts, would lose
+ * letters. A click with no touch before it (a screen reader, Enter on a
+ * focused key) still counts.
+ */
+function onPress(act: () => void) {
+  return {
+    onPointerDown: (event: TargetedPointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0 || busy.value) return;
+      pressed = event.currentTarget;
+      act();
+    },
+    onKeyDown: () => {
+      pressed = null;
+    },
+    onClick: (event: TargetedMouseEvent<HTMLButtonElement>) => {
+      if (pressed !== event.currentTarget) act();
+      pressed = null;
+    },
+  };
+}
+
 /** How long a press on delete has to last before it clears everything. */
 const HOLD_MS = 600;
 
 /**
- * Tap to take back the last letter. Hold to take them all back: after a
+ * Press to take back the last letter. Hold to take them all back: after a
  * moment the key fills from the left, and once it's full the word clears.
  * Letting go early is just a tap. On a hardware keyboard, Backspace repeats.
  */
 function Backspace({ wide = true }: { wide?: boolean }) {
   const timerRef = useRef<number>(0);
-  const clearedRef = useRef(false);
   const keyRef = useRef<HTMLButtonElement>(null);
   const stop = () => {
     window.clearTimeout(timerRef.current);
     keyRef.current?.classList.remove('key--holding');
   };
   useEffect(() => stop, []);
+  const press = onPress(backspace);
   return (
     <button
       ref={keyRef}
@@ -46,14 +74,14 @@ function Backspace({ wide = true }: { wide?: boolean }) {
       data-key="⌫"
       aria-label="Delete last letter, hold to clear"
       disabled={busy.value}
+      {...press}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
-        clearedRef.current = false;
+        press.onPointerDown(event);
         stop();
         event.currentTarget.classList.add('key--holding');
         timerRef.current = window.setTimeout(() => {
           stop();
-          clearedRef.current = true;
           clearAll();
         }, HOLD_MS);
       }}
@@ -62,11 +90,6 @@ function Backspace({ wide = true }: { wide?: boolean }) {
       onPointerCancel={stop}
       onContextMenu={(event) => {
         event.preventDefault();
-      }}
-      onClick={() => {
-        // A hold that cleared already did its job; the click it ends adds nothing.
-        if (clearedRef.current) clearedRef.current = false;
-        else backspace();
       }}
     >
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">
@@ -116,9 +139,9 @@ export function Hand({ hand }: { hand: readonly string[] }) {
             data-slot={i}
             data-spot={i}
             disabled={busy.value}
-            onClick={() => {
+            {...onPress(() => {
               addLetter(letter, i);
-            }}
+            })}
           >
             {upper(letter)}
           </button>
@@ -182,9 +205,9 @@ export function GuessKeys({
                 data-key={letter}
                 aria-label={state ? `${upper(letter)}, ${STATE_NAME[state]}` : upper(letter)}
                 disabled={busy.value}
-                onClick={() => {
+                {...onPress(() => {
                   addGuessLetter(letter);
-                }}
+                })}
               >
                 {upper(letter)}
               </button>
@@ -252,23 +275,31 @@ const GLIDE = {
  * came from on the old one and plays them back from there (FLIP).
  */
 function morph(root: HTMLElement): void {
-  for (const a of root.getAnimations({ subtree: true })) a.cancel();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
+  endFlights();
   const live = root.querySelector<HTMLElement>('.keyboard-layer:not(.keyboard-layer--idle)');
   const old = root.querySelector<HTMLElement>('.keyboard-layer--idle');
   if (!live || !old) return;
 
-  const from = new Map<string, HTMLElement>();
+  // Where the old keys are now, which is mid-glide if the last switch isn't done.
+  const from = new Map<string, { source: HTMLElement; a: DOMRect; look: Keyframe }>();
   for (const el of old.querySelectorAll<HTMLElement>('[data-key]')) {
     const key = el.dataset.key ?? '';
-    if (!from.has(key)) from.set(key, el);
+    if (from.has(key)) continue;
+    const { backgroundColor, color, opacity } = getComputedStyle(el);
+    from.set(key, {
+      source: el,
+      a: el.getBoundingClientRect(),
+      look: { backgroundColor, color, opacity },
+    });
   }
+  for (const a of root.getAnimations({ subtree: true })) a.cancel();
+  if (reducedMotion()) return;
+
   const matched = new Set<HTMLElement>();
 
   live.querySelectorAll<HTMLElement>('[data-key]').forEach((el, i) => {
-    const source = from.get(el.dataset.key ?? '');
-    if (!source) {
+    const twin = from.get(el.dataset.key ?? '');
+    if (!twin) {
       el.animate(
         [
           { opacity: 0, transform: 'scale(0.85)' },
@@ -278,18 +309,15 @@ function morph(root: HTMLElement): void {
       );
       return;
     }
+    const { source, a, look } = twin;
     matched.add(source);
-    const a = source.getBoundingClientRect();
     const b = el.getBoundingClientRect();
-    const look = getComputedStyle(source);
     el.animate(
       [
         {
           transformOrigin: 'top left',
           transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`,
-          backgroundColor: look.backgroundColor,
-          color: look.color,
-          opacity: look.opacity,
+          ...look,
         },
         { transformOrigin: 'top left', transform: 'none' },
       ],
