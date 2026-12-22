@@ -181,13 +181,18 @@ test('holding delete takes the whole hint back; a tap takes one', async ({ page 
   await del.tap();
   await expect(page.getByRole('button', { name: 'Play HAR' })).toBeVisible();
 
-  // Let go early and it's just a tap.
-  await del.hover();
-  await page.mouse.down();
-  await page.waitForTimeout(200);
-  await page.mouse.up();
+  // Let go early and it's just a tap. The page times this press itself: on a slow machine,
+  // a mouse press timed from out here can last long enough to count as a hold.
+  await del.evaluate(async (key) => {
+    const at = { bubbles: true, button: 0 };
+    key.dispatchEvent(new PointerEvent('pointerdown', at));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    key.dispatchEvent(new PointerEvent('pointerup', at));
+    key.dispatchEvent(new MouseEvent('click', at));
+  });
   await expect(page.getByRole('button', { name: 'Play HA' })).toBeVisible();
 
+  await del.hover();
   await page.mouse.down();
   await page.waitForTimeout(800);
   await page.mouse.up();

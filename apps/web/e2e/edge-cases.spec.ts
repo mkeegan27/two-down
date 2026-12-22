@@ -8,6 +8,7 @@ import {
   type WebSocketRoute,
 } from '@playwright/test';
 import type { ClientMessage, ServerMessage, TeamInfo } from '@two-down/game';
+import { opened } from './sample';
 
 /**
  * What happens when two phones don't behave: connections that drop at the
@@ -473,6 +474,7 @@ test('says to wait after too many wrong codes', async ({ browser }, info) => {
   );
   await s.page.goto('/');
   await s.page.getByRole('button', { name: 'Join with a code' }).click();
+  await opened(s.page, 'Join with a code');
   await s.page.getByLabel('The 4 letters on your partner’s phone').fill('BKTR');
   await s.page.getByRole('button', { name: 'Next' }).click();
   await expect(s.page.getByRole('alert')).toHaveText(
