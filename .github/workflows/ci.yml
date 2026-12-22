@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Run by hand (Actions > CI > Run workflow) to get the browser tests on a branch before merging.
+  workflow_dispatch:
 
 # preview-cleanup.yml uses a PR's group too, to cancel its CI when it closes.
 concurrency:
@@ -38,6 +40,9 @@ jobs:
 
   e2e:
     name: End to end and accessibility
+    # Off on pull requests for now, to save Actions minutes. To turn it back on, remove this
+    # `if` and put deploy's `if` back to the fork check alone.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,11 +66,14 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
 
-  # Ships only what passed every check: main goes live, a PR gets a preview URL.
+  # Ships only what passed: main goes live after every check, a PR gets a preview URL.
   deploy:
     needs: [check, e2e]
-    # PRs from forks can't read the Cloudflare secrets.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    # A skipped e2e only counts on a PR. PRs from forks can't read the Cloudflare secrets.
+    if: >-
+      !cancelled() && needs.check.result == 'success' &&
+      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && github.event_name == 'pull_request')) &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     environment:
       name: ${{ github.event_name == 'push' && 'production' || 'preview' }}
