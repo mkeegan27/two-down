@@ -115,6 +115,9 @@ jobs:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
           # Lets `pnpm practice:key` make practice keys. Optional: without it, practice links can't be made.
           PRACTICE_ADMIN_TOKEN: ${{ secrets.PRACTICE_ADMIN_TOKEN }}
+          # Opens the email sign-up, on the live site only (see README.md). Optional.
+          KIT_API_KEY: ${{ github.event_name == 'push' && secrets.KIT_API_KEY || '' }}
+          KIT_FORM_ID: ${{ github.event_name == 'push' && secrets.KIT_FORM_ID || '' }}
           SECRETS_FILE: ${{ runner.temp }}/secrets.json
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
@@ -124,9 +127,10 @@ jobs:
           message="${GITHUB_SHA::7} ${MESSAGE%%$'\n'*}"
           message="${message:0:100}"
           secrets=()
-          if [ -n "$PRACTICE_ADMIN_TOKEN" ]; then
-            # JSON, so nothing in the token is expanded. The file never leaves the runner.
-            jq -n --arg token "$PRACTICE_ADMIN_TOKEN" '{PRACTICE_ADMIN_TOKEN: $token}' > "$SECRETS_FILE"
+          # JSON, so nothing in a secret is expanded. The file never leaves the runner.
+          jq -n '$ENV | {PRACTICE_ADMIN_TOKEN, KIT_API_KEY, KIT_FORM_ID} | with_entries(select(.value != ""))' \
+            > "$SECRETS_FILE"
+          if [ "$(jq length "$SECRETS_FILE")" -gt 0 ]; then
             secrets=(--secrets-file "$SECRETS_FILE")
           fi
           if [ "$EVENT" = push ]; then

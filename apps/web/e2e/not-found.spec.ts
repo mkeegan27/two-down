@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { settle } from './sample';
 
 /** Wrong addresses, on the real Worker: a real 404 status, and a page with a way back. */
 
@@ -11,6 +12,8 @@ for (const path of ['/nowhere', '/.env', '/api/nowhere', '/api/metrics', '/api/j
     expect(response?.status()).toBe(404);
     expect(response?.headers()['content-security-policy']).toContain("default-src 'self'");
     await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeFocused();
+    // The screen fades in, and half-faded text fails the contrast check.
+    await settle(page);
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
     expect(violations).toEqual([]);
 
