@@ -111,7 +111,7 @@ function Today() {
                       <span>{partnerName(team) ?? 'New partner'}</span>
                     </label>
                   ))}
-                  <button type="button" class="who-new" onClick={playWithSomeoneNew}>
+                  <button type="button" class="who-new" onClick={() => void playWithSomeoneNew()}>
                     <svg
                       aria-hidden="true"
                       width="14"
@@ -195,8 +195,11 @@ function partnerName(t: TeamInfo): string | null {
 function playLabel(t: TeamInfo | null, view: PlayerView | null): string {
   if (!t) return 'Play on two phones';
   const name = partnerName(t);
+  if (t.hint) return 'See your invite';
   if (!partnerJoined(t) || !name) return 'Invite your partner';
   if (view && (view.status === 'won' || view.gaveUp)) return `See today’s game with ${name}`;
+  // They opened last night's invite this morning: that game comes first.
+  if (t.late) return `Finish yesterday’s game with ${name}`;
   return `Play with ${name}`;
 }
 

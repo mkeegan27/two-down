@@ -76,9 +76,7 @@ test('plays the solo round by keyboard, then offers a game with a friend', async
   await expect(page.getByText('You showed them 4 letters, 1 in the right spot.')).toBeVisible();
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Start a game with a friend' }).click();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Start a game with a friend' }),
-  ).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'Start with a hint' })).toBeFocused();
 });
 
 test('shows the word when asked, and leaves nothing behind', async ({ page }) => {

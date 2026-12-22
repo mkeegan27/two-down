@@ -1,6 +1,7 @@
 import { colorWord, type Turn } from '@two-down/game';
 import { useEffect, useRef } from 'preact/hooks';
 import { Keyboard, ShuffleButton } from '../components/Keys';
+import { TileRow } from '../components/TileRow';
 import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
@@ -18,9 +19,9 @@ import {
   setMode,
   showWord,
   submitMode,
+  team,
   view,
 } from '../store';
-import { STATE_OF, Tile } from '../Tile';
 
 type Hint = Extract<Turn, { kind: 'hint' }>;
 
@@ -69,7 +70,7 @@ function Round() {
       </button>
       {hinting ? (
         <>
-          <Row word={v.words[2] ?? ''} label="Your word" />
+          <TileRow word={v.words[2] ?? ''} label="Your word" />
           <h1 ref={headingRef} tabIndex={-1} class="screen-title">
             {guesses.at(-1)?.correct ? 'Got it. Now you give the hint' : 'Now you give the hint'}
           </h1>
@@ -170,15 +171,21 @@ function Done() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const hint = view.value?.turns.findLast((t): t is Hint => t.kind === 'hint');
   if (!hint) return null;
+  // Playing this while a real hint waits for a friend: back to that one.
+  const waiting = !!team.value?.hint;
   return (
     <main class="home first">
       <div class="first-intro solo-done">
-        <Row word={hint.word} colors={hint.colors} label="Your hint" />
+        <TileRow word={hint.word} colors={hint.colors} label="Your hint" />
         <p class="muted small">{told(hint)}</p>
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-          That’s the game. Now play it for real
+          {waiting ? 'That’s the game' : 'That’s the game. Now play it for real'}
         </h1>
-        <p class="first-lede muted">There’s a new pair of words every day, one for each of you.</p>
+        <p class="first-lede muted">
+          {waiting
+            ? 'Your real one starts when your friend opens the link.'
+            : 'There’s a new pair of words every day, one for each of you.'}
+        </p>
       </div>
       <div class="first-actions">
         {notice.value && (
@@ -192,7 +199,7 @@ function Done() {
           disabled={busy.value}
           onClick={() => void playTogether()}
         >
-          Start a game with a friend
+          {waiting ? 'Back to your invite' : 'Start a game with a friend'}
         </button>
         <button type="button" class="button button--text" onClick={goToStart}>
           Back to the start
@@ -208,18 +215,4 @@ function told({ colors }: Hint): string {
   const found = colors.filter((c) => c !== 'grey').length;
   if (found === 0) return 'None of those are in their word, which helps too.';
   return `You showed them ${found} ${found === 1 ? 'letter' : 'letters'}, ${right || 'none'} in the right spot.`;
-}
-
-/** A finished word in tiles, all teal unless it has colors of its own. */
-function Row({ word, colors, label }: { word: string; colors?: Hint['colors']; label: string }) {
-  return (
-    <p class="solo-row">
-      <span class="visually-hidden">
-        {label}: {colors ? describeRow(word, colors) : `${upper(word)}.`}
-      </span>
-      {Array.from(word, (letter, i) => (
-        <Tile key={i} letter={letter} state={STATE_OF[colors?.[i] ?? 'green']} />
-      ))}
-    </p>
-  );
 }

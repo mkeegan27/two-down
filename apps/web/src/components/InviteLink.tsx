@@ -1,27 +1,15 @@
 import { useState } from 'preact/hooks';
+import type { TeamInfo } from '@two-down/game';
 import { joinLink } from '../lib/api';
+import { canShare, sendInvite } from '../lib/invite';
 
 /**
  * A join link: shown in full so it can be checked and selected, with a Share
  * button where the phone has a share sheet and Copy where it doesn't.
  */
-export function InviteLink({ code, from }: { code: string; from: string }) {
+export function InviteLink({ t, code }: { t: TeamInfo; code: string }) {
   const link = joinLink(code);
   const [copied, setCopied] = useState(false);
-  const canShare = typeof navigator.share === 'function';
-
-  async function share() {
-    try {
-      await navigator.share({
-        title: '2 Down',
-        text: `${from} wants to play 2 Down with you.`,
-        url: link,
-      });
-    } catch {
-      // Closed the share sheet; nothing to do.
-    }
-  }
-
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
@@ -34,11 +22,11 @@ export function InviteLink({ code, from }: { code: string; from: string }) {
   return (
     <div class="invite-link">
       <p class="invite-link-url">{link}</p>
-      {canShare ? (
+      {canShare() ? (
         <button
           type="button"
           class="button button--primary button--wide"
-          onClick={() => void share()}
+          onClick={() => void sendInvite(t)}
         >
           Share link
         </button>
