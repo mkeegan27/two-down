@@ -8,9 +8,11 @@
     "freq": "python3 freq.py",
     "bank": "node src/cli/bank.ts",
     "review": "node src/cli/review.ts",
-    "schedule": "node src/cli/schedule.ts",
+    "build-puzzles": "node src/cli/build.ts",
+    "new-key": "node src/cli/new-key.ts",
+    "unlock": "node src/cli/unlock.ts",
+    "samples": "node src/cli/samples.ts",
     "preview": "node src/cli/preview.ts",
-    "practice": "node src/cli/practice.ts",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

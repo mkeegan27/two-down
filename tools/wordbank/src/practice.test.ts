@@ -4,13 +4,19 @@ import { buildPractice, checkPractice, practiceWords } from './practice.ts';
 import { buildSchedule } from './schedule.ts';
 
 const bank = readBank();
-const schedule = buildSchedule({ bank, start: '2027-01-04', days: 60, launched: false });
+const schedule = buildSchedule({
+  bank,
+  seed: 'test',
+  start: '2027-01-04',
+  days: 60,
+  launched: false,
+});
 
 describe('practice pool', () => {
-  const practice = buildPractice({ bank, schedule, size: 12 });
+  const practice = buildPractice({ bank, seed: 'test', schedule, size: 12 });
 
   it('builds the same pool from the same bank and schedule', () => {
-    expect(buildPractice({ bank, schedule, size: 12 })).toEqual(practice);
+    expect(buildPractice({ bank, seed: 'test', schedule, size: 12 })).toEqual(practice);
   });
 
   it('never uses a scheduled word, and passes its checks', () => {
@@ -23,7 +29,7 @@ describe('practice pool', () => {
   });
 
   it('keeps every puzzle it had and only adds after them', () => {
-    const grown = buildPractice({ bank, schedule, previous: practice, size: 16 });
+    const grown = buildPractice({ bank, seed: 'test', schedule, previous: practice, size: 16 });
     expect(grown.puzzles.slice(0, 12)).toEqual(practice.puzzles);
     expect(practiceWords(grown).size).toBe(32);
   });

@@ -6,18 +6,22 @@
  * - A weekly curve: Monday easiest, Saturday hardest, Sunday an 8-letter day.
  * - No word is ever used twice, and words whose own letters give them away
  *   (CHICKEN spells CHICK) are never scheduled.
- * - Seeded by date, so the same bank always builds the same schedule.
- * - After launch, every puzzle up to tomorrow is frozen: rebuilding keeps them.
+ * - Seeded by date and a private seed, so the same bank and seed always build
+ *   the same schedule, and nobody without the seed can work it out.
+ * - Append-only: every puzzle already played, and the next few days, are kept
+ *   exactly as they were by every rebuild, so any past day can be played again.
  */
 
 import { createHash } from 'node:crypto';
-import { addDays, daysBetween, weekday, wordLengthOn, type IsoDate } from '@two-down/game';
+import {
+  addDays,
+  daysBetween,
+  weekday,
+  wordLengthOn,
+  type IsoDate,
+  type PuzzleWord,
+} from '@two-down/game';
 import type { BankWord } from './bank.ts';
-
-export interface PuzzleWord {
-  word: string;
-  decoys: string;
-}
 
 export interface Puzzle {
   date: IsoDate;
@@ -83,8 +87,8 @@ function percentiles<T>(items: readonly T[], compare: (a: T, b: T) => number): M
 }
 
 /** A small seeded generator (mulberry32), seeded from the date so each day stands alone. */
-function randomFor(date: IsoDate): () => number {
-  let state = createHash('sha256').update(`2down:${date}`).digest().readUInt32LE(0);
+function randomFor(seed: string, date: IsoDate): () => number {
+  let state = createHash('sha256').update(`2down:${seed}:${date}`).digest().readUInt32LE(0);
   return () => {
     state = (state + 0x6d2b79f5) | 0;
     let t = Math.imul(state ^ (state >>> 15), 1 | state);
@@ -98,9 +102,12 @@ const clash = (a: string, b: string) => a.slice(0, 3) === b.slice(0, 3);
 
 export interface ScheduleOptions {
   bank: readonly BankWord[];
+  /** The private seed that sets the order. */
+  seed: string;
+  /** The first puzzle ever, not the first new one. */
   start: IsoDate;
   days: number;
-  /** After launch, only hand-approved words are scheduled and past puzzles are kept. */
+  /** After launch, only hand-approved words are scheduled. */
   launched: boolean;
   /** The schedule being replaced, whose puzzles up to `frozenThrough` must not change. */
   previous?: Schedule;
@@ -114,7 +121,7 @@ export interface ScheduleOptions {
 }
 
 export function buildSchedule(options: ScheduleOptions): Schedule {
-  const { bank, start, days, launched, previous, frozenThrough } = options;
+  const { bank, seed, start, days, launched, previous, frozenThrough } = options;
   const reserved = options.reserved ?? new Set<string>();
   const pool = schedulable(bank, launched);
   const ranks = rankDifficulty(pool);
@@ -123,12 +130,11 @@ export function buildSchedule(options: ScheduleOptions): Schedule {
   const puzzles: Puzzle[] = [];
 
   const frozen = new Map<IsoDate, Puzzle>();
-  if (launched && previous && frozenThrough) {
+  if (previous && frozenThrough) {
     for (const puzzle of previous.puzzles) {
       if (daysBetween(puzzle.date, frozenThrough) >= 0) frozen.set(puzzle.date, puzzle);
     }
   }
-  // Frozen words stay used even if they fall before this schedule's start.
   for (const puzzle of frozen.values()) for (const { word } of puzzle.words) used.add(word);
 
   for (let i = 0; i < days; i++) {
@@ -140,7 +146,7 @@ export function buildSchedule(options: ScheduleOptions): Schedule {
     }
 
     const length = wordLengthOn(date);
-    const random = randomFor(date);
+    const random = randomFor(seed, date);
     const pick = (fits: (w: BankWord) => boolean): BankWord => {
       const [lo, hi] = BANDS[weekday(date)] ?? [0, 1];
       // Widen the band step by step if it runs dry, rather than fail the year.
@@ -178,11 +184,16 @@ export function buildSchedule(options: ScheduleOptions): Schedule {
   return { start, puzzles };
 }
 
-/** Problems with a schedule, as sentences; empty when it's sound. */
+/**
+ * Problems with a schedule, as sentences; empty when it's sound. Puzzles up to
+ * `frozenThrough` aren't held to today's bank: a word vetoed or given new
+ * decoys since it was played stays as it was.
+ */
 export function checkSchedule(
   schedule: Schedule,
   bank: readonly BankWord[],
   reserved: ReadonlySet<string> = new Set(),
+  frozenThrough?: IsoDate,
 ): string[] {
   const problems: string[] = [];
   const byWord = new Map(bank.map((w) => [w.word, w]));
@@ -191,9 +202,12 @@ export function checkSchedule(
   schedule.puzzles.forEach((puzzle, i) => {
     const { date, words } = puzzle;
     if (date !== addDays(schedule.start, i)) problems.push(`${date}: out of order`);
+    const frozen = frozenThrough !== undefined && daysBetween(date, frozenThrough) >= 0;
     for (const { word, decoys } of words) {
       const entry = byWord.get(word);
-      if (!entry) problems.push(`${date}: ${word} isn't in the bank`);
+      if (frozen) {
+        // Already played, or about to be.
+      } else if (!entry) problems.push(`${date}: ${word} isn't in the bank`);
       else if (entry.decoys !== decoys) problems.push(`${date}: ${word} has stale decoys`);
       else if (entry.giveaways.length) problems.push(`${date}: ${word} gives itself away`);
       if (word.length !== wordLengthOn(date)) problems.push(`${date}: ${word} is the wrong length`);
@@ -204,10 +218,4 @@ export function checkSchedule(
     if (clash(words[0].word, words[1].word)) problems.push(`${date}: the two words clash`);
   });
   return problems;
-}
-
-/** One puzzle per line, so a change to the schedule reads as a small diff. */
-export function serializeSchedule(schedule: Schedule): string {
-  const lines = schedule.puzzles.map((p) => '    ' + JSON.stringify(p));
-  return `{\n  "start": "${schedule.start}",\n  "puzzles": [\n${lines.join(',\n')}\n  ]\n}\n`;
 }

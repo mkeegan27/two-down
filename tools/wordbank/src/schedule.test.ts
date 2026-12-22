@@ -5,7 +5,7 @@ import { buildSchedule, checkSchedule, rankDifficulty, schedulable } from './sch
 
 const bank = readBank();
 const build = (start: string, days: number) =>
-  buildSchedule({ bank, start, days, launched: false });
+  buildSchedule({ bank, seed: 'test', start, days, launched: false });
 
 describe('scheduler', () => {
   it('builds the same schedule from the same bank', () => {
@@ -20,12 +20,27 @@ describe('scheduler', () => {
     expect(avg(0)).toBeLessThan(avg(5));
   });
 
-  it('keeps frozen puzzles after launch, and never reuses their words', () => {
+  it('orders the same bank another way under another seed', () => {
+    const other = buildSchedule({
+      bank,
+      seed: 'other',
+      start: '2027-01-04',
+      days: 28,
+      launched: false,
+    });
+    const same = other.puzzles.filter(
+      (p, i) => p.words[0].word === build('2027-01-04', 28).puzzles[i]?.words[0].word,
+    );
+    expect(same.length).toBeLessThan(3);
+  });
+
+  it('keeps frozen puzzles, and never reuses their words', () => {
     const before = build('2027-01-04', 30);
     const dropped = before.puzzles[20]?.words[0].word;
     const bankMinusOne = bank.filter((w) => w.word !== dropped);
     const after = buildSchedule({
       bank: bankMinusOne.map((w) => ({ ...w, approved: true })),
+      seed: 'other',
       start: '2027-01-04',
       days: 30,
       launched: true,
@@ -37,15 +52,22 @@ describe('scheduler', () => {
   });
 
   it('only schedules approved words after launch', () => {
-    expect(() => buildSchedule({ bank, start: '2027-01-04', days: 1, launched: true })).toThrow(
-      /Approve more words/,
-    );
+    expect(() =>
+      buildSchedule({ bank, seed: 'test', start: '2027-01-04', days: 1, launched: true }),
+    ).toThrow(/Approve more words/);
   });
 
   it('never schedules a word set aside for practice', () => {
     const before = build('2027-01-04', 14);
     const reserved = new Set(before.puzzles.slice(5).flatMap((p) => p.words.map((w) => w.word)));
-    const after = buildSchedule({ bank, start: '2027-01-04', days: 14, launched: false, reserved });
+    const after = buildSchedule({
+      bank,
+      seed: 'test',
+      start: '2027-01-04',
+      days: 14,
+      launched: false,
+      reserved,
+    });
     // Days before the first set-aside word was picked don't change.
     expect(after.puzzles.slice(0, 5)).toEqual(before.puzzles.slice(0, 5));
     expect(checkSchedule(after, bank, reserved)).toEqual([]);

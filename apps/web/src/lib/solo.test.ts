@@ -10,12 +10,9 @@ const lexicon = { isWord: () => true };
 
 describe('the solo round', () => {
   it('uses words no daily or practice puzzle can', () => {
-    // Compared as true or false, so a failure never prints a puzzle.
-    for (const { word } of SOLO_PUZZLE.words) {
-      for (const file of ['bank.json', 'schedule.json', 'practice.json']) {
-        expect(data(file).includes(`"${word}"`), `${word} in ${file}`).toBe(false);
-      }
-    }
+    // Every puzzle's words come from the bank.
+    const bank = data('bank.json');
+    for (const { word } of SOLO_PUZZLE.words) expect(bank.includes(`"${word}"`)).toBe(false);
   });
 
   it('opens on real words the partner could spell', () => {

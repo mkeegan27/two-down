@@ -4,6 +4,7 @@ dist/
 playwright-report/
 test-results/
 data/bank.json
-data/schedule.json
+data/puzzles.json
+data/puzzles.enc.json
 data/dictionary.txt
 data/familiarity.tsv

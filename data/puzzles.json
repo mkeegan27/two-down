@@ -1,0 +1,520 @@
+{
+ "sample": true,
+ "schedule": {
+  "start": "2026-12-18",
+  "puzzles": [
+   {
+    "date": "2026-12-18",
+    "words": [
+     {
+      "word": "tougher",
+      "decoys": "abls"
+     },
+     {
+      "word": "thereby",
+      "decoys": "ailv"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-19",
+    "words": [
+     {
+      "word": "freezer",
+      "decoys": "acht"
+     },
+     {
+      "word": "plateau",
+      "decoys": "cinr"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-20",
+    "words": [
+     {
+      "word": "countess",
+      "decoys": "aghp"
+     },
+     {
+      "word": "relative",
+      "decoys": "bfmo"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-21",
+    "words": [
+     {
+      "word": "fastest",
+      "decoys": "dinu"
+     },
+     {
+      "word": "trailer",
+      "decoys": "cfou"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-22",
+    "words": [
+     {
+      "word": "founder",
+      "decoys": "aisv"
+     },
+     {
+      "word": "content",
+      "decoys": "aipr"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-23",
+    "words": [
+     {
+      "word": "trustee",
+      "decoys": "ailn"
+     },
+     {
+      "word": "freedom",
+      "decoys": "acst"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-24",
+    "words": [
+     {
+      "word": "surgeon",
+      "decoys": "aipt"
+     },
+     {
+      "word": "breathe",
+      "decoys": "dimn"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-25",
+    "words": [
+     {
+      "word": "heather",
+      "decoys": "dmps"
+     },
+     {
+      "word": "trivial",
+      "decoys": "egns"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-26",
+    "words": [
+     {
+      "word": "robotic",
+      "decoys": "aenv"
+     },
+     {
+      "word": "titanic",
+      "decoys": "eglr"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-27",
+    "words": [
+     {
+      "word": "cardinal",
+      "decoys": "eptu"
+     },
+     {
+      "word": "marshall",
+      "decoys": "cdei"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-28",
+    "words": [
+     {
+      "word": "capital",
+      "decoys": "ersy"
+     },
+     {
+      "word": "against",
+      "decoys": "elpr"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-29",
+    "words": [
+     {
+      "word": "counter",
+      "decoys": "aghv"
+     },
+     {
+      "word": "transit",
+      "decoys": "eglp"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-30",
+    "words": [
+     {
+      "word": "rivalry",
+      "decoys": "bdet"
+     },
+     {
+      "word": "browser",
+      "decoys": "actu"
+     }
+    ]
+   },
+   {
+    "date": "2026-12-31",
+    "words": [
+     {
+      "word": "painter",
+      "decoys": "cghw"
+     },
+     {
+      "word": "violate",
+      "decoys": "cgnr"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-01",
+    "words": [
+     {
+      "word": "statute",
+      "decoys": "clnp"
+     },
+     {
+      "word": "spoiler",
+      "decoys": "achm"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-02",
+    "words": [
+     {
+      "word": "analogy",
+      "decoys": "eirt"
+     },
+     {
+      "word": "quartet",
+      "decoys": "chis"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-03",
+    "words": [
+     {
+      "word": "waitress",
+      "decoys": "clop"
+     },
+     {
+      "word": "mountain",
+      "decoys": "ehpr"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-04",
+    "words": [
+     {
+      "word": "violent",
+      "decoys": "adrs"
+     },
+     {
+      "word": "surgery",
+      "decoys": "aopt"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-05",
+    "words": [
+     {
+      "word": "sweater",
+      "decoys": "hinp"
+     },
+     {
+      "word": "royalty",
+      "decoys": "enpv"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-06",
+    "words": [
+     {
+      "word": "massage",
+      "decoys": "inrt"
+     },
+     {
+      "word": "brought",
+      "decoys": "aens"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-07",
+    "words": [
+     {
+      "word": "pottery",
+      "decoys": "cnuv"
+     },
+     {
+      "word": "refugee",
+      "decoys": "adin"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-08",
+    "words": [
+     {
+      "word": "tracker",
+      "decoys": "hnow"
+     },
+     {
+      "word": "pointer",
+      "decoys": "chkm"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-09",
+    "words": [
+     {
+      "word": "trumpet",
+      "decoys": "acho"
+     },
+     {
+      "word": "brewery",
+      "decoys": "ailt"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-10",
+    "words": [
+     {
+      "word": "civilian",
+      "decoys": "egrt"
+     },
+     {
+      "word": "victoria",
+      "decoys": "lmns"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-11",
+    "words": [
+     {
+      "word": "cabinet",
+      "decoys": "dlmr"
+     },
+     {
+      "word": "mineral",
+      "decoys": "cdot"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-12",
+    "words": [
+     {
+      "word": "thirsty",
+      "decoys": "acel"
+     },
+     {
+      "word": "honesty",
+      "decoys": "adir"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-13",
+    "words": [
+     {
+      "word": "reactor",
+      "decoys": "hlnu"
+     },
+     {
+      "word": "posture",
+      "decoys": "dimn"
+     }
+    ]
+   },
+   {
+    "date": "2027-01-14",
+    "words": [
+     {
+      "word": "consult",
+      "decoys": "eirv"
+     },
+     {
+      "word": "jewelry",
+      "decoys": "adin"
+     }
+    ]
+   }
+  ]
+ },
+ "practice": {
+  "puzzles": [
+   {
+    "words": [
+     {
+      "word": "shorter",
+      "decoys": "abdl"
+     },
+     {
+      "word": "hostile",
+      "decoys": "acmr"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "loyalty",
+      "decoys": "dems"
+     },
+     {
+      "word": "heroine",
+      "decoys": "apst"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "pivotal",
+      "decoys": "cenr"
+     },
+     {
+      "word": "imagery",
+      "decoys": "lnot"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "entirety",
+      "decoys": "amps"
+     },
+     {
+      "word": "composer",
+      "decoys": "bhin"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "romance",
+      "decoys": "dhip"
+     },
+     {
+      "word": "mindset",
+      "decoys": "aclr"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "adapter",
+      "decoys": "ilos"
+     },
+     {
+      "word": "headset",
+      "decoys": "cior"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "harbour",
+      "decoys": "cdet"
+     },
+     {
+      "word": "maximum",
+      "decoys": "dert"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "courtesy",
+      "decoys": "adhp"
+     },
+     {
+      "word": "everyone",
+      "decoys": "abst"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "speaker",
+      "decoys": "dilt"
+     },
+     {
+      "word": "lighter",
+      "decoys": "acpw"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "persona",
+      "decoys": "cilt"
+     },
+     {
+      "word": "unclear",
+      "decoys": "iopt"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "simpler",
+      "decoys": "botu"
+     },
+     {
+      "word": "cruelty",
+      "decoys": "adis"
+     }
+    ]
+   },
+   {
+    "words": [
+     {
+      "word": "oriental",
+      "decoys": "cmps"
+     },
+     {
+      "word": "dialogue",
+      "decoys": "nrst"
+     }
+    ]
+   }
+  ]
+ }
+}

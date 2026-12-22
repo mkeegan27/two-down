@@ -9,12 +9,14 @@
  * - Append-only: a rebuild keeps every puzzle already in the pool, in order,
  *   and only adds new ones after them. Practice games already played keep
  *   their words, and those words stay set aside for good.
- * - Seeded by the words, so the same bank and schedule build the same pool.
+ * - Seeded by the words and a private seed, so the same bank, schedule and
+ *   seed build the same pool.
  */
 
 import { createHash } from 'node:crypto';
+import type { PuzzleWord } from '@two-down/game';
 import type { BankWord } from './bank.ts';
-import { rankDifficulty, schedulable, type PuzzleWord, type Schedule } from './schedule.ts';
+import { rankDifficulty, schedulable, type Schedule } from './schedule.ts';
 
 export interface PracticePuzzle {
   /** Seat 1 (who started the practice game) solves the first word, seat 2 the second. */
@@ -32,7 +34,6 @@ const BAND: readonly [number, number] = [0.1, 0.8];
 const PAIR_SPREAD = 0.1;
 
 const clash = (a: string, b: string) => a.slice(0, 3) === b.slice(0, 3);
-const hash = (text: string) => createHash('sha256').update(`2down:practice:${text}`).digest('hex');
 const toPuzzleWord = ({ word, decoys }: BankWord): PuzzleWord => ({ word, decoys });
 
 /** Every word in a practice pool. */
@@ -46,13 +47,19 @@ export function practiceWords(practice: Practice | undefined): Set<string> {
  */
 export function buildPractice(options: {
   bank: readonly BankWord[];
+  /** The private seed that sets the order. */
+  seed: string;
   schedule: Schedule;
   previous?: Practice;
+  /** Words from pools since replaced, never used again. */
+  retired?: Iterable<string>;
   size?: number;
 }): Practice {
-  const { bank, schedule, previous, size = PRACTICE_SIZE } = options;
+  const { bank, seed, schedule, previous, retired = [], size = PRACTICE_SIZE } = options;
+  const hash = (text: string) =>
+    createHash('sha256').update(`2down:practice:${seed}:${text}`).digest('hex');
   const kept = previous?.puzzles ?? [];
-  const taken = practiceWords(previous);
+  const taken = new Set([...practiceWords(previous), ...retired]);
   for (const p of schedule.puzzles) for (const { word } of p.words) taken.add(word);
 
   const pool = schedulable(bank, false);
@@ -122,10 +129,4 @@ export function checkPractice(
     if (clash(words[0].word, words[1].word)) problems.push(`${at}: the two words clash`);
   });
   return problems;
-}
-
-/** One puzzle per line, so a change reads as a small diff. */
-export function serializePractice(practice: Practice): string {
-  const lines = practice.puzzles.map((p) => '    ' + JSON.stringify(p));
-  return `{\n  "puzzles": [\n${lines.join(',\n')}\n  ]\n}\n`;
 }

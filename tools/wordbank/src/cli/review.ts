@@ -6,7 +6,7 @@
  *
  * Keys: a approve, v veto, s skip, q quit. Each answer is saved to
  * data/review.json right away. Afterwards run `pnpm bank:build` and
- * `pnpm puzzles:schedule` to apply vetoes.
+ * `pnpm puzzles:build` to apply vetoes.
  */
 
 import { writeFileSync } from 'node:fs';
@@ -52,7 +52,7 @@ const show = () => {
 const finish = () => {
   process.stdout.write(`\n\nApproved ${approved}, vetoed ${vetoed}. Saved to data/review.json.\n`);
   if (vetoed)
-    process.stdout.write('Run pnpm bank:build && pnpm puzzles:schedule to apply the vetoes.\n');
+    process.stdout.write('Run pnpm bank:build && pnpm puzzles:build to apply the vetoes.\n');
   process.exit(0);
 };
 

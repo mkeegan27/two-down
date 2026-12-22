@@ -4,7 +4,7 @@ What the game is and how it's laid out: `README.md`. This file is what saves you
 
 ## Never spoil the puzzle
 
-Mike plays the daily blind. Never show words from `data/schedule.json`, `data/practice.json` or `data/bank.json` in a message, PR, commit, screenshot or test name, and don't print those files. For examples use the sample game, DOLPHIN / HARVEST (`apps/web/e2e/sample.ts`).
+Mike plays the daily blind. The real puzzles are encrypted in `data/puzzles.enc.json`: never decrypt them, ask for the key, or run `pnpm puzzles:preview`. Older commits hold unencrypted ones, so don't print `data/schedule.json` or `data/practice.json` from history. Never show words from `data/bank.json` in a message, PR, commit, screenshot or test name, and don't print it. For examples use the sample game, DOLPHIN / HARVEST (`apps/web/e2e/sample.ts`). `data/puzzles.json` is safe: it holds samples that can never be real answers, for tests, previews and local servers.
 
 ## Commands
 
@@ -25,6 +25,7 @@ Mike plays the daily blind. Never show words from `data/schedule.json`, `data/pr
 
 - Tile states must read without telling teal from orange: right spot is dark with a white letter, in the word is light with a dark letter, not in the word fades. Mike chose this over corner marks, so keep the brightness gap.
 - All motion is off under Reduce Motion.
+- Past puzzles are never changed or dropped, so they can be played again later. Rebuilds keep them and the next 3 days.
 - Preact is the only runtime dependency. Ask before adding another.
 - No AI in words, decoys or puzzles; the scripts must give the same result every time.
 
