@@ -31,6 +31,7 @@ export function JoinScreen() {
       </main>
     );
   }
+  if (preview.own) return <OwnInvite />;
   return <JoinForm code={code} preview={preview} />;
 }
 
@@ -99,6 +100,20 @@ function BadLink() {
         This link doesn’t work
       </h1>
       <p class="lede">It may have expired or been used already. Ask your partner for a new one.</p>
+      <Leave />
+    </main>
+  );
+}
+
+/** Opened by whoever sent it, often just to see what it looks like. It isn't used up. */
+function OwnInvite() {
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  return (
+    <main class="screen setup">
+      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+        This is your own invite
+      </h1>
+      <p class="lede">Send it to your partner. The game starts when they open it.</p>
       <Leave />
     </main>
   );

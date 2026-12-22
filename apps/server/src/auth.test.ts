@@ -163,3 +163,40 @@ describe('practice game seats', () => {
     expect(practiceSeatsFromRequest(request)).toEqual(four.slice(1));
   });
 });
+
+describe('names and dates from anywhere', () => {
+  it('keeps accents, emoji and other alphabets, and never cuts an emoji in half', () => {
+    for (const name of ['Zoë', '美咲', '🐸 Frog', '👩‍🚀 Ann']) expect(cleanName(name)).toBe(name);
+    expect(cleanName('🐸'.repeat(30))).toBe('🐸'.repeat(20));
+  });
+
+  it('drops characters that would flip or hide the text around a name', () => {
+    expect(cleanName('Sam\u202Eekim')).toBe('Samekim');
+    expect(cleanName('\u200B\u2066')).toBeNull();
+    expect(cleanName('\u200D \u200C')).toBeNull();
+  });
+
+  it('turns the day over at local midnight, either side of a clock change', () => {
+    const day = (iso: string) => todayIn('America/New_York', new Date(iso));
+    // Clocks go forward on March 14, 2027 and back on November 7.
+    expect([day('2027-03-14T04:59:59Z'), day('2027-03-14T05:00:00Z')]).toEqual([
+      '2027-03-13',
+      '2027-03-14',
+    ]);
+    expect([day('2027-03-15T03:59:59Z'), day('2027-03-15T04:00:00Z')]).toEqual([
+      '2027-03-14',
+      '2027-03-15',
+    ]);
+    expect([day('2027-11-08T04:59:59Z'), day('2027-11-08T05:00:00Z')]).toEqual([
+      '2027-11-07',
+      '2027-11-08',
+    ]);
+  });
+
+  it('reads at most six teams from a cookie, however long it is', () => {
+    const seats = Array.from({ length: 9 }, () =>
+      formatSeat({ teamId: newTeamId(), seat: 1, token: newSeatToken() }),
+    );
+    expect(parseSeats(seats.join('~')).map(formatSeat)).toEqual(seats.slice(0, 6));
+  });
+});

@@ -111,7 +111,7 @@ export async function handleLive(
     });
   }
   const code = /^\/api\/join\/([^/]+)$/.exec(pathname)?.[1];
-  if (code !== undefined && method === 'GET') return peek(code, env, now);
+  if (code !== undefined && method === 'GET') return peek(request, code, env, now);
   if (pathname === '/api/join' && method === 'POST') return join(request, env, now);
   if (pathname === '/api/room' && method === 'GET') return room(request, env, now);
 
@@ -309,7 +309,22 @@ async function lookUpCode(request: Request, raw: string, env: Env, now: Date): P
   return answer({ invite: formatInvite(found) });
 }
 
-async function peek(code: string, env: Env, now: Date): Promise<Response> {
+/**
+ * Whether the phone opening an invite is the one that sent it: it holds the
+ * team's other seat. Taking the invited seat too would lose it the one it has.
+ */
+async function isOwnInvite(
+  request: Request,
+  env: Env,
+  { team, seat }: { team: TeamRecord; seat: Seat },
+): Promise<boolean> {
+  const seats = team.practice ? practiceSeatsFromRequest(request) : seatsFromRequest(request);
+  const held = seats.find((s) => s.teamId === team.id);
+  if (!held || held.seat === seat) return false;
+  return (await env.TEAMS.getByName(team.id).forSeat(held.seat, await sha256(held.token))) !== null;
+}
+
+async function peek(request: Request, code: string, env: Env, now: Date): Promise<Response> {
   const parsed = parseInvite(decodePart(code));
   if (!parsed) return error(404, 'No such link');
   const found = await env.TEAMS.getByName(parsed.teamId).peek(parsed.secret, now.getTime());
@@ -321,6 +336,7 @@ async function peek(code: string, env: Env, now: Date): Promise<Response> {
     // A seat moving to a new phone keeps its name.
     name: team.seats[seat]?.name ?? null,
     ...(team.practice && { practice: true }),
+    ...((await isOwnInvite(request, env, found)) && { own: true }),
   });
 }
 
@@ -333,6 +349,7 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
   const stub = env.TEAMS.getByName(parsed.teamId);
   const invited = await stub.peek(parsed.secret, now.getTime());
   if (!invited) return error(410, 'This link has expired or was already used');
+  if (await isOwnInvite(request, env, invited)) return error(403, 'This is your own invite');
   const practice = invited.team.practice !== undefined;
   const seats = practice ? practiceSeatsFromRequest(request) : seatsFromRequest(request);
   const rejoining = seats.some((s) => s.teamId === parsed.teamId);

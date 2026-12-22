@@ -133,6 +133,8 @@ export interface InvitePreview {
   name: string | null;
   /** Set when the link is to a practice game. */
   practice?: true;
+  /** Set when this phone sent the link itself. */
+  own?: true;
 }
 
 /** Who a join link is from, or null if it has expired or been used. */

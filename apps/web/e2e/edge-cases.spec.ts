@@ -1,0 +1,404 @@
+import {
+  devices,
+  expect,
+  test,
+  type Browser,
+  type Page,
+  type TestInfo,
+  type WebSocketRoute,
+} from '@playwright/test';
+import type { ClientMessage, ServerMessage, TeamInfo } from '@two-down/game';
+
+/**
+ * What happens when two phones don't behave: connections that drop at the
+ * wrong moment, two people acting at once, links opened by the wrong person,
+ * and requests the app would never send. Teams are paired over the API, so
+ * these tests don't depend on how the invite screens look.
+ */
+
+const NAMES = { sam: 'Sam', mike: 'Mike' };
+
+async function phone(browser: Browser, info: TestInfo, timezoneId = 'UTC') {
+  const device = info.project.name === 'iphone' ? devices['iPhone 15'] : devices['Pixel 7'];
+  const context = await browser.newContext({
+    ...device,
+    baseURL: info.project.use.baseURL ?? 'http://localhost:4173',
+    timezoneId,
+  });
+  return { page: await context.newPage(), close: () => context.close() };
+}
+
+async function startTeam(page: Page, name = NAMES.sam): Promise<TeamInfo> {
+  const res = await page.request.post('/api/team', { data: { name, timeZone: 'UTC' } });
+  expect(res.status()).toBe(201);
+  return (await res.json()) as TeamInfo;
+}
+
+const joinTeam = (page: Page, code: string | null, name = NAMES.mike) =>
+  page.request.post('/api/join', { data: { code, name } });
+
+/** Sam starts a team and Mike joins it. Neither has opened the game yet. */
+async function pair(sam: Page, mike: Page, names = NAMES): Promise<TeamInfo> {
+  const team = await startTeam(sam, names.sam);
+  expect((await joinTeam(mike, team.invite, names.mike)).status()).toBe(200);
+  return team;
+}
+
+/** Straight into today's game, from a partner's play link. */
+async function openGame(page: Page, team: TeamInfo) {
+  await page.goto(`/play/${team.id}`);
+  await expect(page.locator('.turn')).toBeVisible();
+}
+
+const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+
+/** Whichever phone moves first today, then the other. */
+async function inTurnOrder<T extends { page: Page }>(a: T, b: T): Promise<[T, T]> {
+  await expect(heading(a.page)).toHaveText(/turn$/);
+  return (await heading(a.page).textContent()) === 'Your turn' ? [a, b] : [b, a];
+}
+
+/** A real word of three letters from the tiles on screen. */
+async function shortHint(page: Page): Promise<string> {
+  const view = await page.request.get('/api/team/today');
+  const { hand } = ((await view.json()) as { view: { hand: string[] } }).view;
+  const tries = hand.flatMap((a, i) =>
+    hand.flatMap((b, j) =>
+      hand.flatMap((c, k) => (i !== j && j !== k && i !== k ? [a + b + c] : [])),
+    ),
+  );
+  for (let i = 0; i < tries.length; i += 16) {
+    const res = await page.request.get(`/api/words?w=${tries.slice(i, i + 16).join(',')}`);
+    const { words } = (await res.json()) as { words: Record<string, boolean> };
+    const found = Object.keys(words).find((w) => words[w]);
+    if (found) return found;
+  }
+  throw new Error('No three-letter word in this hand');
+}
+
+/** Puts a switch on a phone's connection to the game, before it connects. */
+async function flakyConnection(page: Page) {
+  let open: WebSocketRoute | null = null;
+  const link = {
+    /** Whether it can connect at all. */
+    up: true,
+    /** Whether the server's messages arrive. */
+    hear: true,
+    drop: async () => {
+      await open?.close();
+    },
+  };
+  await page.routeWebSocket(/\/api\/room/, (ws) => {
+    if (!link.up) {
+      void ws.close();
+      return;
+    }
+    open = ws;
+    const server = ws.connectToServer();
+    server.onMessage((message) => {
+      if (link.hear) ws.send(message);
+    });
+  });
+  return link;
+}
+
+/**
+ * Sends raw messages into today's room from inside a page, one at a time, and
+ * returns the first view and then the answer to each. Later views are skipped:
+ * they also come when the partner connects.
+ */
+function talk(page: Page, teamId: string, messages: (ClientMessage | string)[]) {
+  return page.evaluate(
+    async ([id, raw]) => {
+      const ws = new WebSocket(`ws://${location.host}/api/room?team=${id}`);
+      const heard: unknown[] = [];
+      let wake: (() => void) | undefined;
+      ws.onmessage = (event) => {
+        const message = JSON.parse(String(event.data)) as { type: string };
+        if (message.type === 'view' && heard.length > 0) return;
+        heard.push(message);
+        wake?.();
+      };
+      const next = async (count: number) => {
+        while (heard.length < count) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+        }
+      };
+      await next(1);
+      for (const [i, message] of raw.entries()) {
+        ws.send(message);
+        await next(i + 2);
+      }
+      ws.close();
+      return heard;
+    },
+    [teamId, messages.map((m) => (typeof m === 'string' ? m : JSON.stringify(m)))] as const,
+  ) as Promise<ServerMessage[]>;
+}
+
+const reasons = (messages: ServerMessage[]) =>
+  messages.map((m) => (m.type === 'refused' ? m.reason : m.type));
+
+test('keeps a hint that could not be sent, and sends it once the connection is back', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const links = new Map([
+    [s.page, await flakyConnection(s.page)],
+    [m.page, await flakyConnection(m.page)],
+  ]);
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first, second] = await inTurnOrder(s, m);
+  const link = links.get(first.page);
+  if (!link) throw new Error('no link');
+  const hint = await shortHint(first.page);
+  const play = first.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` });
+
+  link.up = false;
+  await link.drop();
+  await first.page.keyboard.type(hint);
+  await play.click();
+  await expect(first.page.getByRole('alert')).toHaveText('Not connected. Trying again…');
+  await expect(play).toBeEnabled();
+
+  link.up = true;
+  await expect(async () => {
+    await play.click({ timeout: 500 });
+    await expect(second.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 20_000 });
+  await expect(
+    second.page.getByRole('list', { name: /^Hints from/ }).getByRole('listitem'),
+  ).toHaveCount(1);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('clears a hint that did go through when the connection dropped before the answer', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const links = new Map([
+    [s.page, await flakyConnection(s.page)],
+    [m.page, await flakyConnection(m.page)],
+  ]);
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first, second] = await inTurnOrder(s, m);
+  const link = links.get(first.page);
+  if (!link) throw new Error('no link');
+  const hint = await shortHint(first.page);
+
+  link.hear = false;
+  await first.page.keyboard.type(hint);
+  await first.page.keyboard.press('Enter');
+  await expect(heading(second.page)).toHaveText('Your turn');
+  await link.drop();
+  link.hear = true;
+
+  // Back online: it's the partner's turn, nothing is left on the rack, and nothing says it failed.
+  await expect(heading(first.page)).not.toHaveText('Your turn', { timeout: 15_000 });
+  await expect(first.page.getByRole('button', { name: /^Hint for \w+$/ }).first()).toBeVisible();
+  await expect(first.page.getByRole('button', { name: new RegExp(`${hint}:`, 'i') })).toHaveCount(
+    0,
+  );
+  await expect(first.page.getByRole('alert')).toHaveCount(0);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('gives a seat to only one of two phones that open the same link at once', async ({
+  browser,
+}, info) => {
+  const phones = await Promise.all([0, 1, 2].map(() => phone(browser, info)));
+  const [s, m, n] = phones.map((p) => p.page) as [Page, Page, Page];
+  const { invite } = await startTeam(s);
+  const answers = await Promise.all([joinTeam(m, invite), joinTeam(n, invite, 'Nat')]);
+  expect(answers.map((a) => a.status()).sort()).toEqual([200, 410]);
+  await Promise.all(phones.map((p) => p.close()));
+});
+
+test('will not let whoever started a team use up their own invite', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const { invite } = await startTeam(s.page);
+
+  // Sam taps the link to see what it looks like.
+  await s.page.goto(`/join/${invite ?? ''}`);
+  await expect(
+    s.page.getByRole('heading', { level: 1, name: 'This is your own invite' }),
+  ).toBeFocused();
+  expect((await joinTeam(s.page, invite, 'Sam')).status()).toBe(403);
+
+  // Sam still has the seat, and the link still works for Mike.
+  const [team] = (await (await s.page.request.get('/api/teams')).json()) as TeamInfo[];
+  expect(team).toMatchObject({ seat: 1, names: { 1: 'Sam', 2: null } });
+  expect((await joinTeam(m.page, invite)).status()).toBe(200);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('brings a player who left back into the same game with a new link', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first] = await inTurnOrder(s, m);
+  await first.page.keyboard.type(await shortHint(first.page));
+  await first.page.keyboard.press('Enter');
+  await expect(heading(first.page)).not.toHaveText('Your turn');
+
+  expect((await m.page.request.post(`/api/team/leave?team=${team.id}`)).status()).toBe(204);
+  expect(await (await m.page.request.get('/api/teams')).json()).toEqual([]);
+  const fresh = await s.page.request.post('/api/team/invite');
+  expect((await joinTeam(m.page, ((await fresh.json()) as TeamInfo).invite)).status()).toBe(200);
+
+  await openGame(m.page, team);
+  await expect(m.page.getByRole('list', { name: /^Hints/ }).getByRole('listitem')).toHaveCount(1);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('puts partners in different time zones in the same game', async ({ browser }, info) => {
+  // Kiritimati is 14 hours ahead of UTC and Pago Pago 11 behind: never the same date.
+  const s = await phone(browser, info, 'Pacific/Kiritimati');
+  const m = await phone(browser, info, 'Pacific/Pago_Pago');
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first, second] = await inTurnOrder(s, m);
+  await first.page.keyboard.type(await shortHint(first.page));
+  await first.page.keyboard.press('Enter');
+  await expect(heading(second.page)).toHaveText('Your turn');
+  await expect(
+    second.page.getByRole('list', { name: /^Hints from/ }).getByRole('listitem'),
+  ).toHaveCount(1);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('ignores a play link on a phone that is not on the team', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const n = await phone(browser, info);
+  const team = await startTeam(s.page);
+  await n.page.goto(`/play/${team.id}`);
+  await expect(n.page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
+  await expect(n.page).toHaveURL(/\/$/);
+  await expect(n.page.locator('.turn')).toHaveCount(0);
+  await Promise.all([s.close(), n.close()]);
+});
+
+test('shows a name as typed, whatever is in it', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const names = { sam: '<b>Sam</b> & Co', mike: 'Zoë 🐸' };
+  const team = await pair(s.page, m.page, names);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  await expect(s.page.getByRole('heading', { name: `${names.mike}’s word` })).toBeVisible();
+  await expect(m.page.getByRole('heading', { name: `${names.sam}’s word` })).toBeVisible();
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('holds the game until the partner joins, and turns away nonsense', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const team = await startTeam(s.page);
+  await s.page.goto('/');
+  await m.page.goto('/');
+  const move: ClientMessage = { type: 'move', turn: 1, move: { kind: 'hint', word: 'zzz' } };
+  expect(reasons(await talk(s.page, team.id, [move]))).toEqual(['view', 'waiting-for-partner']);
+
+  await joinTeam(m.page, team.invite);
+  const junk = ['', 'hello', '[]', '{"type":"win"}', `"${'x'.repeat(2000)}"`];
+  expect(reasons(await talk(m.page, team.id, junk))).toEqual([
+    'view',
+    ...junk.map(() => 'bad-message'),
+  ]);
+  // Neither can move out of turn, or play on a turn that hasn't come.
+  const later: ClientMessage = { ...move, turn: 5 };
+  for (const p of [s.page, m.page]) {
+    expect(reasons(await talk(p, team.id, [later]))).toEqual(['view', 'stale']);
+  }
+  const both = await Promise.all([s.page, m.page].map((p) => talk(p, team.id, [move])));
+  const refused = both.flatMap(reasons).filter((r) => r !== 'view');
+  expect(refused.sort()).toEqual(['not-in-hand', 'not-your-turn']);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('shows a move in every tab the player has open', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first] = await inTurnOrder(s, m);
+  const tab = await first.page.context().newPage();
+  await openGame(tab, team);
+  await first.page.keyboard.type(await shortHint(first.page));
+  await first.page.keyboard.press('Enter');
+  await expect(heading(first.page)).not.toHaveText('Your turn');
+  await expect(heading(tab)).not.toHaveText('Your turn');
+  await expect(
+    tab.getByRole('list', { name: /^Hints you gave/ }).getByRole('listitem'),
+  ).toHaveCount(1);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('stops a phone at six teams, and keeps the six', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const other = await phone(browser, info);
+  for (let i = 0; i < 6; i++) await startTeam(s.page);
+  const seventh = await s.page.request.post('/api/team', { data: { name: 'Sam' } });
+  expect(seventh.status()).toBe(409);
+  const { invite } = await startTeam(other.page, 'Alex');
+  expect((await joinTeam(s.page, invite, 'Sam')).status()).toBe(409);
+  expect(await (await s.page.request.get('/api/teams')).json()).toHaveLength(6);
+  // Being full didn't use up Alex's link.
+  expect((await s.page.request.get(`/api/join/${invite ?? ''}`)).status()).toBe(200);
+  await Promise.all([s.close(), other.close()]);
+});
+
+test('refuses requests the app would never send', async ({ browser, request }, info) => {
+  const s = await phone(browser, info);
+  const bodies = [
+    '',
+    'null',
+    '[]',
+    '{}',
+    '{"name":"  "}',
+    `{"name":"Sam","pad":"${'x'.repeat(1100)}"}`,
+  ];
+  for (const data of bodies) {
+    const res = await request.post('/api/team', {
+      data,
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(res.status(), data.slice(0, 40)).toBe(400);
+  }
+  // Another site can't act with this phone's cookie.
+  const team = await startTeam(s.page);
+  const elsewhere = { origin: 'https://evil.example' };
+  for (const path of ['/api/team', '/api/team/invite', '/api/team/leave', '/api/join']) {
+    expect((await s.page.request.post(path, { headers: elsewhere })).status(), path).toBe(403);
+  }
+  expect((await s.page.request.get('/api/room')).status()).toBe(426);
+
+  // A made-up seat gets nothing, and is dropped from the cookie.
+  const cookie = `seat=${team.id}.1.${'A'.repeat(43)}`;
+  for (const path of ['/api/team', '/api/team/today', '/api/team/stats']) {
+    expect((await request.get(path, { headers: { cookie } })).status(), path).toBe(401);
+  }
+  const teams = await request.get('/api/teams', { headers: { cookie } });
+  expect(await teams.json()).toEqual([]);
+  expect(teams.headers()['set-cookie']).toContain('seat=;');
+  await s.close();
+});
