@@ -46,3 +46,14 @@ describe('parseClientMessage', () => {
     expect(parseClientMessage(42)).toBeNull();
   });
 });
+
+describe('words nobody could play', () => {
+  it('refuses letters outside a to z, and words longer than any hand', () => {
+    for (const word of ['café', 'ha-re', 'x'.repeat(16), '1234', 'ｈａｒｅ', 7, null]) {
+      expect(
+        parse({ type: 'move', turn: 1, move: { kind: 'guess', word } }),
+        String(word),
+      ).toBeNull();
+    }
+  });
+});

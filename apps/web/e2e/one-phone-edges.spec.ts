@@ -1,0 +1,151 @@
+import { expect, test, type Page } from '@playwright/test';
+import { applyMove, currentSeat, newGame, setLexicon, type GameState } from '@two-down/game';
+import { SAMPLE, startSample, startTurn } from './sample';
+
+/** One phone, on a bad day: no signal, no storage, midnight, and a game that runs long. */
+
+const turnOpen = (page: Page, player: string) =>
+  expect(page.getByRole('heading', { level: 1, name: `${player}’s turn` })).toBeFocused();
+
+/** The sample game after `misses` wrong guesses, as the phone would have saved it. */
+function longGame(misses: number): GameState {
+  const pool = [
+    ['dolmens', 'doltish', 'doorman', 'dormant', 'dossier'],
+    ['hardest', 'harness', 'harmful', 'harpoon', 'harshly'],
+  ];
+  const [first, second] = SAMPLE.words;
+  if (!first || !second) throw new Error('no sample');
+  let state = newGame({ words: [first, second] }, { firstSeat: 1, maxTurns: null });
+  for (let i = 0; i < misses; i++) {
+    const seat = currentSeat(state);
+    const word = pool[seat - 1]?.[Math.floor(i / 2)] ?? '';
+    const result = applyMove(state, seat, { kind: 'guess', word }, setLexicon([word]));
+    if (!result.ok) throw new Error(result.error);
+    state = result.state;
+  }
+  return state;
+}
+
+test('keeps a hint when the word list can’t be reached, to play it again', async ({ page }) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  await page.route('**/api/words*', (route) => route.abort());
+  await page.keyboard.type('hare');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText(
+    'Couldn’t reach the word list. Check your connection and try again.',
+  );
+  await page.unroute('**/api/words*');
+  await page.getByRole('button', { name: 'Play HARE' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+  ).toBeVisible();
+});
+
+test('says so when the day’s puzzle can’t be loaded, and starts once it can', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
+  await page.route('**/api/puzzle/*', (route) => route.abort());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Same room? One phone' }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Couldn’t load today’s puzzle. Check your connection and try again.',
+  );
+  await page.unroute('**/api/puzzle/*');
+  await page.route('**/api/puzzle/*', (route) => route.fulfill({ json: SAMPLE }));
+  await page.getByRole('button', { name: 'Start' }).click();
+  // No names given: the game still knows who's who.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Player 1' }),
+  ).toBeVisible();
+});
+
+test('plays with storage blocked, as in some private windows', async ({ page }) => {
+  await page.addInitScript(() => {
+    const blocked = () => {
+      throw new DOMException('Blocked', 'SecurityError');
+    };
+    for (const name of ['getItem', 'setItem', 'removeItem'] as const) {
+      Storage.prototype[name] = blocked;
+    }
+  });
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  await page.keyboard.type('hare');
+  await page.keyboard.press('Enter');
+  await startTurn(page, 'Mike');
+  await expect(page.getByRole('list', { name: 'Hints from Sam' })).toBeVisible();
+});
+
+test('plays past 9 turns, passes after a solve, and scores the real total', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
+  await page.goto('/');
+  await page.evaluate((state) => {
+    localStorage.setItem('2down:names', JSON.stringify(['Sam', 'Mike']));
+    localStorage.setItem(
+      '2down:game:2026-12-18',
+      JSON.stringify({ version: 2, date: '2026-12-18', gaveUp: false, state }),
+    );
+  }, longGame(10));
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue on one phone' }).click();
+
+  await startTurn(page, 'Sam');
+  // Nobody has solved, so there is nothing to pass for yet.
+  await expect(page.getByRole('button', { name: 'Pass', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await page.keyboard.type('dolphin');
+  await page.keyboard.press('Enter');
+  await startTurn(page, 'Mike');
+  await page.getByRole('button', { name: 'Pass', exact: true }).click();
+  await startTurn(page, 'Sam');
+  await page.getByRole('button', { name: 'Pass', exact: true }).click();
+  await startTurn(page, 'Mike');
+  await page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await page.keyboard.type('harvest');
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
+  await expect(page.getByText('14 turns, 5 past the 9-turn cap.')).toBeVisible();
+  await expect(page.locator('.share-card-score')).toHaveText('14/9');
+});
+
+test('leaves a game on screen at midnight alone, then moves on', async ({ page }) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  await page.keyboard.type('hare');
+  // The phone sleeps through midnight and wakes the next morning.
+  await page.clock.setFixedTime(new Date('2026-12-19T07:00:00'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByRole('button', { name: 'Play HARE' }).click();
+  await startTurn(page, 'Mike');
+  await page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await page.keyboard.type('harvest');
+  await page.keyboard.press('Enter');
+  await startTurn(page, 'Sam');
+  await page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await page.keyboard.type('dolphin');
+  await page.keyboard.press('Enter');
+
+  // It's still the 18th's result, and leaving it opens the 19th.
+  await expect(page.locator('.share-card-head')).toContainText('Test puzzle 1');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('heading', { name: 'Test puzzle 2' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play on one phone' })).toBeVisible();
+});
+
+test('fits the longest hint a hand can spell on a 320 px screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await startSample(page);
+  await page.getByRole('button', { name: 'I’m Sam' }).click();
+  await turnOpen(page, 'Sam');
+  // Every tile in the hand: not a word, but the row has to hold it.
+  await page.keyboard.type('harvestounc');
+  await expect(page.getByRole('button', { name: 'Play HARVESTOUNC' })).toBeInViewport({ ratio: 1 });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('HARVESTOUNC isn’t in the word list.');
+});

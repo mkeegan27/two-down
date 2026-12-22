@@ -230,3 +230,48 @@ describe('the turn cap', () => {
     expect(gameStatus(s)).toBe('playing');
   });
 });
+
+describe('odd but legal games', () => {
+  it('takes a hint longer than the secret', () => {
+    const [word, decoys] = ['harvest', 'ounc'];
+    const long = [...words].find((w) => {
+      if (w.length < 8 || w.includes(word)) return false;
+      const left = Array.from(word + decoys);
+      return Array.from(w).every((l) => left.includes(l) && left.splice(left.indexOf(l), 1));
+    });
+    const s = play(newGame(sample, { firstSeat: 2 }), 2, hint(long ?? ''));
+    expect(s.turns[0]).toMatchObject({ kind: 'hint', word: long });
+    expect(s.turns[0]?.kind === 'hint' && s.turns[0].colors).toHaveLength(long?.length ?? 0);
+  });
+
+  it('lets both players use the same word, as a hint or a miss', () => {
+    // SHORE can be spelled from either hand.
+    let s = play(newGame(sample), 1, hint('shore'));
+    s = play(s, 2, hint('shore'));
+    s = play(s, 1, { kind: 'guess', word: 'dormant' });
+    s = play(s, 2, { kind: 'guess', word: 'dormant' });
+    expect(s.turns).toHaveLength(4);
+  });
+
+  it('can be won in two turns, with no hints at all', () => {
+    let s = play(newGame(sample), 1, { kind: 'guess', word: 'harvest' });
+    s = play(s, 2, { kind: 'guess', word: 'dolphin' });
+    expect(gameStatus(s)).toBe('won');
+  });
+
+  it('lets both players pass for as long as they like after a solve', () => {
+    let s = play(newGame(sample, { maxTurns: null }), 1, { kind: 'guess', word: 'harvest' });
+    for (let i = 0; i < 12; i++) s = play(s, currentSeat(s), { kind: 'pass' });
+    expect(gameStatus(s)).toBe('playing');
+    expect(play(s, 2, { kind: 'guess', word: 'dolphin' }).turns).toHaveLength(14);
+  });
+
+  it('leaves the game as it was after a refused move', () => {
+    const s = play(newGame(sample), 1, hint('hold'));
+    const before = JSON.stringify(s);
+    for (const word of ['', 'a', 'zzz', 'café', 'ha re', 'harvest']) {
+      expect(applyMove(s, 2, hint(word), lexicon).ok, word).toBe(false);
+    }
+    expect(JSON.stringify(s)).toBe(before);
+  });
+});

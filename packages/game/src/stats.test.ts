@@ -119,3 +119,17 @@ describe('teamStats', () => {
     expect(latest?.date).toBe('2026-12-19');
   });
 });
+
+describe('games that finish late', () => {
+  it('counts a game for its own day, in whatever order games finish', () => {
+    // The 19th's game was finished after the 20th's.
+    const games = [game('2026-12-18', 6), game('2026-12-20', 7), game('2026-12-19', 8)];
+    const { pair, latest } = teamStats(games, '2026-12-20');
+    expect(pair).toMatchObject({ streak: 3, longestStreak: 3 });
+    expect(latest?.date).toBe('2026-12-20');
+  });
+
+  it('keeps a win a win, even if the words were then revealed', () => {
+    expect(summarize('2026-12-18', progress(WON), true)?.result).toBe('won');
+  });
+});
