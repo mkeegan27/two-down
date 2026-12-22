@@ -43,8 +43,8 @@ export function PrivacyScreen() {
           they were opened.
         </li>
         <li>
-          <strong>Counts:</strong> how many games teams play and finish, under a random team number
-          with no names.
+          <strong>Counts:</strong> how many games teams play and finish, and which of the two
+          players have tried an extra game, under a random team number with no names.
         </li>
       </ul>
 

@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
-import type { PlayerView, ServerMessage } from '@two-down/game';
+import type { PlayerView, ServerMessage, TeamInfo } from '@two-down/game';
+import { PRACTICE_ADMIN_TOKEN } from '../playwright.config.ts';
+import { opened, playedBefore } from './sample';
 
 /**
  * Extra games, end to end on the real Worker: a pair starts one from the start
@@ -62,10 +64,12 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await sam.page.goto('/');
   await sam.page.getByRole('button', { name: 'Start a game with a friend' }).click();
   await sam.page.getByRole('button', { name: 'Just send a link' }).click();
+  await opened(sam.page, 'Start a game with a friend');
   await sam.page.getByLabel('Your name').fill('Sam');
   await sam.page.getByRole('button', { name: 'Start a team' }).click();
   const link = (await sam.page.locator('.invite-link-url').textContent()) ?? '';
   await mike.page.goto(new URL(link).pathname);
+  await opened(mike.page, 'Sam invited you');
   await mike.page.getByLabel('Your name').fill('Mike');
   await mike.page.getByRole('button', { name: 'Join Sam' }).click();
   await expect(mike.page.getByRole('main')).toHaveClass(/turn/);
@@ -74,7 +78,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await mike.page.goto('/');
   const row = (page: Page, name: string) =>
     page.getByRole('region', { name: `Extra games with ${name}` });
-  await expect(row(mike.page, 'Sam')).toContainText('6 letters each. 5 of 5 left.');
+  await expect(row(mike.page, 'Sam')).toContainText('6 letters each');
   await expectNoAxeViolations(mike.page);
   await mike.page.getByRole('button', { name: 'Play an extra game' }).click();
   await expect(mike.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeFocused();
@@ -110,7 +114,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
     await expect(p.getByText('Extra game', { exact: true })).toBeVisible();
     await expect(p.getByRole('region', { name: 'Share your result' })).toHaveCount(0);
     await expect(p.getByRole('button', { name: 'All stats' })).toHaveCount(0);
-    await expect(p.getByText('6 letters each. 4 of 5 left.')).toBeVisible();
+    await expect(p.getByText('6 letters each', { exact: true })).toBeVisible();
   }
   await expectNoAxeViolations(sam.page);
 
@@ -132,6 +136,86 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await expect(mike.page.locator('.turn')).toBeVisible();
   await expect(mike.page.locator('.top-bar-tag')).toHaveCount(0);
 
+  // Both took a turn, so metrics has them as two people who've tried one.
+  const link2 = await mike.page.request.get('/api/metrics/link', {
+    headers: { authorization: `Bearer ${PRACTICE_ADMIN_TOKEN}` },
+  });
+  const { path } = (await link2.json()) as { path: string };
+  await mike.page.goto(path);
+  const tried = mike.page
+    .locator('dl > div')
+    .filter({ has: mike.page.locator('dt', { hasText: 'Tried one' }) })
+    .locator('.value');
+  // Other tests may share the Worker, so at least these two.
+  await expect
+    .poll(async () => {
+      await mike.page.reload();
+      return Number(await tried.textContent());
+    })
+    .toBeGreaterThanOrEqual(2);
+
   await sam.close();
   await mike.close();
+});
+
+/** Opens the start screen as Mike, with today's game with Sam going or solved. */
+async function openStart(page: Page, status: PlayerView['status'], extra: TeamInfo['extra']) {
+  const team: TeamInfo = {
+    id: 'AAAAAAAAAAAAAAAA',
+    seat: 2,
+    names: { 1: 'Sam', 2: 'Mike' },
+    today: '2026-12-18',
+    hasPuzzle: true,
+    invite: null,
+    shortCode: null,
+    ...(extra && { extra }),
+  };
+  const won = status === 'won';
+  const view: PlayerView = {
+    seat: 2,
+    firstSeat: 1,
+    maxTurns: null,
+    lengths: { 1: 7, 2: 7 },
+    words: { 1: 'dolphin', 2: won ? 'harvest' : null },
+    hand: Array.from('dolphinears'),
+    turns: [],
+    status,
+    solved: { 1: won, 2: won },
+    gaveUp: false,
+  };
+  await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
+  await playedBefore(page);
+  await page.route('**/api/teams', (route) => route.fulfill({ json: [team] }));
+  await page.route('**/api/team/today?*', (route) =>
+    route.fulfill({ json: { date: team.today, view, yesterday: null, extra: null } }),
+  );
+  const loaded = page.waitForResponse('**/api/team/today?*');
+  await page.goto('/');
+  await loaded;
+}
+
+const mainButton = (page: Page) => page.locator('.button--big');
+
+test('the start screen leads with extra games once today’s is solved', async ({ page }) => {
+  await openStart(page, 'won', { open: null, left: 5 });
+  await expect(mainButton(page)).toHaveText('Play an extra game');
+  await expect(page.getByRole('button', { name: 'See game' })).toBeVisible();
+  await expectNoAxeViolations(page);
+});
+
+test('the start screen leads with the extra game that’s going', async ({ page }) => {
+  await openStart(page, 'won', { open: 2, left: 3 });
+  await expect(mainButton(page)).toHaveText('Continue the extra game');
+});
+
+test('today’s game leads until it’s over, with extra games under it', async ({ page }) => {
+  await openStart(page, 'playing', { open: null, left: 5 });
+  await expect(page.getByText('Sam goes first.')).toBeVisible();
+  await expect(mainButton(page)).toHaveText('Play with Sam');
+  await expect(page.getByRole('button', { name: 'Play an extra game' })).toBeVisible();
+});
+
+test('today’s game still leads once the extra games run out', async ({ page }) => {
+  await openStart(page, 'won', { open: null, left: 0 });
+  await expect(mainButton(page)).toHaveText('See today’s game with Sam');
 });

@@ -37,7 +37,7 @@ function viewAfter(...moves: Move[]) {
 const FINISHED = viewAfter({ kind: 'guess', word: 'dolphin' }, { kind: 'guess', word: 'harvest' });
 
 /** A server that knows this phone's team and today's game, until `hold` makes it stop answering. */
-async function serve(page: Page, view: typeof FINISHED | null) {
+async function serve(page: Page, view: typeof FINISHED | null, team: TeamInfo = TEAM) {
   let held = false;
   const answer = (json: unknown) => async (route: { fulfill: (r: object) => Promise<void> }) => {
     // Left unanswered, like a connection that's slow to wake up.
@@ -45,7 +45,7 @@ async function serve(page: Page, view: typeof FINISHED | null) {
   };
   await playedBefore(page);
   await page.clock.setFixedTime(new Date(`${SAMPLE.date}T08:00:00`));
-  await page.route('**/api/teams', answer([TEAM]));
+  await page.route('**/api/teams', answer([team]));
   await page.route(
     '**/api/team/today?*',
     answer({ date: SAMPLE.date, view, yesterday: null, extra: null }),
@@ -72,6 +72,20 @@ test('opens on the finished game at once, before the server answers', async ({ p
   const kept = await page.evaluate(() => localStorage.getItem('2down:home'));
   expect(kept).toContain('sample');
   expect(kept).not.toContain('secret.invite');
+});
+
+test('leads with the extra games at once when today’s is over', async ({ page }) => {
+  const server = await serve(page, FINISHED, { ...TEAM, extra: { open: null, left: 5 } });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'See game' })).toBeVisible();
+
+  server.hold();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'See game' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play an extra game' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Play|See today’s game) with Sam/ })).toHaveCount(
+    0,
+  );
 });
 
 test('a new day never opens on yesterday’s words', async ({ page }) => {
