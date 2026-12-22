@@ -4,11 +4,15 @@
  *
  *   2 Down · Test puzzle 3
  *   6/9
+ *   🟣 Me · 🔵 Sam
  *
  *   🟣 🟩🟩🟩🟧
  *   🔵 ⬜🟧🟩⬜⬜
  *   🟣 ❌
  *   …
+ *
+ * The line under the score says whose dot is whose, sender first. On one phone
+ * nobody knows who is sending, so it gives both names.
  *
  * One row per turn: a dot for who took it, then the hint's tile colors, or
  * ✅ / ❌ for a guess, or ➖ for a pass.
@@ -16,12 +20,28 @@
 
 import { puzzleLabel, type IsoDate } from './calendar.ts';
 import type { TileColor } from './color.ts';
-import type { Turn } from './game.ts';
+import { partnerOf, type Turn } from './game.ts';
 import type { Seat } from './index.ts';
 
 export const SEAT_DOT: Record<Seat, string> = { 1: '🟣', 2: '🔵' };
 
 export const TILE_SQUARE: Record<TileColor, string> = { green: '🟩', yellow: '🟧', grey: '⬜' };
+
+/** Whose dot is whose on the card, in the order to list them. */
+export type SharePlayers = readonly { seat: Seat; name: string }[];
+
+/**
+ * `me` is the sender's seat, listed first as "Me", or null when one phone was
+ * shared and it could be either of them.
+ */
+export function sharePlayers(names: Readonly<Record<Seat, string>>, me: Seat | null): SharePlayers {
+  if (me === null) return [1, 2].map((s) => ({ seat: s as Seat, name: names[s as Seat] }));
+  const them = partnerOf(me);
+  return [
+    { seat: me, name: 'Me' },
+    { seat: them, name: names[them] },
+  ];
+}
 
 /** One turn on the card, without its letters. */
 export type ShareRow =
@@ -68,13 +88,15 @@ export function shareText(options: {
   turns: readonly Turn[];
   won: boolean;
   maxTurns: number;
+  players: SharePlayers;
   url?: string;
 }): string {
-  const { date, turns, won, maxTurns, url } = options;
+  const { date, turns, won, maxTurns, players, url } = options;
   const label = puzzleLabel(date);
   const lines = [
     label ? `2 Down · ${label}` : '2 Down',
     shareScore(turns.length, won, maxTurns),
+    players.map((p) => `${SEAT_DOT[p.seat]} ${p.name}`).join(' · '),
     '',
     ...shareRows(turns).map(rowText),
   ];

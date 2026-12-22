@@ -182,6 +182,9 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
     await expect(stat(p, 'Solved')).toHaveText('100%');
     await expect(stat(p, 'Streak')).toHaveText('1');
   }
+  // Each phone's share card marks its own player as the sender.
+  await expect(s.page.locator('.share-player')).toHaveText(['Me', 'Mike']);
+  await expect(m.page.locator('.share-player')).toHaveText(['Me', 'Sam']);
   await expectNoAxeViolations(first.page);
 
   await first.page.getByRole('button', { name: 'All stats' }).click();

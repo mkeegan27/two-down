@@ -1,6 +1,7 @@
 import type { Turn } from '@two-down/game';
 import { describe, expect, it } from 'vitest';
 import {
+  describeBestHint,
   describeError,
   describeKnowledge,
   describeRow,
@@ -56,6 +57,19 @@ describe('describing the game in words', () => {
       'DOLPHINS gives away Sam’s word. Try another.',
     );
     expect(describeError('too-short', undefined, context)).toBe('A hint needs at least 3 letters.');
+  });
+
+  it('says what the best hint did', () => {
+    const hint = { kind: 'hint' as const, seat: 1 as const, word: 'hare', colors: [] };
+    expect(describeBestHint({ hint, placed: 3, found: 1 }, 'Sam’s')).toBe(
+      'Sam’s HARE placed 3 letters and found 1 more.',
+    );
+    expect(describeBestHint({ hint, placed: 1, found: 0 }, 'Your')).toBe(
+      'Your HARE placed 1 letter.',
+    );
+    expect(describeBestHint({ hint, placed: 0, found: 2 }, 'Your')).toBe(
+      'Your HARE found 2 letters.',
+    );
   });
 
   it('reads what the hints say about a word', () => {
