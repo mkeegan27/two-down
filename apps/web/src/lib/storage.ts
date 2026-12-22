@@ -14,6 +14,7 @@ import type { Names } from './describe';
 const PREFIX = '2down:';
 const NAMES_KEY = `${PREFIX}names`;
 const PLAYED_KEY = `${PREFIX}played`;
+const GUIDE_KEY = `${PREFIX}guide`;
 const GAME_PREFIX = `${PREFIX}game:`;
 
 /**
@@ -183,4 +184,14 @@ export function loadPlayed(): boolean {
 
 export function savePlayed(): void {
   write(PLAYED_KEY, true);
+}
+
+/** The team this phone was invited to for its first game, until its first turn there is played. */
+export function loadGuide(): string | null {
+  const id = read(GUIDE_KEY);
+  return typeof id === 'string' ? id : null;
+}
+
+export function saveGuide(teamId: string | null): void {
+  write(GUIDE_KEY, teamId);
 }

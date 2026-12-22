@@ -55,10 +55,12 @@ import {
   saveSeen,
   loadDraft,
   loadGame,
+  loadGuide,
   loadNames,
   loadPlayed,
   saveDraft,
   saveGame,
+  saveGuide,
   saveNames,
   savePlayed,
 } from './lib/storage';
@@ -205,6 +207,17 @@ export const practiceVisible = computed(
 );
 /** Whether the game being played is a practice game. */
 export const practicing = computed(() => playMode.value === 'live' && !!team.value?.practice);
+/** The team whose invite brought this phone to its first game, until it has taken a turn there. */
+const guidedTeam = signal<string | null>(loadGuide());
+/** Whether the turn on screen is that first one, which is only about giving a hint. */
+export const guiding = computed(
+  () =>
+    playMode.value === 'live' &&
+    extraNumber.value === null &&
+    !!team.value &&
+    team.value.id === guidedTeam.value &&
+    canHint(),
+);
 /** The join code this page was opened with, if any. */
 export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
@@ -458,6 +471,12 @@ export function play(): void {
   if (!game.value) screen.value = 'setup';
   else if (localOver.value) screen.value = 'results';
   else screen.value = 'handoff';
+}
+
+function setGuide(teamId: string | null): void {
+  if (guidedTeam.value === teamId) return;
+  guidedTeam.value = teamId;
+  saveGuide(teamId);
 }
 
 /** Fresh slate for a turn: empty drafts, keys on whichever word can take a move. */
@@ -900,6 +919,7 @@ export async function leave(teamId: string): Promise<void> {
   try {
     await api.leaveTeam(teamId);
     forgetTeam(teamId);
+    if (guidedTeam.value === teamId) setGuide(null);
     if (team.value?.id === teamId) {
       leaveRoom();
       stats.value = undefined;
@@ -916,7 +936,11 @@ export async function leave(teamId: string): Promise<void> {
   }
 }
 
-export async function join(code: string, name: string): Promise<boolean> {
+/**
+ * Takes the seat a join link holds. `returning` is a player coming back to
+ * their own seat, on a new phone say, who needs no introduction.
+ */
+export async function join(code: string, name: string, returning: boolean): Promise<boolean> {
   busy.value = true;
   notice.value = null;
   try {
@@ -926,7 +950,9 @@ export async function join(code: string, name: string): Promise<boolean> {
       busy.value = false;
       return false;
     }
+    const newHere = !returning && !played.value && !practice.value?.games.length;
     leaveRoom();
+    if (newHere) setGuide(joined.id);
     keepTeam(joined);
     joinCode.value = null;
     history.replaceState(null, '', '/');
@@ -1089,6 +1115,8 @@ function showRoom(): void {
     return;
   }
   if (screen.value !== 'turn') {
+    const v = view.value;
+    if (guiding.value && v?.turns.some((t) => t.seat === v.seat)) setGuide(null);
     resetTurn();
     restoreDraft();
     screen.value = 'turn';
@@ -1237,6 +1265,7 @@ function onRoomMessage(message: ServerMessage): void {
     draft.value = [];
     guessDraft.value = '';
     notice.value = null;
+    if (guiding.value) setGuide(null);
   }
   // Keys follow what's still possible: no hints once the partner has solved.
   if (mode.value === 'hint' && !canHint()) mode.value = 'guess';
