@@ -38,7 +38,7 @@ import {
 type Hint = Extract<Turn, { kind: 'hint' }>;
 type Guess = Extract<Turn, { kind: 'guess' }>;
 
-/** A turn. An invited friend's very first is guided; after that, it's both words at once. */
+/** A turn. An invited friend's very first is just a hint to give; after that, it's both words at once. */
 export function TurnScreen() {
   return guiding.value ? <FirstTurn /> : <BothWords />;
 }

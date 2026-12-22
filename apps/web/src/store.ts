@@ -209,13 +209,14 @@ export const practiceVisible = computed(
 export const practicing = computed(() => playMode.value === 'live' && !!team.value?.practice);
 /** The team whose invite brought this phone to its first game, until it has taken a turn there. */
 const guidedTeam = signal<string | null>(loadGuide());
-/** Whether the turn on screen is that first one, which is shown one word at a time. */
+/** Whether the turn on screen is that first one, which is only about giving a hint. */
 export const guiding = computed(
   () =>
     playMode.value === 'live' &&
     extraNumber.value === null &&
     !!team.value &&
-    team.value.id === guidedTeam.value,
+    team.value.id === guidedTeam.value &&
+    canHint(),
 );
 /** The join code this page was opened with, if any. */
 export const joinCode = signal<string | null>(api.joinCodeInPath());
@@ -478,17 +479,12 @@ function setGuide(teamId: string | null): void {
   saveGuide(teamId);
 }
 
-/** A guided first turn starts on your own word, once there's a hint to guess from. */
-function guessFirst(): boolean {
-  return guiding.value && canGuess() && (view.value?.turns.length ?? 0) > 0;
-}
-
 /** Fresh slate for a turn: empty drafts, keys on whichever word can take a move. */
 function resetTurn(): void {
   draft.value = [];
   guessDraft.value = '';
   notice.value = null;
-  mode.value = canHint() && !guessFirst() ? 'hint' : 'guess';
+  mode.value = canHint() ? 'hint' : 'guess';
 }
 
 // The solo round.
@@ -1134,8 +1130,7 @@ function restoreDraft(): void {
   if (!saved) return;
   if (canHint() && saved.hint.every((d) => hand()[d.slot] === d.letter)) draft.value = saved.hint;
   if (canGuess()) guessDraft.value = saved.guess.slice(0, secretLength());
-  if (draft.value.length) mode.value = 'hint';
-  else if (guessDraft.value) mode.value = 'guess';
+  if (!draft.value.length && guessDraft.value) mode.value = 'guess';
 }
 
 // A phone in a pocket often drops the page, so what's being tried out is kept as it's typed.
@@ -1270,8 +1265,8 @@ function onRoomMessage(message: ServerMessage): void {
     draft.value = [];
     guessDraft.value = '';
     notice.value = null;
-    if (guiding.value) endGuide(newTurns);
-  } else if (newTurns.length > 0 && guessFirst()) mode.value = 'guess';
+    if (guiding.value) setGuide(null);
+  }
   // Keys follow what's still possible: no hints once the partner has solved.
   if (mode.value === 'hint' && !canHint()) mode.value = 'guess';
   if (mode.value === 'guess' && !canGuess()) mode.value = 'hint';
@@ -1301,21 +1296,6 @@ function onRoomMessage(message: ServerMessage): void {
     } else if (over.value) screen.value = 'results';
     else announce(`${describeTurn(latest, names.value)} ${turnLine()}`);
   }
-}
-
-/** How long a right first guess stays up before the turn screen takes over. */
-const FIRST_SOLVE_MS = 1600;
-
-/** The guided first turn is played. A right guess gets its moment first. */
-function endGuide(turns: readonly Turn[]): void {
-  const solved = turns.some((t) => t.kind === 'guess' && t.correct);
-  if (!solved) {
-    setGuide(null);
-    return;
-  }
-  setTimeout(() => {
-    setGuide(null);
-  }, FIRST_SOLVE_MS);
 }
 
 function bothSeated(t: TeamView): boolean {

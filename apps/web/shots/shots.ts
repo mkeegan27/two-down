@@ -213,7 +213,6 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   },
   firstturnhint: async (page) => {
     await openFirstTurn(page);
-    await page.getByRole('button', { name: 'Give a hint' }).click();
     await page.keyboard.type('hold');
   },
   firstturnwait: async (page) => {

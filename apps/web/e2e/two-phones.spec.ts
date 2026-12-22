@@ -296,33 +296,25 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
 
   // Straight to Maya's turn, whoever would have gone first today. It's her first
-  // ever, so it opens on her word alone, ready for a guess.
-  await opened(m.page, 'Can you get your word?');
+  // ever, so it's only about giving Sam a hint, with Sam's own still in view.
+  await opened(m.page, 'Now give Sam a hint');
+  await expect(m.page.getByText(`Sam’s hint for you: ${hint.toUpperCase()}`)).toBeAttached();
+  await expect(m.page.getByRole('region', { name: 'Sam’s word' })).toBeVisible();
   await expect(m.page.getByRole('region')).toHaveCount(1);
-  await expect(m.page.getByRole('group', { name: 'Letters' })).toBeVisible();
-  await expect(
-    m.page.getByRole('list', { name: 'Hints from Sam' }).getByRole('listitem'),
-  ).toHaveCount(1);
   await expect(s.page.getByRole('heading', { level: 1, name: 'Maya’s turn' })).toBeVisible();
   expect(s.received.join('\n').includes(samWord)).toBe(false);
   expect(m.received.join('\n').includes(mayaWord)).toBe(false);
 
   await expectNoAxeViolations(m.page);
 
-  // Or she can give a hint: then it's Sam's word alone, with a way back.
   const reply = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
-  await m.page.getByRole('button', { name: 'Give a hint' }).click();
-  await opened(m.page, 'Give Sam a hint');
-  await expect(m.page.getByRole('region', { name: 'Sam’s word' })).toBeVisible();
   await m.page.keyboard.type(reply);
   await expectNoAxeViolations(m.page);
-  await m.page.getByRole('button', { name: 'Back' }).click();
-  await opened(m.page, 'Can you get your word?');
 
   // Closing the app keeps her place, and the hint she was spelling.
   await m.page.reload();
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
-  await opened(m.page, 'Give Sam a hint');
+  await opened(m.page, 'Now give Sam a hint');
   await m.page.getByRole('button', { name: `Play ${reply.toUpperCase()}` }).click();
 
   // Her turn is played, so from here on both words share the screen.
@@ -383,16 +375,16 @@ test('finishes last night’s game first when the invite is opened the next morn
   });
   const { invite } = (await started.json()) as { invite: string };
 
+  // Maya has played before, so she can guess right away.
+  await playedBefore(m.page);
   await m.page.goto(`/join/${invite}`);
   await opened(m.page, 'Sam left you a hint');
   await m.page.getByLabel('Your name').fill('Maya');
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
-  await opened(m.page, 'Can you get your word?');
+  await expect(m.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await m.page.getByRole('button', { name: /^Guess your word/ }).focus();
   await m.page.keyboard.type(words[1].word);
   await m.page.keyboard.press('Enter');
-  // Right first time: that gets a moment of its own.
-  await expect(m.page.getByRole('heading', { level: 1, name: 'You got it!' })).toBeVisible();
-  await opened(m.page, 'Sam’s turn');
 
   // Sam finds it from the start screen, and it ends as any game does.
   await s.page.goto('/');
@@ -648,7 +640,7 @@ test('joins side by side with a four-letter code', async ({ browser }, info) => 
   await m.page.getByRole('button', { name: 'Join Sam' }).click();
 
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
-  await opened(m.page, samFirst ? 'Sam goes first' : 'You go first');
+  await opened(m.page, samFirst ? 'Sam goes first' : 'You go first. Give Sam a hint');
   await Promise.all([s.close(), m.close()]);
 });
 
