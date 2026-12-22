@@ -4,12 +4,14 @@ import {
   encrypt,
   fromBase64Url,
   newSiteKeys,
+  noticeAfter,
   parseSubscriber,
   sendNotice,
   signFor,
   toBase64Url,
   turnNotice,
 } from './push';
+import type { RoomRecord } from './referee';
 
 // The worked example in RFC 8291, appendix A.
 const RFC = {
@@ -153,5 +155,37 @@ describe('what a notice says', () => {
     expect(turnNotice(solved, 2, NAMES)).toBe('Sam got their word. Your turn.');
     const won = play(solved, 2, { kind: 'guess', word: 'harvest' });
     expect(turnNotice(won, 1, NAMES)).toBe('Fist bump! You and Mike solved it in 4.');
+  });
+
+  describe('and when it’s sent', () => {
+    const room = (state: GameState, extra: Partial<RoomRecord> = {}): RoomRecord => ({
+      version: 1,
+      teamId: 'team',
+      date: '2026-12-18',
+      state,
+      gaveUp: false,
+      ...extra,
+    });
+    const hinted = play(start, 1, { kind: 'hint', word: 'stove' });
+
+    it('stays quiet while they have the game open', () => {
+      expect(noticeAfter(room(hinted), 1, 'move', NAMES, true)).toBeNull();
+      expect(noticeAfter(room(hinted), 1, 'reveal', NAMES, true)).toBeNull();
+      expect(noticeAfter(room(hinted), 1, 'move', NAMES, false)).toBe(
+        'Sam left you a hint. Your turn.',
+      );
+    });
+
+    it('tells them of an ask to reveal, but not of the answer', () => {
+      expect(noticeAfter(room(hinted, { revealAsk: 2 }), 2, 'reveal', NAMES, false)).toBe(
+        'Mike wants to reveal the words.',
+      );
+      expect(noticeAfter(room(hinted), 1, 'keep-playing', NAMES, false)).toBeNull();
+      expect(noticeAfter(room(hinted, { gaveUp: true }), 1, 'reveal', NAMES, false)).toBeNull();
+    });
+
+    it('never comes from a practice game', () => {
+      expect(noticeAfter(room(hinted, { practice: true }), 1, 'move', NAMES, false)).toBeNull();
+    });
   });
 });

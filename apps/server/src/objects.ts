@@ -16,6 +16,7 @@ import {
   summarize,
   teamStats,
   viewFor,
+  type ClientMessage,
   type GameSummary,
   type IsoDate,
   type PlayerView,
@@ -48,10 +49,10 @@ import { requestKey, spend, type LimitEnv } from './limits.ts';
 import {
   gamePath,
   newSiteKeys,
+  noticeAfter,
   sendNotice,
   SIGNATURE_MS,
   signFor,
-  turnNotice,
   type Notice,
   type PushSubscriber,
   type SiteKeys,
@@ -663,7 +664,7 @@ export class GameRoom extends DurableObject<Env> {
     const summary = outcome.room.practice ? null : this.summary();
     if (summary) await this.recordForTeam(outcome.room.teamId, summary);
     this.broadcast();
-    if (message.type !== 'keep-playing') this.tellPartner(seat, message.type === 'reveal');
+    this.tellPartner(seat, message.type);
   }
 
   /** Whether `seat` has the game in front of them right now. */
@@ -673,15 +674,12 @@ export class GameRoom extends DurableObject<Env> {
 
   /**
    * Notifies the partner of what `from` just did, if they aren't looking. Not
-   * awaited: neither phone waits on a push service. Practice games stay quiet.
+   * awaited: neither phone waits on a push service.
    */
-  private tellPartner(from: Seat, asked: boolean): void {
+  private tellPartner(from: Seat, message: ClientMessage['type']): void {
     const room = this.room;
     const to = from === 1 ? 2 : 1;
-    if (!room || room.practice || room.gaveUp || this.looking(to)) return;
-    const body = asked
-      ? `${this.names[from] ?? 'Your partner'} wants to reveal the words.`
-      : turnNotice(room.state, to, this.names);
+    const body = room && noticeAfter(room, from, message, this.names, this.looking(to));
     if (!body) return;
     const turns = room.state.turns.length;
     const tell = async () => {
@@ -691,7 +689,7 @@ export class GameRoom extends DurableObject<Env> {
         tag: `${room.teamId}${room.date.replaceAll('-', '')}`,
       });
       // Only if it's still the turn they were told about.
-      if (!sent || asked || this.room?.state.turns.length !== turns) return;
+      if (!sent || message === 'reveal' || this.room?.state.turns.length !== turns) return;
       this.room = { ...this.room, notified: true };
       await this.ctx.storage.put('room', this.room);
       this.broadcast();

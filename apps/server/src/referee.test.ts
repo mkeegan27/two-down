@@ -174,6 +174,13 @@ describe('backfillDays', () => {
     expect(backfillDays('2026-12-21', '2026-12-20')).toEqual([]);
   });
 
+  it('forgets that a phone was notified once the next move is played', () => {
+    const told = { ...newRoom('team', '2026-12-18', SAMPLE), notified: true };
+    expect(viewMessage(told, 1, team)).toMatchObject({ notified: true });
+    const next = play(told, 1, move(1, { kind: 'hint', word: 'hare' }));
+    expect(viewMessage(next, 1, team)).toMatchObject({ notified: false });
+  });
+
   it('offers to finish a game only if it was started and left', () => {
     const fresh = newRoom('team', '2026-12-18', SAMPLE);
     expect(unfinished(null)).toBe(false);

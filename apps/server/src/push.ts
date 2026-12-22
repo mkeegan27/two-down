@@ -9,7 +9,8 @@
  * can't run.
  */
 
-import type { GameState, Seat, TeamView } from '@two-down/game';
+import type { ClientMessage, GameState, Seat, TeamView } from '@two-down/game';
+import type { RoomRecord } from './referee.ts';
 
 /** What a browser hands over so it can be sent notifications. */
 export interface PushSubscriber {
@@ -84,6 +85,25 @@ export function turnNotice(state: GameState, seat: Seat, names: TeamView['names'
         ? `Fist bump! You and ${them} solved it in ${state.turns.length}.`
         : `${them} got their word. Your turn.`;
   }
+}
+
+/**
+ * What to notify the partner of, now that `from` has sent `message` and the
+ * room has changed. Null when there's nothing to say: they're looking at the
+ * game, it's a practice game, or it's over because they both agreed.
+ */
+export function noticeAfter(
+  room: RoomRecord,
+  from: Seat,
+  message: ClientMessage['type'],
+  names: TeamView['names'],
+  partnerLooking: boolean,
+): string | null {
+  if (room.practice || room.gaveUp || partnerLooking) return null;
+  // Turning down a reveal leaves the turn where it was, and they've heard about that.
+  if (message === 'keep-playing') return null;
+  if (message === 'reveal') return `${names[from] ?? 'Your partner'} wants to reveal the words.`;
+  return turnNotice(room.state, from === 1 ? 2 : 1, names);
 }
 
 /** The page a notice about a team's game opens. */
