@@ -7,10 +7,12 @@ import {
   judge,
   newRoom,
   roomDateFor,
+  roomNames,
   unfinished,
   viewMessage,
   type RoomRecord,
 } from './referee';
+import { createTeam } from './teams';
 
 /**
  * The ruleset's sample game. Sam (seat 1) solves DOLPHIN and holds HARVEST +
@@ -226,5 +228,32 @@ describe('two players acting at the same moment', () => {
   it('has nothing to turn down once an ask is withdrawn', () => {
     const room = play(play(start(), 2, { type: 'reveal' }), 2, { type: 'keep-playing' });
     expect(judge(room, 1, { type: 'keep-playing' }, lexicon).kind).toBe('refused');
+  });
+});
+
+describe('roomNames', () => {
+  const team = createTeam({
+    id: 'T',
+    name: 'Sam',
+    timeZone: 'UTC',
+    tokenHash: 'hash',
+    inviteSecret: 'secret',
+    now: Date.UTC(2026, 11, 18),
+  });
+
+  it('covers every day since the team began, a day either side, and its extra games', () => {
+    const extras = [{ puzzle: 4, date: '2026-12-19', by: 1 as const }];
+    expect(roomNames({ ...team, extras }, '2026-12-19')).toEqual([
+      'T:extra-1',
+      'T:2026-12-20',
+      'T:2026-12-19',
+      'T:2026-12-18',
+      'T:2026-12-17',
+    ]);
+  });
+
+  it('is one room for a practice game', () => {
+    const practice = { puzzle: 1, date: '2026-12-18' };
+    expect(roomNames({ ...team, practice }, '2026-12-25')).toEqual(['T:2026-12-18']);
   });
 });

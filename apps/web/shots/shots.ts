@@ -208,6 +208,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await startLive(page, addDays(SAMPLE.date, 1));
     await page.getByRole('heading', { name: 'Yesterday’s with Sam' }).waitFor();
   },
+  privacy: async (page) => {
+    await page.goto('/privacy');
+    await page.getByRole('heading', { name: 'Privacy' }).waitFor();
+  },
+  leaveteam: async (page) => {
+    await openWithTeam(page);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Your team' }).click();
+    await page.getByRole('button', { name: 'Leave this team' }).click();
+  },
   notfound: async (page) => {
     await page.goto('/nowhere');
     await page.getByRole('heading', { name: 'Page not found' }).waitFor();

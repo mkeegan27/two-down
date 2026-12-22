@@ -9,6 +9,7 @@ import { MovedScreen } from './screens/Moved';
 import { NotFoundScreen } from './screens/NotFound';
 import { PracticeScreen } from './screens/Practice';
 import { PracticeUnlockScreen } from './screens/PracticeUnlock';
+import { PrivacyScreen } from './screens/Privacy';
 import { ResultsScreen } from './screens/Results';
 import { SendHintScreen } from './screens/SendHint';
 import { SetupScreen } from './screens/Setup';
@@ -36,6 +37,7 @@ const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   practice: PracticeScreen,
   turn: TurnScreen,
   results: ResultsScreen,
+  privacy: PrivacyScreen,
   moved: MovedScreen,
   'not-found': NotFoundScreen,
 };

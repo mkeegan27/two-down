@@ -33,6 +33,10 @@ A pair who want more than the daily can play 5 extra games, on 6-letter words th
 
 Every pair gets the same daily, but not the same extra games: the server keeps track of which ones each player has been given, with any partner, and picks one that's new to both.
 
+### Leaving and deleting
+
+Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. `/privacy` says all this to players.
+
 ### Practice games (hidden)
 
 For extra games beyond the daily, without it showing to everyone else. Nothing in the app mentions practice until a phone opens a practice link.

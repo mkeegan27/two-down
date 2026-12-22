@@ -1,0 +1,98 @@
+import { BackButton } from '../components/BackButton';
+import { useFocusOnMount } from '../lib/focus';
+import { goToStart } from '../store';
+
+const CONTACT = '2down@mikekeegan.com';
+
+/**
+ * The privacy page, at /privacy. It has to match what the code does: change it
+ * in the same pull request as anything that keeps or sends something new about
+ * a player, and move the date.
+ */
+export function PrivacyScreen() {
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  return (
+    <main class="screen setup privacy">
+      <BackButton onClick={goToStart} />
+      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+        Privacy
+      </h1>
+      <p class="muted small">In effect from December 22, 2026</p>
+      <p>
+        2 Down is made by Mike Keegan. It keeps what it needs to run your games and nothing more. It
+        has no ads, no tracking and no recordings of your screen, and we don’t sell your data.
+      </p>
+
+      <h2 class="section-title">What we keep</h2>
+      <ul>
+        <li>
+          <strong>On two phones:</strong> the name you type, your time zone, and your team’s games
+          and results. Your partner sees your name and your turns.
+        </li>
+        <li>
+          <strong>On one phone or on your own:</strong> your names and game stay on your phone.
+        </li>
+        <li>
+          <strong>Notifications, if you turn them on:</strong> the address your browser gives us to
+          reach you. They’re delivered by your browser’s maker, such as Apple or Google.
+        </li>
+        <li>
+          <strong>Your email, if you ask to hear about new content:</strong> we use it only to email
+          you about what’s new in 2 Down. The list is kept by{' '}
+          <a href="https://kit.com/privacy">Kit</a>, which sends the emails and can tell us whether
+          they were opened.
+        </li>
+        <li>
+          <strong>Counts:</strong> how many games teams play and finish, under a random team number
+          with no names.
+        </li>
+      </ul>
+
+      <h2 class="section-title">Cookies and IP addresses</h2>
+      <p>
+        Cookies remember which teams your phone is on, for up to 400 days. Your phone also saves
+        your settings and the move you’re working on. None of it follows you to other sites, so Do
+        Not Track settings change nothing here.
+      </p>
+      <p>
+        The site runs on <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which
+        sees your IP address in order to send you the page. We use it to stop abuse, such as
+        guessing join codes, and forget it within the hour. We don’t log visits. If something
+        breaks, an error report is kept for up to 7 days.
+      </p>
+
+      <h2 class="section-title">Deleting your data</h2>
+      <ul>
+        <li>
+          <strong>Your name and notifications:</strong> open the menu, then Your team, then Leave
+          this team. Your partner keeps the games, without your name.
+        </li>
+        <li>
+          <strong>Your games:</strong> they’re deleted once you’ve both left, or if nobody opens the
+          team for 400 days. Only the nameless counts stay.
+        </li>
+        <li>
+          <strong>Your email:</strong> unsubscribe from any email, or write to us to have it
+          deleted.
+        </li>
+      </ul>
+      <p>
+        You can also ask for a copy of what we have, or for a correction, wherever you live. Write
+        to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+      </p>
+
+      <h2 class="section-title">Children</h2>
+      <p>
+        2 Down isn’t aimed at children under 13, and we don’t knowingly keep their data. If a child
+        has given us some, write to us and we’ll delete it.
+      </p>
+
+      <h2 class="section-title">Changes</h2>
+      <p>
+        If this page changes, so will the date at the top, and we’ll say so in the game if it’s a
+        big change. If 2 Down gets a new owner, your data may go to them, and this page will still
+        apply to it.
+      </p>
+    </main>
+  );
+}
