@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanEmail, signUp } from './plus';
+import { cleanEmail, signUp } from './updates';
 
 const KIT = { key: 'key', form: '42' };
 const ADDRESS = 'sam@example.com';

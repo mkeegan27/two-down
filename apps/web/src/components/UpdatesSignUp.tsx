@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { fetchPlusOpen, signUpForPlus } from '../lib/api';
+import { fetchUpdatesOpen, signUpForUpdates } from '../lib/api';
 
 /** Whether the site takes sign-ups, asked once per visit. */
 let asked: Promise<boolean> | undefined;
 
 /**
  * For a pair who've run out of extra games: a button, and the sheet it opens
- * to leave an email address for 2 Down Plus. Not drawn until the site says
+ * to leave an email address and hear when there's more. Not drawn until the site says
  * it's taking sign-ups.
  */
-export function PlusSignUp() {
+export function UpdatesSignUp() {
   const [open, setOpen] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
   const sentTitle = useRef<HTMLHeadingElement>(null);
@@ -19,7 +19,7 @@ export function PlusSignUp() {
 
   useEffect(() => {
     let here = true;
-    asked ??= fetchPlusOpen().catch(() => {
+    asked ??= fetchUpdatesOpen().catch(() => {
       asked = undefined;
       return false;
     });
@@ -41,7 +41,7 @@ export function PlusSignUp() {
   async function submit() {
     setState('sending');
     setProblem(null);
-    const result = await signUpForPlus(email);
+    const result = await signUpForUpdates(email);
     if (result === 'sent') {
       setState('sent');
       return;
@@ -70,15 +70,15 @@ export function PlusSignUp() {
       >
         Want more?
       </button>
-      <dialog ref={sheet} class="sheet" aria-labelledby="plus-title">
+      <dialog ref={sheet} class="sheet" aria-labelledby="updates-title">
         <div class="sheet-body">
           {state === 'sent' ? (
             <>
-              <h2 id="plus-title" ref={sentTitle} tabIndex={-1} class="sheet-title">
+              <h2 id="updates-title" ref={sentTitle} tabIndex={-1} class="sheet-title">
                 Check your inbox
               </h2>
               <p>
-                We sent an email to <strong class="plus-address">{email.trim()}</strong>. Tap the
+                We sent an email to <strong class="updates-address">{email.trim()}</strong>. Tap the
                 link in it to finish signing up. If you don’t see it, look in spam.
               </p>
               <button type="button" class="button button--wide" onClick={close}>
@@ -87,12 +87,12 @@ export function PlusSignUp() {
             </>
           ) : (
             <>
-              <h2 id="plus-title" class="sheet-title">
-                2 Down Plus is coming
+              <h2 id="updates-title" class="sheet-title">
+                Can’t get enough?
               </h2>
               <p>
-                It will have every past day, plus more extra games. Leave your email and we’ll tell
-                you when it’s ready.
+                We’re looking to add more content soon. Give us your email if you want to be
+                notified.
               </p>
               <form
                 class="setup-form"
@@ -103,9 +103,9 @@ export function PlusSignUp() {
                 }}
               >
                 <div class="field">
-                  <label htmlFor="plus-email">Email</label>
+                  <label htmlFor="updates-email">Email</label>
                   <input
-                    id="plus-email"
+                    id="updates-email"
                     class="text-input"
                     type="email"
                     autoComplete="email"
@@ -113,14 +113,14 @@ export function PlusSignUp() {
                     maxLength={254}
                     value={email}
                     aria-invalid={problem !== null}
-                    aria-describedby={problem ? 'plus-problem plus-terms' : 'plus-terms'}
+                    aria-describedby={problem ? 'updates-problem updates-terms' : 'updates-terms'}
                     onInput={(e) => {
                       setEmail(e.currentTarget.value);
                     }}
                   />
                 </div>
                 {problem && (
-                  <p id="plus-problem" class="status status--error" role="alert">
+                  <p id="updates-problem" class="status status--error" role="alert">
                     {problem}
                   </p>
                 )}
@@ -129,11 +129,12 @@ export function PlusSignUp() {
                   class="button button--primary button--wide"
                   disabled={state === 'sending'}
                 >
-                  {state === 'sending' ? 'Signing you up…' : 'Email me when it’s ready'}
+                  {state === 'sending' ? 'Signing you up…' : 'Notify me'}
                 </button>
-                <p id="plus-terms" class="muted small">
-                  We’ll only email you about 2 Down Plus, and you can unsubscribe any time. If 2
-                  Down gets a new owner, this list may go to them. <a href="/privacy">Privacy</a>
+                <p id="updates-terms" class="muted small">
+                  We’ll only email you about what’s new in 2 Down, and you can unsubscribe any time.
+                  If 2 Down gets a new owner, this list may go to them.{' '}
+                  <a href="/privacy">Privacy</a>
                 </p>
               </form>
               <button type="button" class="button button--text" onClick={close}>

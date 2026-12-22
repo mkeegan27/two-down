@@ -4,9 +4,9 @@ import type { TeamInfo } from '@two-down/game';
 import { playedBefore } from './sample';
 
 /**
- * The 2 Down Plus sign-up, for a pair who've played every extra game. The
+ * The email sign-up, for a pair who've played every extra game. The
  * sign-up route is stood in for here, so no test ever reaches Kit; the
- * Worker's side is covered in apps/server/src/plus.test.ts.
+ * Worker's side is covered in apps/server/src/updates.test.ts.
  */
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -35,7 +35,7 @@ async function openStart(page: Page, extra = TEAM.extra) {
 /** Answers sign-ups with each status in turn, and records what was sent. */
 async function takeSignUps(page: Page, ...statuses: number[]) {
   const sent: unknown[] = [];
-  await page.route('**/api/plus', (route) => {
+  await page.route('**/api/updates', (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ json: { open: true } });
     sent.push(route.request().postDataJSON());
     return route.fulfill({ status: statuses.shift() ?? 200, json: {} });
@@ -51,16 +51,16 @@ async function expectNoAxeViolations(page: Page) {
 
 const wantMore = (page: Page) => page.getByRole('button', { name: 'Want more?' });
 
-test('signs up for 2 Down Plus, after a typo and a failure', async ({ page }) => {
+test('signs up for updates, after a typo and a failure', async ({ page }) => {
   const sent = await takeSignUps(page, 400, 502, 200);
   await openStart(page);
   await wantMore(page).click();
-  const sheet = page.getByRole('dialog', { name: '2 Down Plus is coming' });
+  const sheet = page.getByRole('dialog', { name: 'Can’t get enough?' });
   await expect(sheet).toContainText('you can unsubscribe any time');
   await expect(sheet.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
   await expectNoAxeViolations(page);
 
-  const submit = page.getByRole('button', { name: 'Email me when it’s ready' });
+  const submit = page.getByRole('button', { name: 'Notify me' });
   await page.getByLabel('Email').fill('sam@example');
   await submit.click();
   await expect(sheet.getByRole('alert')).toContainText('doesn’t look like an email address');
@@ -91,10 +91,10 @@ test('doesn’t offer it while there are extra games left', async ({ page }) => 
 
 test('doesn’t offer it on a site that isn’t taking sign-ups', async ({ page }) => {
   // The real Worker, which has no Kit key here.
-  const answered = page.waitForResponse('**/api/plus');
+  const answered = page.waitForResponse('**/api/updates');
   await openStart(page);
   expect(await (await answered).json()).toEqual({ open: false });
-  const refused = await page.request.post('/api/plus', { data: { email: 'sam@example.com' } });
+  const refused = await page.request.post('/api/updates', { data: { email: 'sam@example.com' } });
   expect(refused.status()).toBe(404);
   await expect(page.getByText('You’ve played all 5.')).toBeVisible();
   await expect(wantMore(page)).toHaveCount(0);

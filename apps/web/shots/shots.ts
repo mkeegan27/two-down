@@ -63,13 +63,13 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   extradone: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 0 } });
   },
-  plus: async (page) => {
-    await openPlus(page);
+  signup: async (page) => {
+    await openSignUp(page);
   },
-  plussent: async (page) => {
-    await openPlus(page);
+  signupsent: async (page) => {
+    await openSignUp(page);
     await page.getByLabel('Email').fill('sam@example.com');
-    await page.getByRole('button', { name: 'Email me when it’s ready' }).click();
+    await page.getByRole('button', { name: 'Notify me' }).click();
     await page.getByRole('heading', { name: 'Check your inbox' }).waitFor();
   },
   menu: async (page) => {
@@ -352,9 +352,9 @@ async function openWithTeam(page: Page, team: Partial<TeamInfo> = {}) {
   await page.getByText('Playing with').waitFor();
 }
 
-/** The 2 Down Plus sign-up, for a pair who've played every extra game. */
-async function openPlus(page: Page) {
-  await page.route('**/api/plus', (route) => route.fulfill({ json: { open: true } }));
+/** The email sign-up, for a pair who've played every extra game. */
+async function openSignUp(page: Page) {
+  await page.route('**/api/updates', (route) => route.fulfill({ json: { open: true } }));
   await openWithTeam(page, { extra: { open: null, left: 0 } });
   await page.getByRole('button', { name: 'Want more?' }).click();
 }

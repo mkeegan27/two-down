@@ -33,9 +33,9 @@ A pair who want more than the daily can play 5 extra games, on 6-letter words th
 
 Every pair gets the same daily, but not the same extra games: the server keeps track of which ones each player has been given, with any partner, and picks one that's new to both.
 
-### 2 Down Plus sign-up
+### Email sign-up
 
-A pair who've played all 5 extra games can leave an email address, to hear when there's more to play: past days and more extra games. The list lives in [Kit](https://kit.com), which emails each person a link to confirm from and puts an unsubscribe link in everything it sends. The Worker (`apps/server/src/plus.ts`) passes the address on and keeps nothing.
+A pair who've played all 5 extra games can leave an email address, to hear when there's more to play. The list lives in [Kit](https://kit.com), which emails each person a link to confirm from and puts an unsubscribe link in everything it sends. The Worker (`apps/server/src/updates.ts`) passes the address on and keeps nothing.
 
 The button only shows on a site that has both of these repository secrets, which the deploy job hands to the live Worker and never to a PR preview:
 

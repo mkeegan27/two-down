@@ -7,12 +7,12 @@ import {
   type TeamInfo,
 } from '@two-down/game';
 import { busy, playExtra } from '../store';
-import { PlusSignUp } from './PlusSignUp';
+import { UpdatesSignUp } from './UpdatesSignUp';
 
 /**
  * A quiet row offering another game with the same partner, on 6-letter words
  * the daily never uses. It stays once they've played them all, to say so
- * and to offer the 2 Down Plus sign-up.
+ * and to offer the email sign-up.
  */
 export function ExtraGame({
   t,
@@ -51,7 +51,7 @@ export function ExtraGame({
           {open !== null ? 'Continue' : 'Play'}
         </button>
       ) : (
-        <PlusSignUp />
+        <UpdatesSignUp />
       )}
     </section>
   );

@@ -1,11 +1,11 @@
 /**
- * Adding someone to the 2 Down Plus email list, which lives in Kit, a
+ * Adding someone to the email list for updates, which lives in Kit, a
  * newsletter service. Kit sends the confirmation and handles unsubscribing.
  * Nobody is on the list until they've tapped the link in that email. Nothing
  * about the sign-up is kept or logged here, and Kit is told only the address.
  */
 
-export interface PlusEnv {
+export interface UpdatesEnv {
   /** Kit's v4 API key. */
   KIT_API_KEY?: string;
   /** The Kit form people join, which must have its confirmation email turned on. */

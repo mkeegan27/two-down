@@ -55,7 +55,7 @@ describe('mayProceed', () => {
     expect([await start(), await start(), await start()]).toEqual([true, true, false]);
     expect(await start('203.0.113.8')).toBe(true);
     // Signing up sends an email, so it counts too.
-    expect(await mayProceed(request('/api/plus', { method: 'POST' }), env)).toBe(false);
+    expect(await mayProceed(request('/api/updates', { method: 'POST' }), env)).toBe(false);
     // Reading a team isn't starting one.
     expect(await mayProceed(request('/api/team'), env)).toBe(true);
   });

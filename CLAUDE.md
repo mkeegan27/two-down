@@ -9,7 +9,7 @@ Mike plays the daily blind. The real puzzles are encrypted in `data/puzzles.enc.
 ## Commands
 
 - `pnpm install`, then `pnpm check` (lint, format, types, unit tests). `pnpm format` fixes formatting.
-- `pnpm shots -g guess` takes light and dark screenshots of one screen: `first`, `solo`, `solohint`, `solodone`, `start`, `startteam`, `extra`, `extradone`, `plus`, `plussent`, `menu`, `howto`, `stats`, `teams`, `practice`, `invite`, `code`, `setup`, `sendlink`, `handoff`, `hint`, `guess`, `missed`, `ownmiss`, `results`, `revealed`, `inapp`, `firsthint`, `sendhint`, `hintsent`, `hintinvite`, `waiting`, `homescreen`, `yesterday`, `notfound`, `badlink` or `ownlink`. They land in `apps/web/shots/out/`. Add a screen in `apps/web/shots/shots.ts` instead of writing a one-off script. Look at one theme unless colors changed. Use `SHARP=1` for pictures meant for Mike.
+- `pnpm shots -g guess` takes light and dark screenshots of one screen: `first`, `solo`, `solohint`, `solodone`, `start`, `startteam`, `extra`, `extradone`, `signup`, `signupsent`, `menu`, `howto`, `stats`, `teams`, `practice`, `invite`, `code`, `setup`, `sendlink`, `handoff`, `hint`, `guess`, `missed`, `ownmiss`, `results`, `revealed`, `inapp`, `firsthint`, `sendhint`, `hintsent`, `hintinvite`, `waiting`, `homescreen`, `yesterday`, `notfound`, `badlink` or `ownlink`. They land in `apps/web/shots/out/`. Add a screen in `apps/web/shots/shots.ts` instead of writing a one-off script. Look at one theme unless colors changed. Use `SHARP=1` for pictures meant for Mike.
 - `pnpm e2e` runs on WebKit and Chromium in CI. Claude's cloud machine has no WebKit, so the `iphone` project can't run there; leave it to CI.
 
 ## Where things are
@@ -19,7 +19,7 @@ Mike plays the daily blind. The real puzzles are encrypted in `data/puzzles.enc.
 - Tile colors and marks: `styles/tokens.css`, `styles/global.css`. Game layout and keys: `styles/game.css`. Motion: `lib/motion.ts`
 - Rate limits: `apps/server/src/limits.ts`. Page addresses: `apps/web/public/_redirects` (anything not listed is a 404)
 - Extra games (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
-- Email sign-up for 2 Down Plus: `apps/server/src/plus.ts`, `plus-live.ts`, `components/PlusSignUp.tsx`
+- Email sign-up for updates: `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
 - Two-phone play: `apps/server/src/objects.ts`, `live.ts`. Notifications: `apps/server/src/push.ts`, `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`
 
 `store.ts` and `game.css` are long. Search them and read the part you need.
