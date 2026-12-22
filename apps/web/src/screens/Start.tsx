@@ -11,6 +11,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { GameMenu } from '../components/GameMenu';
 import { HowToPlay } from '../components/HowToPlay';
 import { longDate } from '../lib/daily';
+import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import {
@@ -71,6 +72,7 @@ export function StartScreen() {
         <GameMenu nudge={t} teamsLink />
       </div>
 
+      <InAppWarning />
       <section class="today-card" aria-labelledby="today-title">
         <div class="today-head">
           <p class="muted small">{longDate(todayIso)}</p>
