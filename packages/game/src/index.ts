@@ -25,6 +25,7 @@ export function handSize(wordLength: WordLength): number {
   return wordLength + DECOY_COUNT;
 }
 
+export * from './best-hint.ts';
 export * from './calendar.ts';
 export * from './color.ts';
 export * from './game.ts';

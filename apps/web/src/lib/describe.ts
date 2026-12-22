@@ -6,7 +6,7 @@
 
 import { ApiError } from './api';
 import { MAX_TURNS, MIN_HINT_LENGTH } from '@two-down/game';
-import type { RefusalReason, Seat, TileColor, Turn } from '@two-down/game';
+import type { BestHint, RefusalReason, Seat, TileColor, Turn } from '@two-down/game';
 
 export type Names = Readonly<Record<Seat, string>>;
 
@@ -93,6 +93,16 @@ export function whatNext(error: unknown): string {
   if (status === 401) return 'This phone is no longer on that team.';
   if (status >= 500) return 'Something went wrong on our end. Try again in a minute.';
   return 'Check your connection and try again.';
+}
+
+/** "Sam’s HARE placed 3 letters and found 1 more." `whose` is "Sam’s" or "Your". */
+export function describeBestHint({ hint, placed, found }: BestHint, whose: string): string {
+  const letters = (n: number) => `${n} ${n === 1 ? 'letter' : 'letters'}`;
+  const did =
+    placed === 0
+      ? `found ${letters(found)}`
+      : `placed ${letters(placed)}${found > 0 ? ` and found ${found} more` : ''}`;
+  return `${whose} ${upper(hint.word)} ${did}.`;
 }
 
 /** A plain sentence for a move the rules refused. */

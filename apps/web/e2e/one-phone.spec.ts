@@ -100,6 +100,10 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
   `);
   await expectNoAxeViolations(page);
 
+  await expect(page.getByRole('region', { name: 'Best hint' })).toContainText(
+    'Sam’s HARE placed 3 letters and found 1 more.',
+  );
+
   // Which dot is whose, for reading the card.
   await expect(page.getByText('Sam is the purple dot, Mike is blue.')).toBeAttached();
 
@@ -122,6 +126,7 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
     [
       '2 Down · Test puzzle 1',
       '5/9',
+      '🟣 Sam · 🔵 Mike',
       '',
       '🟣 🟩🟩🟩🟧',
       '🔵 🟧🟩🟩🟧',
