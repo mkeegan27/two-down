@@ -70,7 +70,7 @@ export function WordPanel({
   misses?: readonly string[];
   /** Who made those misses, when it isn't this player. */
   guesser?: string | undefined;
-  /** A short line under the slots, about what typing there does. */
+  /** A short line under the missed guesses. */
   note?: string | undefined;
   input?: PanelInput | null | undefined;
   size: 'big' | 'small';
@@ -209,8 +209,9 @@ export function WordPanel({
         </ol>
       )}
 
-      {!solved && input && <InputRow input={input} />}
       {!solved && note && <p class="word-note">{note}</p>}
+
+      {!solved && input && <InputRow input={input} />}
     </section>
   );
 }

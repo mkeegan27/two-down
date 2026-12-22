@@ -37,6 +37,15 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await startTurn(page, 'Sam');
     await page.keyboard.type('dol');
   },
+  ownmiss: async (page) => {
+    await playThreeHints(page);
+    await startTurn(page, 'Mike');
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type('harness');
+    await page.keyboard.press('Enter');
+    await play(page, 'Sam', 'vest');
+    await startTurn(page, 'Mike');
+  },
   inapp: async (page) => {
     await page.addInitScript(() => {
       const ua = `${navigator.userAgent} Reddit/2026.1`;
