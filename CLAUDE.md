@@ -20,8 +20,8 @@ Mike plays the daily blind. The real puzzles are encrypted in `data/puzzles.enc.
 - Rate limits: `apps/server/src/limits.ts`. Page addresses: `apps/web/public/_redirects` (anything not listed is a 404)
 - Extra games (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
 - Email sign-up for updates: `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
-- Pair play that any game could use (seats, join links, codes, sending notifications): `packages/pair/`. It never imports a game
-- Two-phone play: `apps/server/src/objects.ts`, `live.ts`. Notifications: `apps/server/src/notices.ts` (what they say), `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`
+- Pair play that any game could use (seats, join links, codes, sending notifications, and the live room and team storage in `src/objects/`): `packages/pair/`. It never imports a game
+- 2 Down's two-phone play, on top of that: `apps/server/src/objects.ts`, `live.ts`. Notifications: `apps/server/src/notices.ts` (what they say), `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`
 
 `store.ts` and `game.css` are long. Search them and read the part you need.
 
