@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { InAppWarning } from '../components/InAppWarning';
 import { BackButton } from '../components/BackButton';
+import { CodeInput } from '../components/CodeInput';
 import { useFocusOnMount } from '../lib/focus';
 import { busy, enterShortCode, goToStart, notice } from '../store';
 
@@ -25,22 +26,11 @@ export function CodeScreen() {
       >
         <div class="field">
           <label htmlFor="short-code">The 4 letters on your partner’s phone</label>
-          <input
+          <CodeInput
             id="short-code"
-            class="text-input code-input"
-            type="text"
             value={code}
-            required
-            minLength={4}
-            maxLength={4}
-            autoComplete="off"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellcheck={false}
-            aria-describedby={notice.value ? 'code-error' : undefined}
-            onInput={(e) => {
-              setCode(e.currentTarget.value.toUpperCase());
-            }}
+            onChange={setCode}
+            describedBy={notice.value ? 'code-error' : undefined}
           />
         </div>
         {notice.value && (

@@ -27,6 +27,7 @@ import {
   view,
   viewDate,
 } from '../store';
+import { Tile } from '../Tile';
 
 /** The end of the day's game: how it went, both words, and every move. */
 export function ResultsScreen() {
@@ -69,9 +70,29 @@ export function ResultsScreen() {
 
       <ul class="results-words">
         {([1, 2] as Seat[]).map((s) => (
-          <li key={s} class={`seat-mark seat-mark--${s}`}>
-            {n[s]}’s word: <strong>{upper(v.words[s] ?? '')}</strong>
-            {v.solved[s] ? ', solved' : v.gaveUp ? ', not solved' : ''}
+          <li key={s} style={{ '--row': s - 1 }}>
+            <p class={`results-word-label seat-mark seat-mark--${s}`}>
+              {n[s]}’s word
+              <span class="visually-hidden">: {upper(v.words[s] ?? '')}</span>
+              {v.solved[s] ? (
+                <span class="visually-hidden">, solved</span>
+              ) : v.gaveUp ? (
+                ', not solved'
+              ) : (
+                ''
+              )}
+            </p>
+            <span class="results-word" aria-hidden="true">
+              {Array.from(v.words[s] ?? '', (letter, i) => (
+                <Tile
+                  key={i}
+                  letter={letter}
+                  state={v.solved[s] ? 'right' : undefined}
+                  variant={v.solved[s] ? undefined : 'plain'}
+                  delay={`calc(300ms + var(--row) * 200ms + ${i * 45}ms)`}
+                />
+              ))}
+            </span>
           </li>
         ))}
       </ul>

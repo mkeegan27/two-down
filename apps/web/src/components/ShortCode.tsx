@@ -36,7 +36,7 @@ export function ShortCode() {
           <p class="short-code-tiles">
             <span class="visually-hidden">{Array.from(code.code).join(' ')}</span>
             {Array.from(code.code).map((letter, i) => (
-              <Tile key={i} letter={letter} state="right" />
+              <Tile key={i} letter={letter} variant="plain" />
             ))}
           </p>
           <p class="muted small">Works for 10 minutes.</p>

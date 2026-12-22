@@ -15,6 +15,7 @@ import { longDate } from '../lib/daily';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
+import { loadSeen } from '../lib/storage';
 import {
   busy,
   extraViews,
@@ -97,7 +98,7 @@ function Today() {
 
         {label && (
           <>
-            <WordSoFar length={wordLengthOn(todayIso)} view={view ?? null} />
+            <WordSoFar team={t} length={wordLengthOn(todayIso)} view={view ?? null} />
 
             {all.length > 0 && (
               <fieldset class="who">
@@ -250,15 +251,33 @@ function statusLine(t: TeamInfo, view: PlayerView | null): string {
 /**
  * Your word as the hints have filled it in so far: the letters pinned to
  * their spot, blanks for the rest. Before the game starts, all blanks.
+ * Letters from a hint you haven't opened yet are set down askew, and turn
+ * straight as you go in.
  */
-function WordSoFar({ length, view }: { length: number; view: PlayerView | null }) {
+function WordSoFar({
+  team,
+  length,
+  view,
+}: {
+  team: TeamInfo | null;
+  length: number;
+  view: PlayerView | null;
+}) {
   const me = view?.seat;
   const solved = view && me ? view.words[me] : null;
   const hints = view
     ? view.turns.filter((t): t is Hint => t.kind === 'hint' && t.seat !== view.seat)
     : [];
-  const { known } = knowledge(view && me ? view.lengths[me] : length, hints);
+  const size = view && me ? view.lengths[me] : length;
+  const { known } = knowledge(size, hints);
   const letters = solved ? Array.from(solved) : known;
+  const seen = team ? loadSeen(team.id) : null;
+  const seenTurns = seen?.date === today.value ? seen.turns : 0;
+  const { known: knownBefore } = knowledge(
+    size,
+    hints.filter((h) => view && view.turns.indexOf(h) < seenTurns),
+  );
+  const isNew = letters.map((l, i) => !solved && l !== null && knownBefore[i] === null);
   const found = letters.filter((l) => l !== null).length;
   const spoken = solved
     ? `Your word: ${solved.toUpperCase()}.`
@@ -270,9 +289,16 @@ function WordSoFar({ length, view }: { length: number; view: PlayerView | null }
       </p>
       <p class="visually-hidden">{spoken}</p>
       <div class="word-so-far-row" aria-hidden="true">
-        {letters.map((l, i) =>
-          l ? <Tile key={i} letter={l} state="right" /> : <Tile key={i} letter="" variant="open" />,
-        )}
+        {letters.map((l, i) => {
+          if (!l) return <Tile key={i} letter="" variant="open" />;
+          if (!isNew[i]) return <Tile key={i} letter={l} state="right" />;
+          const delay = `${200 + isNew.slice(0, i).filter(Boolean).length * 90}ms`;
+          return (
+            <span key={i} class="tile-slot" style={{ '--delay': delay }}>
+              <Tile letter={l} state="right" pending={!busy.value} delay={delay} />
+            </span>
+          );
+        })}
       </div>
     </div>
   );
