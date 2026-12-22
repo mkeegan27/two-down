@@ -96,6 +96,6 @@ test('doesn’t offer it on a site that isn’t taking sign-ups', async ({ page 
   expect(await (await answered).json()).toEqual({ open: false });
   const refused = await page.request.post('/api/updates', { data: { email: 'sam@example.com' } });
   expect(refused.status()).toBe(404);
-  await expect(page.getByText('You’ve played all 5.')).toBeVisible();
+  await expect(page.getByText('You’ve played them all.')).toBeVisible();
   await expect(wantMore(page)).toHaveCount(0);
 });

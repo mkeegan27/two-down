@@ -8,7 +8,7 @@ import {
   type Turn,
 } from '@two-down/game';
 import { useEffect } from 'preact/hooks';
-import { ExtraGame } from '../components/ExtraGame';
+import { ExtraGame, hasExtra } from '../components/ExtraGame';
 import { GameMenu } from '../components/GameMenu';
 import { HowToButton } from '../components/HowToButton';
 import { longDate } from '../lib/daily';
@@ -49,7 +49,8 @@ export function StartScreen() {
  * Today's puzzle as one card, with one big button into the
  * game you play most. Chips pick who you're playing with (your saved partner
  * first); one phone and joining with a code sit under the card; how to play
- * is a sheet, a tap away.
+ * is a sheet, a tap away. Once today's is over, the big button moves to the
+ * extra games, if there's one to play, and today's becomes a link.
  */
 function Today() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -58,6 +59,7 @@ function Today() {
   const all = teams.value ?? [];
   const t = homeTeam.value;
   const view = t ? todayViews.value.get(t.id) : undefined;
+  const extraLeads = isOver(view) && hasExtra(t);
   const before = t ? yesterdayGames.value.get(t.id) : null;
 
   const teamId = t?.id;
@@ -136,18 +138,33 @@ function Today() {
               </fieldset>
             )}
 
-            <button
-              type="button"
-              class="button button--primary button--big"
-              disabled={busy.value}
-              onClick={() => void playTogether(t?.id)}
-            >
-              {busy.value ? 'Opening today’s game…' : playLabel(t, view ?? null)}
-            </button>
+            {!extraLeads && (
+              <button
+                type="button"
+                class="button button--primary button--big"
+                disabled={busy.value}
+                onClick={() => void playTogether(t?.id)}
+              >
+                {busy.value ? 'Opening today’s game…' : playLabel(t, view ?? null)}
+              </button>
+            )}
             {t && partnerJoined(t) && (
               <p class="today-status muted small">
                 {statusLine(t, view ?? null)}
                 {' · '}
+                {extraLeads && (
+                  <>
+                    <button
+                      type="button"
+                      class="link-button"
+                      disabled={busy.value}
+                      onClick={() => void playTogether(t.id)}
+                    >
+                      See game
+                    </button>
+                    {' · '}
+                  </>
+                )}
                 <button
                   type="button"
                   class="link-button"
@@ -168,7 +185,7 @@ function Today() {
         )}
       </section>
 
-      <ExtraGame t={t} view={t && extraViews.value.get(t.id)} />
+      <ExtraGame t={t} view={t && extraViews.value.get(t.id)} lead={extraLeads} />
 
       {label && (
         <div class="home-more">
@@ -225,13 +242,18 @@ function partnerName(t: TeamInfo): string | null {
   return t.names[partnerOf(t.seat)];
 }
 
+/** Whether the game is finished: solved, or the words revealed. */
+function isOver(view: PlayerView | null | undefined): boolean {
+  return !!view && (view.status === 'won' || view.gaveUp);
+}
+
 /** "Play with Sam", or what fits before anyone has joined, or once it's over. */
 function playLabel(t: TeamInfo | null, view: PlayerView | null): string {
   if (!t) return 'Play on two phones';
   const name = partnerName(t);
   if (t.hint) return 'See your invite';
   if (!partnerJoined(t) || !name) return 'Invite your partner';
-  if (view && (view.status === 'won' || view.gaveUp)) return `See today’s game with ${name}`;
+  if (isOver(view)) return `See today’s game with ${name}`;
   // They opened last night's invite this morning: that game comes first.
   if (t.late) return `Finish yesterday’s game with ${name}`;
   return `Play with ${name}`;
