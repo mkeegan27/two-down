@@ -5,7 +5,7 @@ import { TileRow } from '../components/TileRow';
 import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
-import { BackButton } from '../components/BackButton';
+import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import { soloStep } from '../lib/solo';

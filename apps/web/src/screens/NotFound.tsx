@@ -1,4 +1,5 @@
-import { STATE_OF, Tile } from '../Tile';
+import { STATE_OF } from '../lib/tile-state';
+import { Tile } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { goToStart } from '../store';
 

@@ -27,10 +27,11 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Rules**, shared by the app and the server: `packages/game/src/game.ts`
 - **App state and moves:** `apps/web/src/store.ts`
 - **Turn screen:** `screens/Turn.tsx`, `components/WordPanel.tsx`, `components/Keys.tsx`
-- **Styles:** tile colors in `styles/tokens.css` and `styles/global.css`, game layout and keys in `styles/game.css`
+- **The look every game shares** (tiles, block buttons, Back, colors and type): `packages/ui/`. It never imports a game, and changing it changes every game
+- **Game layout and keys:** `styles/game.css`
 - **Motion:** `apps/web/src/lib/motion.ts`
-- **Pair play that any game could use** (seats, join links, codes, sending notifications): `packages/pair/`. It never imports a game
-- **Two-phone play:** `apps/server/src/objects.ts`, `live.ts`
+- **Pair play that any game could use** (seats, join links, codes, sending notifications, and the live room and team storage in `src/objects/`): `packages/pair/`. It never imports a game
+- **2 Down's two-phone play**, on top of that: `apps/server/src/objects.ts`, `live.ts`
 - **Notifications:** `apps/server/src/notices.ts` (what they say), `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`
 - **Extra games** (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
 - **Email sign-up:** `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
@@ -44,7 +45,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - Tile states must read without telling teal from orange. A letter in the right spot is dark with a white letter, one elsewhere in the word is light with a dark letter, and one not in the word fades. Keep that difference in brightness.
 - All motion is off under Reduce Motion.
 - Game keys act on touch, not on click (`onPress` in `Keys.tsx`), because browsers drop clicks when two taps overlap.
-- Buttons are blocks like the tiles, not pills. Corners come from `--radius-control` and `--radius-card`, and Back is `components/BackButton.tsx`.
+- Buttons are blocks like the tiles, not pills. Corners come from `--radius-control` and `--radius-card`, and Back is `BackButton` in `packages/ui`.
 - Copy is plain and warm: what happened, then whose turn it is ("Sam left you a hint. Your turn."). Only the win gets excited.
 
 ## Privacy

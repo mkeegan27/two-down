@@ -1,5 +1,5 @@
 /*
- * 2 Down design tokens. Every color, size and font in the app comes from here.
+ * Design tokens, shared by every game. Every color, size and font comes from here.
  *
  * Contrast (WCAG 2.2 AA), checked for each pair below:
  * - The right-spot fill, and the in-the-word tile's bottom edge, against the page: at least 3:1.
@@ -99,7 +99,7 @@
   color-scheme: light;
 }
 
-/* Dark: set on <html> by public/theme.js and lib/theme.ts, following the phone unless the menu says otherwise. */
+/* Dark: each game sets data-theme on <html>, from the phone's setting or the player's choice. */
 :root[data-theme='dark'] {
   --color-bg: #1a1917;
   --color-surface: #262420;
@@ -127,7 +127,7 @@
   color-scheme: dark;
 }
 
-/* High contrast: darker teal and text. In-the-word tiles also get an outline, in global.css. */
+/* High contrast: darker teal and text. In-the-word tiles also get an outline, in tile.css. */
 @media (prefers-contrast: more) {
   :root {
     --tile-right: #0b4a44;

@@ -70,7 +70,7 @@ export function GameMenu({
           {teamsLink && (teams.value?.length ?? 0) > 0 && (
             <button
               type="button"
-              class="button menu-item"
+              class="button button--bare menu-item"
               onClick={() => {
                 notice.value = null;
                 screen.value = 'team-settings';
@@ -80,7 +80,7 @@ export function GameMenu({
             </button>
           )}
           {teamsLink && practiceVisible.value && (
-            <button type="button" class="button menu-item" onClick={openPractice}>
+            <button type="button" class="button button--bare menu-item" onClick={openPractice}>
               Practice game
             </button>
           )}

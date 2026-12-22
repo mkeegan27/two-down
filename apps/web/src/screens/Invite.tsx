@@ -1,7 +1,7 @@
 import type { TeamInfo } from '@two-down/game';
 import { InviteLink } from '../components/InviteLink';
 import { ShortCode } from '../components/ShortCode';
-import { BackButton } from '../components/BackButton';
+import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { HintWaiting } from './HintWaiting';
 import { busy, goToStart, makeInvite, notice, team } from '../store';

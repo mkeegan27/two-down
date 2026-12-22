@@ -1,6 +1,7 @@
 import type { Turn } from '@two-down/game';
 import { describeTurn, type Names } from '../lib/describe';
-import { STATE_OF, Tile } from '../Tile';
+import { STATE_OF } from '../lib/tile-state';
+import { Tile } from '@two-down/ui';
 
 /** Every turn so far, in words, with the tiles drawn beside each hint. */
 export function TurnList({ turns, names }: { turns: readonly Turn[]; names: Names }) {

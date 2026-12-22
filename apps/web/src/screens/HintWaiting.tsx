@@ -2,7 +2,7 @@ import type { TeamInfo } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { NotifyLink } from '../components/Notify';
 import { TileRow } from '../components/TileRow';
-import { BackButton } from '../components/BackButton';
+import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { canShare } from '../lib/invite';
 import {

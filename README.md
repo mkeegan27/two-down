@@ -55,6 +55,7 @@ apps/web/          Preact app: screens, tiles, keyboard, motion
 apps/server/       Cloudflare Worker and Durable Objects
 packages/game/     Rules engine shared by both, pure TypeScript
 packages/pair/     Playing as a pair, for any game: seats, join links, codes, notifications
+packages/ui/       The look any game can share: tiles, block buttons, colors and type
 tools/wordbank/    Word bank, decoy and schedule scripts
 tools/admin/       Command-line tools for running the live site
 data/              What the word bank scripts build
@@ -64,7 +65,7 @@ docs/              How each part behaves, and how the live site is run
 ## Principles
 
 - **Accessible.** The target is WCAG 2.2 AA. Tile colors also differ in brightness, so they read without telling teal from orange. Moves are announced to screen readers, and axe checks the main screens in the end-to-end tests.
-- **Small.** Preact and its signals package are the only runtime dependencies. The app's HTML, CSS and JavaScript come to about 50 kB gzipped, with hand-written CSS on [design tokens](apps/web/src/styles/tokens.css).
+- **Small.** Preact and its signals package are the only runtime dependencies. The app's HTML, CSS and JavaScript come to about 50 kB gzipped, with hand-written CSS on [design tokens](packages/ui/src/tokens.css).
 - **Private.** No ads, no tracking, and fonts come from the phone. Leaving a team deletes your name and seat.
 - **Predictable content.** No AI picks the words, decoys or puzzles. The same input always builds the same puzzle, and a test fails if the committed files drift from the scripts.
 - **Tested before it ships.** About 270 unit tests, and nearly 100 end-to-end tests that run against the real Worker on iPhone (WebKit) and Android (Chromium) screens. Every pull request gets its own preview site, and only a build that passes everything goes live.

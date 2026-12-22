@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { InAppWarning } from '../components/InAppWarning';
-import { BackButton } from '../components/BackButton';
+import { BackButton } from '@two-down/ui';
 import { CodeInput } from '../components/CodeInput';
 import { useFocusOnMount } from '../lib/focus';
 import { busy, enterShortCode, goToStart, notice } from '../store';
