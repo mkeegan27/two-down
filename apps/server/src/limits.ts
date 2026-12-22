@@ -60,9 +60,9 @@ export async function mayProceed(request: Request, env: LimitEnv): Promise<boole
   if (starting && request.method === 'POST') {
     if (!(await env.START_LIMIT.limit({ key })).success) return false;
   }
-  // These two look up every seat in the cookie, so they cost as many as it holds.
+  // These look up every seat in the cookie, so they cost as many as it holds.
   const seats =
-    pathname === '/api/teams'
+    pathname === '/api/teams' || (pathname.startsWith('/api/push') && request.method === 'POST')
       ? seatsFromRequest(request).length
       : pathname === '/api/practice'
         ? practiceSeatsFromRequest(request).length

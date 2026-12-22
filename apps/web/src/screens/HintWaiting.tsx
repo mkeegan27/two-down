@@ -1,5 +1,6 @@
 import type { TeamInfo } from '@two-down/game';
 import { useState } from 'preact/hooks';
+import { NotifyLink } from '../components/Notify';
 import { TileRow } from '../components/TileRow';
 import { useFocusOnMount } from '../lib/focus';
 import { canShare } from '../lib/invite';
@@ -99,6 +100,7 @@ export function HintWaiting({ t, hint }: { t: TeamInfo; hint: NonNullable<TeamIn
         ) : (
           <>
             {sent ? [solo, send] : [send, solo]}
+            {sent && <NotifyLink />}
             <button
               type="button"
               class="button button--text"

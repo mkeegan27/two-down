@@ -81,13 +81,29 @@ export async function fetchStats(teamId: string): Promise<TeamStats> {
 }
 
 /** This phone's view of a team's game today, for the start screen. Null until one of you opens it. */
-export async function fetchToday(
-  teamId: string,
-): Promise<{ date: IsoDate; view: PlayerView | null }> {
-  return (await call(`/api/team/today${forTeam(teamId)}`)) as {
-    date: IsoDate;
-    view: PlayerView | null;
-  };
+export async function fetchToday(teamId: string): Promise<TodayGames> {
+  return (await call(`/api/team/today${forTeam(teamId)}`)) as TodayGames;
+}
+
+export interface TodayGames {
+  date: IsoDate;
+  view: PlayerView | null;
+  /** Yesterday's game, if it was left unfinished. It closes at the end of today. */
+  yesterday: { date: IsoDate; view: PlayerView } | null;
+}
+
+/** The site's public key, which a browser needs to subscribe to notifications. */
+export async function fetchPushKey(): Promise<string> {
+  return ((await call('/api/push')) as { key: string }).key;
+}
+
+/** Asks for notifications in this browser, for every team this phone is on. */
+export async function startPush(subscription: PushSubscriptionJSON): Promise<void> {
+  await call('/api/push', { method: 'POST', body: subscription });
+}
+
+export async function stopPush(endpoint: string): Promise<void> {
+  await call('/api/push/stop', { method: 'POST', body: { endpoint } });
 }
 
 const timeZoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -195,9 +211,9 @@ export function joinLink(code: string): string {
   return `${location.origin}/join/${code}`;
 }
 
-/** The link that opens a team's game today on a partner's phone that's already on it. */
-export function playLink(teamId: string): string {
-  return `${location.origin}/play/${teamId}`;
+/** The link that opens a team's game on a partner's phone that's already on it: today's, or `day`'s. */
+export function playLink(teamId: string, day?: IsoDate): string {
+  return `${location.origin}/play/${teamId}${day ? `?day=${day}` : ''}`;
 }
 
 /**

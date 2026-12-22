@@ -18,8 +18,8 @@
   "workers_dev": true,
   "preview_urls": true,
   // One Team per team, one GameRoom per team per day, one JoinCodes holding every
-  // short join code, one Practice holding practice keys and unlocked phones, and one
-  // Metrics counting pairs and games.
+  // short join code, one Practice holding practice keys and unlocked phones, one
+  // Metrics counting pairs and games, and one Push signing notifications.
   // All SQLite-backed, as the free plan needs.
   "durable_objects": {
     "bindings": [
@@ -28,6 +28,7 @@
       { "name": "CODES", "class_name": "JoinCodes" },
       { "name": "PRACTICE", "class_name": "Practice" },
       { "name": "METRICS", "class_name": "Metrics" },
+      { "name": "PUSH", "class_name": "Push" },
     ],
   },
   // Per address, per minute (see src/limits.ts). LIVE_LIMIT's 60 a minute is 86,400 a day,
@@ -41,6 +42,7 @@
     { "tag": "v2", "new_sqlite_classes": ["JoinCodes"] },
     { "tag": "v3", "new_sqlite_classes": ["Practice"] },
     { "tag": "v4", "new_sqlite_classes": ["Metrics"] },
+    { "tag": "v5", "new_sqlite_classes": ["Push"] },
   ],
   // Previews don't inherit bindings. Listed again, each PR preview gets its own empty
   // Durable Object namespaces, so testing a preview never touches real teams or games.
@@ -56,6 +58,7 @@
         { "name": "CODES", "class_name": "JoinCodes" },
         { "name": "PRACTICE", "class_name": "Practice" },
         { "name": "METRICS", "class_name": "Metrics" },
+        { "name": "PUSH", "class_name": "Push" },
       ],
     },
   },

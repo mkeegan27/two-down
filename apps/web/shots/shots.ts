@@ -1,5 +1,5 @@
 import { test, type Page } from '@playwright/test';
-import { applyMove, colorWord, newGame, viewFor, type Puzzle } from '@two-down/game';
+import { addDays, applyMove, colorWord, newGame, viewFor, type Puzzle } from '@two-down/game';
 import { playedBefore, SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
 
 /**
@@ -118,6 +118,19 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'Sam left you a hint' }).waitFor();
   },
+  waiting: async (page) => {
+    await openLive(page);
+    await page.keyboard.type('polar');
+  },
+  homescreen: async (page) => {
+    await openLive(page);
+    await page.getByRole('button', { name: 'Notify me when Sam plays' }).click();
+    await page.getByRole('heading', { name: 'Know when it’s your turn' }).waitFor();
+  },
+  yesterday: async (page) => {
+    await startLive(page, addDays(SAMPLE.date, 1));
+    await page.getByRole('heading', { name: 'Yesterday’s with Sam' }).waitFor();
+  },
   notfound: async (page) => {
     await page.goto('/nowhere');
     await page.getByRole('heading', { name: 'Page not found' }).waitFor();
@@ -152,6 +165,51 @@ const OPENED_TEAM = {
   shortCode: null,
   hint: OPENING_HINT,
 };
+
+/** The sample game on Mike's phone, after a hint each, with Sam away. */
+const answered =
+  played.ok && applyMove(played.state, 2, { kind: 'hint', word: 'hold' }, { isWord: () => true });
+const LIVE_VIEW = viewFor(answered && answered.ok ? answered.state : opened, 2);
+
+/** The start screen on `day`, for a team whose game on the sample day is unfinished. */
+async function startLive(page: Page, day: string) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+  });
+  await page.clock.setFixedTime(new Date(`${day}T08:00:00`));
+  const names = { 1: 'Sam', 2: 'Mike' };
+  const team = { ...OPENED_TEAM, seat: 2, names, today: day, invite: null, hint: undefined };
+  const isToday = day === SAMPLE.date;
+  await page.route('**/api/teams', (route) => route.fulfill({ json: [team] }));
+  await page.route('**/api/team/today?*', (route) =>
+    route.fulfill({
+      json: {
+        date: day,
+        view: isToday ? LIVE_VIEW : null,
+        yesterday: isToday ? null : { date: SAMPLE.date, view: LIVE_VIEW },
+      },
+    }),
+  );
+  await page.routeWebSocket(/\/api\/room/, (ws) => {
+    ws.send(
+      JSON.stringify({
+        type: 'view',
+        date: SAMPLE.date,
+        view: LIVE_VIEW,
+        team: { names, online: { 1: false, 2: true } },
+        revealAsk: null,
+        notified: false,
+      }),
+    );
+  });
+  await page.goto('/');
+}
+
+async function openLive(page: Page) {
+  await startLive(page, SAMPLE.date);
+  await page.getByRole('button', { name: 'Play with Sam' }).click();
+  await page.getByRole('heading', { name: 'Sam’s turn' }).waitFor();
+}
 
 /** Spells the first hint of the sample game, on a phone with a share sheet. */
 async function openFirstHint(page: Page) {

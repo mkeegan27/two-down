@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ClientMessage, Move, Seat, TeamView } from '@two-down/game';
+import { viewFor, type ClientMessage, type Move, type Seat, type TeamView } from '@two-down/game';
 import { lexicon } from './api';
 import {
   backfillDays,
@@ -7,6 +7,7 @@ import {
   judge,
   newRoom,
   roomDateFor,
+  unfinished,
   viewMessage,
   type RoomRecord,
 } from './referee';
@@ -171,5 +172,20 @@ describe('backfillDays', () => {
 
   it('is empty for a team from the future', () => {
     expect(backfillDays('2026-12-21', '2026-12-20')).toEqual([]);
+  });
+
+  it('offers to finish a game only if it was started and left', () => {
+    const fresh = newRoom('team', '2026-12-18', SAMPLE);
+    expect(unfinished(null)).toBe(false);
+    expect(unfinished(viewFor(fresh.state, 1))).toBe(false);
+    const hinted = judge(
+      fresh,
+      1,
+      { type: 'move', turn: 1, move: { kind: 'hint', word: 'stove' } },
+      { isWord: () => true },
+    );
+    if (hinted.kind !== 'changed') throw new Error('refused');
+    expect(unfinished(viewFor(hinted.room.state, 1))).toBe(true);
+    expect(unfinished(viewFor(hinted.room.state, 1, true))).toBe(false);
   });
 });

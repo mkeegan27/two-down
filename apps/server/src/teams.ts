@@ -10,6 +10,7 @@
 
 import { addDays, partnerOf, type IsoDate, type Seat, type TeamInfo } from '@two-down/game';
 import { INVITE_TTL_MS, sameString } from './auth.ts';
+import type { PushSubscriber } from './push.ts';
 
 export interface SeatRecord {
   name: string;
@@ -43,6 +44,8 @@ export interface TeamRecord {
    * only while it decides which day the team plays (see `roomDay`).
    */
   opening?: { date: IsoDate; hint: NonNullable<TeamInfo['hint']>; length: number };
+  /** The browsers each seat wants told when it's their turn, oldest first. */
+  push?: Partial<Record<Seat, PushSubscriber[]>>;
 }
 
 export function createTeam(options: {
@@ -99,6 +102,8 @@ export function claimSeat(
       ...rest,
       ...(late && { opening }),
       seats: { ...team.seats, [invite.seat]: { name: options.name, tokenHash: options.tokenHash } },
+      // The seat's old phone stops hearing about it.
+      ...(team.push && { push: { ...team.push, [invite.seat]: [] } }),
       invite: null,
     },
   };
@@ -115,6 +120,30 @@ export function inviteForPartner(
     ...team,
     invite: { seat: partnerOf(bySeat), secret, expiresAt: now + INVITE_TTL_MS },
   };
+}
+
+/** A phone's browser and its Home Screen app each count as one, with room for a computer. */
+const MAX_SUBSCRIBERS = 4;
+
+/** Adds a browser to those a seat wants told. The same team if nothing changed. */
+export function withSubscriber(team: TeamRecord, seat: Seat, added: PushSubscriber): TeamRecord {
+  const known = team.push?.[seat] ?? [];
+  if (known.some((s) => JSON.stringify(s) === JSON.stringify(added))) return team;
+  const others = known.filter((s) => s.endpoint !== added.endpoint);
+  return {
+    ...team,
+    push: { ...team.push, [seat]: [...others, added].slice(-MAX_SUBSCRIBERS) },
+  };
+}
+
+/** Forgets some of a seat's browsers. */
+export function withoutSubscribers(
+  team: TeamRecord,
+  seat: Seat,
+  endpoints: readonly string[],
+): TeamRecord {
+  const left = (team.push?.[seat] ?? []).filter((s) => !endpoints.includes(s.endpoint));
+  return { ...team, push: { ...team.push, [seat]: left } };
 }
 
 /** Closes the open link, when whoever sent it leaves before anyone joins. */

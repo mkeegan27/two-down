@@ -10,7 +10,8 @@
  *   POST /api/team/leave    forget the seat on this phone
  *   POST /api/team/code     a fresh four-letter code for the open link
  *   GET  /api/team/stats    lifetime stats for the pair and each player
- *   GET  /api/team/today    this phone's view of today's game, for the start screen
+ *   GET  /api/team/today    this phone's view of today's game, for the start screen,
+ *                           and of yesterday's if it can still be finished
  *   GET  /api/code/:code    the join link a four-letter code stands for
  *   GET  /api/join/:code    who a join link is from
  *   POST /api/join          take the seat: { code, name }
@@ -50,8 +51,8 @@ import {
 import { requestKey } from './limits.ts';
 import { arrivalRequest, type Env } from './objects.ts';
 import { mayOpen, openingOf, openWithHint } from './opening.ts';
-import { roomDateFor, roomName, type RoomRecord } from './referee.ts';
-import { names, roomDay, waitingHint, type TeamRecord } from './teams.ts';
+import { roomDateFor, roomName, unfinished, type RoomRecord } from './referee.ts';
+import { names, paired, roomDay, waitingHint, type TeamRecord } from './teams.ts';
 
 /** No team route answer should ever be cached: they're about one phone. */
 const PRIVATE = { 'cache-control': 'private, no-store' };
@@ -98,7 +99,7 @@ export async function handleLive(
     const practice = practiceSeatsFromRequest(request);
     // Leaving before anyone joined takes the invite back: nobody would be there to play.
     if (leaving) {
-      await env.TEAMS.getByName(leaving.teamId).cancel(leaving.seat, await sha256(leaving.token));
+      await env.TEAMS.getByName(leaving.teamId).left(leaving.seat, await sha256(leaving.token));
     }
     if (leaving && practice.some((s) => s.teamId === leaving.teamId)) {
       return new Response(null, {
@@ -160,9 +161,12 @@ export function teamInfo(team: TeamRecord, seat: Seat, now: Date): TeamInfo {
   };
 }
 
-export async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+export async function readBody(
+  request: Request,
+  maxBytes = MAX_BODY_BYTES,
+): Promise<Record<string, unknown> | null> {
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return null;
+  if (text.length > maxBytes) return null;
   try {
     const body: unknown = JSON.parse(text);
     return typeof body === 'object' && body !== null && !Array.isArray(body)
@@ -227,9 +231,21 @@ async function stats(request: Request, env: Env, now: Date): Promise<Response> {
 async function todayGame(request: Request, env: Env, now: Date): Promise<Response> {
   const found = await seated(request, env);
   if (!found) return error(401, 'No team on this phone');
-  const date = roomDay(found.team, todayIn(found.team.timeZone, now));
-  const view = await env.ROOMS.getByName(roomName(found.team.id, date)).peek(found.claim.seat);
-  return answer({ date, view });
+  const { team, claim } = found;
+  const calendarDay = todayIn(team.timeZone, now);
+  const date = roomDay(team, calendarDay);
+  const lastNight = addDays(calendarDay, -1);
+  const peekAt = (day: string) => env.ROOMS.getByName(roomName(team.id, day)).peek(claim.seat);
+  const [view, before] = await Promise.all([
+    peekAt(date),
+    // A practice game, or a hint opened late, already keeps its own day.
+    date === calendarDay && paired(team) ? peekAt(lastNight) : null,
+  ]);
+  return answer({
+    date,
+    view,
+    yesterday: unfinished(before) ? { date: lastNight, view: before } : null,
+  });
 }
 
 async function startTeam(request: Request, env: Env, now: Date): Promise<Response> {

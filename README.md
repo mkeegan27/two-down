@@ -21,6 +21,12 @@ There are two ways to play:
 
 Either way the schedule and the dictionary never ship in the static site.
 
+### Playing through the day
+
+You don't have to be on at the same time. While you wait, you can try out your next hint or guess; nothing is sent until you play it. If your partner isn't looking, a button texts them a link to the game, and the bell turns on notifications for when they've played. A game left unfinished at midnight can still be finished the next day, above the new puzzle.
+
+Notifications are standard web push (`apps/server/src/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
+
 ### Practice games (hidden)
 
 For extra games beyond the daily, without it showing to everyone else. Nothing in the app mentions practice until a phone opens a practice link.
