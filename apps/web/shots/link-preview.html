@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- The picture a shared link shows in a chat, 1200 by 630. Screenshot it into public/link-preview.png. -->
+<html lang="en">
+  <title>2 Down link preview</title>
+  <style>
+    body {
+      display: grid;
+      place-items: center;
+      width: 1200px;
+      height: 630px;
+      margin: 0;
+      background: #f7f3ea;
+      color: #22201c;
+      font:
+        700 76px/1 system-ui,
+        -apple-system,
+        sans-serif;
+    }
+    .mark {
+      border: 5px solid;
+    }
+    .mark span {
+      position: relative;
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      width: 128px;
+      height: 128px;
+      padding-top: 14px;
+    }
+    .mark span + span {
+      border-top: 3px solid;
+    }
+    .mark b {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      font-size: 32px;
+      font-weight: 600;
+    }
+  </style>
+  <div class="mark">
+    <span><b>2</b>D</span><span>O</span><span>W</span><span>N</span>
+  </div>
+</html>

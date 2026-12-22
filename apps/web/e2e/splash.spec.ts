@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { playedBefore } from './sample';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -11,6 +12,7 @@ const themes = [
 
 for (const { name, colorScheme, contrast } of themes) {
   test(`has no WCAG 2.2 AA violations in the ${name} theme`, async ({ page }) => {
+    await playedBefore(page);
     await page.emulateMedia({ colorScheme, contrast });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
@@ -52,6 +54,7 @@ test('explains how to play in a sheet, and names every tile state in words', asy
 });
 
 test('reflows at 320 px without sideways scrolling', async ({ page }) => {
+  await playedBefore(page);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
   const overflow = await page.evaluate(
@@ -61,6 +64,7 @@ test('reflows at 320 px without sideways scrolling', async ({ page }) => {
 });
 
 test("names today's puzzle", async ({ page }) => {
+  await playedBefore(page);
   await page.goto('/');
   // Before launch every puzzle is a test puzzle; numbering restarts at No. 1 on launch day.
   await expect(
@@ -70,6 +74,7 @@ test("names today's puzzle", async ({ page }) => {
 });
 
 test('moves on to the next puzzle at midnight', async ({ page }) => {
+  await playedBefore(page);
   await page.clock.install({ time: new Date('2026-12-18T23:59:00') });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Test puzzle 1' })).toBeVisible();
