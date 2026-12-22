@@ -17,7 +17,7 @@ import {
   type PuzzleList,
   type PuzzleWord,
 } from '@two-down/game';
-import { opened } from './sample';
+import { opened, playedBefore } from './sample';
 
 /**
  * Two phones, two browser contexts with their own cookies, one real Worker
@@ -105,8 +105,12 @@ async function copyInsteadOfShare(page: Page) {
   });
 }
 
-/** Sam starts a team and Maya joins it from the link. Returns the link. */
+/**
+ * Sam starts a team and Maya joins it from the link. Returns the link. Maya
+ * has played before, so her first turn isn't guided.
+ */
 async function pair(sam: Page, maya: Page): Promise<string> {
+  await playedBefore(maya);
   await sam.goto('/');
   await sam.getByRole('button', { name: 'Start a game with a friend' }).click();
   await sam.getByRole('button', { name: 'Just send a link' }).click();
@@ -291,19 +295,35 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   await m.page.getByLabel('Your name').fill('Maya');
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
 
-  // Straight to Maya's turn, whoever would have gone first today.
-  await expect(m.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
-  await expect(
-    m.page.getByRole('list', { name: 'Hints from Sam' }).getByRole('listitem'),
-  ).toHaveCount(1);
+  // Straight to Maya's turn, whoever would have gone first today. It's her first
+  // ever, so it's only about giving Sam a hint, with Sam's own still in view.
+  await opened(m.page, 'Now give Sam a hint');
+  await expect(m.page.getByText(`Sam’s hint for you: ${hint.toUpperCase()}`)).toBeAttached();
+  await expect(m.page.getByRole('region', { name: 'Sam’s word' })).toBeVisible();
+  await expect(m.page.getByRole('region')).toHaveCount(1);
   await expect(s.page.getByRole('heading', { level: 1, name: 'Maya’s turn' })).toBeVisible();
   expect(s.received.join('\n').includes(samWord)).toBe(false);
   expect(m.received.join('\n').includes(mayaWord)).toBe(false);
 
-  await m.page.getByRole('button', { name: /^Guess your word/ }).focus();
-  await m.page.keyboard.type(mayaWord);
-  await m.page.keyboard.press('Enter');
+  await expectNoAxeViolations(m.page);
+
+  const reply = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
+  await m.page.keyboard.type(reply);
+  await expectNoAxeViolations(m.page);
+
+  // Closing the app keeps her place, and the hint she was spelling.
+  await m.page.reload();
+  await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+  await opened(m.page, 'Now give Sam a hint');
+  await m.page.getByRole('button', { name: `Play ${reply.toUpperCase()}` }).click();
+
+  // Her turn is played, so from here on both words share the screen.
+  await opened(m.page, 'Sam’s turn');
+  await expect(m.page.getByRole('region')).toHaveCount(2);
   await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await m.page.reload();
+  await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+  await opened(m.page, 'Sam’s turn');
   await Promise.all([s.close(), m.close()]);
 });
 
@@ -355,6 +375,8 @@ test('finishes last night’s game first when the invite is opened the next morn
   });
   const { invite } = (await started.json()) as { invite: string };
 
+  // Maya has played before, so she can guess right away.
+  await playedBefore(m.page);
   await m.page.goto(`/join/${invite}`);
   await opened(m.page, 'Sam left you a hint');
   await m.page.getByLabel('Your name').fill('Maya');
@@ -618,7 +640,7 @@ test('joins side by side with a four-letter code', async ({ browser }, info) => 
   await m.page.getByRole('button', { name: 'Join Sam' }).click();
 
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
-  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  await opened(m.page, samFirst ? 'Sam goes first' : 'You go first. Give Sam a hint');
   await Promise.all([s.close(), m.close()]);
 });
 

@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { PlayerView, ServerMessage } from '@two-down/game';
 import { PRACTICE_ADMIN_TOKEN } from '../playwright.config';
+import { opened } from './sample';
 
 /**
  * Practice mode, end to end on the real Worker: a practice link unlocks one
@@ -118,7 +119,10 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
   // The one who started goes first. The top bar says it's practice.
   await expect(sam.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(sam.page.locator('.top-bar-tag')).toHaveText('Practice');
-  await expect(maya.page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();
+  // Maya has never played, so her first turn is only about Sam's word.
+  await opened(maya.page, 'Sam goes first');
+  await expect(maya.page.getByRole('region')).toHaveCount(1);
+  await expectNoAxeViolations(maya.page);
   await expectNoAxeViolations(sam.page);
 
   const samView = sam.views.at(-1);
@@ -126,15 +130,23 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
   expect(samView?.words[1]).toBeNull();
   await sam.page.keyboard.type(hintFrom(samView?.hand ?? [], mayaWord));
   await sam.page.keyboard.press('Enter');
-  await expect(maya.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(
+    maya.page.getByRole('heading', { level: 1, name: 'Now give Sam a hint' }),
+  ).toBeVisible();
 
-  const samWord = maya.views.at(-1)?.words[1] ?? '';
-  await maya.page.getByRole('button', { name: /^Guess your word/ }).focus();
-  await maya.page.keyboard.type(mayaWord);
+  const mayaView = maya.views.at(-1);
+  const samWord = mayaView?.words[1] ?? '';
+  await maya.page.keyboard.type(hintFrom(mayaView?.hand ?? [], samWord));
   await maya.page.keyboard.press('Enter');
-  await expect(sam.page.getByRole('group', { name: 'Letters' })).toBeVisible();
+  await opened(maya.page, 'Sam’s turn');
+
+  // Sam solves first, then Maya, now on the screen with both words.
+  await sam.page.getByRole('button', { name: /^Guess your word/ }).focus();
   await sam.page.keyboard.type(samWord);
   await sam.page.keyboard.press('Enter');
+  await expect(maya.page.getByRole('group', { name: 'Letters' })).toBeVisible();
+  await maya.page.keyboard.type(mayaWord);
+  await maya.page.keyboard.press('Enter');
 
   for (const p of [sam.page, maya.page]) {
     await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();

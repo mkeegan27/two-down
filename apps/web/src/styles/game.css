@@ -1990,6 +1990,17 @@
   padding-top: var(--space-8);
 }
 
+/* An invited friend's first turn: the hint they were given, above the one they give. */
+.given-hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.given-hint .tile-row {
+  justify-content: flex-start;
+}
+
 /* A played word on its own, centered. A long one shrinks to fit. */
 .tile-row {
   display: flex;
