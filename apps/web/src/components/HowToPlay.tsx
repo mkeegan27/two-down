@@ -1,5 +1,5 @@
 import type { RefObject } from 'preact';
-import { Tile, type TileState } from '../Tile';
+import { Tile, type TileState } from '@two-down/ui';
 
 const HAND = 'DOLPHINEARS';
 const HINT: { letter: string; state: TileState }[] = [

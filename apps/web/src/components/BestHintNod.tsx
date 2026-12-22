@@ -1,6 +1,7 @@
 import type { BestHint } from '@two-down/game';
 import { describeBestHint } from '../lib/describe';
-import { STATE_OF, Tile } from '../Tile';
+import { STATE_OF } from '../lib/tile-state';
+import { Tile } from '@two-down/ui';
 
 /** A nod to the hint that told the most: its tiles, whose it was, and what it did. */
 export function BestHintNod({ best, whose }: { best: BestHint; whose: string }) {

@@ -40,7 +40,7 @@ import {
   todayViews,
   yesterdayGames,
 } from '../store';
-import { Tile } from '../Tile';
+import { Tile } from '@two-down/ui';
 import { FirstVisit } from './FirstVisit';
 
 /** The start screen, or on a first visit, what the game is and how to begin. */

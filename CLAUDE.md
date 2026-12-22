@@ -16,7 +16,7 @@ Mike plays the daily blind. The real puzzles are encrypted in `data/puzzles.enc.
 
 - Rules, shared by the app and the server: `packages/game/src/game.ts`
 - App state and moves: `apps/web/src/store.ts`. Turn screen: `screens/Turn.tsx`, `components/WordPanel.tsx`, `components/Keys.tsx`
-- Tile colors and marks: `styles/tokens.css`, `styles/global.css`. Game layout and keys: `styles/game.css`. Motion: `lib/motion.ts`
+- Tiles, block buttons, Back, colors and type, shared by every game: `packages/ui/`. It never imports a game, and changing it changes every game. Game layout and keys: `styles/game.css`. Motion: `lib/motion.ts`
 - Rate limits: `apps/server/src/limits.ts`. Page addresses: `apps/web/public/_redirects` (anything not listed is a 404)
 - Extra games (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
 - Email sign-up for updates: `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
@@ -31,7 +31,7 @@ Mike plays the daily blind. The real puzzles are encrypted in `data/puzzles.enc.
 - `/privacy` (`screens/Privacy.tsx`) must match what the code keeps and sends. Change both in the same pull request. No analytics, recording, ad pixels or fonts from other sites.
 - All motion is off under Reduce Motion.
 - Game keys act on touch, not on click (`onPress` in `Keys.tsx`): browsers drop clicks when two taps overlap.
-- Buttons are blocks like the tiles, not pills. Corners come from `--radius-control` and `--radius-card`, and Back is `components/BackButton.tsx`.
+- Buttons are blocks like the tiles, not pills. Corners come from `--radius-control` and `--radius-card`, and Back is `BackButton` in `packages/ui`.
 - Past puzzles are never changed or dropped, so they can be played again later. Rebuilds keep them and the next 3 days.
 - Preact is the only runtime dependency. Ask before adding another.
 - No AI in words, decoys or puzzles; the scripts must give the same result every time.

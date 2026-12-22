@@ -8,7 +8,7 @@
  */
 
 import type { TileColor } from '@two-down/game';
-import type { TileState } from '../Tile';
+import type { TileState } from '@two-down/ui';
 
 export interface Clue {
   word: string;

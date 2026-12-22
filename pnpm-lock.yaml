@@ -60,6 +60,9 @@ importers:
       '@two-down/game':
         specifier: workspace:*
         version: link:../../packages/game
+      '@two-down/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       preact:
         specifier: ^11.3.0
         version: 11.3.0
@@ -78,6 +81,12 @@ importers:
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)
 
   packages/game: {}
+
+  packages/ui:
+    devDependencies:
+      preact:
+        specifier: ^11.3.0
+        version: 11.3.0
 
   tools/admin: {}
 

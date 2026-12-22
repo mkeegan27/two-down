@@ -1,4 +1,4 @@
-import { BackButton } from '../components/BackButton';
+import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { goToStart } from '../store';
 
