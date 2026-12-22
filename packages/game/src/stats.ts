@@ -8,7 +8,7 @@
  * and "first try" are each player's.
  */
 
-import { addDays, type IsoDate } from './calendar.ts';
+import { type IsoDate, addDays } from '@two-down/pair';
 import { gameStatus, type Progress } from './game.ts';
 import { MAX_TURNS, type Seat } from './index.ts';
 

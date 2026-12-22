@@ -7,7 +7,7 @@
  * Without a Kit key and form, sign-ups are closed.
  */
 
-import { sameOrigin } from './auth.ts';
+import { sameOrigin } from '@two-down/pair/server';
 import { answer, error, readBody } from './live.ts';
 import type { Env } from './objects.ts';
 import { cleanEmail, signUp } from './updates.ts';

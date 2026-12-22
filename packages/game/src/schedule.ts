@@ -4,7 +4,7 @@
  * up again by its date.
  */
 
-import { daysBetween, type IsoDate } from './calendar.ts';
+import { type IsoDate, daysBetween } from '@two-down/pair';
 import type { PuzzleWord } from './game.ts';
 
 export interface DailyPuzzle {

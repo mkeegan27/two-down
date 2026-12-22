@@ -25,9 +25,9 @@ Play it live on two phones, take turns through the day, or pass one phone back a
 
 **The answers are in this repo, encrypted.** The puzzles and the private seed that ordered them are locked with AES-256-GCM, and only the live site's deploy can open them. Tests and previews play sample puzzles that can never be real ones. See [`vault.ts`](tools/wordbank/src/vault.ts).
 
-**Pairing needs no accounts.** One player sends a one-time link. After that, a phone's seat is a random token in an httpOnly cookie, and the server stores only its hash. See [`auth.ts`](apps/server/src/auth.ts).
+**Pairing needs no accounts.** One player sends a one-time link. After that, a phone's seat is a random token in an httpOnly cookie, and the server stores only its hash. See [`seats.ts`](packages/pair/src/server/seats.ts).
 
-**"Your turn" notifications use no library or outside service.** The Worker does web push's encryption and signing itself with Web Crypto, and is tested against the worked example in the standard. See [`push.ts`](apps/server/src/push.ts).
+**"Your turn" notifications use no library or outside service.** The Worker does web push's encryption and signing itself with Web Crypto, and is tested against the worked example in the standard. See [`push.ts`](packages/pair/src/server/push.ts).
 
 **The tiles move like blocks.** They fly from the keyboard into the row, land slightly crooked and straighten when played. It's all the browser's own animations, and all of it is off under Reduce Motion. See [`motion.ts`](apps/web/src/lib/motion.ts).
 
@@ -54,6 +54,7 @@ One Cloudflare Worker serves both the app and the API. Each game is its own Dura
 apps/web/          Preact app: screens, tiles, keyboard, motion
 apps/server/       Cloudflare Worker and Durable Objects
 packages/game/     Rules engine shared by both, pure TypeScript
+packages/pair/     Playing as a pair, for any game: seats, join links, codes, notifications
 tools/wordbank/    Word bank, decoy and schedule scripts
 tools/admin/       Command-line tools for running the live site
 data/              What the word bank scripts build
@@ -66,7 +67,7 @@ docs/              How each part behaves, and how the live site is run
 - **Small.** Preact and its signals package are the only runtime dependencies. The app's HTML, CSS and JavaScript come to about 50 kB gzipped, with hand-written CSS on [design tokens](apps/web/src/styles/tokens.css).
 - **Private.** No ads, no tracking, and fonts come from the phone. Leaving a team deletes your name and seat.
 - **Predictable content.** No AI picks the words, decoys or puzzles. The same input always builds the same puzzle, and a test fails if the committed files drift from the scripts.
-- **Tested before it ships.** About 270 unit tests, and 96 end-to-end tests that run against the real Worker on iPhone (WebKit) and Android (Chromium) screens. Every pull request gets its own preview site, and only a build that passes everything goes live.
+- **Tested before it ships.** About 270 unit tests, and nearly 100 end-to-end tests that run against the real Worker on iPhone (WebKit) and Android (Chromium) screens. Every pull request gets its own preview site, and only a build that passes everything goes live.
 
 ## Run it
 

@@ -221,6 +221,10 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await startLive(page, addDays(SAMPLE.date, 1));
     await page.getByRole('heading', { name: 'Yesterday’s with Sam' }).waitFor();
   },
+  about: async (page) => {
+    await page.goto('/about');
+    await page.getByRole('heading', { name: 'About 2 Down' }).waitFor();
+  },
   privacy: async (page) => {
     await page.goto('/privacy');
     await page.getByRole('heading', { name: 'Privacy' }).waitFor();

@@ -25,43 +25,35 @@
  */
 
 import { addDays, type Seat, type TeamInfo } from '@two-down/game';
-import { EXTRA_COUNT, json, notFound, puzzleOn } from './api.ts';
-import { normalizeCode } from './codes.ts';
 import {
   cleanName,
   cleanTimeZone,
   decodePart,
   formatInvite,
   MAX_SEATS,
+  names,
   newInviteSecret,
   newSeatToken,
   newTeamId,
+  normalizeCode,
+  paired,
   parseInvite,
-  practiceSeatCookie,
-  practiceSeatsFromRequest,
+  requestKey,
   sameOrigin,
+  type SeatClaim,
   seatCookie,
-  seatFromRequest,
   seatsFromRequest,
   sha256,
   todayIn,
   withoutSeat,
   withSeat,
-  type SeatClaim,
-} from './auth.ts';
-import { requestKey } from './limits.ts';
+} from '@two-down/pair/server';
+import { practiceSeatCookie, practiceSeatsFromRequest, seatFromRequest } from './practice-seats.ts';
+import { EXTRA_COUNT, json, notFound, puzzleOn } from './api.ts';
 import { arrivalRequest, type Env } from './objects.ts';
 import { mayOpen, openingOf, openWithHint } from './opening.ts';
 import { extraRoomName, roomDateFor, roomName, unfinished, type RoomRecord } from './referee.ts';
-import {
-  extrasLeft,
-  names,
-  openExtra,
-  paired,
-  roomDay,
-  waitingHint,
-  type TeamRecord,
-} from './teams.ts';
+import { extrasLeft, openExtra, roomDay, waitingHint, type TeamRecord } from './teams.ts';
 
 /** No team route answer should ever be cached: they're about one phone. */
 const PRIVATE = { 'cache-control': 'private, no-store' };

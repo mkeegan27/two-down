@@ -10,8 +10,15 @@
  * Without the key, every route answers 404 like one that doesn't exist.
  */
 
+import {
+  cleanTimeZone,
+  cookieValue,
+  privateCookie,
+  sameString,
+  sha256,
+  todayIn,
+} from '@two-down/pair/server';
 import { notFound } from './api.ts';
-import { cleanTimeZone, cookieValue, privateCookie, sameString, sha256, todayIn } from './auth.ts';
 import { answer } from './live.ts';
 import { metricsReport } from './metrics.ts';
 import { metricsPage } from './metrics-page.ts';

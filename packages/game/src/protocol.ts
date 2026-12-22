@@ -4,7 +4,7 @@
  * with `parseClientMessage` before acting on it.
  */
 
-import type { IsoDate } from './calendar.ts';
+import type { IsoDate } from '@two-down/pair';
 import type { TileColor } from './color.ts';
 import type { Move, MoveError } from './game.ts';
 import type { Seat } from './index.ts';

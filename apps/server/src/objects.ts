@@ -25,6 +25,36 @@ import {
   type TeamStats,
   type TeamView,
 } from '@two-down/game';
+import {
+  abandoned,
+  CODE_TTL_MS,
+  type CodeTarget,
+  countWrong,
+  holdsSeat,
+  inviteForPartner,
+  mayTry,
+  names,
+  newSiteKeys,
+  type Notice,
+  openInvite,
+  paired,
+  type PushSubscriber,
+  randomCode,
+  requestKey,
+  sameString,
+  sendNotice,
+  SIGNATURE_MS,
+  signFor,
+  type SiteKeys,
+  spend,
+  todayIn,
+  TRY_WINDOW_MS,
+  type TryCount,
+  withCode,
+  withoutSubscribers,
+  withSubscriber,
+} from '@two-down/pair/server';
+import { gamePath, noticeAfter } from './notices.ts';
 import { extraPuzzle, lexicon, practicePuzzle, puzzleOn } from './api.ts';
 import {
   backfillDays,
@@ -39,44 +69,14 @@ import {
   isDaily,
   isOver,
 } from './referee.ts';
-import { sameString, todayIn } from './auth.ts';
-import {
-  CODE_TTL_MS,
-  TRY_WINDOW_MS,
-  countWrong,
-  mayTry,
-  randomCode,
-  type CodeTarget,
-  type TryCount,
-} from './codes.ts';
-import { requestKey, spend, type LimitEnv } from './limits.ts';
-import {
-  gamePath,
-  newSiteKeys,
-  noticeAfter,
-  sendNotice,
-  SIGNATURE_MS,
-  signFor,
-  type Notice,
-  type PushSubscriber,
-  type SiteKeys,
-} from './push.ts';
+import type { LimitEnv } from './limits.ts';
 import type { ExtraRow, GameRow, PairRow } from './metrics.ts';
 import type { UpdatesEnv } from './updates.ts';
 import {
-  abandoned,
   claimSeat,
   createTeam,
   finishOpening,
-  holdsSeat,
-  inviteForPartner,
-  names,
-  openInvite,
-  paired,
-  withCode,
   withoutPlayer,
-  withoutSubscribers,
-  withSubscriber,
   type TeamRecord,
   finishExtra,
   startExtra,

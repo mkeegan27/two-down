@@ -18,7 +18,7 @@
  * Pure functions over the records the Practice Durable Object stores.
  */
 
-import { randomToken } from './auth.ts';
+import { randomToken } from '@two-down/pair/server';
 
 export interface KeyRecord {
   id: string;
