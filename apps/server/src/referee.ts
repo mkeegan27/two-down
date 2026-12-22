@@ -79,6 +79,12 @@ export function newRoom(
 /** Whether this is the day's puzzle, which counts toward stats, rather than a game on the side. */
 export const isDaily = (room: RoomRecord) => !room.practice && room.extra === undefined;
 
+/** Whether this move was `seat`'s first turn in an extra game: they've now tried one. */
+export function firstExtraTurn(before: RoomRecord, after: RoomRecord, seat: Seat): boolean {
+  const took = (room: RoomRecord) => room.state.turns.some((t) => t.seat === seat);
+  return after.extra !== undefined && !took(before) && took(after);
+}
+
 /** Whether the game has ended, solved or revealed. */
 export const isOver = (room: RoomRecord) => room.gaveUp || gameStatus(room.state) !== 'playing';
 
