@@ -58,10 +58,14 @@ async function inTurnOrder<T extends { page: Page }>(a: T, b: T): Promise<[T, T]
   return (await heading(a.page).textContent()) === 'Your turn' ? [a, b] : [b, a];
 }
 
-/** A real word of three letters from the tiles on screen. */
+/** A real word of three letters from the tiles this phone holds. */
 async function shortHint(page: Page): Promise<string> {
-  const view = await page.request.get('/api/team/today');
-  const { hand } = ((await view.json()) as { view: { hand: string[] } }).view;
+  const res = await page.request.get('/api/team/today');
+  return realWord(page, ((await res.json()) as { view: { hand: string[] } }).view.hand);
+}
+
+/** A real word of three letters from `hand`. */
+async function realWord(page: Page, hand: string[]): Promise<string> {
   const tries = hand.flatMap((a, i) =>
     hand.flatMap((b, j) =>
       hand.flatMap((c, k) => (i !== j && j !== k && i !== k ? [a + b + c] : [])),
@@ -84,6 +88,8 @@ async function flakyConnection(page: Page) {
     up: true,
     /** Whether the server's messages arrive. */
     hear: true,
+    /** The address of every connection it made. */
+    connects: [] as string[],
     drop: async () => {
       await open?.close();
     },
@@ -94,6 +100,7 @@ async function flakyConnection(page: Page) {
       return;
     }
     open = ws;
+    link.connects.push(ws.url());
     const server = ws.connectToServer();
     server.onMessage((message) => {
       if (link.hear) ws.send(message);
@@ -421,4 +428,161 @@ test('starts no team for a first hint that can’t be played', async ({ browser 
   }
   expect(await (await s.page.request.get('/api/teams')).json()).toEqual([]);
   await s.close();
+});
+
+/** The phone comes back into view, which is when it checks what has changed. */
+const wake = (page: Page) =>
+  page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+test('says to wait after too many wrong codes', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  // The server's count is tested on its own; every phone here shares one address.
+  await s.page.route('**/api/code/*', (route) =>
+    route.fulfill({ status: 429, json: { error: 'Too many tries' } }),
+  );
+  await s.page.goto('/');
+  await s.page.getByRole('button', { name: 'Join with a code' }).click();
+  await s.page.getByLabel('The 4 letters on your partner’s phone').fill('BKTR');
+  await s.page.getByRole('button', { name: 'Next' }).click();
+  await expect(s.page.getByRole('alert')).toHaveText(
+    'Too many tries. Wait a few minutes, then try again.',
+  );
+  await s.close();
+});
+
+test('offers a new link when the invite on screen has expired', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const team = await startTeam(s.page);
+  await s.page.goto('/');
+  await s.page.getByRole('button', { name: 'Invite your partner' }).click();
+  await expect(s.page.locator('.invite-link-url')).toContainText(team.invite ?? 'none');
+
+  // A day later, the server no longer offers the link.
+  await s.page.route('**/api/teams', (route) =>
+    route.fulfill({ json: [{ ...team, invite: null, shortCode: null }] }),
+  );
+  await wake(s.page);
+  await expect(s.page.getByText('Your last link has expired.')).toBeVisible();
+  await s.page.getByRole('button', { name: 'Make a new link' }).click();
+  await expect(s.page.locator('.invite-link-url')).toBeVisible();
+  await expect(s.page.locator('.invite-link-url')).not.toContainText(team.invite ?? 'none');
+  await s.close();
+});
+
+test('asks for a new hint when midnight passes while the first is being spelled', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  // Playing the hint finds that the server is on to the next day.
+  await s.page.route('**/api/opening?*hint=*', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...body, date: '2030-01-01' } });
+  });
+  const tiles = s.page.waitForResponse(/\/api\/opening/);
+  await s.page.goto('/');
+  await s.page.getByRole('button', { name: 'Start a game with a friend' }).click();
+  const { view } = (await (await tiles).json()) as { view: { hand: string[] } };
+  await expect(heading(s.page)).toHaveText('Start with a hint');
+  await s.page.keyboard.type(await realWord(s.page, view.hand));
+  await s.page.keyboard.press('Enter');
+  await expect(s.page.getByRole('alert')).toHaveText('There’s a new puzzle now. Spell a new hint.');
+  await expect(heading(s.page)).toHaveText('Start with a hint');
+  await s.close();
+});
+
+test('shows the results even when stats can’t be loaded', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const team = await pair(s.page, m.page);
+  await s.page.goto('/');
+  await m.page.goto('/');
+  // Both agree to reveal, which ends the game. The answer to each is a new view.
+  for (const p of [s.page, m.page]) {
+    await p.evaluate(
+      (id) =>
+        new Promise<void>((resolve) => {
+          const ws = new WebSocket(`ws://${location.host}/api/room?team=${id}`);
+          let views = 0;
+          ws.onmessage = () => {
+            views += 1;
+            if (views === 1) ws.send('{"type":"reveal"}');
+            else {
+              ws.close();
+              resolve();
+            }
+          };
+        }),
+      team.id,
+    );
+  }
+  await s.page.route('**/api/team/stats*', (route) => route.abort());
+  await s.page.goto(`/play/${team.id}`);
+  await expect(heading(s.page)).toHaveText('The words were…');
+  await expect(s.page.getByRole('button', { name: 'Share' })).toBeVisible();
+  await expect(s.page.getByRole('button', { name: 'All stats' })).toHaveCount(0);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('stays in a two-phone game past midnight, even after reconnecting', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const links = new Map([
+    [s.page, await flakyConnection(s.page)],
+    [m.page, await flakyConnection(m.page)],
+  ]);
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first, second] = await inTurnOrder(s, m);
+  const link = links.get(first.page);
+  if (!link) throw new Error('no link');
+  const hint = await shortHint(first.page);
+
+  // The server says the team's day has moved on, and then the connection drops.
+  await first.page.route('**/api/teams', (route) =>
+    route.fulfill({ json: [{ ...team, names: { 1: 'Sam', 2: 'Mike' }, today: '2030-01-01' }] }),
+  );
+  await wake(first.page);
+  const before = link.connects.length;
+  await link.drop();
+  await expect.poll(() => link.connects.length).toBeGreaterThan(before);
+  // It asks for the day it was playing, not the new one.
+  expect(link.connects.at(-1)).toContain(`date=${team.today}`);
+
+  await first.page.keyboard.type(hint);
+  await first.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }).click();
+  await expect(heading(second.page)).toHaveText('Your turn');
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('keeps a hint the server was too busy for', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  let busy = true;
+  for (const p of [s.page, m.page]) {
+    await p.routeWebSocket(/\/api\/room/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((message) => {
+        if (busy) ws.send(JSON.stringify({ type: 'refused', reason: 'too-fast' }));
+        else server.send(message);
+      });
+    });
+  }
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first, second] = await inTurnOrder(s, m);
+  const hint = await shortHint(first.page);
+  await first.page.keyboard.type(hint);
+  await first.page.keyboard.press('Enter');
+  await expect(first.page.getByRole('alert')).toHaveText(
+    'That was a lot at once. Wait a minute, then try again.',
+  );
+  busy = false;
+  await first.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }).click();
+  await expect(heading(second.page)).toHaveText('Your turn');
+  await Promise.all([s.close(), m.close()]);
 });
