@@ -65,7 +65,6 @@ import {
   isOver,
 } from './referee.ts';
 import type { LimitEnv } from './limits.ts';
-import { TryRoom } from './try-room.ts';
 import type { ExtraRow, GameRow, PairRow } from './metrics.ts';
 import type { UpdatesEnv } from './updates.ts';
 import {
@@ -251,13 +250,6 @@ export class Team extends PairTeam<Env, TeamRecord> {
  * address. An alarm sweeps out what has expired.
  */
 export class JoinCodes extends DurableObject<Env> {
-  /** PROTOTYPE: `/bump` borrows an object of its own from this class, so no new one is needed. */
-  private readonly tryOut = new TryRoom();
-
-  override fetch(request: Request): Response {
-    return this.tryOut.connect(request);
-  }
-
   /** A fresh code for a team's open link. */
   async issue(
     target: Omit<CodeTarget, 'expiresAt'>,

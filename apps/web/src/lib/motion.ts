@@ -407,18 +407,6 @@ export function setDown(row: Element | null): void {
   });
 }
 
-/** Game won: every word on screen waves together. */
-export async function waveAll(): Promise<void> {
-  if (reducedMotion()) return;
-  // Your winning guess where you typed it; each other word in its own row.
-  const row = activeRow();
-  const typed = row?.textContent ? row : null;
-  const rows = Array.from(document.querySelectorAll('.word-panel'), (panel) =>
-    typed && panel.contains(typed) ? typed : panel.querySelector('div.word-row .word-cells'),
-  );
-  await Promise.all(rows.map((row) => wave(row)));
-}
-
 let places: Map<string, DOMRect> | null = null;
 
 function handSpots(): HTMLElement[] {

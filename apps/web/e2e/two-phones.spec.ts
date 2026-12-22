@@ -209,6 +209,12 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await first.page.keyboard.type(firstWord);
   await first.page.keyboard.press('Enter');
 
+  // Both phones celebrate, and move on to the results by themselves.
+  await Promise.all(
+    [first.page, second.page].map((p) =>
+      expect(p.getByRole('heading', { level: 1, name: 'Fist bump!' })).toBeVisible(),
+    ),
+  );
   for (const p of [first.page, second.page]) {
     await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
     await expect(p.getByText('3 of 9 turns.')).toBeVisible();
@@ -358,6 +364,39 @@ test('plays a solo round while the invite waits, and can take the invite back', 
   const gone = await page.request.get(`/api/join/${teams[0]?.invite ?? ''}`);
   expect(gone.status()).toBe(410);
   await s.close();
+});
+
+test('celebrates for a partner who opens the win later, once', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  const first = samFirst ? { ...s, word: samWord } : { ...m, word: mayaWord };
+  const second = samFirst ? { ...m, word: mayaWord } : { ...s, word: samWord };
+  await first.page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await first.page.keyboard.type(first.word);
+  await first.page.keyboard.press('Enter');
+  await expect(second.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+
+  // The first player puts their phone away, and the second solves the last word.
+  await first.page.goto('about:blank');
+  await second.page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await second.page.keyboard.type(second.word);
+  await second.page.keyboard.press('Enter');
+  const bump = { level: 1, name: 'Fist bump!' } as const;
+  const results = { level: 1, name: 'Solved together' } as const;
+  await expect(second.page.getByRole('heading', bump)).toBeFocused();
+  await expect(second.page.getByText(/^You and (Sam|Maya) solved it in 2\.$/)).toBeVisible();
+  // A tap anywhere skips ahead.
+  await second.page.getByRole('button', { name: 'See the results' }).click();
+  await expect(second.page.getByRole('heading', results)).toBeFocused();
+
+  await first.page.goto('/play');
+  await expect(first.page.getByRole('heading', bump)).toBeVisible();
+  await expect(first.page.getByRole('heading', results)).toBeVisible();
+  await first.page.goto('/play');
+  await expect(first.page.getByRole('heading', { level: 1 })).toHaveText('Solved together');
+  await s.close();
+  await m.close();
 });
 
 test('finishes last night’s game first when the invite is opened the next morning', async ({

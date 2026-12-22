@@ -42,10 +42,6 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 async function route(request: Request, env: Env): Promise<Response> {
-  // PROTOTYPE: the fist bump at the win (try-room.ts).
-  if (new URL(request.url).pathname === '/api/bump') {
-    return env.CODES.getByName('bump').fetch(request);
-  }
   return (
     (await handlePractice(request, env)) ??
     (await handleMetrics(request, env)) ??
