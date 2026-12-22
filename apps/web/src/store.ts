@@ -756,7 +756,7 @@ function enterRoom(t: TeamInfo): void {
     date: () => roomDate.value,
     onMessage: onRoomMessage,
     onStatus: onSocketStatus,
-    onSeatMoved,
+    onTurnedAway: () => void onTurnedAway(t.id),
   });
 }
 
@@ -809,7 +809,23 @@ function onSeatMoved(): void {
   void checkPractice();
 }
 
+/**
+ * The room wouldn't connect. That's usually the network, but a phone that was
+ * asleep when its seat moved finds out here.
+ */
+async function onTurnedAway(teamId: string): Promise<void> {
+  try {
+    if (!(await api.holdsSeat(teamId)) && socket && team.value?.id === teamId) onSeatMoved();
+  } catch {
+    // Offline: the socket keeps trying.
+  }
+}
+
 function onRoomMessage(message: ServerMessage): void {
+  if (message.type === 'seat-moved') {
+    onSeatMoved();
+    return;
+  }
   if (message.type === 'refused') {
     if (moveInFlight) {
       moveInFlight = false;

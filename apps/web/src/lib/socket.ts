@@ -6,7 +6,7 @@
  * replayed and nothing can be missed.
  */
 
-import { SEAT_MOVED, type ClientMessage, type ServerMessage } from '@two-down/game';
+import type { ClientMessage, ServerMessage } from '@two-down/game';
 
 export type SocketStatus = 'connecting' | 'open' | 'closed';
 
@@ -26,8 +26,8 @@ export function openRoom(handlers: {
   date: () => string | null;
   onMessage: (message: ServerMessage) => void;
   onStatus: (status: SocketStatus) => void;
-  /** The seat now belongs to another phone. The socket stays closed. */
-  onSeatMoved: () => void;
+  /** The server wouldn't connect it, or couldn't be reached. It keeps trying. */
+  onTurnedAway: () => void;
 }): RoomSocket {
   let ws: WebSocket | null = null;
   let retries = 0;
@@ -44,7 +44,9 @@ export function openRoom(handlers: {
     const team = `team=${encodeURIComponent(handlers.team)}`;
     const socket = new WebSocket(date ? `${base}?${team}&date=${date}` : `${base}?${team}`);
     ws = socket;
+    let opened = false;
     socket.addEventListener('open', () => {
+      opened = true;
       retries = 0;
       handlers.onStatus('open');
     });
@@ -56,18 +58,15 @@ export function openRoom(handlers: {
         // Not a message we know; the next view will set things right.
       }
     });
-    socket.addEventListener('close', (event) => {
+    socket.addEventListener('close', () => {
       if (ws !== socket) return;
       ws = null;
-      if (event.code === SEAT_MOVED) {
-        handlers.onSeatMoved();
-        return;
-      }
       handlers.onStatus('closed');
       if (closed) return;
       const delay = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** retries);
       retries += 1;
       timer = setTimeout(connect, delay);
+      if (!opened) handlers.onTurnedAway();
     });
   }
 

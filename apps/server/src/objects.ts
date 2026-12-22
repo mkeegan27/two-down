@@ -12,7 +12,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   MAX_MESSAGE_BYTES,
-  SEAT_MOVED,
   parseClientMessage,
   summarize,
   teamStats,
@@ -491,7 +490,10 @@ export class GameRoom extends DurableObject<Env> {
 
   /** Closes `seat`'s sockets, once a new phone has taken the seat. */
   signOut(seat: Seat): void {
-    for (const ws of this.socketsOf(seat)) ws.close(SEAT_MOVED, 'Seat moved to another phone');
+    for (const ws of this.socketsOf(seat)) {
+      send(ws, { type: 'seat-moved' });
+      ws.close(1000, 'Seat moved to another phone');
+    }
   }
 
   private socketsOf(seat: Seat): WebSocket[] {

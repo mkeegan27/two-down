@@ -63,6 +63,17 @@ export async function fetchTeams(): Promise<TeamInfo[]> {
   return (await call('/api/teams')) as TeamInfo[];
 }
 
+/** Whether this phone still holds its seat on a team. */
+export async function holdsSeat(teamId: string): Promise<boolean> {
+  try {
+    await call(`/api/team${forTeam(teamId)}`);
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return false;
+    throw error;
+  }
+}
+
 /** Lifetime stats for one of this phone's teams: the pair, and each player. */
 export async function fetchStats(teamId: string): Promise<TeamStats> {
   return (await call(`/api/team/stats${forTeam(teamId)}`)) as TeamStats;

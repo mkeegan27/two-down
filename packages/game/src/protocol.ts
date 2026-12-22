@@ -77,13 +77,12 @@ export type ServerMessage =
       revealAsk: Seat | null;
     }
   /** A move that wasn't played, and why. It cost nothing. */
-  | { type: 'refused'; reason: RefusalReason; detail?: string };
-
-/**
- * The close code a phone gets when its seat has moved to another phone.
- * It should stop, not reconnect. (4000 and up are free for apps to define.)
- */
-export const SEAT_MOVED = 4001;
+  | { type: 'refused'; reason: RefusalReason; detail?: string }
+  /**
+   * The seat has moved to another phone, and the socket is about to close. A
+   * message rather than a close code, because WebKit didn't report the close in our tests.
+   */
+  | { type: 'seat-moved' };
 
 /** The longest client message worth reading. A move is well under this. */
 export const MAX_MESSAGE_BYTES = 512;
