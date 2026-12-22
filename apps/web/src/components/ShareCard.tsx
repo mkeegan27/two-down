@@ -4,6 +4,7 @@ import {
   shareScore,
   shareText,
   type IsoDate,
+  type SharePlayers,
   type Turn,
 } from '@two-down/game';
 import { useEffect, useState } from 'preact/hooks';
@@ -20,15 +21,17 @@ export function ShareCard({
   turns,
   won,
   maxTurns,
+  players,
 }: {
   date: IsoDate;
   turns: readonly Turn[];
   won: boolean;
   maxTurns: number;
+  players: SharePlayers;
 }) {
   const label = puzzleLabel(date);
   const [copied, setCopied] = useState(false);
-  const text = shareText({ date, turns, won, maxTurns, url: location.origin });
+  const text = shareText({ date, turns, won, maxTurns, players, url: location.origin });
 
   async function share() {
     if (typeof navigator.share === 'function') {
@@ -55,6 +58,13 @@ export function ShareCard({
         <p class="share-card-head">
           <span>{label ? `2 Down · ${label}` : '2 Down'}</span>
           <span class="share-card-score">{shareScore(turns.length, won, maxTurns)}</span>
+        </p>
+        <p class="share-players">
+          {players.map((p) => (
+            <span key={p.seat} class={`share-player seat-mark seat-mark--${p.seat}`}>
+              {p.name}
+            </span>
+          ))}
         </p>
         <ol class="share-rows">
           {shareRows(turns).map((row, i) => (

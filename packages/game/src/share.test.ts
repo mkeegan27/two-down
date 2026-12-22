@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Turn } from './game';
-import { shareRows, shareScore, shareText } from './share';
+import { sharePlayers, shareRows, shareScore, shareText } from './share';
 
 /** The ruleset's sample: Sam (seat 1) solves DOLPHIN, Mike (seat 2) solves HARVEST. */
 const SAMPLE: Turn[] = [
@@ -10,13 +10,45 @@ const SAMPLE: Turn[] = [
   { kind: 'guess', seat: 2, guess: 'harvest', correct: true },
 ];
 
+const NAMES = { 1: 'Sam', 2: 'Mike' };
+const PLAYERS = sharePlayers(NAMES, 1);
+
+describe('sharePlayers', () => {
+  it('lists the sender first, as "Me"', () => {
+    expect(sharePlayers(NAMES, 2)).toEqual([
+      { seat: 2, name: 'Me' },
+      { seat: 1, name: 'Sam' },
+    ]);
+  });
+
+  it('gives both names when one phone was shared', () => {
+    expect(sharePlayers(NAMES, null)).toEqual([
+      { seat: 1, name: 'Sam' },
+      { seat: 2, name: 'Mike' },
+    ]);
+  });
+});
+
 describe('shareText', () => {
   it('draws one row per turn, with no letters', () => {
-    const text = shareText({ date: '2026-12-18', turns: SAMPLE, won: true, maxTurns: 9 });
+    const text = shareText({
+      date: '2026-12-18',
+      turns: SAMPLE,
+      won: true,
+      maxTurns: 9,
+      players: PLAYERS,
+    });
     expect(text).toBe(
-      ['2 Down · Test puzzle 1', '4/9', '', '🟣 🟩🟩🟩🟧', '🔵 🟧🟩🟩🟧', '🟣 ✅', '🔵 ✅'].join(
-        '\n',
-      ),
+      [
+        '2 Down · Test puzzle 1',
+        '4/9',
+        '🟣 Me · 🔵 Mike',
+        '',
+        '🟣 🟩🟩🟩🟧',
+        '🔵 🟧🟩🟩🟧',
+        '🟣 ✅',
+        '🔵 ✅',
+      ].join('\n'),
     );
     expect(text).not.toMatch(/hare|hold|dolphin|harvest/i);
   });
@@ -27,8 +59,12 @@ describe('shareText', () => {
       { kind: 'guess', seat: 1, guess: 'dolphon', correct: false },
       { kind: 'pass', seat: 2 },
     ];
-    expect(shareText({ date: '2026-12-19', turns, won: false, maxTurns: 9 })).toBe(
-      ['2 Down · Test puzzle 2', 'X/9', '', '🔵 ✅', '🟣 ❌', '🔵 ➖'].join('\n'),
+    expect(
+      shareText({ date: '2026-12-19', turns, won: false, maxTurns: 9, players: PLAYERS }),
+    ).toBe(
+      ['2 Down · Test puzzle 2', 'X/9', '🟣 Me · 🔵 Mike', '', '🔵 ✅', '🟣 ❌', '🔵 ➖'].join(
+        '\n',
+      ),
     );
   });
 
@@ -38,15 +74,16 @@ describe('shareText', () => {
       turns: SAMPLE,
       won: true,
       maxTurns: 9,
+      players: PLAYERS,
       url: 'https://2down.mikekeegan.com',
     });
     expect(text.split('\n').slice(-2)).toEqual(['', 'https://2down.mikekeegan.com']);
   });
 
   it('has no number before the first puzzle', () => {
-    expect(shareText({ date: '2026-01-01', turns: [], won: false, maxTurns: 9 })).toMatch(
-      /^2 Down\n/,
-    );
+    expect(
+      shareText({ date: '2026-01-01', turns: [], won: false, maxTurns: 9, players: PLAYERS }),
+    ).toMatch(/^2 Down\n/);
   });
 });
 

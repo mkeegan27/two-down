@@ -4,8 +4,9 @@
  * reads the same whichever way you take it in.
  */
 
+import { ApiError } from './api';
 import { MAX_TURNS, MIN_HINT_LENGTH } from '@two-down/game';
-import type { RefusalReason, Seat, TileColor, Turn } from '@two-down/game';
+import type { BestHint, RefusalReason, Seat, TileColor, Turn } from '@two-down/game';
 
 export type Names = Readonly<Record<Seat, string>>;
 
@@ -84,6 +85,26 @@ export function describeTurn(turn: Turn, names: Names): string {
   }
 }
 
+/** What to do about a request that failed, to follow "Couldn’t join." or the like. */
+export function whatNext(error: unknown): string {
+  const status = error instanceof ApiError ? error.status : 0;
+  if (status === 429) return 'That was a lot of tries. Wait a minute, then try again.';
+  if (status === 409) return 'This phone is on too many teams. Leave one first.';
+  if (status === 401) return 'This phone is no longer on that team.';
+  if (status >= 500) return 'Something went wrong on our end. Try again in a minute.';
+  return 'Check your connection and try again.';
+}
+
+/** "Sam’s HARE placed 3 letters and found 1 more." `whose` is "Sam’s" or "Your". */
+export function describeBestHint({ hint, placed, found }: BestHint, whose: string): string {
+  const letters = (n: number) => `${n} ${n === 1 ? 'letter' : 'letters'}`;
+  const did =
+    placed === 0
+      ? `found ${letters(found)}`
+      : `placed ${letters(placed)}${found > 0 ? ` and found ${found} more` : ''}`;
+  return `${whose} ${upper(hint.word)} ${did}.`;
+}
+
 /** A plain sentence for a move the rules refused. */
 export function describeError(
   error: RefusalReason | 'network' | 'offline',
@@ -126,6 +147,8 @@ export function describeError(
       return 'You’ve already asked.';
     case 'waiting-for-partner':
       return `${context.partner} hasn’t joined yet.`;
+    case 'too-fast':
+      return 'That was a lot at once. Wait a minute, then try again.';
     case 'bad-message':
       return 'Something went wrong. Try again.';
   }

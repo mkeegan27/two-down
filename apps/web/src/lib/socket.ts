@@ -26,6 +26,8 @@ export function openRoom(handlers: {
   date: () => string | null;
   onMessage: (message: ServerMessage) => void;
   onStatus: (status: SocketStatus) => void;
+  /** The server wouldn't connect it, or couldn't be reached. It keeps trying. */
+  onTurnedAway: () => void;
 }): RoomSocket {
   let ws: WebSocket | null = null;
   let retries = 0;
@@ -42,7 +44,9 @@ export function openRoom(handlers: {
     const team = `team=${encodeURIComponent(handlers.team)}`;
     const socket = new WebSocket(date ? `${base}?${team}&date=${date}` : `${base}?${team}`);
     ws = socket;
+    let opened = false;
     socket.addEventListener('open', () => {
+      opened = true;
       retries = 0;
       handlers.onStatus('open');
     });
@@ -62,6 +66,7 @@ export function openRoom(handlers: {
       const delay = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** retries);
       retries += 1;
       timer = setTimeout(connect, delay);
+      if (!opened) handlers.onTurnedAway();
     });
   }
 

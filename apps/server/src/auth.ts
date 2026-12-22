@@ -184,6 +184,15 @@ export function practiceSeatCookie(seats: readonly SeatClaim[], url: URL): strin
   return privateCookie(PRACTICE_SEAT_COOKIE, kept.map(formatSeat).join(SEAT_SEPARATOR), url);
 }
 
+/** One part of a path, decoded. Empty, which no route accepts, if it's garbled (`%E0%A4%A`). */
+export function decodePart(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return '';
+  }
+}
+
 /** A join link's code: `teamId.secret`. */
 export interface InviteCode {
   teamId: string;

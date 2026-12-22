@@ -63,6 +63,17 @@ export async function fetchTeams(): Promise<TeamInfo[]> {
   return (await call('/api/teams')) as TeamInfo[];
 }
 
+/** Whether this phone still holds its seat on a team. */
+export async function holdsSeat(teamId: string): Promise<boolean> {
+  try {
+    await call(`/api/team${forTeam(teamId)}`);
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return false;
+    throw error;
+  }
+}
+
 /** Lifetime stats for one of this phone's teams: the pair, and each player. */
 export async function fetchStats(teamId: string): Promise<TeamStats> {
   return (await call(`/api/team/stats${forTeam(teamId)}`)) as TeamStats;
@@ -161,6 +172,11 @@ export function playLink(teamId: string): string {
 export function playLinkTeam(path = location.pathname): string | null {
   const match = /^\/play(?:\/([\w-]+))?\/?$/.exec(path);
   return match ? (match[1] ?? '') : null;
+}
+
+/** Whether this page was opened from a join link, even a garbled one. */
+export function isJoinLink(path = location.pathname): boolean {
+  return /^\/join(\/|$)/.test(path);
 }
 
 /** The join code in this page's address, if it was opened from a join link. */
