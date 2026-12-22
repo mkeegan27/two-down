@@ -82,6 +82,14 @@ ol {
   color: var(--tile-present-ink);
 }
 
+/* A letter that says nothing about anyone's word, like a join code's: a block with no color. */
+.tile--plain {
+  --edge: var(--button-edge);
+  border: 0;
+  background: var(--button-face);
+  box-shadow: 0 var(--tile-depth) 0 var(--edge);
+}
+
 /* High contrast: a dark outline, since the light fill is close to the page. */
 @media (prefers-contrast: more) {
   .tile--present,
