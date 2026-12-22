@@ -9,46 +9,18 @@
  *   signing up for updates, which sends an email.
  *
  * The counts are approximate and kept per Cloudflare location, which is fine
- * for stopping a flood. Wrong join codes have a stricter count (see codes.ts).
+ * for stopping a flood. Wrong join codes have a stricter count (codes.ts in @two-down/pair).
  */
 
-import { practiceSeatsFromRequest, seatsFromRequest } from './auth.ts';
+import { requestKey, seatsFromRequest, spend, type LiveLimitEnv } from '@two-down/pair/server';
+import { practiceSeatsFromRequest } from './practice-seats.ts';
 
-export interface LimitEnv {
-  LIVE_LIMIT: RateLimit;
+export interface LimitEnv extends LiveLimitEnv {
   START_LIMIT: RateLimit;
-  /** 'off' only in end-to-end tests, where every phone shares one address. */
-  RATE_LIMITS?: string;
 }
 
 /** Routes that never touch a Durable Object. */
 const STATELESS = /^\/api\/(health$|words$|opening$|puzzle\/)/;
-
-/**
- * Who a request counts against. An IPv6 customer gets at least a /64, which is
- * more addresses than anyone could count, so all of a /64 counts as one.
- */
-export function addressKey(address: string | null): string {
-  if (!address) return 'unknown';
-  if (!address.includes(':')) return address;
-  const [head = '', tail] = address.toLowerCase().split('::');
-  const start = head ? head.split(':') : [];
-  const end = tail ? tail.split(':') : [];
-  const zeros = tail === undefined ? 0 : Math.max(0, 8 - start.length - end.length);
-  const groups = [...start, ...Array<string>(zeros).fill('0'), ...end];
-  return `${groups
-    .slice(0, 4)
-    .map((g) => g.replace(/^0+(?=.)/, ''))
-    .join(':')}::/64`;
-}
-
-export const requestKey = (request: Request) => addressKey(request.headers.get('cf-connecting-ip'));
-
-/** Counts `cost` against an address's live allowance. False once it's spent. */
-export async function spend(env: LimitEnv, key: string, cost = 1): Promise<boolean> {
-  if (env.RATE_LIMITS === 'off') return true;
-  return (await env.LIVE_LIMIT.limit({ key, delta: cost })).success;
-}
 
 /** Whether a request may go ahead, counting it if so. */
 export async function mayProceed(request: Request, env: LimitEnv): Promise<boolean> {

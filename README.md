@@ -8,6 +8,7 @@ A daily co-op word puzzle for two. Each of you is solving a secret word, and you
 apps/web/          Preact app: screens, hint rows, hand, share card
 apps/server/       Cloudflare Worker + Team and GameRoom Durable Objects
 packages/game/     Rules engine shared by both, pure TypeScript
+packages/pair/     Playing as a pair, for any game: seats, join links, codes, notifications
 packages/ui/       The look any game can share: tiles, block buttons, colors and type
 tools/wordbank/    Word bank, decoy and schedule scripts (see its README)
 data/              Outputs of those scripts, with the real puzzles encrypted
@@ -26,7 +27,7 @@ Either way the schedule and the dictionary never ship in the static site.
 
 You don't have to be on at the same time. While you wait, you can try out your next hint or guess; nothing is sent until you play it. If your partner isn't looking, a button texts them a link to the game, and the bell turns on notifications for when they've played. A game left unfinished at midnight can still be finished the next day, above the new puzzle.
 
-Notifications are standard web push (`apps/server/src/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
+Notifications are standard web push (`packages/pair/src/server/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
 
 ### Extra games
 

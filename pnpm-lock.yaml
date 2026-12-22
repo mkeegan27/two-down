@@ -44,6 +44,9 @@ importers:
       '@two-down/game':
         specifier: workspace:*
         version: link:../../packages/game
+      '@two-down/pair':
+        specifier: workspace:*
+        version: link:../../packages/pair
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20261217.1
@@ -80,7 +83,17 @@ importers:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)
 
-  packages/game: {}
+  packages/game:
+    dependencies:
+      '@two-down/pair':
+        specifier: workspace:*
+        version: link:../pair
+
+  packages/pair:
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: ^5.20261217.1
+        version: 5.20261217.1
 
   packages/ui:
     devDependencies:

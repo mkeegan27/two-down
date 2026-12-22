@@ -24,13 +24,12 @@ export const MIN_HINT_LENGTH = 3;
 /** Turns the two players share before the game is lost. Provisional until playtesting. */
 export const MAX_TURNS = 9;
 
-/** The two seats in a team. Who moves first alternates by day. */
-export type Seat = 1 | 2;
-
 export function handSize(wordLength: WordLength): number {
   return wordLength + DECOY_COUNT;
 }
 
+// Seats and dates come from the shared pair-play code; games and screens read them from here.
+export * from '@two-down/pair';
 export * from './best-hint.ts';
 export * from './calendar.ts';
 export * from './color.ts';

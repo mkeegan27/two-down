@@ -29,6 +29,18 @@ export default tseslint.config(
     },
   },
   {
+    // Pair play is for any game, so it can't know about this one.
+    files: ['packages/pair/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [{ group: ['node:*', '@two-down/*'], message: 'Pair play must fit any game.' }],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },

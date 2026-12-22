@@ -1,11 +1,7 @@
 /**
- * A team: two seats, the team's time zone, and at most one open join link.
- * Pure functions over the record the Team Durable Object stores, so the
- * pairing rules are tested without a runtime.
- *
- * Seat 1 starts the team and gets a link for seat 2. Once both are taken,
- * either player can make a fresh link for the other's seat, for a new phone;
- * claiming it replaces that seat's token, so the old phone is signed out.
+ * What a 2 Down team keeps on top of the pair itself (`PairRecord`): the hint
+ * it opened with, its extra games, and a practice game's puzzle. Pure functions
+ * over the record the Team Durable Object stores.
  */
 
 import {
@@ -16,14 +12,13 @@ import {
   type Seat,
   type TeamInfo,
 } from '@two-down/game';
-import { INVITE_TTL_MS, sameString } from './auth.ts';
-import type { PushSubscriber } from './push.ts';
-
-export interface SeatRecord {
-  name: string;
-  /** SHA-256 of the seat token. The token itself is only ever in the phone's cookie. */
-  tokenHash: string;
-}
+import {
+  claimSeat as claimPairSeat,
+  createPair,
+  paired,
+  withoutPlayer as withoutPairPlayer,
+  type PairRecord,
+} from '@two-down/pair/server';
 
 /** One of a pair's extra games. Its number is its place in the team's list, from 1. */
 export interface ExtraGame {
@@ -36,21 +31,8 @@ export interface ExtraGame {
   over?: true;
 }
 
-export interface TeamRecord {
+export interface TeamRecord extends PairRecord {
   version: 1;
-  id: string;
-  /** IANA time zone, set when the team starts, so a new puzzle arrives at local midnight. */
-  timeZone: string;
-  createdAt: number;
-  seats: Record<Seat, SeatRecord | null>;
-  /** The one open join link, for one seat, until it's used or expires. */
-  invite: {
-    seat: Seat;
-    secret: string;
-    expiresAt: number;
-    /** A short code for the same link, while it lasts (see codes.ts). */
-    code?: { code: string; expiresAt: number };
-  } | null;
   /**
    * Set on a practice game: a team of its own, for one game, on a puzzle
    * from the practice pool. `date` is the day it started, which names its room.
@@ -69,129 +51,43 @@ export interface TeamRecord {
    * their phone is on, so playing with two partners never repeats one.
    */
   seen?: Partial<Record<Seat, number[]>>;
-  /** The browsers each seat wants told when it's their turn, oldest first. */
-  push?: Partial<Record<Seat, PushSubscriber[]>>;
 }
 
-export function createTeam(options: {
-  id: string;
-  name: string;
-  timeZone: string;
-  tokenHash: string;
-  inviteSecret: string;
-  now: number;
-  practice?: TeamRecord['practice'];
-  opening?: TeamRecord['opening'];
-}): TeamRecord {
+export function createTeam({
+  practice,
+  opening,
+  ...options
+}: Parameters<typeof createPair>[0] & Pick<TeamRecord, 'practice' | 'opening'>): TeamRecord {
   return {
-    ...(options.practice && { practice: options.practice }),
-    ...(options.opening && { opening: options.opening }),
+    ...(practice && { practice }),
+    ...(opening && { opening }),
     version: 1,
-    id: options.id,
-    timeZone: options.timeZone,
-    createdAt: options.now,
-    seats: { 1: { name: options.name, tokenHash: options.tokenHash }, 2: null },
-    invite: { seat: 2, secret: options.inviteSecret, expiresAt: options.now + INVITE_TTL_MS },
+    ...createPair(options),
   };
 }
 
-/** Whether `tokenHash` is the hash on file for `seat`. */
-export function holdsSeat(team: TeamRecord, seat: Seat, tokenHash: string): boolean {
-  const record = team.seats[seat];
-  return record !== null && sameString(record.tokenHash, tokenHash);
-}
-
-/** The open invite, if `secret` matches it and it hasn't expired. */
-export function openInvite(team: TeamRecord, secret: string, now: number): TeamRecord['invite'] {
-  const { invite } = team;
-  if (!invite || invite.expiresAt <= now || !sameString(invite.secret, secret)) return null;
-  return invite;
-}
-
-/**
- * Claims the invited seat with a new token. Returns the updated team, with
- * the link used up, or null if the link isn't open.
- */
+/** Claims the invited seat, as for any pair, and settles which day the team plays first. */
 export function claimSeat(
   team: TeamRecord,
-  options: { secret: string; name: string; tokenHash: string; now: number; today: IsoDate },
+  { today, ...options }: Parameters<typeof claimPairSeat>[1] & { today: IsoDate },
 ): { team: TeamRecord; seat: Seat } | null {
-  const invite = openInvite(team, options.secret, options.now);
-  if (!invite) return null;
+  const claimed = claimPairSeat(team, options);
+  if (!claimed) return null;
   // Joined the day the hint was for: from here on it's a daily game like any other.
-  const { opening, ...rest } = team;
-  const late = opening && opening.date !== options.today;
-  return {
-    seat: invite.seat,
-    team: {
-      ...rest,
-      ...(late && { opening }),
-      seats: { ...team.seats, [invite.seat]: { name: options.name, tokenHash: options.tokenHash } },
-      // The seat's old phone stops hearing about it.
-      ...(team.push && { push: { ...team.push, [invite.seat]: [] } }),
-      invite: null,
-    },
-  };
-}
-
-/** A fresh link for the partner's seat, replacing any open one. */
-export function inviteForPartner(
-  team: TeamRecord,
-  bySeat: Seat,
-  secret: string,
-  now: number,
-): TeamRecord {
-  return {
-    ...team,
-    invite: { seat: partnerOf(bySeat), secret, expiresAt: now + INVITE_TTL_MS },
-  };
-}
-
-/** A phone's browser and its Home Screen app each count as one, with room for a computer. */
-const MAX_SUBSCRIBERS = 4;
-
-/** Adds a browser to those a seat wants told. The same team if nothing changed. */
-export function withSubscriber(team: TeamRecord, seat: Seat, added: PushSubscriber): TeamRecord {
-  const known = team.push?.[seat] ?? [];
-  if (known.some((s) => JSON.stringify(s) === JSON.stringify(added))) return team;
-  const others = known.filter((s) => s.endpoint !== added.endpoint);
-  return {
-    ...team,
-    push: { ...team.push, [seat]: [...others, added].slice(-MAX_SUBSCRIBERS) },
-  };
-}
-
-/** Forgets some of a seat's browsers. */
-export function withoutSubscribers(
-  team: TeamRecord,
-  seat: Seat,
-  endpoints: readonly string[],
-): TeamRecord {
-  const left = (team.push?.[seat] ?? []).filter((s) => !endpoints.includes(s.endpoint));
-  return { ...team, push: { ...team.push, [seat]: left } };
+  const { opening, ...rest } = claimed.team;
+  const late = opening && opening.date !== today;
+  return { seat: claimed.seat, team: { ...rest, ...(late && { opening }) } };
 }
 
 /**
- * Takes a player off the team and forgets what it knew about them: their name,
- * their phone's token, where to notify them and the extra puzzles they've had.
- * The games stay, for the partner. A link they'd made goes too, but one their
- * partner made for them still brings them back.
+ * Takes a player off the team, along with the extra puzzles they've had. The
+ * games stay, for the partner.
  */
 export function withoutPlayer(team: TeamRecord, seat: Seat): TeamRecord {
   const other = partnerOf(seat);
-  const { push, seen } = team;
-  const next: TeamRecord = {
-    ...team,
-    seats: { ...team.seats, [seat]: null },
-    invite: team.seats[other] && team.invite?.seat === seat ? team.invite : null,
-  };
-  if (push) next.push = { [other]: push[other] ?? [] };
-  if (seen) next.seen = { [other]: seen[other] ?? [] };
-  return next;
+  const next = withoutPairPlayer(team, seat);
+  return team.seen ? { ...next, seen: { [other]: team.seen[other] ?? [] } } : next;
 }
-
-/** Nobody is on the team any more, so nothing about it needs keeping. */
-export const abandoned = (team: TeamRecord) => !team.seats[1] && !team.seats[2];
 
 /** Drops the opening hint once its game is finished, so the team moves on to today's. */
 export function finishOpening(team: TeamRecord, date: IsoDate): TeamRecord {
@@ -199,20 +95,6 @@ export function finishOpening(team: TeamRecord, date: IsoDate): TeamRecord {
   const next = { ...team };
   delete next.opening;
   return next;
-}
-
-/** Records a short code for the open link, if it's still the link the code was made for. */
-export function withCode(
-  team: TeamRecord,
-  secret: string,
-  code: { code: string; expiresAt: number },
-): TeamRecord | null {
-  if (team.invite?.secret !== secret) return null;
-  return { ...team, invite: { ...team.invite, code } };
-}
-
-export function names(team: TeamRecord): Record<Seat, string | null> {
-  return { 1: team.seats[1]?.name ?? null, 2: team.seats[2]?.name ?? null };
 }
 
 /**
@@ -230,10 +112,6 @@ export function roomDay(team: TeamRecord, today: IsoDate): IsoDate {
 export function waitingHint(team: TeamRecord, today: IsoDate): TeamRecord['opening'] | null {
   const { opening } = team;
   return opening && !paired(team) && roomDay(team, today) === opening.date ? opening : null;
-}
-
-export function paired(team: TeamRecord): boolean {
-  return team.seats[1] !== null && team.seats[2] !== null;
 }
 
 /** The number of the extra game being played, or null. */
