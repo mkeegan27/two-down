@@ -1,5 +1,5 @@
 /**
- * The secret-word bank: familiar 7- and 8-letter words that aren't simple
+ * The secret-word bank: familiar 6-, 7- and 8-letter words that aren't simple
  * inflections, each with its decoys and green counts. Words vetoed in
  * `data/review.json` are left out; approved ones are marked so.
  */
@@ -27,7 +27,7 @@ export interface BankWord {
   hints: number;
   /**
    * Common words the secret's own letters spell that match it in 5 or more
-   * slots (CHICKEN spells CHICK). Decoys can't prevent these, so the
+   * slots, or 4 of 6 (CHICKEN spells CHICK). Decoys can't prevent these, so the
    * scheduler leaves such words out.
    */
   giveaways: string[];

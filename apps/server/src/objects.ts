@@ -25,7 +25,7 @@ import {
   type TeamStats,
   type TeamView,
 } from '@two-down/game';
-import { lexicon, practicePuzzle, puzzleOn } from './api.ts';
+import { extraPuzzle, lexicon, practicePuzzle, puzzleOn } from './api.ts';
 import {
   backfillDays,
   begun,
@@ -34,6 +34,8 @@ import {
   roomName,
   viewMessage,
   type RoomRecord,
+  isDaily,
+  isOver,
 } from './referee.ts';
 import { sameString, todayIn } from './auth.ts';
 import {
@@ -71,6 +73,9 @@ import {
   withoutSubscribers,
   withSubscriber,
   type TeamRecord,
+  finishExtra,
+  startExtra,
+  withSeen,
 } from './teams.ts';
 
 import {
@@ -199,6 +204,34 @@ export class Team extends DurableObject<Env> {
     const team = gone.length > 0 ? await this.load() : null;
     if (team) await this.save(withoutSubscribers(team, seat, gone));
     return results.includes('sent');
+  }
+
+  /**
+   * Starts an extra game for `seat`'s pair, or finds the one that's going.
+   * `seen` is every extra puzzle this player has been given on any team.
+   */
+  async startExtra(
+    seat: Seat,
+    tokenHash: string,
+    seen: readonly number[],
+    pool: { date: IsoDate; size: number },
+  ): Promise<TeamRecord | null> {
+    const team = await this.forSeat(seat, tokenHash);
+    const next = team && startExtra(withSeen(team, seat, seen), seat, pool);
+    if (next && next !== team) await this.save(next);
+    return next;
+  }
+
+  /** Notes extra puzzles that `seat`'s player has been given on other teams. */
+  async sawExtras(seat: Seat, tokenHash: string, puzzles: readonly number[]): Promise<void> {
+    const team = await this.forSeat(seat, tokenHash);
+    const next = team && withSeen(team, seat, puzzles);
+    if (next && next !== team) await this.save(next);
+  }
+
+  async finishExtra(n: number): Promise<void> {
+    const team = await this.load();
+    if (team) await this.save(finishExtra(team, n));
   }
 
   /** Keeps a finished game's summary. A day has one game, so this replaces any earlier one. */
@@ -508,6 +541,8 @@ export interface Arrival {
   names: TeamView['names'];
   /** A practice game's puzzle, by index into the practice pool. */
   practice?: number;
+  /** An extra game: its number, its puzzle by index into their pool, and who goes first. */
+  extra?: { n: number; puzzle: number; by: Seat };
 }
 
 /** Request headers the Worker sets when it hands a room a WebSocket. Never from a phone. */
@@ -554,11 +589,15 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     if (!this.room) {
+      const { extra } = arrival;
       const practice = arrival.practice !== undefined;
-      const puzzle =
-        arrival.practice !== undefined ? practicePuzzle(arrival.practice) : puzzleOn(arrival.date);
+      const puzzle = extra
+        ? extraPuzzle(extra.puzzle)
+        : arrival.practice !== undefined
+          ? practicePuzzle(arrival.practice)
+          : puzzleOn(arrival.date);
       if (!puzzle) return new Response('No puzzle today', { status: 404 });
-      this.room = newRoom(arrival.teamId, arrival.date, puzzle, { practice });
+      this.room = newRoom(arrival.teamId, arrival.date, puzzle, { practice, extra });
       await this.ctx.storage.put('room', this.room);
     }
     await this.setNames(arrival.names);
@@ -595,7 +634,7 @@ export class GameRoom extends DurableObject<Env> {
   /** The finished game's summary, or null if there's no game or it's still going. */
   summary(): GameSummary | null {
     const room = this.room;
-    return room && !room.practice ? summarize(room.date, room.state, room.gaveUp) : null;
+    return room && isDaily(room) ? summarize(room.date, room.state, room.gaveUp) : null;
   }
 
   /** Called by the Worker when a partner joins or moves phones, so names stay current. */
@@ -658,11 +697,14 @@ export class GameRoom extends DurableObject<Env> {
     const firstTurn = !begun(room) && begun(outcome.room);
     this.room = outcome.room;
     await this.ctx.storage.put('room', outcome.room);
-    if (firstTurn && !outcome.room.practice) this.countStart(outcome.room);
+    if (firstTurn && isDaily(outcome.room)) this.countStart(outcome.room);
     // Before the phones hear the game is over, so stats they ask for include it.
-    // Practice games never count.
-    const summary = outcome.room.practice ? null : this.summary();
+    // Practice and extra games never count.
+    const summary = this.summary();
     if (summary) await this.recordForTeam(outcome.room.teamId, summary);
+    if (outcome.room.extra !== undefined && isOver(outcome.room)) {
+      await this.env.TEAMS.getByName(outcome.room.teamId).finishExtra(outcome.room.extra);
+    }
     this.broadcast();
     this.tellPartner(seat, message.type);
   }
@@ -685,8 +727,10 @@ export class GameRoom extends DurableObject<Env> {
     const tell = async () => {
       const sent = await this.env.TEAMS.getByName(room.teamId).notify(to, {
         ...text,
-        path: gamePath(room.teamId, room.date),
-        tag: `${room.teamId}${room.date.replaceAll('-', '')}`,
+        path: gamePath(room),
+        tag:
+          room.teamId +
+          (room.extra === undefined ? room.date.replaceAll('-', '') : `x${room.extra}`),
       });
       // Only if it's still the turn they were told about.
       if (!sent || message === 'reveal' || this.room?.state.turns.length !== turns) return;

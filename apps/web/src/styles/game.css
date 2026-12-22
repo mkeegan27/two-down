@@ -1677,7 +1677,7 @@
   text-align: center;
 }
 
-/* Yesterday's unfinished game, a quiet row above today's. */
+/* A game beside today's, in a quiet row: yesterday's unfinished one, or an extra one. */
 .yesterday {
   display: flex;
   align-items: center;

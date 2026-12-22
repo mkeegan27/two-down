@@ -15,6 +15,7 @@
  *   GET  /api/code/:code    the join link a four-letter code stands for
  *   GET  /api/join/:code    who a join link is from
  *   POST /api/join          take the seat: { code, name }
+ *   POST /api/team/extra    start an extra game, or find the one that's going
  *   GET  /api/room          WebSocket to today's game room (?date= to resume last night's)
  *
  * A phone proves its seats with the httpOnly cookie. It can hold a seat on a
@@ -24,7 +25,7 @@
  */
 
 import { addDays, type Seat, type TeamInfo } from '@two-down/game';
-import { json, notFound, puzzleOn } from './api.ts';
+import { EXTRA_COUNT, json, notFound, puzzleOn } from './api.ts';
 import { normalizeCode } from './codes.ts';
 import {
   cleanName,
@@ -51,8 +52,16 @@ import {
 import { requestKey } from './limits.ts';
 import { arrivalRequest, type Env } from './objects.ts';
 import { mayOpen, openingOf, openWithHint } from './opening.ts';
-import { roomDateFor, roomName, unfinished, type RoomRecord } from './referee.ts';
-import { names, paired, roomDay, waitingHint, type TeamRecord } from './teams.ts';
+import { extraRoomName, roomDateFor, roomName, unfinished, type RoomRecord } from './referee.ts';
+import {
+  extrasLeft,
+  names,
+  openExtra,
+  paired,
+  roomDay,
+  waitingHint,
+  type TeamRecord,
+} from './teams.ts';
 
 /** No team route answer should ever be cached: they're about one phone. */
 const PRIVATE = { 'cache-control': 'private, no-store' };
@@ -90,6 +99,7 @@ export async function handleLive(
   if (pathname === '/api/team/invite' && method === 'POST') return invite(request, env, now);
   if (pathname === '/api/team/code' && method === 'POST') return shortCode(request, env, now);
   if (pathname === '/api/team/stats' && method === 'GET') return stats(request, env, now);
+  if (pathname === '/api/team/extra' && method === 'POST') return extraGame(request, env, now);
   if (pathname === '/api/team/today' && method === 'GET') return todayGame(request, env, now);
   const short = /^\/api\/code\/([^/]+)$/.exec(pathname)?.[1];
   if (short !== undefined && method === 'GET') return lookUpCode(request, short, env, now);
@@ -158,6 +168,9 @@ export function teamInfo(team: TeamRecord, seat: Seat, now: Date): TeamInfo {
     ...(team.practice && { practice: true as const }),
     ...(hint && { hint }),
     ...(team.opening && today !== calendarDay && { late: true as const }),
+    ...(EXTRA_COUNT > 0 &&
+      paired(team) &&
+      !team.practice && { extra: { open: openExtra(team), left: extrasLeft(team) } }),
   };
 }
 
@@ -236,8 +249,10 @@ async function todayGame(request: Request, env: Env, now: Date): Promise<Respons
   const date = roomDay(team, calendarDay);
   const lastNight = addDays(calendarDay, -1);
   const peekAt = (day: string) => env.ROOMS.getByName(roomName(team.id, day)).peek(claim.seat);
-  const [view, before] = await Promise.all([
+  const n = openExtra(team);
+  const [view, extra, before] = await Promise.all([
     peekAt(date),
+    n === null ? null : env.ROOMS.getByName(extraRoomName(team.id, n)).peek(claim.seat),
     // A practice game, or a hint opened late, already keeps its own day.
     date === calendarDay && paired(team) ? peekAt(lastNight) : null,
   ]);
@@ -245,7 +260,55 @@ async function todayGame(request: Request, env: Env, now: Date): Promise<Respons
     date,
     view,
     yesterday: unfinished(before) ? { date: lastNight, view: before } : null,
+    extra,
   });
+}
+
+/**
+ * Starts an extra game for the pair, on a puzzle neither has been given with
+ * anyone, or finds the one that's going. Both phones open it from here.
+ */
+async function extraGame(request: Request, env: Env, now: Date): Promise<Response> {
+  const claim = seatFromRequest(request);
+  if (!claim) return error(401, 'No team on this phone');
+  const tokenHash = await sha256(claim.token);
+  const stub = env.TEAMS.getByName(claim.teamId);
+  const found = await stub.forSeat(claim.seat, tokenHash);
+  if (!found) return error(401, 'No team on this phone');
+  const seats = seatsFromRequest(request);
+  const team = await stub.startExtra(claim.seat, tokenHash, await seenExtras(seats, env), {
+    date: todayIn(found.timeZone, now),
+    size: EXTRA_COUNT,
+  });
+  if (!team) return error(409, 'No extra games left');
+  await shareSeen(seats, env);
+  return answer(teamInfo(team, claim.seat, now));
+}
+
+/** Every extra puzzle this phone's player has been given, on any of its teams. */
+async function seenExtras(seats: readonly SeatClaim[], env: Env): Promise<number[]> {
+  const lists = await Promise.all(
+    seats.map(async ({ teamId, seat, token }) => {
+      const team = await env.TEAMS.getByName(teamId).forSeat(seat, await sha256(token));
+      return team?.seen?.[seat] ?? [];
+    }),
+  );
+  return [...new Set(lists.flat())];
+}
+
+/**
+ * Tells each of this phone's teams about the extra puzzles its player has been
+ * given on the others, so a partner who starts a game there won't pick one.
+ */
+async function shareSeen(seats: readonly SeatClaim[], env: Env): Promise<void> {
+  if (seats.length < 2) return;
+  const seen = await seenExtras(seats, env);
+  if (seen.length === 0) return;
+  await Promise.all(
+    seats.map(async ({ teamId, seat, token }) =>
+      env.TEAMS.getByName(teamId).sawExtras(seat, await sha256(token), seen),
+    ),
+  );
 }
 
 async function startTeam(request: Request, env: Env, now: Date): Promise<Response> {
@@ -289,11 +352,10 @@ async function startTeam(request: Request, env: Env, now: Date): Promise<Respons
       );
     }
     const team = await withShortCode(env, created, now);
+    const nextSeats = withSeat(seats, { teamId: id, seat: 1, token });
+    await shareSeen(nextSeats, env);
     return answer(teamInfo(team, 1, now), 201, {
-      'set-cookie': seatCookie(
-        withSeat(seats, { teamId: id, seat: 1, token }),
-        new URL(request.url),
-      ),
+      'set-cookie': seatCookie(nextSeats, new URL(request.url)),
     });
   }
   return error(500, 'Couldn’t start a team');
@@ -421,6 +483,7 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
   await env.ROOMS.getByName(roomName(team.id, today)).refresh(names(team));
 
   const nextSeats = withSeat(seats, { teamId: team.id, seat, token });
+  if (!practice) await shareSeen(nextSeats, env);
   const url = new URL(request.url);
   return answer(teamInfo(team, seat, now), 200, {
     'set-cookie': practice ? practiceSeatCookie(nextSeats, url) : seatCookie(nextSeats, url),
@@ -432,7 +495,12 @@ async function signOutOldPhone(env: Env, team: TeamRecord, seat: Seat, now: Date
   const today = todayIn(team.timeZone, now);
   // A phone can still be finishing last night's game.
   const days = team.practice ? [team.practice.date] : [today, addDays(today, -1)];
-  await Promise.all(days.map((day) => env.ROOMS.getByName(roomName(team.id, day)).signOut(seat)));
+  const extra = openExtra(team);
+  const rooms = [
+    ...days.map((day) => roomName(team.id, day)),
+    ...(extra === null ? [] : [extraRoomName(team.id, extra)]),
+  ];
+  await Promise.all(rooms.map((name) => env.ROOMS.getByName(name).signOut(seat)));
 }
 
 async function room(request: Request, env: Env, now: Date): Promise<Response> {
@@ -459,8 +527,27 @@ async function room(request: Request, env: Env, now: Date): Promise<Response> {
     );
   }
 
+  const { searchParams } = new URL(request.url);
+  const asked = searchParams.get('extra');
+  if (asked !== null) {
+    const n = Number(asked);
+    const extra = team.extras?.[n - 1];
+    if (!extra) return error(404, 'No such game');
+    // The partner's phone hears about the puzzle here, so its other teams should too.
+    await shareSeen(seatsFromRequest(request), env);
+    return env.ROOMS.getByName(extraRoomName(team.id, n)).fetch(
+      arrivalRequest(request, {
+        teamId: team.id,
+        date: extra.date,
+        seat: claim.seat,
+        names: names(team),
+        extra: { n, puzzle: extra.puzzle, by: extra.by },
+      }),
+    );
+  }
+
   const today = roomDay(team, todayIn(team.timeZone, now));
-  const date = await roomDateFor(new URL(request.url).searchParams.get('date'), today, () =>
+  const date = await roomDateFor(searchParams.get('date'), today, () =>
     env.ROOMS.getByName(roomName(team.id, addDays(today, -1))).started(),
   );
   if (!puzzleOn(date)) return error(404, 'No puzzle today');

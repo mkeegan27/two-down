@@ -27,6 +27,12 @@ You don't have to be on at the same time. While you wait, you can try out your n
 
 Notifications are standard web push (`apps/server/src/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
 
+### Extra games
+
+A pair who want more than the daily can play 5 extra games, on 6-letter words the daily never uses. Either of you starts one from the start screen or the results, and it waits in the same place for the other. They have no deadline, and stay out of stats, streaks and the share card.
+
+Every pair gets the same daily, but not the same extra games: the server keeps track of which ones each player has been given, with any partner, and picks one that's new to both.
+
 ### Practice games (hidden)
 
 For extra games beyond the daily, without it showing to everyone else. Nothing in the app mentions practice until a phone opens a practice link.

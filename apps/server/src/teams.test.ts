@@ -1,21 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import type { TileColor } from '@two-down/game';
+import { FREE_EXTRAS, type Seat, type TileColor } from '@two-down/game';
 import { INVITE_TTL_MS } from './auth';
 import {
   claimSeat,
   cancelInvite,
   createTeam,
+  extrasLeft,
+  finishExtra,
   finishOpening,
   holdsSeat,
   inviteForPartner,
   names,
+  openExtra,
   openInvite,
   paired,
   roomDay,
+  startExtra,
   waitingHint,
   withCode,
   withoutSubscribers,
+  withSeen,
   withSubscriber,
+  type TeamRecord,
 } from './teams';
 
 const NOW = 1_000_000;
@@ -152,5 +158,51 @@ describe('a team that starts with a hint', () => {
     const joined = claimSeat(opened, { ...claim, today: DAY })?.team ?? team;
     const moving = inviteForPartner(joined, 1, 'secret-2', NOW);
     expect(cancelInvite(moving)).toBe(moving);
+  });
+});
+
+describe('extra games', () => {
+  const pool = { date: DAY, size: 10 };
+  const pair = (id: string) => ({
+    ...team,
+    id,
+    seats: { ...team.seats, 2: { name: 'Mike', tokenHash: 'hash-2' } },
+  });
+  const start = (t: TeamRecord, by: Seat = 1, size = 10) => {
+    const next = startExtra(t, by, { date: DAY, size });
+    if (!next) throw new Error('No extra game');
+    return next;
+  };
+
+  it('need a pair and a pool to play from', () => {
+    expect(startExtra(team, 1, pool)).toBeNull();
+    expect(startExtra(pair('a'), 1, { date: DAY, size: 0 })).toBeNull();
+  });
+
+  it('go one at a time: starting again finds the one that’s going', () => {
+    const one = start(pair('a'), 2);
+    expect(openExtra(one)).toBe(1);
+    expect(one.extras?.[0]?.by).toBe(2);
+    expect(start(one, 1)).toBe(one);
+    const done = finishExtra(one, 1);
+    expect(openExtra(done)).toBeNull();
+    expect(openExtra(start(done))).toBe(2);
+  });
+
+  it('never repeat a puzzle, and stop after the free ones', () => {
+    let t: TeamRecord = pair('a');
+    for (let n = 1; n <= FREE_EXTRAS; n++) t = finishExtra(start(t), n);
+    expect(new Set(t.extras?.map((g) => g.puzzle)).size).toBe(FREE_EXTRAS);
+    expect(extrasLeft(t)).toBe(0);
+    expect(startExtra(t, 1, pool)).toBeNull();
+  });
+
+  it('skip what either player has been given with someone else', () => {
+    const all = Array.from({ length: 10 }, (_, i) => i);
+    for (const free of all) {
+      const taken = all.filter((i) => i !== free);
+      const t = withSeen(withSeen(pair('a'), 1, taken.slice(0, 5)), 2, taken.slice(5));
+      expect(start(t).extras?.[0]?.puzzle).toBe(free);
+    }
   });
 });

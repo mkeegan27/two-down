@@ -8,6 +8,7 @@ import {
   type Turn,
 } from '@two-down/game';
 import { useEffect } from 'preact/hooks';
+import { ExtraGame } from '../components/ExtraGame';
 import { GameMenu } from '../components/GameMenu';
 import { HowToButton } from '../components/HowToButton';
 import { longDate } from '../lib/daily';
@@ -17,6 +18,7 @@ import { knowledge } from '../lib/knowledge';
 import { loadSeen } from '../lib/storage';
 import {
   busy,
+  extraViews,
   firstVisit,
   game,
   homeTeam,
@@ -165,6 +167,8 @@ function Today() {
           </>
         )}
       </section>
+
+      <ExtraGame t={t} view={t && extraViews.value.get(t.id)} />
 
       {label && (
         <div class="home-more">

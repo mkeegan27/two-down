@@ -17,6 +17,7 @@ import {
   canHint,
   connection,
   draft,
+  extraNumber,
   finishingYesterday,
   guessDraft,
   mode,
@@ -95,7 +96,15 @@ export function TurnScreen() {
       <TopBar
         turns={v.turns}
         menu={<GameMenu reveal={live} />}
-        tag={practicing.value ? 'Practice' : finishingYesterday.value ? 'Yesterday' : undefined}
+        tag={
+          practicing.value
+            ? 'Practice'
+            : extraNumber.value !== null
+              ? 'Extra'
+              : finishingYesterday.value
+                ? 'Yesterday'
+                : undefined
+        }
       >
         <h1
           ref={headingRef}

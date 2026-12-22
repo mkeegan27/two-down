@@ -22,8 +22,8 @@ const MAX_BACKOFF_MS = 30_000;
 export function openRoom(handlers: {
   /** The team whose room it is. */
   team: string;
-  /** The day's room to ask for on each connect; null for today's. */
-  date: () => string | null;
+  /** Which room to ask for on each connect: a day's, an extra game's, or today's if null. */
+  room: () => { date: string } | { extra: number } | null;
   onMessage: (message: ServerMessage) => void;
   onStatus: (status: SocketStatus) => void;
   /** The server wouldn't connect it, or couldn't be reached. It keeps trying. */
@@ -40,9 +40,9 @@ export function openRoom(handlers: {
     clearTimeout(timer);
     if (closed) return;
     handlers.onStatus('connecting');
-    const date = handlers.date();
-    const team = `team=${encodeURIComponent(handlers.team)}`;
-    const socket = new WebSocket(date ? `${base}?${team}&date=${date}` : `${base}?${team}`);
+    const query = new URLSearchParams({ team: handlers.team });
+    for (const [key, value] of Object.entries(handlers.room() ?? {})) query.set(key, String(value));
+    const socket = new WebSocket(`${base}?${query}`);
     ws = socket;
     let opened = false;
     socket.addEventListener('open', () => {

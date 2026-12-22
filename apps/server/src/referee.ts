@@ -37,6 +37,8 @@ export interface RoomRecord {
   practice?: true;
   /** The one who started the team went first, with a hint sent along with the invite. */
   opening?: true;
+  /** An extra game's number, from 1: kept out of stats, and whoever started it goes first. */
+  extra?: number;
   /** Whoever's turn it is wasn't looking, so they were sent a notification. */
   notified?: boolean;
 }
@@ -53,9 +55,13 @@ export function newRoom(
   teamId: string,
   date: IsoDate,
   puzzle: Puzzle,
-  { practice = false, opening = false } = {},
+  {
+    practice = false,
+    opening = false,
+    extra,
+  }: { practice?: boolean; opening?: boolean; extra?: { n: number; by: Seat } | undefined } = {},
 ): RoomRecord {
-  const firstSeat = practice || opening ? 1 : firstSeatOn(date);
+  const firstSeat = extra ? extra.by : practice || opening ? 1 : firstSeatOn(date);
   return {
     version: 1,
     teamId,
@@ -64,8 +70,15 @@ export function newRoom(
     gaveUp: false,
     ...(practice && { practice: true as const }),
     ...(opening && { opening: true as const }),
+    ...(extra && { extra: extra.n }),
   };
 }
+
+/** Whether this is the day's puzzle, which counts toward stats, rather than a game on the side. */
+export const isDaily = (room: RoomRecord) => !room.practice && room.extra === undefined;
+
+/** Whether the game has ended, solved or revealed. */
+export const isOver = (room: RoomRecord) => room.gaveUp || gameStatus(room.state) !== 'playing';
 
 /**
  * Whether the pair has begun: someone has moved since both were here. A hint
@@ -96,7 +109,7 @@ export function judge(
   // Not a move: the room answers it itself.
   if (message.type === 'looking') return refuse('bad-message');
   // A reveal can cross the winning guess on its way here; the win stands.
-  if (room.gaveUp || gameStatus(room.state) !== 'playing') return refuse('game-over');
+  if (isOver(room)) return refuse('game-over');
 
   // Revealing ends the game for both, so it takes both: one asks, the other agrees.
   if (message.type === 'reveal') {
@@ -133,6 +146,7 @@ export function viewMessage(room: RoomRecord, seat: Seat, team: TeamView): Serve
   return {
     type: 'view',
     date: room.date,
+    ...(room.extra !== undefined && { extra: room.extra }),
     view: viewFor(room.state, seat, room.gaveUp),
     team,
     revealAsk: room.revealAsk ?? null,
@@ -157,6 +171,9 @@ export async function roomDateFor(
 
 /** The name of a team's game room for one day. */
 export const roomName = (teamId: string, date: IsoDate) => `${teamId}:${date}`;
+
+/** The name of the room for a pair's extra game `n`. */
+export const extraRoomName = (teamId: string, n: number) => `${teamId}:extra-${n}`;
 
 /** The most days of old games a team's stats will look back through, once. */
 const BACKFILL_DAYS = 400;

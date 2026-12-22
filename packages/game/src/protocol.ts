@@ -52,6 +52,13 @@ export interface TeamInfo {
   hint?: { word: string; colors: TileColor[] };
   /** The partner joined the day after that hint: `today` is its day until the game is finished. */
   late?: true;
+  /** Extra games, once both have joined and where there are any. */
+  extra?: {
+    /** The number of the one being played, counting from 1, or null. */
+    open: number | null;
+    /** How many more this pair can start. */
+    left: number;
+  };
 }
 
 /** Who's on the team and who has the game open right now. */
@@ -79,6 +86,8 @@ export type ServerMessage =
   | {
       type: 'view';
       date: IsoDate;
+      /** Set in an extra game: which one, counting from 1. `date` is then the day it started. */
+      extra?: number;
       view: PlayerView;
       team: TeamView;
       /** The seat asking to reveal the words, waiting on the other to agree. */

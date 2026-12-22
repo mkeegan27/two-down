@@ -1,4 +1,4 @@
-import { nudgeText, type IsoDate, type TeamInfo, type Turn } from '@two-down/game';
+import { nudgeText, type TeamInfo, type Turn } from '@two-down/game';
 import { playLink } from './api';
 import { canShare } from './invite';
 
@@ -6,9 +6,9 @@ import { canShare } from './invite';
 export async function sendPlayLink(
   t: TeamInfo,
   text: string,
-  day?: IsoDate,
+  which?: Parameters<typeof playLink>[1],
 ): Promise<'shared' | 'copied' | 'closed' | 'failed'> {
-  const url = playLink(t.id, day);
+  const url = playLink(t.id, which);
   if (canShare()) {
     try {
       await navigator.share({ title: '2 Down', text, url });

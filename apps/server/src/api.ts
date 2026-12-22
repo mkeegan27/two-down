@@ -18,7 +18,10 @@ import dictionary from '../../../data/dictionary.txt';
 import puzzleData from '../../../data/puzzles.json';
 
 type Words = Pick<DailyPuzzle, 'words'>;
-const puzzles = puzzleData as unknown as PuzzleList & { practice: { puzzles: Words[] } };
+const puzzles = puzzleData as unknown as PuzzleList & {
+  practice: { puzzles: Words[] };
+  extra: { puzzles: Words[] };
+};
 
 /** The scheduled puzzle for `date`, if there is one. */
 export function puzzleOn(date: IsoDate): DailyPuzzle | undefined {
@@ -31,6 +34,14 @@ export const PRACTICE_COUNT = puzzles.practice.puzzles.length;
 /** Practice puzzle `index`'s two words, from the pool the schedule never uses. */
 export function practicePuzzle(index: number): Words | undefined {
   return puzzles.practice.puzzles[index];
+}
+
+/** How many extra games there are to play. None until the puzzle file has been rebuilt with them. */
+export const EXTRA_COUNT = puzzles.extra.puzzles.length;
+
+/** Extra game puzzle `index`'s two words. */
+export function extraPuzzle(index: number): Words | undefined {
+  return puzzles.extra.puzzles[index];
 }
 
 /** The play dictionary, searched in place. */

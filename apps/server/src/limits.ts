@@ -52,7 +52,7 @@ export async function spend(env: LimitEnv, key: string, cost = 1): Promise<boole
 /** Whether a request may go ahead, counting it if so. */
 export async function mayProceed(request: Request, env: LimitEnv): Promise<boolean> {
   if (env.RATE_LIMITS === 'off') return true;
-  const { pathname } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
   if (STATELESS.test(pathname)) return true;
   const key = requestKey(request);
 
@@ -61,11 +61,16 @@ export async function mayProceed(request: Request, env: LimitEnv): Promise<boole
     if (!(await env.START_LIMIT.limit({ key })).success) return false;
   }
   // These look up every seat in the cookie, so they cost as many as it holds.
-  const seats =
-    pathname === '/api/teams' || (pathname.startsWith('/api/push') && request.method === 'POST')
-      ? seatsFromRequest(request).length
-      : pathname === '/api/practice'
-        ? practiceSeatsFromRequest(request).length
-        : 1;
+  const everySeat =
+    pathname === '/api/teams' ||
+    (pathname === '/api/room' && searchParams.has('extra')) ||
+    (request.method === 'POST' &&
+      (pathname.startsWith('/api/push') ||
+        ['/api/team', '/api/join', '/api/team/extra'].includes(pathname)));
+  const seats = everySeat
+    ? seatsFromRequest(request).length
+    : pathname === '/api/practice'
+      ? practiceSeatsFromRequest(request).length
+      : 1;
   return spend(env, key, Math.max(1, seats));
 }

@@ -1,7 +1,8 @@
-/** Builds and checks everything in the vault: the daily schedule and the practice pool. */
+/** Builds and checks everything in the vault: the daily schedule, the practice pool and the extra games. */
 
 import { LAUNCH_DATE, TEST_START, addDays, daysBetween, type IsoDate } from '@two-down/game';
 import type { BankWord } from './bank.ts';
+import { buildExtra } from './extra.ts';
 import { buildPractice, checkPractice, practiceWords, type Practice } from './practice.ts';
 import { buildSchedule, checkSchedule, type Schedule } from './schedule.ts';
 import type { Vault } from './vault.ts';
@@ -23,6 +24,7 @@ export interface Previous {
   schedule: Schedule;
   /** Leave out to replace the practice pool with a new one. */
   practice?: Practice;
+  extra?: Practice;
   retired: readonly string[];
 }
 
@@ -52,7 +54,8 @@ export function buildVault(options: {
     retired,
     ...(previous.practice && { previous: previous.practice }),
   });
-  const vault = { seed, schedule, practice, retired };
+  const extra = buildExtra({ bank, seed, previous: previous.extra });
+  const vault = { seed, schedule, practice, extra, retired };
   const problems = checkVault(vault, bank, today);
   if (problems.length) throw new Error(problems.join('\n'));
   return vault;
@@ -60,16 +63,17 @@ export function buildVault(options: {
 
 /** Problems with the puzzles, as sentences that name words; empty when they're sound. */
 export function checkVault(vault: Vault, bank: readonly BankWord[], today: IsoDate): string[] {
-  const { schedule, practice, retired } = vault;
+  const { schedule, practice, extra, retired } = vault;
   const reserved = new Set([...practiceWords(practice), ...retired]);
   return [
     ...checkSchedule(schedule, bank, reserved, frozenThrough(today)),
     ...checkPractice(practice, bank, schedule),
+    ...(extra ? checkPractice(extra, bank, schedule, 'extra') : []),
   ];
 }
 
 /** What a build made, without giving a word away. */
-export function summary({ schedule, practice }: Vault): string {
+export function summary({ schedule, practice, extra }: Vault): string {
   const last = schedule.puzzles.at(-1)?.date ?? schedule.start;
-  return `${schedule.puzzles.length} daily puzzles, ${schedule.start} to ${last}, and ${practice.puzzles.length} practice puzzles`;
+  return `${schedule.puzzles.length} daily puzzles, ${schedule.start} to ${last}, ${practice.puzzles.length} practice puzzles and ${extra?.puzzles.length ?? 0} extra games`;
 }

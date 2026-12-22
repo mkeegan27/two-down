@@ -3,6 +3,7 @@ import { canShare } from '../lib/invite';
 import { sendPlayLink, turnText } from '../lib/nudge';
 import {
   announce,
+  extraNumber,
   finishingYesterday,
   lastTurn,
   partnerNotified,
@@ -34,8 +35,13 @@ export function WaitingButton({ partner }: { partner: string }) {
   }
 
   async function send(to: NonNullable<typeof t>) {
-    const day = finishingYesterday.value ? viewDate.value : undefined;
-    const result = await sendPlayLink(to, turnText(lastTurn.value, to.seat), day);
+    const which =
+      extraNumber.value !== null
+        ? { extra: extraNumber.value }
+        : finishingYesterday.value
+          ? { day: viewDate.value }
+          : {};
+    const result = await sendPlayLink(to, turnText(lastTurn.value, to.seat), which);
     if (result === 'copied') {
       setCopied(true);
       announce(`Link copied. Send it to ${partner}.`);

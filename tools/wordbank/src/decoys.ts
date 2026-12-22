@@ -7,8 +7,8 @@
  * 2. For each set of four, find the common words the hand can spell, leaving
  *    out any that contain the secret itself.
  * 3. Reject the set if its letters let the hand spell a word matching the
- *    secret in 5 or more slots (HARVEST + D spells HARDEST), or if the hand
- *    has fewer than 3 vowels. A word the secret's own letters already give
+ *    secret in 5 or more slots (HARVEST + D spells HARDEST), or 4 or more of a
+ *    6-letter secret's, or if the hand has fewer than 3 vowels. A word the secret's own letters already give
  *    away (CHICKEN spells CHICK) can't be fixed by decoys; it's reported instead.
  * 4. Score: per slot, count words that would put the secret's letter there
  *    (a green), cap at 8, weight late slots most. Add 1/20 per spellable word.
@@ -22,8 +22,8 @@ import { countVowels } from './words.ts';
 export const DECOYS_PER_HAND = 4;
 const NEVER_DECOYS = new Set('jqxz');
 const MIN_VOWELS = 3;
-/** A hint matching the secret in this many slots gives the word away. */
-const GIVEAWAY_GREENS = 5;
+/** A hint matching the secret in this many slots gives the word away: 5, or 4 of a 6-letter word's. */
+const giveawayGreens = (secret: string) => Math.min(5, secret.length - 2);
 const GREEN_CAP = 8;
 const TOP_N = 5;
 /** Slot weights, times 20 so scores stay whole numbers. Late slots need long hints, so they count most. */
@@ -93,6 +93,7 @@ function groupByNeededLetters(secret: string, commonWords: readonly string[]) {
   const have = letterCounts(secret);
   const groups = new Map<number, Group>();
   const inherent: string[] = [];
+  const giveaway = giveawayGreens(secret);
 
   for (const word of commonWords) {
     if (word.includes(secret)) continue;
@@ -107,7 +108,7 @@ function groupByNeededLetters(secret: string, commonWords: readonly string[]) {
     const slots = greenSlots(word, secret);
     group.hints++;
     for (const i of slots) group.greens[i] = (group.greens[i] ?? 0) + 1;
-    if (slots.length >= GIVEAWAY_GREENS) {
+    if (slots.length >= giveaway) {
       group.giveaway = true;
       if (mask === 0) inherent.push(word);
     }

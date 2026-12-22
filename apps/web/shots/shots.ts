@@ -57,6 +57,12 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   startteam: async (page) => {
     await openWithTeam(page);
   },
+  extra: async (page) => {
+    await openWithTeam(page, { extra: { open: null, left: 5 } });
+  },
+  extradone: async (page) => {
+    await openWithTeam(page, { extra: { open: null, left: 0 } });
+  },
   menu: async (page) => {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'Menu' }).click();
@@ -265,6 +271,7 @@ async function startLive(page: Page, day: string) {
         date: day,
         view: isToday ? LIVE_VIEW : null,
         yesterday: isToday ? null : { date: SAMPLE.date, view: LIVE_VIEW },
+        extra: null,
       },
     }),
   );
@@ -323,6 +330,7 @@ async function openWithTeam(page: Page, team: Partial<TeamInfo> = {}) {
         date: SAMPLE.date,
         view: played.ok ? viewFor(played.state, 2) : null,
         yesterday: null,
+        extra: null,
       },
     }),
   );
