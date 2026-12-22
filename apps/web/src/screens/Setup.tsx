@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
-import { busy, firstSeatToday, localNames, notice, startGame } from '../store';
+import { busy, firstSeatToday, goToStart, localNames, notice, startGame } from '../store';
 
 /** Who's playing. Names label the tiles and turns, so each knows whose is whose. */
 export function SetupScreen() {
@@ -11,6 +12,7 @@ export function SetupScreen() {
 
   return (
     <main class="screen setup">
+      <BackButton onClick={goToStart} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Who’s playing?
       </h1>

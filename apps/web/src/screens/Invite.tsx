@@ -1,6 +1,7 @@
 import type { TeamInfo } from '@two-down/game';
 import { InviteLink } from '../components/InviteLink';
 import { ShortCode } from '../components/ShortCode';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { HintWaiting } from './HintWaiting';
 import { busy, goToStart, makeInvite, notice, team } from '../store';
@@ -20,9 +21,7 @@ function LinkWaiting({ t }: { t: TeamInfo }) {
 
   return (
     <main class="screen setup">
-      <button type="button" class="button button--text back" onClick={goToStart}>
-        Back
-      </button>
+      <BackButton onClick={goToStart} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {t.practice ? 'Invite someone to practice' : 'Invite your partner'}
       </h1>
@@ -35,7 +34,7 @@ function LinkWaiting({ t }: { t: TeamInfo }) {
           </p>
           <InviteLink t={t} code={t.invite} />
           <ShortCode />
-          <p class="muted" role="status">
+          <p class="muted centered" role="status">
             Waiting for them to join…
           </p>
         </>

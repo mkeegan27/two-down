@@ -1,5 +1,6 @@
 import { partnerOf } from '@two-down/game';
 import { InAppWarning } from '../components/InAppWarning';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { useNameField } from '../lib/name';
 import { busy, createTeam, leaveTeamStart, notice, savedTeam } from '../store';
@@ -17,9 +18,7 @@ export function TeamStartScreen() {
 
   return (
     <main class="screen setup">
-      <button type="button" class="button button--text back" onClick={leaveTeamStart}>
-        Back
-      </button>
+      <BackButton onClick={leaveTeamStart} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {saved ? 'Play with someone new' : 'Start a game with a friend'}
       </h1>

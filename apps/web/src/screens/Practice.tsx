@@ -1,4 +1,5 @@
 import { partnerOf, type TeamInfo } from '@two-down/game';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { useNameField } from '../lib/name';
 import {
@@ -25,9 +26,7 @@ export function PracticeScreen() {
 
   return (
     <main class="screen setup">
-      <button type="button" class="button button--text back" onClick={goToStart}>
-        Back
-      </button>
+      <BackButton onClick={goToStart} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Practice
       </h1>
