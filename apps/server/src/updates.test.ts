@@ -30,7 +30,7 @@ describe('cleanEmail', () => {
     expect(cleanEmail(` ${ADDRESS} `)).toBe(ADDRESS);
     expect(cleanEmail('sam+2down@mail.example.co.uk')).toBe('sam+2down@mail.example.co.uk');
     const bad = ['', 'sam', 'sam@example', 'sam@@example.com', 'a b@example.com', null, 7];
-    for (const raw of [...bad, 'sam@example.com,mike@example.com', `${'a'.repeat(250)}@b.co`]) {
+    for (const raw of [...bad, 'sam@example.com,maya@example.com', `${'a'.repeat(250)}@b.co`]) {
       expect(cleanEmail(raw)).toBeNull();
     }
   });

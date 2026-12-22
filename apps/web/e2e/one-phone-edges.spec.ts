@@ -38,7 +38,7 @@ test('keeps a hint when the word list can’t be reached, to play it again', asy
   await page.unroute('**/api/words*');
   await page.getByRole('button', { name: 'Play HARE' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Maya' }),
   ).toBeVisible();
 });
 
@@ -73,7 +73,7 @@ test('plays with storage blocked, as in some private windows', async ({ page }) 
   await startTurn(page, 'Sam');
   await page.keyboard.type('hare');
   await page.keyboard.press('Enter');
-  await startTurn(page, 'Mike');
+  await startTurn(page, 'Maya');
   await expect(page.getByRole('list', { name: 'Hints from Sam' })).toBeVisible();
 });
 
@@ -81,7 +81,7 @@ test('plays past 9 turns, passes after a solve, and scores the real total', asyn
   await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
   await page.goto('/');
   await page.evaluate((state) => {
-    localStorage.setItem('2down:names', JSON.stringify(['Sam', 'Mike']));
+    localStorage.setItem('2down:names', JSON.stringify(['Sam', 'Maya']));
     localStorage.setItem(
       '2down:game:2026-12-18',
       JSON.stringify({ version: 2, date: '2026-12-18', gaveUp: false, state }),
@@ -96,11 +96,11 @@ test('plays past 9 turns, passes after a solve, and scores the real total', asyn
   await page.getByRole('button', { name: /^Guess your word/ }).focus();
   await page.keyboard.type('dolphin');
   await page.keyboard.press('Enter');
-  await startTurn(page, 'Mike');
+  await startTurn(page, 'Maya');
   await page.getByRole('button', { name: 'Pass', exact: true }).click();
   await startTurn(page, 'Sam');
   await page.getByRole('button', { name: 'Pass', exact: true }).click();
-  await startTurn(page, 'Mike');
+  await startTurn(page, 'Maya');
   await page.getByRole('button', { name: /^Guess your word/ }).focus();
   await page.keyboard.type('harvest');
   await page.keyboard.press('Enter');
@@ -118,7 +118,7 @@ test('leaves a game on screen at midnight alone, then moves on', async ({ page }
   await page.clock.setFixedTime(new Date('2026-12-19T07:00:00'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.getByRole('button', { name: 'Play HARE' }).click();
-  await startTurn(page, 'Mike');
+  await startTurn(page, 'Maya');
   await page.getByRole('button', { name: /^Guess your word/ }).focus();
   await page.keyboard.type('harvest');
   await page.keyboard.press('Enter');

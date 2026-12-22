@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 /**
  * The ruleset's sample game. Sam (seat 1, who goes first on puzzle 1) solves
- * DOLPHIN and holds HARVEST + OUNC; Mike (seat 2) solves HARVEST and holds
+ * DOLPHIN and holds HARVEST + OUNC; Maya (seat 2) solves HARVEST and holds
  * DOLPHIN + EARS. The real API checks the words; only the puzzle is swapped in.
  */
 export const SAMPLE = {
@@ -41,7 +41,7 @@ export async function startSample(page: Page, puzzle: typeof SAMPLE = SAMPLE) {
   await page.getByRole('button', { name: 'Same room? One phone' }).click();
   await opened(page, 'Who’s playing?');
   await page.getByLabel(/First player/).fill('Sam');
-  await page.getByLabel(/Second player/).fill('Mike');
+  await page.getByLabel(/Second player/).fill('Maya');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Pass the phone to Sam' }),

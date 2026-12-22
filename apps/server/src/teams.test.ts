@@ -50,7 +50,7 @@ describe('teams', () => {
   it('lets the link be used once, before it expires', () => {
     const claim = {
       secret: 'secret-1',
-      name: 'Mike',
+      name: 'Maya',
       tokenHash: 'hash-2',
       now: NOW + 1,
       today: DAY,
@@ -68,18 +68,18 @@ describe('teams', () => {
   it('moves a seat to a new phone, signing out the old one', () => {
     const both = claimSeat(team, {
       secret: 'secret-1',
-      name: 'Mike',
+      name: 'Maya',
       tokenHash: 'hash-2',
       now: NOW,
       today: DAY,
     });
     if (!both) throw new Error('claim failed');
-    // Mike's new phone: Sam makes the link.
+    // Maya's new phone: Sam makes the link.
     const invited = inviteForPartner(both.team, 1, 'secret-2', NOW);
     expect(invited.invite?.seat).toBe(2);
     const moved = claimSeat(invited, {
       secret: 'secret-2',
-      name: 'Mike',
+      name: 'Maya',
       tokenHash: 'hash-3',
       now: NOW,
       today: DAY,
@@ -116,7 +116,7 @@ describe('notifications', () => {
 
   it('stops for a seat’s old phone when the seat moves, and only for that seat', () => {
     const told = withSubscriber(withSubscriber(team, 1, browser(1)), 2, browser(2));
-    const claim = { secret: 'secret-1', name: 'Mike', tokenHash: 'hash-2', now: NOW, today: DAY };
+    const claim = { secret: 'secret-1', name: 'Maya', tokenHash: 'hash-2', now: NOW, today: DAY };
     const moved = claimSeat(told, claim)?.team;
     expect(moved?.push).toEqual({ 1: [browser(1)], 2: [] });
   });
@@ -129,7 +129,7 @@ describe('a team that starts with a hint', () => {
     length: 7,
   };
   const opened = { ...team, opening };
-  const claim = { secret: 'secret-1', name: 'Mike', tokenHash: 'hash-2', now: NOW + 1 };
+  const claim = { secret: 'secret-1', name: 'Maya', tokenHash: 'hash-2', now: NOW + 1 };
 
   it('keeps the hint through the next day, while nobody has joined', () => {
     expect(roomDay(opened, DAY)).toBe(DAY);
@@ -162,7 +162,7 @@ describe('a team that starts with a hint', () => {
     const moving = inviteForPartner(full, 1, 'secret-2', NOW);
     const left = withoutPlayer(moving, 2);
     expect(names(left)).toEqual({ 1: 'Sam', 2: null });
-    expect(JSON.stringify(left)).not.toMatch(/Mike|hash-2|push\.example/);
+    expect(JSON.stringify(left)).not.toMatch(/Maya|hash-2|push\.example/);
     expect(left.seen).toEqual({ 1: [3] });
     expect(abandoned(left)).toBe(false);
     expect(openInvite(left, 'secret-2', NOW)?.seat).toBe(2);
@@ -183,7 +183,7 @@ describe('extra games', () => {
   const pair = (id: string) => ({
     ...team,
     id,
-    seats: { ...team.seats, 2: { name: 'Mike', tokenHash: 'hash-2' } },
+    seats: { ...team.seats, 2: { name: 'Maya', tokenHash: 'hash-2' } },
   });
   const start = (t: TeamRecord, by: Seat = 1, size = 10) => {
     const next = startExtra(t, by, { date: DAY, size });

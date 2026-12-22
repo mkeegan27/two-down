@@ -34,10 +34,10 @@ test('opens only from its link, and counts a new pair', async ({ page, playwrigh
   const before = await allPairs(page);
   const phone = () => playwright.request.newContext({ ...(baseURL && { baseURL }) });
   const sam = await phone();
-  const mike = await phone();
+  const maya = await phone();
   const started = await sam.post('/api/team', { data: { name: 'Sam', timeZone: 'UTC' } });
   const { invite } = (await started.json()) as { invite: string };
-  expect((await mike.post('/api/join', { data: { code: invite, name: 'Mike' } })).ok()).toBe(true);
+  expect((await maya.post('/api/join', { data: { code: invite, name: 'Maya' } })).ok()).toBe(true);
   // Other tests pair phones on the same Worker at the same time, so at least one more.
   await expect
     .poll(async () => {
@@ -46,5 +46,5 @@ test('opens only from its link, and counts a new pair', async ({ page, playwrigh
     })
     .toBeGreaterThan(before);
   await sam.dispose();
-  await mike.dispose();
+  await maya.dispose();
 });

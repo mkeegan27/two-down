@@ -58,14 +58,14 @@ export function WordPanel({
   giver: Seat;
   length: number;
   facts: Knowledge;
-  /** Said before the known letters, e.g. "Mike's word is HARVEST. Mike knows:". */
+  /** Said before the known letters, e.g. "Maya's word is HARVEST. Maya knows:". */
   intro?: string;
   /** The word itself, shown faintly in the unknown slots, for the one cluing it. */
   ghost?: string | undefined;
   /** The word, once solved. */
   solved?: string | undefined;
   clues: readonly Clue[];
-  /** The hint list's name, e.g. "Hints from Mike". */
+  /** The hint list's name, e.g. "Hints from Maya". */
   cluesLabel: string;
   misses?: readonly string[];
   /** Who made those misses, when it isn't this player. */

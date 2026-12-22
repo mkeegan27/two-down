@@ -1,42 +1,65 @@
-# Working on 2 Down
+# 2 Down: contributor guide
 
-What the game is and how it's laid out: `README.md`. How each part behaves: `docs/how-it-works.md`. Secrets, practice links and metrics: `docs/operations.md`. This file is what saves you from finding things out twice.
+Conventions for working in this repo, for people and coding agents. Start with [`README.md`](README.md) for what the game is and how the repo is laid out. [`docs/how-it-works.md`](docs/how-it-works.md) covers how each part behaves, and [`docs/operations.md`](docs/operations.md) covers secrets, practice links and metrics.
 
-## Never spoil the puzzle
+## Puzzle secrecy
 
-Mike plays the daily blind. The real puzzles are encrypted in `data/puzzles.enc.json`: never decrypt them, ask for the key, or run `pnpm puzzles:preview`. Older commits hold unencrypted ones, so don't print `data/schedule.json` or `data/practice.json` from history. Never show words from `data/bank.json` in a message, PR, commit, screenshot or test name, and don't print it. For examples use the sample game, DOLPHIN / HARVEST (`apps/web/e2e/sample.ts`). `data/puzzles.json` is safe: it holds samples that can never be real answers, for tests, previews and local servers.
+The people who build the game also play it, so upcoming answers stay secret from everyone.
+
+- Never decrypt `data/puzzles.enc.json`, ask for its key, or run `pnpm puzzles:preview`.
+- Never print `data/schedule.json` or `data/practice.json` from git history: early commits hold unencrypted puzzles.
+- Never print `data/bank.json`, or use its words in a message, pull request, commit, screenshot or test name.
+- For examples, use the sample game, DOLPHIN / HARVEST (`apps/web/e2e/sample.ts`). `data/puzzles.json` is also safe: its samples can never be real answers.
 
 ## Commands
 
-- `pnpm install`, then `pnpm check` (lint, format, types, unit tests). `pnpm format` fixes formatting.
-- `pnpm shots -g guess` takes light and dark screenshots of one screen: `first`, `solo`, `solohint`, `solodone`, `start`, `startteam`, `extra`, `extralead`, `extradone`, `signup`, `signupsent`, `menu`, `howto`, `stats`, `teams`, `practice`, `invite`, `code`, `setup`, `sendlink`, `handoff`, `hint`, `guess`, `missed`, `ownmiss`, `results`, `revealed`, `inapp`, `firsthint`, `sendhint`, `hintsent`, `hintinvite`, `waiting`, `homescreen`, `yesterday`, `notfound`, `privacy`, `leaveteam`, `badlink` or `ownlink`. They land in `apps/web/shots/out/`. Add a screen in `apps/web/shots/shots.ts` instead of writing a one-off script. Look at one theme unless colors changed. Use `SHARP=1` for pictures meant for Mike.
-- `pnpm e2e` runs on WebKit and Chromium in CI. Claude's cloud machine has no WebKit, so the `iphone` project can't run there; leave it to CI.
+| Command               | What it does                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| `pnpm check`          | Lint, formatting, types and unit tests                                                                  |
+| `pnpm format`         | Fixes formatting                                                                                        |
+| `pnpm e2e`            | End-to-end tests on WebKit and Chromium. Where WebKit isn't installed, leave the `iphone` project to CI |
+| `pnpm shots -g guess` | Screenshots of one screen, light and dark, into `apps/web/shots/out/`. `SHARP=1` gives full resolution  |
+
+Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To picture something new, add a screen there instead of writing a one-off script.
 
 ## Where things are
 
-- Rules, shared by the app and the server: `packages/game/src/game.ts`
-- App state and moves: `apps/web/src/store.ts`. Turn screen: `screens/Turn.tsx`, `components/WordPanel.tsx`, `components/Keys.tsx`
-- Tile colors and marks: `styles/tokens.css`, `styles/global.css`. Game layout and keys: `styles/game.css`. Motion: `lib/motion.ts`
-- Rate limits: `apps/server/src/limits.ts`. Page addresses: `apps/web/public/_redirects` (anything not listed is a 404)
-- Extra games (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
-- Email sign-up for updates: `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
-- Two-phone play: `apps/server/src/objects.ts`, `live.ts`. Notifications: `apps/server/src/push.ts`, `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`
+- **Rules**, shared by the app and the server: `packages/game/src/game.ts`
+- **App state and moves:** `apps/web/src/store.ts`
+- **Turn screen:** `screens/Turn.tsx`, `components/WordPanel.tsx`, `components/Keys.tsx`
+- **Styles:** tile colors in `styles/tokens.css` and `styles/global.css`, game layout and keys in `styles/game.css`
+- **Motion:** `apps/web/src/lib/motion.ts`
+- **Two-phone play:** `apps/server/src/objects.ts`, `live.ts`
+- **Notifications:** `apps/server/src/push.ts`, `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`
+- **Extra games** (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
+- **Email sign-up:** `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
+- **Rate limits:** `apps/server/src/limits.ts`
+- **Page addresses:** `apps/web/public/_redirects`. Anything not listed is a 404
 
 `store.ts` and `game.css` are long. Search them and read the part you need.
 
-## Rules that are easy to break
+## Design and accessibility
 
-- Tile states must read without telling teal from orange: right spot is dark with a white letter, in the word is light with a dark letter, not in the word fades. Mike chose this over corner marks, so keep the brightness gap.
-- Voice is plain and warm: what happened, then whose turn it is ("Sam left you a hint. Your turn."). Only the win gets excited. Notifications never include letters from the game.
-- `/privacy` (`screens/Privacy.tsx`) must match what the code keeps and sends. Change both in the same pull request. No analytics, recording, ad pixels or fonts from other sites.
+- Tile states must read without telling teal from orange. A letter in the right spot is dark with a white letter, one elsewhere in the word is light with a dark letter, and one not in the word fades. Keep that difference in brightness.
 - All motion is off under Reduce Motion.
-- Game keys act on touch, not on click (`onPress` in `Keys.tsx`): browsers drop clicks when two taps overlap.
+- Game keys act on touch, not on click (`onPress` in `Keys.tsx`), because browsers drop clicks when two taps overlap.
 - Buttons are blocks like the tiles, not pills. Corners come from `--radius-control` and `--radius-card`, and Back is `components/BackButton.tsx`.
+- Copy is plain and warm: what happened, then whose turn it is ("Sam left you a hint. Your turn."). Only the win gets excited.
+
+## Privacy
+
+- `/privacy` (`screens/Privacy.tsx`) must match what the code keeps and sends. Change both in the same pull request.
+- No analytics, session recording, ad pixels or fonts from other sites.
+- Notifications never include letters from the game.
+
+## Content and dependencies
+
+- No AI in words, decoys or puzzles. The scripts must give the same result every time.
 - Past puzzles are never changed or dropped, so they can be played again later. Rebuilds keep them and the next 3 days.
-- Preact is the only runtime dependency. Ask before adding another.
-- No AI in words, decoys or puzzles; the scripts must give the same result every time.
+- Preact and `@preact/signals` are the only runtime dependencies. Discuss before adding another.
 
-## Keeping it cheap
+## Pull requests
 
-- One pull request per thread. Start a new thread for the next piece of work.
-- Run the tests your change touches while you work, and `pnpm check` once before pushing. Push once, when it's ready, because each push reruns CI.
+- Keep each pull request to one piece of work.
+- Run the tests your change touches as you go, and `pnpm check` before pushing.
+- Push when the change is ready, since every push runs the full CI.
