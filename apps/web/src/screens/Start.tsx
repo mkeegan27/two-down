@@ -7,15 +7,16 @@ import {
   type TeamInfo,
   type Turn,
 } from '@two-down/game';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
 import { GameMenu } from '../components/GameMenu';
-import { HowToPlay } from '../components/HowToPlay';
+import { HowToButton } from '../components/HowToButton';
 import { longDate } from '../lib/daily';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import {
   busy,
+  firstVisit,
   game,
   homeTeam,
   loadToday,
@@ -33,16 +34,21 @@ import {
   todayViews,
 } from '../store';
 import { Tile } from '../Tile';
+import { FirstVisit } from './FirstVisit';
+
+/** The start screen, or on a first visit, what the game is and how to begin. */
+export function StartScreen() {
+  return firstVisit.value && puzzleLabel(today.value) ? <FirstVisit /> : <Today />;
+}
 
 /**
- * The start screen: today's puzzle as one card, with one big button into the
+ * Today's puzzle as one card, with one big button into the
  * game you play most. Chips pick who you're playing with (your saved partner
  * first); one phone and joining with a code sit under the card; how to play
  * is a sheet, a tap away.
  */
-export function StartScreen() {
+function Today() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const howTo = useRef<HTMLDialogElement>(null);
   const todayIso = today.value;
   const label = puzzleLabel(todayIso);
   const all = teams.value ?? [];
@@ -174,19 +180,7 @@ export function StartScreen() {
         </div>
       )}
 
-      <button
-        type="button"
-        class="home-howto"
-        onClick={() => {
-          howTo.current?.showModal();
-        }}
-      >
-        <span class="home-howto-mark" aria-hidden="true">
-          ?
-        </span>
-        How to play
-      </button>
-      <HowToPlay dialogRef={howTo} length={label ? wordLengthOn(todayIso) : 7} />
+      <HowToButton length={label ? wordLengthOn(todayIso) : 7} />
     </main>
   );
 }

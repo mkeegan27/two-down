@@ -10,6 +10,9 @@
  * - **Two phones**: each player has their own. The game lives in the
  *   server's game room, which sends this phone only its own view over a
  *   WebSocket and referees every move.
+ *
+ * There's also the **solo round**, a short taste of the game for someone who
+ * opens it alone. It lives here and isn't saved (see `lib/solo.ts`).
  */
 
 import { computed, signal } from '@preact/signals';
@@ -39,10 +42,21 @@ import * as compose from './lib/compose';
 import * as motion from './lib/motion';
 import { describeError, describeTurn, upper, whatNext, type Names } from './lib/describe';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
-import { clearGame, loadGame, loadNames, saveGame, saveNames } from './lib/storage';
+import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
+import {
+  clearGame,
+  loadGame,
+  loadNames,
+  loadPlayed,
+  saveGame,
+  saveNames,
+  savePlayed,
+} from './lib/storage';
 
 export type Screen =
   | 'start'
+  // Trying it alone.
+  | 'solo'
   // One phone.
   | 'setup'
   | 'handoff'
@@ -73,7 +87,7 @@ const DEFAULT_NAMES: Names = { 1: 'Player 1', 2: 'Player 2' };
 const MAX_TURNS: number | null = null;
 
 /** Which game the turn screen is showing. */
-export const playMode = signal<'local' | 'live'>('local');
+export const playMode = signal<'local' | 'live' | 'solo'>('local');
 export const screen = signal<Screen>('start');
 
 // One phone.
@@ -82,6 +96,9 @@ export const localNames = signal<Names>(loadNames() ?? DEFAULT_NAMES);
 export const localDate = signal<IsoDate>(today.value);
 export const game = signal<GameState | null>(loadGame(localDate.value)?.state ?? null);
 export const gaveUp = signal(loadGame(localDate.value)?.gaveUp ?? false);
+
+/** The solo round, while it's being played. */
+export const soloGame = signal<GameState | null>(null);
 
 // Two phones.
 /**
@@ -97,6 +114,12 @@ export const savedTeam = computed(() => teams.value?.[0] ?? null);
 const pickedId = signal<string | null>(null);
 export const homeTeam = computed<TeamInfo | null>(
   () => teams.value?.find((t) => t.id === pickedId.value) ?? savedTeam.value,
+);
+/** Whether this phone has ever been on a team or started a one-phone game. */
+const played = signal(loadPlayed());
+/** Someone opening the game for the first time: the start screen says what it is. */
+export const firstVisit = computed(
+  () => !played.value && !game.value && (teams.value?.length ?? 0) === 0,
 );
 /** Each team's game today as this phone sees it, for the start screen: null if not begun. */
 export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(new Map());
@@ -154,6 +177,7 @@ export const busy = signal(false);
 /** What the player looking at the screen may see of today's game. */
 export const view = computed<PlayerView | null>(() => {
   if (playMode.value === 'live') return liveView.value;
+  if (playMode.value === 'solo') return soloGame.value && viewFor(soloGame.value, YOU);
   const g = game.value;
   return g ? viewFor(g, currentSeat(g), gaveUp.value) : null;
 });
@@ -165,6 +189,7 @@ export const viewDate = computed<IsoDate>(() =>
 
 export const names = computed<Names>(() => {
   if (playMode.value === 'local') return localNames.value;
+  if (playMode.value === 'solo') return { 1: 'your partner', 2: 'You' };
   const known = liveTeam.value?.names ?? team.value?.names;
   return { 1: known?.[1] ?? DEFAULT_NAMES[1], 2: known?.[2] ?? DEFAULT_NAMES[2] };
 });
@@ -199,6 +224,13 @@ export function announce(text: string): void {
 function save(): void {
   const g = game.value;
   if (g) saveGame({ date: localDate.value, state: g, gaveUp: gaveUp.value });
+}
+
+/** From now on, the start screen opens on today's puzzle. */
+function markPlayed(): void {
+  if (played.value) return;
+  played.value = true;
+  savePlayed();
 }
 
 /** Seat 1 goes first on odd-numbered puzzles and seat 2 on even ones, so it alternates daily. */
@@ -238,6 +270,10 @@ export function init(): void {
 export function goToStart(): void {
   if (location.pathname !== '/') history.replaceState(null, '', '/');
   notice.value = null;
+  if (playMode.value === 'solo') {
+    playMode.value = 'local';
+    soloGame.value = null;
+  }
   screen.value = 'start';
   void rollOver();
 }
@@ -299,6 +335,31 @@ function resetTurn(): void {
   mode.value = canHint() ? 'hint' : 'guess';
 }
 
+// The solo round.
+
+export function startSolo(): void {
+  leaveRoom();
+  soloGame.value = startSoloGame();
+  playMode.value = 'solo';
+  resetTurn();
+  mode.value = 'guess';
+  screen.value = 'solo';
+}
+
+/** Stuck on the guess: shows the word and moves on to the hint. */
+export function showWord(): void {
+  const g = soloGame.value;
+  if (g) soloMoved(showSoloWord(g));
+}
+
+function soloMoved(next: GameState): void {
+  soloGame.value = withTurnFor(next, YOU);
+  draft.value = [];
+  guessDraft.value = '';
+  notice.value = null;
+  mode.value = soloStep(next) === 'guess' ? 'guess' : 'hint';
+}
+
 // One phone.
 
 export async function startGame(chosen: Names): Promise<void> {
@@ -316,6 +377,7 @@ export async function startGame(chosen: Names): Promise<void> {
     game.value = newGame(puzzle, { firstSeat: firstSeatToday(), maxTurns: MAX_TURNS });
     gaveUp.value = false;
     save();
+    markPlayed();
     screen.value = 'handoff';
   } catch (error) {
     notice.value = `Couldn’t load today’s puzzle. ${whatNext(error)}`;
@@ -417,6 +479,7 @@ export async function checkTeam(): Promise<TeamInfo | null | undefined> {
   try {
     const all = await api.fetchTeams();
     teams.value = all;
+    if (all.length > 0) markPlayed();
     // A practice game being played isn't among the teams; it stays the current one.
     const current = team.value;
     team.value = current?.practice
@@ -457,6 +520,7 @@ function keepTeam(t: TeamInfo): void {
     ? all.map((x) => (x.id === t.id ? t : x))
     : [...all, t];
   team.value = t;
+  markPlayed();
 }
 
 /** Starts a team with someone new. The saved partner, and any other team, stays. */
@@ -985,7 +1049,8 @@ async function submit(move: Move, words: string[]): Promise<void> {
     sendMove(move);
     return;
   }
-  const g = game.value;
+  const solo = playMode.value === 'solo';
+  const g = solo ? soloGame.value : game.value;
   if (!g) return;
   busy.value = true;
   notice.value = null;
@@ -1000,6 +1065,13 @@ async function submit(move: Move, words: string[]): Promise<void> {
     await motion.straighten(result.turn.kind === 'guess' && result.turn.correct);
     if (gameStatus(result.state) === 'won') await motion.waveAll();
     else if (result.turn.kind === 'guess' && result.turn.correct) await motion.wave();
+    if (solo) {
+      soloMoved(result.state);
+      if (result.turn.kind === 'guess' && !result.turn.correct) {
+        announce(`${upper(result.turn.guess)} isn’t it. Hints light up, guesses don’t.`);
+      }
+      return;
+    }
     game.value = result.state;
     draft.value = [];
     guessDraft.value = '';
@@ -1044,9 +1116,9 @@ export async function guess(raw: string): Promise<void> {
     refuse('wrong-length');
     return;
   }
-  // One phone: the right word needs no dictionary check, and asking would hint at it.
-  const g = game.value;
-  const right = playMode.value === 'local' && g && word === secretFor(g.puzzle, seat.value).word;
+  // On this phone, the right word needs no dictionary check, and asking would hint at it.
+  const g = playMode.value === 'solo' ? soloGame.value : game.value;
+  const right = playMode.value !== 'live' && g && word === secretFor(g.puzzle, seat.value).word;
   await submit({ kind: 'guess', word }, right ? [] : [word]);
 }
 
