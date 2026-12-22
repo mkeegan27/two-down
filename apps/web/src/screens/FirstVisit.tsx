@@ -1,4 +1,5 @@
 import { wordLengthOn } from '@two-down/game';
+import { FootLinks } from '../components/FootLinks';
 import { GameMenu } from '../components/GameMenu';
 import { HowToButton } from '../components/HowToButton';
 import { InAppWarning } from '../components/InAppWarning';
@@ -60,9 +61,7 @@ export function FirstVisit() {
           >
             Join with a code
           </button>
-          <a class="privacy-link" href="/privacy">
-            Privacy
-          </a>
+          <FootLinks />
         </div>
       </div>
     </main>
