@@ -1,7 +1,6 @@
 import {
   currentSeat,
   EXTRA_LENGTH,
-  FREE_EXTRAS,
   partnerOf,
   type PlayerView,
   type TeamInfo,
@@ -30,11 +29,11 @@ export function ExtraGame({
   const { open, left } = t.extra;
   const them = t.names[partnerOf(t.seat)] ?? 'your partner';
 
+  // No count of what’s left, so they don’t feel like a limited resource.
   let line: string;
-  if (open !== null)
-    line = view ? whoseTurn(view, them) : `Game ${open} of ${FREE_EXTRAS} is open.`;
-  else if (left > 0) line = `${EXTRA_LENGTH} letters each. ${left} of ${FREE_EXTRAS} left.`;
-  else line = `You’ve played all ${FREE_EXTRAS}.`;
+  if (open !== null) line = view ? whoseTurn(view, them) : 'You have one going.';
+  else if (left > 0) line = `${EXTRA_LENGTH} letters each`;
+  else line = 'You’ve played them all.';
 
   const playable = hasExtra(t);
   const main = lead && playable;

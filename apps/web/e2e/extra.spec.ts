@@ -75,7 +75,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await mike.page.goto('/');
   const row = (page: Page, name: string) =>
     page.getByRole('region', { name: `Extra games with ${name}` });
-  await expect(row(mike.page, 'Sam')).toContainText('6 letters each. 5 of 5 left.');
+  await expect(row(mike.page, 'Sam')).toContainText('6 letters each');
   await expectNoAxeViolations(mike.page);
   await mike.page.getByRole('button', { name: 'Play an extra game' }).click();
   await expect(mike.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeFocused();
@@ -111,7 +111,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
     await expect(p.getByText('Extra game', { exact: true })).toBeVisible();
     await expect(p.getByRole('region', { name: 'Share your result' })).toHaveCount(0);
     await expect(p.getByRole('button', { name: 'All stats' })).toHaveCount(0);
-    await expect(p.getByText('6 letters each. 4 of 5 left.')).toBeVisible();
+    await expect(p.getByText('6 letters each', { exact: true })).toBeVisible();
   }
   await expectNoAxeViolations(sam.page);
 
