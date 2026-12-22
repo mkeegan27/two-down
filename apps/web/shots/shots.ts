@@ -57,6 +57,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'Sam invited you' }).waitFor();
   },
+  notfound: async (page) => {
+    await page.goto('/nowhere');
+    await page.getByRole('heading', { name: 'Page not found' }).waitFor();
+  },
+  badlink: async (page) => {
+    await page.goto('/join/%E0%A4%A');
+    await page.getByRole('heading', { name: 'This link doesn’t work' }).waitFor();
+  },
   guess: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Mike');

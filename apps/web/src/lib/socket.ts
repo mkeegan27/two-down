@@ -6,7 +6,7 @@
  * replayed and nothing can be missed.
  */
 
-import type { ClientMessage, ServerMessage } from '@two-down/game';
+import { SEAT_MOVED, type ClientMessage, type ServerMessage } from '@two-down/game';
 
 export type SocketStatus = 'connecting' | 'open' | 'closed';
 
@@ -26,6 +26,8 @@ export function openRoom(handlers: {
   date: () => string | null;
   onMessage: (message: ServerMessage) => void;
   onStatus: (status: SocketStatus) => void;
+  /** The seat now belongs to another phone. The socket stays closed. */
+  onSeatMoved: () => void;
 }): RoomSocket {
   let ws: WebSocket | null = null;
   let retries = 0;
@@ -54,9 +56,13 @@ export function openRoom(handlers: {
         // Not a message we know; the next view will set things right.
       }
     });
-    socket.addEventListener('close', () => {
+    socket.addEventListener('close', (event) => {
       if (ws !== socket) return;
       ws = null;
+      if (event.code === SEAT_MOVED) {
+        handlers.onSeatMoved();
+        return;
+      }
       handlers.onStatus('closed');
       if (closed) return;
       const delay = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** retries);

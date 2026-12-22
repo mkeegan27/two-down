@@ -163,6 +163,11 @@ export function playLinkTeam(path = location.pathname): string | null {
   return match ? (match[1] ?? '') : null;
 }
 
+/** Whether this page was opened from a join link, even a garbled one. */
+export function isJoinLink(path = location.pathname): boolean {
+  return /^\/join(\/|$)/.test(path);
+}
+
 /** The join code in this page's address, if it was opened from a join link. */
 export function joinCodeInPath(path = location.pathname): string | null {
   return /^\/join\/([\w-]+\.[\w-]+)\/?$/.exec(path)?.[1] ?? null;

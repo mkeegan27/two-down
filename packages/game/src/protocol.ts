@@ -61,6 +61,8 @@ export type RefusalReason =
   | 'already-asked'
   /** The partner hasn't joined the team yet. */
   | 'waiting-for-partner'
+  /** Too many messages from one address in a minute. */
+  | 'too-fast'
   /** The message couldn't be read. */
   | 'bad-message';
 
@@ -76,6 +78,12 @@ export type ServerMessage =
     }
   /** A move that wasn't played, and why. It cost nothing. */
   | { type: 'refused'; reason: RefusalReason; detail?: string };
+
+/**
+ * The close code a phone gets when its seat has moved to another phone.
+ * It should stop, not reconnect. (4000 and up are free for apps to define.)
+ */
+export const SEAT_MOVED = 4001;
 
 /** The longest client message worth reading. A move is well under this. */
 export const MAX_MESSAGE_BYTES = 512;

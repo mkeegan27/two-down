@@ -248,6 +248,30 @@ test('refuses a join link the second time', async ({ browser }, info) => {
   await Promise.all([s.close(), m.close(), other.close()]);
 });
 
+test('signs the old phone out the moment its seat moves to a new one', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const n = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(m.page.locator('.turn')).toBeVisible();
+
+  const fresh = await s.page.request.post('/api/team/invite');
+  const { invite } = (await fresh.json()) as { invite: string };
+  await n.page.goto(`/join/${invite}`);
+  await n.page.getByRole('button', { name: 'Join Sam' }).click();
+  await expect(n.page.locator('.turn')).toBeVisible();
+
+  const heading = { level: 1, name: 'Your game moved to another phone' } as const;
+  await expect(m.page.getByRole('heading', heading)).toBeFocused();
+  await expectNoAxeViolations(m.page);
+  expect((await m.page.request.get('/api/team')).status()).toBe(401);
+  // Sam's phone plays on.
+  await expect(s.page.locator('.turn')).toBeVisible();
+  await Promise.all([s.close(), m.close(), n.close()]);
+});
+
 test('reveals the words only when both players agree', async ({ browser }, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);

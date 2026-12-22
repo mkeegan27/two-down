@@ -12,6 +12,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   MAX_MESSAGE_BYTES,
+  SEAT_MOVED,
   parseClientMessage,
   summarize,
   teamStats,
@@ -36,6 +37,7 @@ import {
   type CodeTarget,
   type TryCount,
 } from './codes.ts';
+import { requestKey, spend, type LimitEnv } from './limits.ts';
 import type { GameRow, PairRow } from './metrics.ts';
 import {
   claimSeat,
@@ -59,7 +61,9 @@ import {
   type PhoneRecord,
 } from './practice.ts';
 
-export interface Env {
+export interface Env extends LimitEnv {
+  /** The site's static files. */
+  ASSETS?: Fetcher;
   TEAMS: DurableObjectNamespace<Team>;
   ROOMS: DurableObjectNamespace<GameRoom>;
   CODES: DurableObjectNamespace<JoinCodes>;
@@ -412,7 +416,12 @@ export function arrivalRequest(request: Request, arrival: Arrival): Request {
 
 interface Attachment {
   seat: Seat;
+  /** Whose rate limit this phone's messages count against. */
+  address: string;
 }
+
+/** Far more tabs than anyone has open; past this, a seat's new sockets are refused. */
+const MAX_SOCKETS_PER_SEAT = 8;
 
 export class GameRoom extends DurableObject<Env> {
   private room: RoomRecord | null = null;
@@ -433,6 +442,9 @@ export class GameRoom extends DurableObject<Env> {
       return new Response('Expected a WebSocket from the Worker', { status: 400 });
     }
     const arrival = JSON.parse(raw) as Arrival;
+    if (this.socketsOf(arrival.seat).length >= MAX_SOCKETS_PER_SEAT) {
+      return new Response('Open in too many places', { status: 429 });
+    }
 
     if (!this.room) {
       const practice = arrival.practice !== undefined;
@@ -446,7 +458,10 @@ export class GameRoom extends DurableObject<Env> {
 
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ seat: arrival.seat } satisfies Attachment);
+    server.serializeAttachment({
+      seat: arrival.seat,
+      address: requestKey(request),
+    } satisfies Attachment);
     this.broadcast();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -474,8 +489,27 @@ export class GameRoom extends DurableObject<Env> {
     this.broadcast();
   }
 
+  /** Closes `seat`'s sockets, once a new phone has taken the seat. */
+  signOut(seat: Seat): void {
+    for (const ws of this.socketsOf(seat)) ws.close(SEAT_MOVED, 'Seat moved to another phone');
+  }
+
+  private socketsOf(seat: Seat): WebSocket[] {
+    return this.ctx
+      .getWebSockets()
+      .filter(
+        (ws) =>
+          ws.readyState === WebSocket.OPEN &&
+          (ws.deserializeAttachment() as Attachment).seat === seat,
+      );
+  }
+
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
-    const { seat } = ws.deserializeAttachment() as Attachment;
+    const { seat, address } = ws.deserializeAttachment() as Attachment;
+    if (!(await spend(this.env, address))) {
+      send(ws, { type: 'refused', reason: 'too-fast' });
+      return;
+    }
     const room = this.room;
     const message =
       typeof data === 'string' && data.length <= MAX_MESSAGE_BYTES

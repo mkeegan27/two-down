@@ -20,8 +20,9 @@ export default defineConfig({
   ],
   // The real Worker, locally: the built app as static files, with its headers, plus the API.
   // The admin token lets the practice tests make practice keys.
+  // Rate limits are off because every phone here shares one address.
   webServer: {
-    command: `pnpm build && pnpm --filter @two-down/server exec wrangler dev --port ${PORT} --var PRACTICE_ADMIN_TOKEN:${PRACTICE_ADMIN_TOKEN}`,
+    command: `pnpm build && pnpm --filter @two-down/server exec wrangler dev --port ${PORT} --var PRACTICE_ADMIN_TOKEN:${PRACTICE_ADMIN_TOKEN} --var RATE_LIMITS:off`,
     port: PORT,
     reuseExistingServer: !process.env.CI,
   },
