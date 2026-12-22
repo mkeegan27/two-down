@@ -171,10 +171,27 @@ export function withoutSubscribers(
   return { ...team, push: { ...team.push, [seat]: left } };
 }
 
-/** Closes the open link, when whoever sent it leaves before anyone joins. */
-export function cancelInvite(team: TeamRecord): TeamRecord {
-  return paired(team) ? team : { ...team, invite: null };
+/**
+ * Takes a player off the team and forgets what it knew about them: their name,
+ * their phone's token, where to notify them and the extra puzzles they've had.
+ * The games stay, for the partner. A link they'd made goes too, but one their
+ * partner made for them still brings them back.
+ */
+export function withoutPlayer(team: TeamRecord, seat: Seat): TeamRecord {
+  const other = partnerOf(seat);
+  const { push, seen } = team;
+  const next: TeamRecord = {
+    ...team,
+    seats: { ...team.seats, [seat]: null },
+    invite: team.seats[other] && team.invite?.seat === seat ? team.invite : null,
+  };
+  if (push) next.push = { [other]: push[other] ?? [] };
+  if (seen) next.seen = { [other]: seen[other] ?? [] };
+  return next;
 }
+
+/** Nobody is on the team any more, so nothing about it needs keeping. */
+export const abandoned = (team: TeamRecord) => !team.seats[1] && !team.seats[2];
 
 /** Drops the opening hint once its game is finished, so the team moves on to today's. */
 export function finishOpening(team: TeamRecord, date: IsoDate): TeamRecord {

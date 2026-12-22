@@ -7,7 +7,7 @@ import { busy, goToStart, leave, makeInvite, notice, teams } from '../store';
 
 /**
  * Your teams: for each, who's on it, a link to move your partner to a new
- * phone, and a way to take this phone off it. Your saved partner comes first.
+ * phone, and a way to leave, which deletes what the team knows about you. Your saved partner comes first.
  * Your own new phone needs a link from your partner, made here on theirs.
  */
 export function TeamSettingsScreen() {
@@ -91,8 +91,9 @@ function TeamSection({ t, heading }: { t: TeamInfo; heading: string | null }) {
       {leaving ? (
         <div class="confirm" role="group" aria-labelledby={`${id}-leave`}>
           <p id={`${id}-leave`}>
-            Take this phone off the team? {partnerName ?? 'Your partner'} can send a link to bring
-            it back.
+            {partnerName
+              ? `Leave this team? We’ll delete your name from it. ${partnerName} keeps your games together, and can send a link to bring you back.`
+              : 'Leave this team? Nobody else is on it, so we’ll delete it and its games for good.'}
           </p>
           <div class="actions">
             <button
@@ -122,7 +123,7 @@ function TeamSection({ t, heading }: { t: TeamInfo; heading: string | null }) {
             setLeaving(true);
           }}
         >
-          Leave this team on this phone
+          Leave this team
         </button>
       )}
     </section>

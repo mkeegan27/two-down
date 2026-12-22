@@ -32,6 +32,7 @@ import {
   judge,
   newRoom,
   roomName,
+  roomNames,
   viewMessage,
   type RoomRecord,
   isDaily,
@@ -62,15 +63,17 @@ import {
 import type { GameRow, PairRow } from './metrics.ts';
 import type { UpdatesEnv } from './updates.ts';
 import {
-  cancelInvite,
+  abandoned,
   claimSeat,
   createTeam,
   finishOpening,
   holdsSeat,
   inviteForPartner,
+  names,
   openInvite,
   paired,
   withCode,
+  withoutPlayer,
   withoutSubscribers,
   withSubscriber,
   type TeamRecord,
@@ -106,6 +109,22 @@ export interface Env extends LimitEnv, UpdatesEnv {
   PRACTICE_ADMIN_TOKEN?: string;
 }
 
+/** A team nobody opens for this long is deleted. Browsers forget a seat after as long. */
+const IDLE_MS = 400 * 24 * 60 * 60 * 1000;
+/** How stale the note of when a team was last opened may get, to save on writes. */
+const ACTIVE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Rooms tidied at a time, and how long to wait if that fails. */
+const TIDY_ROOMS = 50;
+const TIDY_RETRY_MS = 60 * 60 * 1000;
+
+/** Going through a team's rooms after someone leaves: the day it began, and the next room. */
+interface Tidying {
+  /** New each time someone leaves, so a batch under way can tell it's out of date. */
+  id: string;
+  today: IsoDate;
+  next: number;
+}
+
 export class Team extends DurableObject<Env> {
   private async load(): Promise<TeamRecord | null> {
     return (await this.ctx.storage.get<TeamRecord>('team')) ?? null;
@@ -119,13 +138,26 @@ export class Team extends DurableObject<Env> {
   async create(options: Parameters<typeof createTeam>[0]): Promise<boolean> {
     if (await this.load()) return false;
     await this.save(createTeam(options));
+    await this.opened();
     return true;
   }
 
   /** The team, if `tokenHash` holds `seat` on it. */
   async forSeat(seat: Seat, tokenHash: string): Promise<TeamRecord | null> {
     const team = await this.load();
-    return team && holdsSeat(team, seat, tokenHash) ? team : null;
+    if (!team || !holdsSeat(team, seat, tokenHash)) return null;
+    await this.opened();
+    return team;
+  }
+
+  /** Notes that the team is in use, and puts off deleting it. */
+  private async opened(): Promise<void> {
+    const now = Date.now();
+    if (now - ((await this.ctx.storage.get<number>('active')) ?? 0) < ACTIVE_MS) return;
+    await this.ctx.storage.put('active', now);
+    if (!(await this.ctx.storage.get<Tidying>('tidying'))) {
+      await this.ctx.storage.setAlarm(now + IDLE_MS);
+    }
   }
 
   /** The team and the invited seat, if `secret` opens it. Changes nothing. */
@@ -162,13 +194,67 @@ export class Team extends DurableObject<Env> {
   }
 
   /**
-   * A phone is leaving `seat`: it stops getting notifications, and if nobody
-   * else has joined, the open link closes.
+   * The player in `seat` is leaving, so forget them. Once nobody is left, the
+   * whole team is deleted, games and all.
    */
   async left(seat: Seat, tokenHash: string): Promise<void> {
     const team = await this.forSeat(seat, tokenHash);
     if (!team) return;
-    await this.save(cancelInvite({ ...team, push: { ...team.push, [seat]: [] } }));
+    await this.startTidying(withoutPlayer(team, seat));
+  }
+
+  /** Saves the team, then has the alarm bring its rooms in line with who's left on it. */
+  private async startTidying(team: TeamRecord): Promise<void> {
+    const tidying: Tidying = {
+      id: crypto.randomUUID(),
+      today: todayIn(team.timeZone, new Date()),
+      next: 0,
+    };
+    await this.ctx.storage.put({ team, tidying });
+    await this.ctx.storage.setAlarm(Date.now());
+  }
+
+  /**
+   * Tidies a team's rooms, a batch at a time: takes a player who left out of
+   * them or, with nobody left, deletes them and then the team. When there's
+   * nothing to tidy, it's here to see whether the team has been idle too long.
+   */
+  override async alarm(): Promise<void> {
+    const team = await this.load();
+    if (!team) return;
+    const tidying = await this.ctx.storage.get<Tidying>('tidying');
+    if (!tidying) {
+      const idleAt = ((await this.ctx.storage.get<number>('active')) ?? 0) + IDLE_MS;
+      if (Date.now() < idleAt) await this.ctx.storage.setAlarm(idleAt);
+      else await this.startTidying(withoutPlayer(withoutPlayer(team, 1), 2));
+      return;
+    }
+    const rooms = roomNames(team, tidying.today);
+    const next = tidying.next + TIDY_ROOMS;
+    // Someone else leaving meanwhile starts over, with an alarm of its own.
+    const current = async () => (await this.ctx.storage.get<Tidying>('tidying'))?.id === tidying.id;
+    try {
+      await Promise.all(
+        rooms.slice(tidying.next, next).map((name) => {
+          const room = this.env.ROOMS.getByName(name);
+          return abandoned(team) ? room.erase() : room.playerLeft(names(team));
+        }),
+      );
+    } catch (error) {
+      console.error('Couldn’t tidy a team’s games; trying again later', error);
+      if (await current()) await this.ctx.storage.setAlarm(Date.now() + TIDY_RETRY_MS);
+      return;
+    }
+    if (!(await current())) return;
+    if (next < rooms.length) {
+      await this.ctx.storage.put('tidying', { ...tidying, next } satisfies Tidying);
+      await this.ctx.storage.setAlarm(Date.now());
+    } else if (abandoned(team)) {
+      await this.ctx.storage.deleteAll();
+    } else {
+      await this.ctx.storage.delete('tidying');
+      await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
+    }
   }
 
   /** Notifies this browser from now on when `seat` is up. */
@@ -642,6 +728,28 @@ export class GameRoom extends DurableObject<Env> {
   async refresh(names: TeamView['names']): Promise<void> {
     await this.setNames(names);
     this.broadcast();
+  }
+
+  /** Forgets a player who left the team, and closes any phone still open in their seat. */
+  async playerLeft(names: TeamView['names']): Promise<void> {
+    // Most days have no game. Don't store anything for those.
+    if (!this.room && this.names[1] === null && this.names[2] === null) return;
+    await this.setNames(names);
+    for (const seat of [1, 2] as const) if (names[seat] === null) this.close(seat);
+    this.broadcast();
+  }
+
+  /** Deletes the game, once nobody is left on the team. */
+  async erase(): Promise<void> {
+    this.close(1);
+    this.close(2);
+    this.room = null;
+    this.names = { 1: null, 2: null };
+    await this.ctx.storage.deleteAll();
+  }
+
+  private close(seat: Seat): void {
+    for (const ws of this.socketsOf(seat)) ws.close(1000, 'Left the team');
   }
 
   /** Closes `seat`'s sockets, once a new phone has taken the seat. */

@@ -23,6 +23,18 @@ for (const path of ['/nowhere', '/.env', '/api/nowhere', '/api/metrics', '/api/j
   });
 }
 
+test('opens the privacy page from the start screen, with a way back', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Privacy' }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeFocused();
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+  expect(violations).toEqual([]);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('says a garbled join link doesn’t work', async ({ page }) => {
   await page.goto('/join/%E0%A4%A');
   await expect(
@@ -39,7 +51,14 @@ test('answers the app itself with JSON, never the page', async ({ request }) => 
 });
 
 test('still opens the app at its own addresses', async ({ request }) => {
-  for (const path of ['/', '/join/some.code', '/play', '/play/some-team', '/practice?key=x']) {
+  for (const path of [
+    '/',
+    '/privacy',
+    '/join/some.code',
+    '/play',
+    '/play/some-team',
+    '/practice?key=x',
+  ]) {
     expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   }
 });

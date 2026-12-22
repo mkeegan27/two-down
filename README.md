@@ -42,7 +42,11 @@ The button only shows on a site that has both of these repository secrets, which
 - `KIT_API_KEY`: a v4 API key from Kit's developer settings.
 - `KIT_FORM_ID`: the number in the form's address in Kit. In that form's settings, turn on the confirmation email and leave "Auto-confirm new subscribers" off, or people will be added without confirming.
 
-Add them only once `/privacy` is a real page, because the form links to it. To close sign-ups, delete them from the repository and from the Worker's secrets in Cloudflare.
+To close sign-ups, delete them from the repository and from the Worker's secrets in Cloudflare.
+
+### Leaving and deleting
+
+Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. `/privacy` says all this to players.
 
 ### Practice games (hidden)
 

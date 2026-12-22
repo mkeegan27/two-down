@@ -7,7 +7,7 @@
  *   POST /api/team          start a team: { name, timeZone }, and maybe the first
  *                           hint to send with the invite: { hint: { date, word } }
  *   POST /api/team/invite   a fresh join link for the partner's seat
- *   POST /api/team/leave    forget the seat on this phone
+ *   POST /api/team/leave    leave the team, and delete what it knows about this player
  *   POST /api/team/code     a fresh four-letter code for the open link
  *   GET  /api/team/stats    lifetime stats for the pair and each player
  *   GET  /api/team/today    this phone's view of today's game, for the start screen,
@@ -107,7 +107,7 @@ export async function handleLive(
     // Forgets one team's seat; the phone stays on any others.
     const leaving = seatFromRequest(request);
     const practice = practiceSeatsFromRequest(request);
-    // Leaving before anyone joined takes the invite back: nobody would be there to play.
+    // Leaving before anyone joined deletes the team, and its invite with it.
     if (leaving) {
       await env.TEAMS.getByName(leaving.teamId).left(leaving.seat, await sha256(leaving.token));
     }

@@ -103,6 +103,16 @@ export function saveDraft(teamId: string, draft: SavedDraft): void {
   }
 }
 
+/** Forgets what this phone kept about a team it has left. */
+export function forgetTeam(teamId: string): void {
+  try {
+    localStorage.removeItem(draftKey(teamId));
+    localStorage.removeItem(seenKey(teamId));
+  } catch {
+    // Nothing to forget.
+  }
+}
+
 /** How far into a two-phone game this phone has looked: its day, and the turns played by then. */
 export interface Seen {
   date: IsoDate;

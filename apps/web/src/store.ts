@@ -49,6 +49,7 @@ import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
   clearGame,
+  forgetTeam,
   saveSeen,
   loadDraft,
   loadGame,
@@ -82,6 +83,7 @@ export type Screen =
   // Both.
   | 'turn'
   | 'results'
+  | 'privacy'
   // Dead ends, each with a way back.
   | 'moved'
   | 'not-found';
@@ -289,6 +291,7 @@ export function init(): void {
   const key = api.practiceKeyInPath();
   const playFor = api.playLinkTeam();
   if (api.isJoinLink()) screen.value = 'join';
+  else if (/^\/privacy\/?$/.test(location.pathname)) screen.value = 'privacy';
   else if (key === null && playFor === null && location.pathname !== '/')
     screen.value = 'not-found';
   if (key !== null) {
@@ -820,11 +823,12 @@ export async function enterShortCode(raw: string): Promise<void> {
   }
 }
 
-/** Forgets this phone's seat on one team. The partner can send a link to bring it back. */
+/** Leaves a team, which deletes what it knows about this player. The partner can bring them back. */
 export async function leave(teamId: string): Promise<void> {
   busy.value = true;
   try {
     await api.leaveTeam(teamId);
+    forgetTeam(teamId);
     if (team.value?.id === teamId) {
       leaveRoom();
       stats.value = undefined;
@@ -1125,6 +1129,15 @@ function onRoomMessage(message: ServerMessage): void {
     }
     if (before) announce(`${names.value[partner.value]} joined. ${turnLine()}`);
     showRoom();
+    return;
+  }
+
+  // They left the team mid-game, so there's nobody to play until someone joins.
+  if (wasPaired && !bothSeated(message.team)) {
+    busy.value = false;
+    moveInFlight = false;
+    if (screen.value === 'turn') screen.value = 'invite';
+    announce('Your partner left the team.');
     return;
   }
 

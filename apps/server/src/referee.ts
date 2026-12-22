@@ -23,6 +23,8 @@ import {
   type ServerMessage,
   type TeamView,
 } from '@two-down/game';
+import { todayIn } from './auth.ts';
+import type { TeamRecord } from './teams.ts';
 
 /** What a room stores. The current state is the puzzle folded over its turns. */
 export interface RoomRecord {
@@ -174,6 +176,23 @@ export const roomName = (teamId: string, date: IsoDate) => `${teamId}:${date}`;
 
 /** The name of the room for a pair's extra game `n`. */
 export const extraRoomName = (teamId: string, n: number) => `${teamId}:extra-${n}`;
+
+/**
+ * Every room a team may have used, up to `today`: its extra games, then its
+ * days, newest first. A practice game has only the one.
+ */
+export function roomNames(team: TeamRecord, today: IsoDate): string[] {
+  if (team.practice) return [roomName(team.id, team.practice.date)];
+  // A day either side, since a phone can be in another time zone than the team.
+  const from = addDays(todayIn(team.timeZone, new Date(team.createdAt)), -1);
+  const to = addDays(today, 1);
+  return [
+    ...(team.extras ?? []).map((_, i) => extraRoomName(team.id, i + 1)),
+    ...Array.from({ length: daysBetween(from, to) + 1 }, (_, i) =>
+      roomName(team.id, addDays(to, -i)),
+    ),
+  ];
+}
 
 /** The most days of old games a team's stats will look back through, once. */
 const BACKFILL_DAYS = 400;
