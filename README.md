@@ -38,6 +38,16 @@ pnpm practice:key lock-all           # stop every link and lock every phone, e.g
 
 The token is the `PRACTICE_ADMIN_TOKEN` repository secret, which the deploy job hands to the Worker. Without it the key routes don't exist.
 
+### Metrics
+
+A private page shows how many pairs play, how many come back the next day and a week later, and how many games get finished and solved. Get its link, then open it on your phone, which remembers it:
+
+```sh
+PRACTICE_ADMIN_TOKEN=... pnpm metrics:link
+```
+
+One `Metrics` Durable Object keeps one row per pair per day: a team id, the date, the turns and the result, never a name or a word. It counts two-phone daily games only. The link comes from the same token as practice keys, so changing the token changes the link.
+
 One Worker serves the built web app as static files and handles `/api/*` itself, so the app and API share an origin.
 
 ## Working on it

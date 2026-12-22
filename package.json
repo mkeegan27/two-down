@@ -23,6 +23,7 @@
     "puzzles:schedule": "pnpm --filter @two-down/wordbank schedule",
     "puzzles:preview": "pnpm --filter @two-down/wordbank preview",
     "puzzles:practice": "pnpm --filter @two-down/wordbank practice",
+    "metrics:link": "pnpm --silent --filter @two-down/admin metrics-link",
     "practice:key": "pnpm --silent --filter @two-down/admin practice-key"
   },
   "devDependencies": {
