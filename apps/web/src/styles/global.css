@@ -42,7 +42,7 @@ ul {
   line-height: 1;
 }
 
-/* Tiles: blocks, like the wooden ones from the bag, and never told apart by color alone. */
+/* Tiles: blocks, like the wooden ones from the bag, and never told apart by hue alone. */
 
 .tile {
   position: relative;
@@ -71,36 +71,22 @@ ul {
 .tile--right {
   --edge: var(--tile-right-edge);
   background: var(--tile-right);
-  color: var(--tile-state-ink);
+  color: var(--tile-right-ink);
 }
 
 .tile--present {
   --edge: var(--tile-present-edge);
   background: var(--tile-present);
-  color: var(--tile-state-ink);
+  color: var(--tile-present-ink);
 }
 
-/*
- * A mark in the corner as well as the color, so no state depends on telling
- * teal from orange: right spot gets a filled dot, in the word a small ring.
- */
-.tile--right::after,
-.tile--present::after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.tile--right::after {
-  background: var(--tile-state-ink);
-}
-
-.tile--present::after {
-  border: 1.5px solid var(--tile-state-ink);
+/* High contrast: a dark outline, since the light fill is close to the page. */
+@media (prefers-contrast: more) {
+  .tile--present,
+  .key--present {
+    outline: 2px solid var(--tile-present-edge);
+    outline-offset: -2px;
+  }
 }
 
 /* Not in the word: faded into the table. */

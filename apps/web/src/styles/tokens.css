@@ -2,7 +2,7 @@
  * 2 Down design tokens. Every color, size and font in the app comes from here.
  *
  * Contrast (WCAG 2.2 AA), checked for each pair below:
- * - The right-spot and in-the-word fills against the page: at least 3:1.
+ * - The right-spot fill, and the in-the-word tile's bottom edge, against the page: at least 3:1.
  * - Every tile letter against its tile: at least 4.5:1.
  */
 
@@ -53,14 +53,16 @@
   --color-focus: #2a70c2;
 
   /*
-   * Tile states. Color is never the only signal: an in-the-word tile also
-   * carries a small ring in its corner, and a not-in-the-word tile fades.
+   * Tile states. Hue is never the only signal: a right-spot tile is dark with
+   * a white letter, an in-the-word tile light with a dark letter, and a
+   * not-in-the-word tile fades. Keep teal and orange far apart in brightness.
    */
   --tile-right: #1d6b63;
   --tile-right-edge: #10443f;
-  --tile-present: #b4530f;
-  --tile-present-edge: #7a3708;
-  --tile-state-ink: #ffffff;
+  --tile-present: #f0a04b;
+  --tile-present-edge: #b4631a;
+  --tile-present-ink: #22201c;
+  --tile-right-ink: #ffffff;
   --tile-absent: #e6e0d4;
   --tile-absent-edge: #cbc2b1;
   --tile-absent-ink: #5f594e;
@@ -96,8 +98,8 @@
   --color-rule: #3d3a34;
   --tile-right: #1f7a70;
   --tile-right-edge: #0f3f3a;
-  --tile-present: #b4530f;
-  --tile-present-edge: #6a2f06;
+  --tile-present: #f0a04b;
+  --tile-present-edge: #b4631a;
   --tile-absent: #34312b;
   --tile-absent-edge: #22201c;
   --tile-edge: #14130f;
@@ -111,11 +113,10 @@
   color-scheme: dark;
 }
 
-/* High contrast: darker fills. */
+/* High contrast: darker teal and text. In-the-word tiles also get an outline, in global.css. */
 @media (prefers-contrast: more) {
   :root {
     --tile-right: #0b4a44;
-    --tile-present: #8f3d05;
     --tile-absent-ink: #3d3830;
     --color-ink-muted: #3d3830;
   }
