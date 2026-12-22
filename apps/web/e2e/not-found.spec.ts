@@ -35,6 +35,21 @@ test('opens the privacy page from the start screen, with a way back', async ({ p
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('opens the about page from the start screen, with how to play', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'About' }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'About 2 Down' })).toBeFocused();
+  // The screen fades in, and half-faded text fails the contrast check.
+  await settle(page);
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+  expect(violations).toEqual([]);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('says a garbled join link doesn’t work', async ({ page }) => {
   await page.goto('/join/%E0%A4%A');
   await expect(
@@ -53,6 +68,7 @@ test('answers the app itself with JSON, never the page', async ({ request }) => 
 test('still opens the app at its own addresses', async ({ request }) => {
   for (const path of [
     '/',
+    '/about',
     '/privacy',
     '/join/some.code',
     '/play',

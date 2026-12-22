@@ -1,5 +1,6 @@
 import { Component, type ComponentChildren } from 'preact';
 import { announcement, goToStart, playMode, restart, screen, type Screen } from './store';
+import { AboutScreen } from './screens/About';
 import { HandoffScreen } from './screens/Handoff';
 import { CodeScreen } from './screens/Code';
 import { FirstHintScreen } from './screens/FirstHint';
@@ -37,6 +38,7 @@ const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   practice: PracticeScreen,
   turn: TurnScreen,
   results: ResultsScreen,
+  about: AboutScreen,
   privacy: PrivacyScreen,
   moved: MovedScreen,
   'not-found': NotFoundScreen,
