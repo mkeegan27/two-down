@@ -56,7 +56,8 @@ describe('encrypting a notice', () => {
 
 describe('sending a notice', () => {
   const notice = {
-    body: 'Sam left you a hint. Your turn.',
+    title: 'Sam left you a hint',
+    body: 'Your turn.',
     path: '/play/team',
     tag: 'team20261218',
   };
@@ -145,16 +146,28 @@ describe('what a notice says', () => {
 
   it('says what happened, then whose turn it is, without a letter from the game', () => {
     const hinted = play(start, 1, { kind: 'hint', word: 'stove' });
-    expect(turnNotice(hinted, 2, NAMES)).toBe('Sam left you a hint. Your turn.');
+    expect(turnNotice(hinted, 2, NAMES)).toEqual({
+      title: 'Sam left you a hint',
+      body: 'Your turn.',
+    });
     expect(turnNotice(hinted, 1, NAMES)).toBeNull();
     expect(turnNotice(start, 2, NAMES)).toBeNull();
 
     const missed = play(hinted, 2, { kind: 'guess', word: 'harness' });
-    expect(turnNotice(missed, 1, NAMES)).toBe('Mike guessed and missed. Your turn.');
+    expect(turnNotice(missed, 1, NAMES)).toEqual({
+      title: 'Mike guessed and missed',
+      body: 'Your turn.',
+    });
     const solved = play(missed, 1, { kind: 'guess', word: 'dolphin' });
-    expect(turnNotice(solved, 2, NAMES)).toBe('Sam got their word. Your turn.');
+    expect(turnNotice(solved, 2, NAMES)).toEqual({
+      title: 'Sam got their word',
+      body: 'Your turn.',
+    });
     const won = play(solved, 2, { kind: 'guess', word: 'harvest' });
-    expect(turnNotice(won, 1, NAMES)).toBe('Fist bump! You and Mike solved it in 4.');
+    expect(turnNotice(won, 1, NAMES)).toEqual({
+      title: 'Fist bump!',
+      body: 'You and Mike solved it in 4.',
+    });
   });
 
   describe('and when it’s sent', () => {
@@ -171,15 +184,17 @@ describe('what a notice says', () => {
     it('stays quiet while they have the game open', () => {
       expect(noticeAfter(room(hinted), 1, 'move', NAMES, true)).toBeNull();
       expect(noticeAfter(room(hinted), 1, 'reveal', NAMES, true)).toBeNull();
-      expect(noticeAfter(room(hinted), 1, 'move', NAMES, false)).toBe(
-        'Sam left you a hint. Your turn.',
-      );
+      expect(noticeAfter(room(hinted), 1, 'move', NAMES, false)).toEqual({
+        title: 'Sam left you a hint',
+        body: 'Your turn.',
+      });
     });
 
     it('tells them of an ask to reveal, but not of the answer', () => {
-      expect(noticeAfter(room(hinted, { revealAsk: 2 }), 2, 'reveal', NAMES, false)).toBe(
-        'Mike wants to reveal the words.',
-      );
+      expect(noticeAfter(room(hinted, { revealAsk: 2 }), 2, 'reveal', NAMES, false)).toEqual({
+        title: 'Mike wants to reveal the words',
+        body: 'Agree, or keep playing.',
+      });
       expect(noticeAfter(room(hinted), 1, 'keep-playing', NAMES, false)).toBeNull();
       expect(noticeAfter(room(hinted, { gaveUp: true }), 1, 'reveal', NAMES, false)).toBeNull();
     });

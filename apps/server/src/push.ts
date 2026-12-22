@@ -22,8 +22,16 @@ export interface PushSubscriber {
   origin: string;
 }
 
-export interface Notice {
+/**
+ * The words of a notice: what happened, then whose turn it is. Phones add the
+ * app's name themselves, so it isn't here.
+ */
+export interface NoticeText {
+  title: string;
   body: string;
+}
+
+export interface Notice extends NoticeText {
   /** Where a tap goes, from the site's root. */
   path: string;
   /** Notices about the same game replace each other. */
@@ -70,20 +78,24 @@ function isPushService(endpoint: string): boolean {
  * happened, then whose turn it is. It never includes a letter from the game,
  * because a lock screen isn't private.
  */
-export function turnNotice(state: GameState, seat: Seat, names: TeamView['names']): string | null {
+export function turnNotice(
+  state: GameState,
+  seat: Seat,
+  names: TeamView['names'],
+): NoticeText | null {
   const turn = state.turns.at(-1);
   if (!turn || turn.seat === seat) return null;
   const them = names[turn.seat] ?? 'Your partner';
   switch (turn.kind) {
     case 'hint':
-      return `${them} left you a hint. Your turn.`;
+      return { title: `${them} left you a hint`, body: 'Your turn.' };
     case 'pass':
-      return `${them} passed. Your turn.`;
+      return { title: `${them} passed`, body: 'Your turn.' };
     case 'guess':
-      if (!turn.correct) return `${them} guessed and missed. Your turn.`;
+      if (!turn.correct) return { title: `${them} guessed and missed`, body: 'Your turn.' };
       return state.turns.some((t) => t.seat === seat && t.kind === 'guess' && t.correct)
-        ? `Fist bump! You and ${them} solved it in ${state.turns.length}.`
-        : `${them} got their word. Your turn.`;
+        ? { title: 'Fist bump!', body: `You and ${them} solved it in ${state.turns.length}.` }
+        : { title: `${them} got their word`, body: 'Your turn.' };
   }
 }
 
@@ -98,11 +110,16 @@ export function noticeAfter(
   message: ClientMessage['type'],
   names: TeamView['names'],
   partnerLooking: boolean,
-): string | null {
+): NoticeText | null {
   if (room.practice || room.gaveUp || partnerLooking) return null;
   // Turning down a reveal leaves the turn where it was, and they've heard about that.
   if (message === 'keep-playing') return null;
-  if (message === 'reveal') return `${names[from] ?? 'Your partner'} wants to reveal the words.`;
+  if (message === 'reveal') {
+    return {
+      title: `${names[from] ?? 'Your partner'} wants to reveal the words`,
+      body: 'Agree, or keep playing.',
+    };
+  }
   return turnNotice(room.state, from === 1 ? 2 : 1, names);
 }
 
@@ -122,7 +139,7 @@ export async function sendNotice(
   const message = JSON.stringify({
     web_push: 8030,
     notification: {
-      title: '2 Down',
+      title: notice.title,
       body: notice.body,
       navigate: new URL(notice.path, to.origin).href,
       tag: notice.tag,

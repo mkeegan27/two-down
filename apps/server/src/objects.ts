@@ -679,12 +679,12 @@ export class GameRoom extends DurableObject<Env> {
   private tellPartner(from: Seat, message: ClientMessage['type']): void {
     const room = this.room;
     const to = from === 1 ? 2 : 1;
-    const body = room && noticeAfter(room, from, message, this.names, this.looking(to));
-    if (!body) return;
+    const text = room && noticeAfter(room, from, message, this.names, this.looking(to));
+    if (!text) return;
     const turns = room.state.turns.length;
     const tell = async () => {
       const sent = await this.env.TEAMS.getByName(room.teamId).notify(to, {
-        body,
+        ...text,
         path: gamePath(room.teamId, room.date),
         tag: `${room.teamId}${room.date.replaceAll('-', '')}`,
       });
