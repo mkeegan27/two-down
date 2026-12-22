@@ -139,6 +139,13 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/join/%E0%A4%A');
     await page.getByRole('heading', { name: 'This link doesn’t work' }).waitFor();
   },
+  ownlink: async (page) => {
+    await page.route('**/api/join/*', (route) =>
+      route.fulfill({ json: { from: 'Sam', name: null, own: true } }),
+    );
+    await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'This is your own invite' }).waitFor();
+  },
   guess: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Mike');

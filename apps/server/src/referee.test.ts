@@ -196,3 +196,35 @@ describe('backfillDays', () => {
     expect(unfinished(viewFor(hinted.room.state, 1, true))).toBe(false);
   });
 });
+
+describe('two players acting at the same moment', () => {
+  const start = () => newRoom('team', '2026-12-18', SAMPLE);
+
+  it('keeps a win when the partner agrees to reveal just as the last word is solved', () => {
+    let room = play(start(), 1, move(1, { kind: 'guess', word: 'dolphin' }));
+    room = play(room, 2, { type: 'reveal' });
+    room = play(room, 2, move(2, { kind: 'guess', word: 'harvest' }));
+    const outcome = judge(room, 1, { type: 'reveal' }, lexicon);
+    expect(outcome).toEqual({
+      kind: 'refused',
+      reply: { type: 'refused', reason: 'game-over' },
+    });
+  });
+
+  it('reveals the words when both ask at once', () => {
+    const room = play(play(start(), 1, { type: 'reveal' }), 2, { type: 'reveal' });
+    expect(room.gaveUp).toBe(true);
+  });
+
+  it('plays on when a move crosses an ask to reveal', () => {
+    let room = play(start(), 2, { type: 'reveal' });
+    room = play(room, 1, move(1, { kind: 'hint', word: 'hare' }));
+    expect(room.state.turns).toHaveLength(1);
+    expect(room.revealAsk).toBe(2);
+  });
+
+  it('has nothing to turn down once an ask is withdrawn', () => {
+    const room = play(play(start(), 2, { type: 'reveal' }), 2, { type: 'keep-playing' });
+    expect(judge(room, 1, { type: 'keep-playing' }, lexicon).kind).toBe('refused');
+  });
+});

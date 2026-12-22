@@ -8,6 +8,7 @@ import {
   addDays,
   daysBetween,
   applyMove,
+  gameStatus,
   newGame,
   puzzleNumber,
   turnNumber,
@@ -94,7 +95,8 @@ export function judge(
 ): Outcome {
   // Not a move: the room answers it itself.
   if (message.type === 'looking') return refuse('bad-message');
-  if (room.gaveUp) return refuse('game-over');
+  // A reveal can cross the winning guess on its way here; the win stands.
+  if (room.gaveUp || gameStatus(room.state) !== 'playing') return refuse('game-over');
 
   // Revealing ends the game for both, so it takes both: one asks, the other agrees.
   if (message.type === 'reveal') {

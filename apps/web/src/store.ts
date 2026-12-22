@@ -1059,9 +1059,10 @@ function onRoomMessage(message: ServerMessage): void {
 
   const newTurns = message.view.turns.slice(before.turns.length);
   const mine = newTurns.some((t) => t.seat === message.view.seat);
-  if (moveInFlight && mine) {
+  if (mine) {
+    // Even if the connection dropped before the answer came, the move was played.
+    if (moveInFlight) busy.value = false;
     moveInFlight = false;
-    busy.value = false;
     draft.value = [];
     guessDraft.value = '';
     notice.value = null;

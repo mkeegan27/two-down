@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { msUntilMidnight, untilSpoken, untilText } from './daily';
 
 describe('the daily clock', () => {
@@ -13,5 +13,20 @@ describe('the daily clock', () => {
     expect(untilText(60 * 60_000)).toBe('1h 0m');
     expect(untilSpoken((7 * 60 + 1) * 60_000)).toBe('7 hours 1 minute');
     expect(untilSpoken(12 * 60_000)).toBe('12 minutes');
+  });
+});
+
+describe('days that are not 24 hours long', () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+
+  it('counts down through a clock change', () => {
+    process.env.TZ = 'America/New_York';
+    const hour = 3_600_000;
+    expect(msUntilMidnight(new Date(2027, 2, 14))).toBe(23 * hour);
+    expect(msUntilMidnight(new Date(2027, 10, 7))).toBe(25 * hour);
   });
 });
