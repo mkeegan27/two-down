@@ -50,6 +50,7 @@ pnpm dev                       # web app on http://localhost:5173
 pnpm --filter @two-down/server dev   # API and game rooms on http://localhost:8787 (proxied from /api)
 pnpm check                     # lint, format, types, unit tests
 pnpm e2e                       # Playwright + axe on iPhone and Android, against the real Worker
+pnpm shots                     # screenshots of the sample game, into apps/web/shots/out/
 ```
 
 ## Principles
