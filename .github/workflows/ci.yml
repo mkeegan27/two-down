@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
 
+# preview-cleanup.yml uses a PR's group too, to cancel its CI when it closes.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
