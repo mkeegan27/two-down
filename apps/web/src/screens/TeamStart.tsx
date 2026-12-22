@@ -1,7 +1,7 @@
 import { partnerOf } from '@two-down/game';
-import { useState } from 'preact/hooks';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
+import { useNameField } from '../lib/name';
 import { busy, createTeam, goToStart, notice, savedTeam } from '../store';
 
 /**
@@ -13,7 +13,7 @@ export function TeamStartScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const saved = savedTeam.value;
   const savedName = saved ? saved.names[partnerOf(saved.seat)] : null;
-  const [name, setName] = useState(saved?.names[saved.seat] ?? '');
+  const [name, setName] = useNameField(saved?.names[saved.seat]);
 
   return (
     <main class="screen setup">

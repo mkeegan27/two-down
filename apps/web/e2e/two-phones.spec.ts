@@ -347,9 +347,20 @@ test('plays with someone new without losing the saved partner', async ({ browser
   await a.page.getByRole('button', { name: 'Start a team' }).click();
   const link = (await a.page.locator('.invite-link-url').textContent()) ?? '';
 
-  // Joining Alex adds a team to Mike's phone; Sam stays.
+  // Joining Alex adds a team to Mike's phone; Sam stays. The phone's teams are held
+  // back until the form is up: the name still fills in when they arrive.
+  let sendTeams!: () => void;
+  const held = new Promise<void>((resolve) => {
+    sendTeams = resolve;
+  });
+  await m.page.route('**/api/teams', async (route) => {
+    await held;
+    await route.continue();
+  });
   await m.page.goto(new URL(link).pathname);
   await expect(m.page.getByRole('heading', { level: 1, name: 'Alex invited you' })).toBeFocused();
+  await expect(m.page.getByLabel('Your name')).toHaveValue('');
+  sendTeams();
   await expect(m.page.getByText('You’ll still play with Sam too.')).toBeVisible();
   await expect(m.page.getByLabel('Your name')).toHaveValue('Mike');
   await m.page.getByRole('button', { name: 'Join Alex' }).click();

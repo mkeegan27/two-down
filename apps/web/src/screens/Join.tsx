@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { peekInvite, type InvitePreview } from '../lib/api';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
+import { useNameField } from '../lib/name';
 import { partnerOf } from '@two-down/game';
 import { busy, goToStart, join, joinCode, notice, savedTeam } from '../store';
 
@@ -36,7 +37,7 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   // A phone that's already on a team keeps it: this adds a second.
   const saved = savedTeam.value;
-  const [name, setName] = useState(preview.name ?? saved?.names[saved.seat] ?? '');
+  const [name, setName] = useNameField(preview.name ?? saved?.names[saved.seat]);
   const from = preview.from ?? 'Your partner';
   const keeping = saved ? saved.names[partnerOf(saved.seat)] : null;
 
