@@ -1816,3 +1816,101 @@
   background: var(--tile-empty);
   box-shadow: 0 var(--tile-depth) 0 var(--tile-edge);
 }
+
+/* First visit: the logo, a line on what the game is, and the ways in at the bottom. */
+
+.first {
+  gap: var(--space-4);
+}
+
+.first-bar {
+  justify-content: flex-end;
+}
+
+.first-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.first-intro .screen-title {
+  margin-top: var(--space-3);
+}
+
+.first-intro .home-howto {
+  margin-top: 0;
+}
+
+.first-lede {
+  font-size: var(--text-md);
+  text-wrap: balance;
+}
+
+.first-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: auto;
+}
+
+.first-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-5);
+  font-size: var(--text-sm);
+}
+
+/* The logo: DOWN down a crossword column. It shrinks on short screens so the buttons still fit. */
+.mark {
+  --square: clamp(2.25rem, 6.2dvh, 3.25rem);
+  display: grid;
+  grid-auto-rows: var(--square);
+  width: calc(var(--square) + 4px);
+  border: 2px solid currentColor;
+  font-size: calc(var(--square) * 0.58);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mark-square {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding-top: 0.2em;
+}
+
+.mark-square + .mark-square {
+  border-top: 1px solid currentColor;
+}
+
+.mark .mark-number {
+  top: 3px;
+  left: 4px;
+  font-size: 0.42em;
+}
+
+/* The solo round. */
+
+.solo {
+  gap: var(--space-3);
+}
+
+.solo-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.solo-row .tile {
+  flex: 0 1 var(--tile-size);
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.solo-done {
+  padding-top: var(--space-8);
+}

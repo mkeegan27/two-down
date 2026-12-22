@@ -1,5 +1,5 @@
 import { test, type Page } from '@playwright/test';
-import { SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
+import { playedBefore, SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
 
 /**
  * Screenshots of the main screens, light and dark, saved to `shots/out/`.
@@ -13,7 +13,32 @@ import { SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
  * To picture something new, add a screen below: play to it, then stop.
  */
 const screens: Record<string, (page: Page) => Promise<void>> = {
+  first: async (page) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Start a game with a friend' }).waitFor();
+  },
+  solo: async (page) => {
+    await openSolo(page);
+    await page.keyboard.type('panca');
+  },
+  solohint: async (page) => {
+    await openSolo(page);
+    await page.keyboard.type('pancake');
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: 'Got it. Now you give the hint' }).waitFor();
+    await page.keyboard.type('coast');
+  },
+  solodone: async (page) => {
+    await openSolo(page);
+    await page.keyboard.type('pancake');
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: 'Got it. Now you give the hint' }).waitFor();
+    await page.keyboard.type('coast');
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: /^That’s the game/ }).waitFor();
+  },
   start: async (page) => {
+    await playedBefore(page);
     await page.clock.setFixedTime(new Date(`${SAMPLE.date}T08:00:00`));
     await page.goto('/');
     await page.getByRole('button', { name: 'Play on one phone' }).waitFor();
@@ -64,6 +89,12 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.keyboard.type('harv');
   },
 };
+
+async function openSolo(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try it on your own' }).click();
+  await page.getByRole('heading', { name: 'Two hints are in' }).waitFor();
+}
 
 async function play(page: Page, player: string, word: string) {
   await startTurn(page, player);

@@ -8,6 +8,7 @@ import { PracticeScreen } from './screens/Practice';
 import { PracticeUnlockScreen } from './screens/PracticeUnlock';
 import { ResultsScreen } from './screens/Results';
 import { SetupScreen } from './screens/Setup';
+import { SoloScreen } from './screens/Solo';
 import { StatsScreen } from './screens/Stats';
 import { StartScreen } from './screens/Start';
 import { TeamSettingsScreen } from './screens/TeamSettings';
@@ -16,6 +17,7 @@ import { TurnScreen } from './screens/Turn';
 
 const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   start: StartScreen,
+  solo: SoloScreen,
   setup: SetupScreen,
   handoff: HandoffScreen,
   team: TeamStartScreen,
@@ -48,7 +50,7 @@ export function App() {
 /**
  * If a screen ever fails to draw, say so and offer a way out, rather than
  * leave a blank page. On one phone, starting over clears today's saved game;
- * on two, the game is safe on the server, so it just goes back to the start.
+ * otherwise there's no saved game to lose, so it just goes back to the start.
  */
 class Recover extends Component<{ children: ComponentChildren }, { failed: boolean }> {
   override state = { failed: false };
@@ -69,11 +71,11 @@ class Recover extends Component<{ children: ComponentChildren }, { failed: boole
           class="button button--primary button--wide"
           onClick={() => {
             this.setState({ failed: false });
-            if (playMode.value === 'live') goToStart();
-            else restart();
+            if (playMode.value === 'local') restart();
+            else goToStart();
           }}
         >
-          {playMode.value === 'live' ? 'Back to the start' : 'Start today’s game over'}
+          {playMode.value === 'local' ? 'Start today’s game over' : 'Back to the start'}
         </button>
       </main>
     );
