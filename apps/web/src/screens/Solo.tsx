@@ -5,6 +5,7 @@ import { TileRow } from '../components/TileRow';
 import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import { soloStep } from '../lib/solo';
@@ -65,9 +66,7 @@ function Round() {
 
   return (
     <main class="screen turn solo">
-      <button type="button" class="button button--text back" onClick={goToStart}>
-        Back
-      </button>
+      <BackButton onClick={goToStart} />
       {hinting ? (
         <>
           <TileRow word={v.words[2] ?? ''} label="Your word" />

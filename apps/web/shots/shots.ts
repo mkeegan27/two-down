@@ -1,5 +1,15 @@
 import { test, type Page } from '@playwright/test';
-import { addDays, applyMove, colorWord, newGame, viewFor, type Puzzle } from '@two-down/game';
+import {
+  addDays,
+  applyMove,
+  colorWord,
+  newGame,
+  teamStats,
+  viewFor,
+  type GameSummary,
+  type Puzzle,
+  type TeamInfo,
+} from '@two-down/game';
 import { playedBefore, SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
 
 /**
@@ -43,6 +53,60 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.clock.setFixedTime(new Date(`${SAMPLE.date}T08:00:00`));
     await page.goto('/');
     await page.getByRole('button', { name: 'Play on one phone' }).waitFor();
+  },
+  startteam: async (page) => {
+    await openWithTeam(page);
+  },
+  menu: async (page) => {
+    await openWithTeam(page);
+    await page.getByRole('button', { name: 'Menu' }).click();
+  },
+  howto: async (page) => {
+    await openWithTeam(page);
+    await page.getByRole('button', { name: 'How to play' }).click();
+  },
+  stats: async (page) => {
+    await openWithTeam(page);
+    await page.getByRole('button', { name: 'Stats' }).click();
+    await page.getByRole('heading', { name: 'Sam & Mike' }).waitFor();
+  },
+  teams: async (page) => {
+    await openWithTeam(page);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Your team' }).click();
+    await page.getByRole('button', { name: 'Leave this team on this phone' }).click();
+  },
+  practice: async (page) => {
+    await openWithTeam(page);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Practice game' }).click();
+    await page.getByRole('heading', { name: 'Practice', exact: true }).waitFor();
+  },
+  invite: async (page) => {
+    await openWithTeam(page, {
+      seat: 1,
+      names: { 1: 'Sam', 2: null },
+      invite: 'sample.invite',
+      shortCode: { code: 'HARE', expiresAt: Date.parse(`${SAMPLE.date}T23:00:00`) },
+    });
+    await page.routeWebSocket(/\/api\/room/, () => undefined);
+    await page.getByRole('button', { name: 'Invite your partner' }).click();
+    await page.getByRole('heading', { name: 'Invite your partner' }).waitFor();
+  },
+  code: async (page) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Join with a code' }).click();
+    await page.getByRole('heading', { name: 'Join with a code' }).waitFor();
+  },
+  setup: async (page) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Same room? One phone' }).click();
+    await page.getByRole('heading', { name: 'Who’s playing?' }).waitFor();
+  },
+  sendlink: async (page) => {
+    await openFirstHint(page);
+    await page.getByRole('button', { name: 'Just send a link' }).click();
+    await page.getByRole('heading', { name: 'Start a game with a friend' }).waitFor();
   },
   handoff: async (page) => {
     await startSample(page);
@@ -216,6 +280,52 @@ async function openLive(page: Page) {
   await startLive(page, SAMPLE.date);
   await page.getByRole('button', { name: 'Play with Sam' }).click();
   await page.getByRole('heading', { name: 'Sam’s turn' }).waitFor();
+}
+
+const TEAM: TeamInfo = {
+  id: 'sample',
+  seat: 2,
+  names: { 1: 'Sam', 2: 'Mike' },
+  today: SAMPLE.date,
+  hasPuzzle: true,
+  invite: null,
+  shortCode: null,
+};
+const wins = (days: number[]): GameSummary[] =>
+  days.map((turns, i) => ({
+    date: `2026-12-${String(i + 4).padStart(2, '0')}`,
+    result: 'won',
+    turns,
+    solvedOn: { 1: turns, 2: turns - 1 },
+    misses: { 1: i % 3, 2: 0 },
+    hints: { 1: 2, 2: 2 },
+  }));
+
+/** The start screen on a phone that's on a team, one hint into today's sample game. */
+async function openWithTeam(page: Page, team: Partial<TeamInfo> = {}) {
+  await playedBefore(page);
+  await page.clock.setFixedTime(new Date(`${SAMPLE.date}T08:00:00`));
+  const t = { ...TEAM, ...team };
+  await page.route('**/api/teams', (route) => route.fulfill({ json: [t] }));
+  await page.route('**/api/practice', (route) =>
+    route.fulfill({ json: { unlocked: true, games: [{ ...TEAM, id: 'extra', practice: true }] } }),
+  );
+  await page.route('**/api/team/today?*', (route) =>
+    route.fulfill({
+      json: {
+        date: SAMPLE.date,
+        view: played.ok ? viewFor(played.state, 2) : null,
+        yesterday: null,
+      },
+    }),
+  );
+  await page.route('**/api/team/stats?*', (route) =>
+    route.fulfill({
+      json: teamStats(wins([7, 6, 8, 5, 6, 7, 6, 9, 6, 5, 7, 6, 4, 6]), SAMPLE.date),
+    }),
+  );
+  await page.goto('/');
+  await page.getByText('Playing with').waitFor();
 }
 
 /** Spells the first hint of the sample game, on a phone with a share sheet. */

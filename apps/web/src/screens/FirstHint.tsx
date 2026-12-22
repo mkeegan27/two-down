@@ -3,6 +3,7 @@ import { Keyboard, ShuffleButton } from '../components/Keys';
 import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import { useTyping } from '../lib/typing';
@@ -25,9 +26,7 @@ export function FirstHintScreen() {
 
   return (
     <main class="screen turn solo">
-      <button type="button" class="button button--text back" onClick={goToStart}>
-        Back
-      </button>
+      <BackButton onClick={goToStart} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Start with a hint
       </h1>

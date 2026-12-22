@@ -1,6 +1,7 @@
 import { inviteText, partnerOf } from '@two-down/game';
 import { InAppWarning } from '../components/InAppWarning';
 import { COLOR_NAME } from '../lib/describe';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { canShare } from '../lib/invite';
 import { useNameField } from '../lib/name';
@@ -18,9 +19,7 @@ export function SendHintScreen() {
 
   return (
     <main class="screen setup">
-      <button type="button" class="button button--text back" onClick={backToHint}>
-        Back
-      </button>
+      <BackButton onClick={backToHint} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Now send it
       </h1>

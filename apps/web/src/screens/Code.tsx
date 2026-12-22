@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { InAppWarning } from '../components/InAppWarning';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { busy, enterShortCode, goToStart, notice } from '../store';
 
@@ -10,9 +11,7 @@ export function CodeScreen() {
 
   return (
     <main class="screen setup">
-      <button type="button" class="button button--text back" onClick={goToStart}>
-        Back
-      </button>
+      <BackButton onClick={goToStart} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Join with a code
       </h1>
