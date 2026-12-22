@@ -42,6 +42,10 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 async function route(request: Request, env: Env): Promise<Response> {
+  // PROTOTYPE: two phones passing tiles across (slide.ts).
+  if (new URL(request.url).pathname === '/api/slide') {
+    return env.CODES.getByName('slide').fetch(request);
+  }
   return (
     (await handlePractice(request, env)) ??
     (await handleMetrics(request, env)) ??
