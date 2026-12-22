@@ -2,10 +2,11 @@
  * What the one-phone game keeps on the device: today's game, so a reload or
  * a locked phone doesn't lose it, and the two players' names. Nothing leaves
  * the phone. A two-phone game lives on the server; the phone keeps only its
- * seat cookie, which no script can read.
+ * seat cookie, which no script can read, and the hint or guess being tried out.
  */
 
 import type { GameState, IsoDate } from '@two-down/game';
+import type { Draft } from './compose';
 import type { Names } from './describe';
 
 const PREFIX = '2down:';
@@ -69,6 +70,35 @@ export function clearGame(date: IsoDate): void {
     localStorage.removeItem(GAME_PREFIX + date);
   } catch {
     // Nothing to clear.
+  }
+}
+
+/** A hint and a guess being tried out in a two-phone game, kept while waiting for the partner. */
+export interface SavedDraft {
+  date: IsoDate;
+  hint: Draft;
+  guess: string;
+}
+
+const draftKey = (teamId: string) => `${PREFIX}draft:${teamId}`;
+
+export function loadDraft(teamId: string, date: IsoDate): SavedDraft | null {
+  const saved = read(draftKey(teamId)) as Partial<SavedDraft> | null;
+  return saved?.date === date && Array.isArray(saved.hint) && typeof saved.guess === 'string'
+    ? (saved as SavedDraft)
+    : null;
+}
+
+/** Keeps a team's draft, or forgets it once there's nothing in it. */
+export function saveDraft(teamId: string, draft: SavedDraft): void {
+  if (draft.hint.length > 0 || draft.guess) {
+    write(draftKey(teamId), draft);
+    return;
+  }
+  try {
+    localStorage.removeItem(draftKey(teamId));
+  } catch {
+    // Nothing to forget.
   }
 }
 

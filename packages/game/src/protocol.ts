@@ -22,7 +22,9 @@ export type ClientMessage =
    */
   | { type: 'reveal' }
   /** Withdraw your ask to reveal, or turn down your partner's. */
-  | { type: 'keep-playing' };
+  | { type: 'keep-playing' }
+  /** Whether the game is on screen, or behind a lock screen or another app. */
+  | { type: 'looking'; here: boolean };
 
 /** What `/api/team` tells a phone about the team it has a seat on. */
 export interface TeamInfo {
@@ -55,6 +57,7 @@ export interface TeamInfo {
 /** Who's on the team and who has the game open right now. */
 export interface TeamView {
   names: Record<Seat, string | null>;
+  /** Whether each has the game in front of them now, not just connected. */
   online: Record<Seat, boolean>;
 }
 
@@ -80,6 +83,8 @@ export type ServerMessage =
       team: TeamView;
       /** The seat asking to reveal the words, waiting on the other to agree. */
       revealAsk: Seat | null;
+      /** Whoever's turn it is wasn't looking, and has been sent a notification. */
+      notified: boolean;
     }
   /** A move that wasn't played, and why. It cost nothing. */
   | { type: 'refused'; reason: RefusalReason; detail?: string }
@@ -107,6 +112,9 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
 
   if (data.type === 'reveal') return { type: 'reveal' };
   if (data.type === 'keep-playing') return { type: 'keep-playing' };
+  if (data.type === 'looking' && typeof data.here === 'boolean') {
+    return { type: 'looking', here: data.here };
+  }
   if (data.type !== 'move') return null;
 
   const { turn, move } = data;

@@ -15,8 +15,9 @@
  * opens it alone. It lives here and isn't saved (see `lib/solo.ts`).
  */
 
-import { computed, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import {
+  addDays,
   applyMove,
   currentSeat,
   gameStatus,
@@ -43,13 +44,16 @@ import * as compose from './lib/compose';
 import * as motion from './lib/motion';
 import { describeError, describeTurn, upper, whatNext, type Names } from './lib/describe';
 import { canShare, sendInvite } from './lib/invite';
+import { closeNotices, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
   clearGame,
+  loadDraft,
   loadGame,
   loadNames,
   loadPlayed,
+  saveDraft,
   saveGame,
   saveNames,
   savePlayed,
@@ -117,6 +121,12 @@ export const openingHint = signal<Extract<Turn, { kind: 'hint' }> | null>(null);
 export const teams = signal<readonly TeamInfo[] | undefined>(undefined);
 /** The team being played or looked at now: undefined until asked, null if the phone has none. */
 export const team = signal<TeamInfo | null | undefined>(undefined);
+/** Which teams this phone is on, as text, so it only changes when they do. */
+const teamIds = computed(() => teams.value?.map((t) => t.id).join(' ') ?? '');
+// With notifications on, a team joined later gets them too.
+effect(() => {
+  if (teamIds.value) void syncPush();
+});
 /** The phone's saved partner's team: the first one it joined or started. */
 export const savedTeam = computed(() => teams.value?.[0] ?? null);
 /** The team picked on the start screen's "Playing with" chips; the saved partner until one is tapped. */
@@ -132,6 +142,8 @@ export const firstVisit = computed(
 );
 /** Each team's game today as this phone sees it, for the start screen: null if not begun. */
 export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(new Map());
+/** Each team's game from yesterday, if it was left unfinished and can still be finished. */
+export const yesterdayGames = signal<ReadonlyMap<string, api.TodayGames['yesterday']>>(new Map());
 /**
  * Practice games: whether this phone may start them, and the ones it's in.
  * Undefined until asked. Nothing shows any of it until a practice link has
@@ -151,6 +163,8 @@ export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
 export const liveTeam = signal<TeamView | null>(null);
 export const connection = signal<SocketStatus>('closed');
+/** Whether the partner, whose turn it is, has been sent a notification about it. */
+export const partnerNotified = signal(false);
 /** On two phones, the seat asking to reveal the words, until the other answers. */
 export const revealAsk = signal<Seat | null>(null);
 /** The team's lifetime stats: undefined until loaded, null if they couldn't be. */
@@ -204,6 +218,15 @@ export const names = computed<Names>(() => {
   const known = liveTeam.value?.names ?? team.value?.names;
   return { 1: known?.[1] ?? DEFAULT_NAMES[1], 2: known?.[2] ?? DEFAULT_NAMES[2] };
 });
+
+/** On two phones, whether the game on screen is yesterday's, being finished today. */
+export const finishingYesterday = computed(
+  () =>
+    playMode.value === 'live' &&
+    !practicing.value &&
+    !!team.value &&
+    roomDate.value === addDays(team.value.today, -1),
+);
 
 export const status = computed(() => view.value?.status ?? null);
 export const over = computed(() => status.value === 'won' || (view.value?.gaveUp ?? false));
@@ -265,16 +288,23 @@ export function init(): void {
     screen.value = 'practice-unlock';
   } else void checkPractice();
   if (playFor !== null) {
-    // A partner's "come play" link: straight into today's game when this phone is on the team.
+    // A partner's "come play" link, or a notification: straight into the game when this phone
+    // is on the team.
+    const day = new URLSearchParams(location.search).get('day');
     history.replaceState(null, '', '/');
     void checkTeam().then(() => {
       const t = playFor ? teams.value?.find((x) => x.id === playFor) : savedTeam.value;
-      if (t && partnerJoined(t) && screen.value === 'start') void playTogether(t.id);
+      if (t && partnerJoined(t) && screen.value === 'start') void playTogether(t.id, day);
     });
   } else void checkTeam();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void rollOver();
+    if (document.visibilityState !== 'visible') return;
+    void closeNotices();
+    void rollOver();
+    // The partner may have moved while this was in the background.
+    if (screen.value === 'start') void loadToday();
   });
+  void closeNotices();
   atEachMidnight(() => void rollOver());
 }
 
@@ -463,8 +493,9 @@ export function pickHomeTeam(teamId: string): void {
 export async function loadToday(teamId: string | undefined = homeTeam.value?.id): Promise<void> {
   if (!teamId) return;
   try {
-    const { view } = await api.fetchToday(teamId);
+    const { view, yesterday } = await api.fetchToday(teamId);
     todayViews.value = new Map(todayViews.value).set(teamId, view);
+    yesterdayGames.value = new Map(yesterdayGames.value).set(teamId, yesterday);
   } catch {
     // The card just shows no progress.
   }
@@ -669,9 +700,10 @@ export async function cancelInvite(): Promise<void> {
 
 /**
  * Opens the two-phone game for one team (the saved partner's, unless told
- * otherwise): starting a team, inviting, or straight into today's room.
+ * otherwise): starting a team, inviting, or straight into today's room. Given
+ * yesterday's date as `day`, it goes back to finish that game instead.
  */
-export async function playTogether(teamId?: string): Promise<void> {
+export async function playTogether(teamId?: string, day: string | null = null): Promise<void> {
   notice.value = null;
   const wanted = teamId ?? team.value?.id ?? savedTeam.value?.id;
   if (wanted !== undefined) selectTeam(wanted);
@@ -685,6 +717,10 @@ export async function playTogether(teamId?: string): Promise<void> {
   }
   if (!t) {
     await startWithHint();
+    return;
+  }
+  if (day !== null && day === addDays(t.today, -1) && partnerJoined(t)) {
+    enterRoom(t, day);
     return;
   }
   if (!t.hasPuzzle) {
@@ -876,17 +912,20 @@ export function playPractice(teamId: string): void {
 
 // Two phones: the game room.
 
-/** Connects to today's room. The first view decides which screen to show. */
-function enterRoom(t: TeamInfo): void {
+/**
+ * Connects to a day's room: today's, or yesterday's to finish it. The first
+ * view decides which screen to show.
+ */
+function enterRoom(t: TeamInfo, day = t.today): void {
   playMode.value = 'live';
   if (!partnerJoined(t)) screen.value = 'invite';
-  if (socket && roomDate.value === t.today) {
+  if (socket && roomDate.value === day) {
     // Already connected: show what we have.
     if (liveView.value && partnerJoined(t)) showRoom();
     return;
   }
   leaveRoom();
-  roomDate.value = t.today;
+  roomDate.value = day;
   busy.value = partnerJoined(t);
   socket = openRoom({
     team: t.id,
@@ -904,6 +943,7 @@ function leaveRoom(): void {
   liveView.value = null;
   liveTeam.value = null;
   revealAsk.value = null;
+  partnerNotified.value = false;
   moveInFlight = false;
 }
 
@@ -914,9 +954,28 @@ function showRoom(): void {
   }
   if (screen.value !== 'turn') {
     resetTurn();
+    restoreDraft();
     screen.value = 'turn';
   }
 }
+
+/** Puts back the hint and guess that were being tried out before the game was closed. */
+function restoreDraft(): void {
+  const t = team.value;
+  const saved = t && roomDate.value && loadDraft(t.id, roomDate.value);
+  if (!saved) return;
+  if (canHint() && saved.hint.every((d) => hand()[d.slot] === d.letter)) draft.value = saved.hint;
+  if (canGuess()) guessDraft.value = saved.guess.slice(0, secretLength());
+  if (!draft.value.length && guessDraft.value) mode.value = 'guess';
+}
+
+// A phone in a pocket often drops the page, so what's being tried out is kept as it's typed.
+effect(() => {
+  const kept = { date: roomDate.value, hint: draft.value, guess: guessDraft.value };
+  const t = team.peek();
+  if (!t || !kept.date || playMode.peek() !== 'live' || screen.peek() !== 'turn') return;
+  saveDraft(t.id, { ...kept, date: kept.date });
+});
 
 function onSocketStatus(next: SocketStatus): void {
   connection.value = next;
@@ -978,6 +1037,7 @@ function onRoomMessage(message: ServerMessage): void {
   const before = sameDay ? liveView.value : null;
   const askBefore = revealAsk.value;
   revealAsk.value = message.revealAsk;
+  partnerNotified.value = message.notified;
   const wasPaired = liveTeam.value !== null && bothSeated(liveTeam.value);
   liveView.value = message.view;
   liveTeam.value = message.team;

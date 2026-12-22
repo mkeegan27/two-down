@@ -32,6 +32,7 @@ import {
   teams,
   today,
   todayViews,
+  yesterdayGames,
 } from '../store';
 import { Tile } from '../Tile';
 import { FirstVisit } from './FirstVisit';
@@ -54,6 +55,7 @@ function Today() {
   const all = teams.value ?? [];
   const t = homeTeam.value;
   const view = t ? todayViews.value.get(t.id) : undefined;
+  const before = t ? yesterdayGames.value.get(t.id) : null;
 
   const teamId = t?.id;
   useEffect(() => {
@@ -79,6 +81,7 @@ function Today() {
       </div>
 
       <InAppWarning />
+      {t && before && <Yesterday t={t} view={before.view} day={before.date} />}
       <section class="today-card" aria-labelledby="today-title">
         <div class="today-head">
           <p class="muted small">{longDate(todayIso)}</p>
@@ -182,6 +185,29 @@ function Today() {
 
       <HowToButton length={label ? wordLengthOn(todayIso) : 7} />
     </main>
+  );
+}
+
+/** Yesterday's game, left unfinished: one more day to finish it, without hiding today's. */
+function Yesterday({ t, view, day }: { t: TeamInfo; view: PlayerView; day: string }) {
+  return (
+    <section class="yesterday" aria-labelledby="yesterday-title">
+      <div>
+        <h2 id="yesterday-title" class="yesterday-title">
+          Yesterday’s with {partnerName(t) ?? 'your partner'}
+        </h2>
+        <p class="muted small">{statusLine(t, view)}</p>
+      </div>
+      <button
+        type="button"
+        class="button"
+        aria-label="Finish yesterday’s game"
+        disabled={busy.value}
+        onClick={() => void playTogether(t.id, day)}
+      >
+        Finish
+      </button>
+    </section>
   );
 }
 

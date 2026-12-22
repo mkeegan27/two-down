@@ -17,6 +17,7 @@ import {
   type GameState,
   type IsoDate,
   type Lexicon,
+  type PlayerView,
   type Puzzle,
   type Seat,
   type ServerMessage,
@@ -36,6 +37,8 @@ export interface RoomRecord {
   practice?: true;
   /** The one who started the team went first, with a hint sent along with the invite. */
   opening?: true;
+  /** Whoever's turn it is wasn't looking, so they were sent a notification. */
+  notified?: boolean;
 }
 
 // Playtesting, as on one phone: play on past the 9-turn cap and count the real total.
@@ -72,6 +75,11 @@ export function begun(room: RoomRecord): boolean {
   return room.state.turns.length > (room.opening ? 1 : 0);
 }
 
+/** Whether a game was started and left partway, so it's worth offering to finish. */
+export function unfinished(view: PlayerView | null): view is PlayerView {
+  return view !== null && view.turns.length > 0 && view.status !== 'won' && !view.gaveUp;
+}
+
 export type Outcome =
   /** The game changed: store `room`, then send every phone its new view. */
   | { kind: 'changed'; room: RoomRecord }
@@ -85,6 +93,8 @@ export function judge(
   message: ClientMessage,
   lexicon: Lexicon,
 ): Outcome {
+  // Not a move: the room answers it itself.
+  if (message.type === 'looking') return refuse('bad-message');
   // A reveal can cross the winning guess on its way here; the win stands.
   if (room.gaveUp || gameStatus(room.state) !== 'playing') return refuse('game-over');
 
@@ -105,7 +115,7 @@ export function judge(
 
   const result = applyMove(room.state, seat, message.move, lexicon);
   if (!result.ok) return refuse(result.error, result.detail);
-  return { kind: 'changed', room: { ...room, state: result.state } };
+  return { kind: 'changed', room: { ...room, state: result.state, notified: false } };
 }
 
 function refuse(
@@ -126,6 +136,7 @@ export function viewMessage(room: RoomRecord, seat: Seat, team: TeamView): Serve
     view: viewFor(room.state, seat, room.gaveUp),
     team,
     revealAsk: room.revealAsk ?? null,
+    notified: room.notified ?? false,
   };
 }
 

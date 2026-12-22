@@ -104,6 +104,13 @@ export function shareText(options: {
   return lines.join('\n');
 }
 
+/** What to text a partner who isn't looking, once it's their turn. Never the word itself. */
+export function nudgeText(lastTurn: 'hint' | 'guess' | 'pass' | null): string {
+  return lastTurn === 'hint'
+    ? 'I left you a hint in 2 Down. Your turn.'
+    : 'It’s your turn in 2 Down.';
+}
+
 /** What goes with a join link that has a hint waiting in it: its colors, never its letters. */
 export function inviteText(colors: readonly TileColor[]): string {
   const squares = colors.map((c) => TILE_SQUARE[c]).join('');

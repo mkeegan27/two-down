@@ -9,7 +9,14 @@ import {
   type TestInfo,
   type WebSocketRoute,
 } from '@playwright/test';
-import { addDays, puzzleFor, puzzleNumber, type PuzzleList, type PuzzleWord } from '@two-down/game';
+import {
+  addDays,
+  puzzleFor,
+  puzzleLabel,
+  puzzleNumber,
+  type PuzzleList,
+  type PuzzleWord,
+} from '@two-down/game';
 
 /**
  * Two phones, two browser contexts with their own cookies, one real Worker
@@ -362,11 +369,212 @@ test('finishes last night’s game first when the invite is opened the next morn
   await s.page.keyboard.press('Enter');
   await expect(s.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
 
+  // It counts for yesterday, and today's game is still to play.
+  await expect(stat(s.page, 'Played')).toHaveText('1');
+  await expect(stat(s.page, 'Streak')).toHaveText('1');
+  await expect(s.page.getByText(puzzleLabel(yesterday) ?? '')).toBeVisible();
+
   // Then it's on to today's.
   await s.page.goto('/');
   await s.page.getByRole('button', { name: 'Play with Mike' }).click();
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(s.page.getByRole('list', { name: /^Hints/ })).toHaveCount(0);
+  await Promise.all([s.close(), m.close()]);
+});
+
+/** Locks the phone, or unlocks it, as far as the page can tell. */
+async function setVisible(page: Page, visible: boolean) {
+  await page.evaluate(
+    (state) => {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+    visible ? 'visible' : 'hidden',
+  );
+}
+
+test('plays through the day: text them, try out a hint, and find it still there', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await copyInsteadOfShare(s.page);
+  await copyInsteadOfShare(m.page);
+  await pair(s.page, m.page);
+  const [first, second] = samFirst ? [s.page, m.page] : [m.page, s.page];
+  const [firstName, secondName] = samFirst ? ['Sam', 'Mike'] : ['Mike', 'Sam'];
+  const [forFirst, forSecond] = (puzzle?.words ?? []).toReversed().map(hintFrom);
+  const hints = samFirst ? [forFirst, forSecond] : [forSecond, forFirst];
+  const [firstHint = '', secondHint = ''] = hints;
+
+  await expect(second.getByRole('button', { name: `${firstName} is playing…` })).toBeDisabled();
+  await setVisible(second, false);
+  await first.keyboard.type(firstHint);
+  await first.keyboard.press('Enter');
+
+  // They aren't looking, so the button brings them back.
+  await first.getByRole('button', { name: `Copy link for ${secondName}` }).click();
+  await expect(first.getByRole('button', { name: 'Link copied' })).toBeVisible();
+  const copied = await first.evaluate(() => (window as unknown as { copied: string }).copied);
+  expect(new URL(copied).pathname).toMatch(/^\/play\/[\w-]+$/);
+
+  // A hint tried out while waiting isn't sent, and survives the app closing.
+  await first.keyboard.type(firstHint);
+  await expectNoAxeViolations(first);
+  await first.reload();
+  await first.getByRole('button', { name: `Play with ${secondName}` }).click();
+  await expect(
+    first.getByRole('heading', { level: 1, name: `${secondName}’s turn` }),
+  ).toBeVisible();
+  await expect(
+    first.getByRole('list', { name: `Hints you gave ${secondName}` }).getByRole('listitem'),
+  ).toHaveCount(1);
+
+  await setVisible(second, true);
+  await expect(first.getByRole('button', { name: `${secondName} is playing…` })).toBeDisabled();
+  await second.keyboard.type(secondHint);
+  await second.keyboard.press('Enter');
+  await expect(
+    first.getByRole('button', { name: `Play ${firstHint.toUpperCase()}` }),
+  ).toBeEnabled();
+  // Their turn came, and still nothing was sent for them.
+  await expect(
+    first.getByRole('list', { name: `Hints you gave ${secondName}` }).getByRole('listitem'),
+  ).toHaveCount(1);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('explains the Home Screen on an iPhone, and never on Android', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  // Push services can't be reached from a test, so the browser's part is stood in for.
+  for (const { page } of [s, m]) {
+    await page.addInitScript(() => {
+      if (!('PushManager' in window)) return;
+      const made = {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/e2e',
+        toJSON: () => ({
+          endpoint: 'https://fcm.googleapis.com/fcm/send/e2e',
+          keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) },
+        }),
+      };
+      PushManager.prototype.subscribe = () => Promise.resolve(made as unknown as PushSubscription);
+      Notification.requestPermission = () => Promise.resolve('granted');
+    });
+  }
+  await pair(s.page, m.page);
+  const [waiting, playing] = samFirst ? [m.page, 'Sam'] : [s.page, 'Mike'];
+  const bell = waiting.getByRole('button', { name: `Notify me when ${playing} plays` });
+  const steps = waiting.locator('dialog', { hasText: 'Add to Home Screen' });
+  if (info.project.name === 'iphone') {
+    await bell.click();
+    await expect(steps).toBeVisible();
+    await expectNoAxeViolations(waiting);
+    await steps.getByRole('button', { name: 'Close' }).click();
+    await expect(steps).toBeHidden();
+  } else {
+    await expect(bell).toHaveAttribute('aria-pressed', 'false');
+    await bell.click();
+    await expect(bell).toHaveAttribute('aria-pressed', 'true');
+    await expect(steps).toHaveCount(0);
+    await expectNoAxeViolations(waiting);
+  }
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('says how to allow notifications once they’re declined, and turns them off again', async ({
+  browser,
+}, info) => {
+  test.skip(info.project.name === 'iphone', 'An iPhone’s browser can’t ask; see the test above.');
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  for (const { page } of [s, m]) {
+    await page.addInitScript(() => {
+      let allowed: NotificationPermission = 'denied';
+      let made: object | null = null;
+      Object.assign(window, { allow: () => (allowed = 'granted') });
+      Object.defineProperty(Notification, 'permission', { get: () => allowed });
+      Notification.requestPermission = () => Promise.resolve(allowed);
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/e2e';
+      PushManager.prototype.subscribe = () => {
+        made = {
+          endpoint,
+          toJSON: () => ({
+            endpoint,
+            keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) },
+          }),
+          unsubscribe: () => {
+            made = null;
+            return Promise.resolve(true);
+          },
+        };
+        return Promise.resolve(made as PushSubscription);
+      };
+      PushManager.prototype.getSubscription = () =>
+        Promise.resolve(made as PushSubscription | null);
+    });
+  }
+  await pair(s.page, m.page);
+  const [waiting, playing] = samFirst ? [m.page, 'Sam'] : [s.page, 'Mike'];
+  const bell = waiting.getByRole('button', { name: `Notify me when ${playing} plays` });
+  await bell.click();
+  await expect(waiting.getByRole('alert')).toHaveText(
+    'Notifications are blocked. Allow them for 2 Down in your phone’s settings.',
+  );
+  await expect(bell).toHaveAttribute('aria-pressed', 'false');
+
+  // Allowed after all: the server hears about it, and hears again when they're turned off.
+  await waiting.evaluate(() => {
+    (window as unknown as { allow: () => void }).allow();
+  });
+  const told = waiting.waitForResponse('**/api/push');
+  await bell.click();
+  await expect(bell).toHaveAttribute('aria-pressed', 'true');
+  await expect(waiting.getByRole('alert')).toHaveCount(0);
+  expect((await told).ok()).toBe(true);
+  const stopped = waiting.waitForResponse('**/api/push/stop');
+  await bell.click();
+  await expect(bell).toHaveAttribute('aria-pressed', 'false');
+  expect((await stopped).ok()).toBe(true);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('opens today’s game from a notice about one that has closed', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  const { id } = (await (await s.page.request.get('/api/team')).json()) as { id: string };
+  // Two days old, and one from yesterday that nobody had started.
+  for (const day of [addDays(today, -2), addDays(today, -1), 'nonsense']) {
+    s.received.length = 0;
+    await s.page.goto(`/play/${id}?day=${day}`);
+    await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+    await expect(s.page).toHaveURL(/\/$/);
+    expect(s.received.join()).toContain(`"date":"${today}"`);
+  }
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('offers yesterday’s unfinished game above today’s', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  // The server's clock can't be moved, so today's game stands in for last night's.
+  await s.page.route('**/api/team/today?*', async (route) => {
+    const now = (await (await route.fetch()).json()) as { view: object };
+    await route.fulfill({
+      json: { ...now, view: null, yesterday: { date: addDays(today, -1), view: now.view } },
+    });
+  });
+  await s.page.goto('/');
+  await expect(s.page.getByRole('heading', { name: 'Yesterday’s with Mike' })).toBeVisible();
+  await expect(s.page.getByRole('button', { name: 'Play with Mike' })).toBeVisible();
+  await expectNoAxeViolations(s.page);
+  const room = s.page.waitForEvent('websocket');
+  await s.page.getByRole('button', { name: 'Finish yesterday’s game' }).click();
+  expect((await room).url()).toContain(`date=${addDays(today, -1)}`);
   await Promise.all([s.close(), m.close()]);
 });
 

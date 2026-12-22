@@ -25,6 +25,8 @@ describe('parseClientMessage', () => {
   it('reads a reveal and its answer', () => {
     expect(parse({ type: 'reveal' })).toEqual({ type: 'reveal' });
     expect(parse({ type: 'keep-playing' })).toEqual({ type: 'keep-playing' });
+    expect(parse({ type: 'looking', here: false })).toEqual({ type: 'looking', here: false });
+    expect(parse({ type: 'looking' })).toBeNull();
   });
 
   it('refuses anything else', () => {

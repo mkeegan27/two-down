@@ -2,7 +2,9 @@ import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
 import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
 import { Keyboard, ShuffleButton } from '../components/Keys';
+import { NotifyBell } from '../components/Notify';
 import { TopBar } from '../components/TopBar';
+import { WaitingButton } from '../components/WaitingButton';
 import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
@@ -15,12 +17,12 @@ import {
   canHint,
   connection,
   draft,
+  finishingYesterday,
   guessDraft,
   mode,
   myTurn,
   names,
   notice,
-  partnerOnline,
   practicing,
   pass,
   playMode,
@@ -93,7 +95,7 @@ export function TurnScreen() {
       <TopBar
         turns={v.turns}
         menu={<GameMenu reveal={live} />}
-        tag={practicing.value ? 'Practice' : undefined}
+        tag={practicing.value ? 'Practice' : finishingYesterday.value ? 'Yesterday' : undefined}
       >
         <h1
           ref={headingRef}
@@ -207,7 +209,8 @@ export function TurnScreen() {
         )}
         <Keyboard hinting={hinting} hand={v.hand} letters={mineFacts.letters} fresh={freshKeys} />
         <div class="controls-actions">
-          {hinting && !waiting && <ShuffleButton />}
+          {hinting && <ShuffleButton />}
+          {waiting && live && !practicing.value && <NotifyBell partner={n[them]} />}
           {canPass(v, me) && !waiting && (
             <button
               type="button"
@@ -218,22 +221,18 @@ export function TurnScreen() {
               Pass
             </button>
           )}
-          <button
-            type="button"
-            class="button button--primary controls-go"
-            disabled={busy.value || waiting}
-            onClick={submitMode}
-          >
-            {waiting
-              ? partnerOnline.value
-                ? `${n[them]} is playing…`
-                : `Waiting for ${n[them]}`
-              : hinting
-                ? hint
-                  ? `Play ${upper(hint)}`
-                  : 'Play hint'
-                : 'Guess'}
-          </button>
+          {waiting ? (
+            <WaitingButton partner={n[them]} />
+          ) : (
+            <button
+              type="button"
+              class="button button--primary controls-go"
+              disabled={busy.value}
+              onClick={submitMode}
+            >
+              {hinting ? (hint ? `Play ${upper(hint)}` : 'Play hint') : 'Guess'}
+            </button>
+          )}
         </div>
       </div>
     </main>

@@ -14,6 +14,8 @@ import {
   roomDay,
   waitingHint,
   withCode,
+  withoutSubscribers,
+  withSubscriber,
 } from './teams';
 
 const NOW = 1_000_000;
@@ -83,6 +85,32 @@ describe('teams', () => {
     const code = { code: 'BKTR', expiresAt: NOW + 1 };
     expect(withCode(team, 'secret-1', code)?.invite?.code).toEqual(code);
     expect(withCode(team, 'secret-old', code)).toBeNull();
+  });
+});
+
+describe('notifications', () => {
+  const browser = (n: number) => ({
+    endpoint: `https://fcm.googleapis.com/${n}`,
+    p256dh: 'key',
+    auth: 'secret',
+    origin: 'https://two-down.test',
+  });
+
+  it('keeps a seat’s newest few browsers, each once', () => {
+    let next = team;
+    for (const n of [1, 2, 3, 4, 5]) next = withSubscriber(next, 1, browser(n));
+    expect(next.push?.[1]?.map((s) => s.endpoint.at(-1))).toEqual(['2', '3', '4', '5']);
+    expect(withSubscriber(next, 1, browser(3))).toBe(next);
+    expect(withSubscriber(next, 1, { ...browser(3), auth: 'new' }).push?.[1]).toHaveLength(4);
+    const fewer = withoutSubscribers(next, 1, [browser(2).endpoint]);
+    expect(fewer.push?.[1]).toHaveLength(3);
+  });
+
+  it('stops for a seat’s old phone when the seat moves, and only for that seat', () => {
+    const told = withSubscriber(withSubscriber(team, 1, browser(1)), 2, browser(2));
+    const claim = { secret: 'secret-1', name: 'Mike', tokenHash: 'hash-2', now: NOW, today: DAY };
+    const moved = claimSeat(told, claim)?.team;
+    expect(moved?.push).toEqual({ 1: [browser(1)], 2: [] });
   });
 });
 

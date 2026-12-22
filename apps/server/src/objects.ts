@@ -16,6 +16,7 @@ import {
   summarize,
   teamStats,
   viewFor,
+  type ClientMessage,
   type GameSummary,
   type IsoDate,
   type PlayerView,
@@ -45,6 +46,17 @@ import {
   type TryCount,
 } from './codes.ts';
 import { requestKey, spend, type LimitEnv } from './limits.ts';
+import {
+  gamePath,
+  newSiteKeys,
+  noticeAfter,
+  sendNotice,
+  SIGNATURE_MS,
+  signFor,
+  type Notice,
+  type PushSubscriber,
+  type SiteKeys,
+} from './push.ts';
 import type { GameRow, PairRow } from './metrics.ts';
 import {
   cancelInvite,
@@ -56,6 +68,8 @@ import {
   openInvite,
   paired,
   withCode,
+  withoutSubscribers,
+  withSubscriber,
   type TeamRecord,
 } from './teams.ts';
 
@@ -78,6 +92,7 @@ export interface Env extends LimitEnv {
   CODES: DurableObjectNamespace<JoinCodes>;
   PRACTICE: DurableObjectNamespace<Practice>;
   METRICS: DurableObjectNamespace<Metrics>;
+  PUSH: DurableObjectNamespace<Push>;
   /**
    * Lets `pnpm practice:key` make, list and revoke practice keys, and
    * `pnpm metrics:link` open the metrics page. Unset: those routes don't exist.
@@ -140,10 +155,50 @@ export class Team extends DurableObject<Env> {
     return next;
   }
 
-  /** Closes the open link, if the one who sent it is leaving a team nobody joined. */
-  async cancel(seat: Seat, tokenHash: string): Promise<void> {
+  /**
+   * A phone is leaving `seat`: it stops getting notifications, and if nobody
+   * else has joined, the open link closes.
+   */
+  async left(seat: Seat, tokenHash: string): Promise<void> {
     const team = await this.forSeat(seat, tokenHash);
-    if (team) await this.save(cancelInvite(team));
+    if (!team) return;
+    await this.save(cancelInvite({ ...team, push: { ...team.push, [seat]: [] } }));
+  }
+
+  /** Notifies this browser from now on when `seat` is up. */
+  async subscribe(seat: Seat, tokenHash: string, subscriber: PushSubscriber): Promise<void> {
+    const team = await this.forSeat(seat, tokenHash);
+    const next = team && withSubscriber(team, seat, subscriber);
+    if (next && next !== team) await this.save(next);
+  }
+
+  async unsubscribe(seat: Seat, tokenHash: string, endpoint: string): Promise<void> {
+    const team = await this.forSeat(seat, tokenHash);
+    if (team) await this.save(withoutSubscribers(team, seat, [endpoint]));
+  }
+
+  /** Sends `notice` to every browser `seat` asked for. True if it reached a push service. */
+  async notify(seat: Seat, notice: Notice): Promise<boolean> {
+    const subscribers = (await this.load())?.push?.[seat] ?? [];
+    const results = await Promise.all(
+      subscribers.map(async (to) => {
+        try {
+          const { origin: service } = new URL(to.endpoint);
+          const authorization = await this.env.PUSH.getByName('all').sign(service, to.origin);
+          const result = await sendNotice(to, notice, authorization);
+          if (result === 'failed') console.error('A push service refused a notice', service);
+          return result;
+        } catch (error) {
+          console.error('Couldn’t send a notice', error);
+          return 'failed';
+        }
+      }),
+    );
+    const gone = subscribers.filter((_, i) => results[i] === 'gone').map((s) => s.endpoint);
+    // Read again: the team may have changed while those were on their way.
+    const team = gone.length > 0 ? await this.load() : null;
+    if (team) await this.save(withoutSubscribers(team, seat, gone));
+    return results.includes('sent');
   }
 
   /** Keeps a finished game's summary. A day has one game, so this replaces any earlier one. */
@@ -367,6 +422,39 @@ export class Practice extends DurableObject<Env> {
   }
 }
 
+/**
+ * Holds the site's push key and signs with it, in one object. It makes the
+ * key itself, the first time anyone turns notifications on, so there's no
+ * secret to set up and the private half never leaves.
+ */
+export class Push extends DurableObject<Env> {
+  private async keys(): Promise<SiteKeys> {
+    // Two first requests at once must not make two keys.
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const known = await this.ctx.storage.get<SiteKeys>('keys');
+      if (known) return known;
+      const made = await newSiteKeys();
+      await this.ctx.storage.put('keys', made);
+      return made;
+    });
+  }
+
+  async publicKey(): Promise<string> {
+    return (await this.keys()).publicKey;
+  }
+
+  /** The Authorization header for `service`, reused for half its life: Apple asks senders to. */
+  async sign(service: string, site: string): Promise<string> {
+    const now = Date.now();
+    const name = `signed:${service} ${site}`;
+    const kept = await this.ctx.storage.get<{ header: string; at: number }>(name);
+    if (kept && now - kept.at < SIGNATURE_MS / 2) return kept.header;
+    const header = await signFor(service, site, await this.keys(), now);
+    await this.ctx.storage.put(name, { header, at: now });
+    return header;
+  }
+}
+
 /** A row as SQLite's types want it. */
 type Row<T> = T & Record<string, SqlStorageValue>;
 
@@ -435,6 +523,8 @@ interface Attachment {
   seat: Seat;
   /** Whose rate limit this phone's messages count against. */
   address: string;
+  /** The page is hidden: the phone is locked, or it's in another app or tab. */
+  away?: boolean;
 }
 
 /** Far more tabs than anyone has open; past this, a seat's new sockets are refused. */
@@ -538,11 +628,19 @@ export class GameRoom extends DurableObject<Env> {
       send(ws, { type: 'refused', reason: 'too-fast' });
       return;
     }
-    const room = this.room;
     const message =
       typeof data === 'string' && data.length <= MAX_MESSAGE_BYTES
         ? parseClientMessage(data)
         : null;
+    if (message?.type === 'looking') {
+      const seen = ws.deserializeAttachment() as Attachment;
+      if ((seen.away ?? false) === !message.here) return;
+      ws.serializeAttachment({ ...seen, away: !message.here } satisfies Attachment);
+      this.broadcast();
+      return;
+    }
+    // Read after the wait above, so a move that landed meanwhile is seen.
+    const room = this.room;
     if (!room || !message) {
       send(ws, { type: 'refused', reason: 'bad-message' });
       return;
@@ -566,6 +664,41 @@ export class GameRoom extends DurableObject<Env> {
     const summary = outcome.room.practice ? null : this.summary();
     if (summary) await this.recordForTeam(outcome.room.teamId, summary);
     this.broadcast();
+    this.tellPartner(seat, message.type);
+  }
+
+  /** Whether `seat` has the game in front of them right now. */
+  private looking(seat: Seat): boolean {
+    return this.socketsOf(seat).some((ws) => !(ws.deserializeAttachment() as Attachment).away);
+  }
+
+  /**
+   * Notifies the partner of what `from` just did, if they aren't looking. Not
+   * awaited: neither phone waits on a push service.
+   */
+  private tellPartner(from: Seat, message: ClientMessage['type']): void {
+    const room = this.room;
+    const to = from === 1 ? 2 : 1;
+    const text = room && noticeAfter(room, from, message, this.names, this.looking(to));
+    if (!text) return;
+    const turns = room.state.turns.length;
+    const tell = async () => {
+      const sent = await this.env.TEAMS.getByName(room.teamId).notify(to, {
+        ...text,
+        path: gamePath(room.teamId, room.date),
+        tag: `${room.teamId}${room.date.replaceAll('-', '')}`,
+      });
+      // Only if it's still the turn they were told about.
+      if (!sent || message === 'reveal' || this.room?.state.turns.length !== turns) return;
+      this.room = { ...this.room, notified: true };
+      await this.ctx.storage.put('room', this.room);
+      this.broadcast();
+    };
+    this.ctx.waitUntil(
+      tell().catch((error: unknown) => {
+        console.error('Couldn’t notify the partner', error);
+      }),
+    );
   }
 
   override webSocketClose(ws: WebSocket, code: number): void {
@@ -616,7 +749,9 @@ export class GameRoom extends DurableObject<Env> {
       .filter((ws) => ws !== leaving && ws.readyState === WebSocket.OPEN);
     const seatOf = (ws: WebSocket) => (ws.deserializeAttachment() as Attachment).seat;
     const online = { 1: false, 2: false };
-    for (const ws of sockets) online[seatOf(ws)] = true;
+    for (const ws of sockets) {
+      if (!(ws.deserializeAttachment() as Attachment).away) online[seatOf(ws)] = true;
+    }
     const team: TeamView = { names: this.names, online };
     for (const ws of sockets) send(ws, viewMessage(room, seatOf(ws), team));
   }

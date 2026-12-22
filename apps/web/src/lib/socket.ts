@@ -48,6 +48,8 @@ export function openRoom(handlers: {
     socket.addEventListener('open', () => {
       opened = true;
       retries = 0;
+      // The server takes a new connection as someone looking.
+      if (document.visibilityState === 'hidden') tellLooking();
       handlers.onStatus('open');
     });
     socket.addEventListener('message', (event) => {
@@ -70,7 +72,15 @@ export function openRoom(handlers: {
     });
   }
 
+  /** Says whether the game is on screen, so the partner's move can notify this phone if not. */
+  const tellLooking = () => {
+    if (ws?.readyState !== WebSocket.OPEN) return;
+    const here = document.visibilityState === 'visible';
+    ws.send(JSON.stringify({ type: 'looking', here } satisfies ClientMessage));
+  };
+
   const nudge = () => {
+    tellLooking();
     if (!closed && ws === null && document.visibilityState === 'visible') connect();
   };
   document.addEventListener('visibilitychange', nudge);
