@@ -9,6 +9,7 @@ import {
   type IsoDate,
   type Lexicon,
   type PlayerView,
+  type RefusalReason,
   type Puzzle,
   type TeamInfo,
   type TeamStats,
@@ -89,10 +90,41 @@ export async function fetchToday(
   };
 }
 
-/** Starts a team with this phone in seat 1, in this phone's time zone. Its other teams stay. */
-export async function startTeam(name: string): Promise<TeamInfo> {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return (await call('/api/team', { method: 'POST', body: { name, timeZone } })) as TeamInfo;
+const timeZoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** A game that hasn't been sent to anyone yet, as the one starting it sees it. */
+export interface Opening {
+  date: IsoDate;
+  view: PlayerView;
+}
+
+/** The tiles for the first hint of a new team's game, before there's a team. */
+export async function fetchOpening(): Promise<Opening> {
+  return (await call(
+    `/api/opening?${new URLSearchParams({ timeZone: timeZoneHere() })}`,
+  )) as Opening;
+}
+
+/** The same with `word` played as the hint, or why it can't be. */
+export async function tryOpening(
+  word: string,
+): Promise<Opening | { refused: RefusalReason; detail?: string }> {
+  const query = new URLSearchParams({ timeZone: timeZoneHere(), hint: word });
+  return (await call(`/api/opening?${query}`)) as Awaited<ReturnType<typeof tryOpening>>;
+}
+
+/**
+ * Starts a team with this phone in seat 1, in this phone's time zone, and
+ * maybe a first hint waiting for the partner. Its other teams stay.
+ */
+export async function startTeam(
+  name: string,
+  hint?: { date: IsoDate; word: string },
+): Promise<TeamInfo> {
+  return (await call('/api/team', {
+    method: 'POST',
+    body: { name, timeZone: timeZoneHere(), hint },
+  })) as TeamInfo;
 }
 
 /** A fresh join link for the partner's seat, replacing any open one. */
@@ -135,6 +167,9 @@ export interface InvitePreview {
   practice?: true;
   /** Set when this phone sent the link itself. */
   own?: true;
+  /** The first hint, when they sent one with the link, and how long the word it's for is. */
+  hint?: NonNullable<TeamInfo['hint']>;
+  length?: number;
 }
 
 /** Who a join link is from, or null if it has expired or been used. */
@@ -213,10 +248,9 @@ export async function unlockPractice(key: string): Promise<boolean> {
 
 /** Starts a practice game with this phone in seat 1, and a join link for the partner. */
 export async function startPractice(name: string): Promise<TeamInfo> {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (await call('/api/practice/game', {
     method: 'POST',
-    body: { name, timeZone },
+    body: { name, timeZone: timeZoneHere() },
   })) as TeamInfo;
 }
 

@@ -8,7 +8,7 @@
  * claiming it replaces that seat's token, so the old phone is signed out.
  */
 
-import { partnerOf, type Seat } from '@two-down/game';
+import { addDays, partnerOf, type IsoDate, type Seat, type TeamInfo } from '@two-down/game';
 import { INVITE_TTL_MS, sameString } from './auth.ts';
 
 export interface SeatRecord {
@@ -37,6 +37,12 @@ export interface TeamRecord {
    * from the practice pool. `date` is the day it started, which names its room.
    */
   practice?: { puzzle: number; date: string };
+  /**
+   * Set when the team started with a hint: the day it was played, the hint
+   * itself, for the invite to show, and how long the word it's for is. Kept
+   * only while it decides which day the team plays (see `roomDay`).
+   */
+  opening?: { date: IsoDate; hint: NonNullable<TeamInfo['hint']>; length: number };
 }
 
 export function createTeam(options: {
@@ -47,9 +53,11 @@ export function createTeam(options: {
   inviteSecret: string;
   now: number;
   practice?: TeamRecord['practice'];
+  opening?: TeamRecord['opening'];
 }): TeamRecord {
   return {
     ...(options.practice && { practice: options.practice }),
+    ...(options.opening && { opening: options.opening }),
     version: 1,
     id: options.id,
     timeZone: options.timeZone,
@@ -78,14 +86,18 @@ export function openInvite(team: TeamRecord, secret: string, now: number): TeamR
  */
 export function claimSeat(
   team: TeamRecord,
-  options: { secret: string; name: string; tokenHash: string; now: number },
+  options: { secret: string; name: string; tokenHash: string; now: number; today: IsoDate },
 ): { team: TeamRecord; seat: Seat } | null {
   const invite = openInvite(team, options.secret, options.now);
   if (!invite) return null;
+  // Joined the day the hint was for: from here on it's a daily game like any other.
+  const { opening, ...rest } = team;
+  const late = opening && opening.date !== options.today;
   return {
     seat: invite.seat,
     team: {
-      ...team,
+      ...rest,
+      ...(late && { opening }),
       seats: { ...team.seats, [invite.seat]: { name: options.name, tokenHash: options.tokenHash } },
       invite: null,
     },
@@ -105,6 +117,19 @@ export function inviteForPartner(
   };
 }
 
+/** Closes the open link, when whoever sent it leaves before anyone joins. */
+export function cancelInvite(team: TeamRecord): TeamRecord {
+  return paired(team) ? team : { ...team, invite: null };
+}
+
+/** Drops the opening hint once its game is finished, so the team moves on to today's. */
+export function finishOpening(team: TeamRecord, date: IsoDate): TeamRecord {
+  if (team.opening?.date !== date) return team;
+  const next = { ...team };
+  delete next.opening;
+  return next;
+}
+
 /** Records a short code for the open link, if it's still the link the code was made for. */
 export function withCode(
   team: TeamRecord,
@@ -119,9 +144,21 @@ export function names(team: TeamRecord): Record<Seat, string | null> {
   return { 1: team.seats[1]?.name ?? null, 2: team.seats[2]?.name ?? null };
 }
 
-/** The day whose game room a team plays in now: today, or a practice game's own day. */
-export function roomDay(team: TeamRecord, today: string): string {
-  return team.practice?.date ?? today;
+/**
+ * The day whose game room a team plays in now: today, or a practice game's own
+ * day. An invite sent in the evening may be opened the next morning, so a hint
+ * sent with it keeps its day through the next one, or until that game is done.
+ */
+export function roomDay(team: TeamRecord, today: IsoDate): IsoDate {
+  if (team.practice) return team.practice.date;
+  const { opening } = team;
+  return opening && opening.date >= addDays(today, -1) ? opening.date : today;
+}
+
+/** The hint waiting in the team's invite, until the partner joins or its day has passed. */
+export function waitingHint(team: TeamRecord, today: IsoDate): TeamRecord['opening'] | null {
+  const { opening } = team;
+  return opening && !paired(team) && roomDay(team, today) === opening.date ? opening : null;
 }
 
 export function paired(team: TeamRecord): boolean {

@@ -70,7 +70,7 @@ function TeamSection({ t, heading }: { t: TeamInfo; heading: string | null }) {
           {partnerName ? `${partnerName} has a new phone?` : 'Invite your partner'}
         </Label>
         {t.invite ? (
-          <InviteLink code={t.invite} from={t.names[me] ?? ''} />
+          <InviteLink t={t} code={t.invite} />
         ) : (
           <button
             type="button"

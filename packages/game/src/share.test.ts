@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Turn } from './game';
-import { sharePlayers, shareRows, shareScore, shareText } from './share';
+import { sharePlayers, shareRows, shareScore, shareText, inviteText } from './share';
 
 /** The ruleset's sample: Sam (seat 1) solves DOLPHIN, Mike (seat 2) solves HARVEST. */
 const SAMPLE: Turn[] = [
@@ -113,5 +113,11 @@ describe('a game revealed before anyone moved', () => {
       players: PLAYERS,
     });
     expect(text.trimEnd()).toBe('2 Down · Test puzzle 1\nX/9\n🟣 Me · 🔵 Mike');
+  });
+});
+
+describe('inviteText', () => {
+  it('shows the hint’s colors', () => {
+    expect(inviteText(['yellow', 'green', 'grey']).split('\n')[1]).toBe('🟧🟩⬜');
   });
 });

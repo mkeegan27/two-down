@@ -402,3 +402,23 @@ test('refuses requests the app would never send', async ({ browser, request }, i
   expect(teams.headers()['set-cookie']).toContain('seat=;');
   await s.close();
 });
+
+test('starts no team for a first hint that can’t be played', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const day = (offset: number) =>
+    new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const send = async (hint: unknown) =>
+    (
+      await s.page.request.post('/api/team', { data: { name: 'Sam', timeZone: 'UTC', hint } })
+    ).status();
+  // Too old, not out yet, or not a date at all.
+  for (const date of [day(-2), day(2), 'today', null]) {
+    expect(await send({ date, word: 'hare' }), String(date)).toBe(410);
+  }
+  // Not in the starter's tiles, too short, or not a word.
+  for (const word of ['zzzz', 'a', 'ha re', 7, null]) {
+    expect(await send({ date: day(0), word }), String(word)).toBe(400);
+  }
+  expect(await (await s.page.request.get('/api/teams')).json()).toEqual([]);
+  await s.close();
+});

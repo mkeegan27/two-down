@@ -39,7 +39,7 @@ describe('referee', () => {
   });
 
   it('lets whoever started a practice game go first, any day, and marks it practice', () => {
-    const room = newRoom('practice-team', '2026-12-19', SAMPLE, true);
+    const room = newRoom('practice-team', '2026-12-19', SAMPLE, { practice: true });
     expect(room.practice).toBe(true);
     expect(room.state.firstSeat).toBe(1);
     expect(newRoom('team', '2026-12-19', SAMPLE).practice).toBeUndefined();

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { peekInvite, type InvitePreview } from '../lib/api';
+import { TileRow } from '../components/TileRow';
 import { InAppWarning } from '../components/InAppWarning';
 import { whatNext } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
@@ -44,15 +45,25 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
   const keeping = saved ? saved.names[partnerOf(saved.seat)] : null;
 
   return (
-    <main class="screen setup">
+    <main class={`screen setup${preview.hint ? ' hint-invite' : ''}`}>
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        {from} invited you
+        {preview.hint ? `${from} left you a hint` : `${from} invited you`}
       </h1>
-      <p class="lede">
-        {preview.practice
-          ? 'A practice game of 2 Down, each on your own phone. It doesn’t count toward your stats.'
-          : 'Play 2 Down together, each on your own phone.'}
-      </p>
+      {preview.hint ? (
+        <>
+          <TileRow word={preview.hint.word} colors={preview.hint.colors} label="Their hint" />
+          <p class="lede">
+            It’s a clue to your secret word, {preview.length} letters long. Teal is the right spot,
+            orange is in the word, grey isn’t.
+          </p>
+        </>
+      ) : (
+        <p class="lede">
+          {preview.practice
+            ? 'A practice game of 2 Down, each on your own phone. It doesn’t count toward your stats.'
+            : 'Play 2 Down together, each on your own phone.'}
+        </p>
+      )}
       <InAppWarning />
       <form
         class="setup-form"
@@ -84,8 +95,12 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
             {notice.value}
           </p>
         )}
-        <button type="submit" class="button button--primary button--wide" disabled={busy.value}>
-          {busy.value ? 'Joining…' : `Join ${from}`}
+        <button
+          type="submit"
+          class={`button button--primary ${preview.hint ? 'button--big' : 'button--wide'}`}
+          disabled={busy.value}
+        >
+          {busy.value ? 'Joining…' : preview.hint ? `Play with ${from}` : `Join ${from}`}
         </button>
       </form>
     </main>

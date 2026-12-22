@@ -1896,19 +1896,80 @@
   gap: var(--space-3);
 }
 
-.solo-row {
+.solo-done {
+  padding-top: var(--space-8);
+}
+
+/* A played word on its own, centered. A long one shrinks to fit. */
+.tile-row {
   display: flex;
   justify-content: center;
   gap: 6px;
 }
 
-.solo-row .tile {
+.tile-row .tile {
   flex: 0 1 var(--tile-size);
   min-width: 0;
   height: auto;
   aspect-ratio: 1;
 }
 
-.solo-done {
-  padding-top: var(--space-8);
+/* Inviting with a hint: what the friend will get, and Send at the bottom. */
+
+.send-form {
+  flex: 1;
+  gap: var(--space-5);
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.message-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-rule);
+  border-radius: 1rem;
+  background: var(--input-bg);
+}
+
+.send-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: auto;
+  text-align: center;
+}
+
+.hint-waiting {
+  gap: var(--space-4);
+  margin-block: auto;
+}
+
+.hint-waiting + .first-actions {
+  margin-top: 0;
+}
+
+/* Opening an invite with a hint in it: the hint is the picture, joining is at the bottom. */
+
+.hint-invite {
+  padding-top: var(--space-6);
+}
+
+.hint-invite .tile-row {
+  --tile-size: 3.125rem;
+  justify-content: flex-start;
+  margin-block: var(--space-3);
+}
+
+.hint-invite .tile {
+  font-size: var(--text-xl);
+}
+
+.hint-invite .setup-form {
+  margin-top: auto;
 }

@@ -25,7 +25,15 @@ import {
   type TeamView,
 } from '@two-down/game';
 import { lexicon, practicePuzzle, puzzleOn } from './api.ts';
-import { backfillDays, judge, newRoom, roomName, viewMessage, type RoomRecord } from './referee.ts';
+import {
+  backfillDays,
+  begun,
+  judge,
+  newRoom,
+  roomName,
+  viewMessage,
+  type RoomRecord,
+} from './referee.ts';
 import { sameString, todayIn } from './auth.ts';
 import {
   CODE_TTL_MS,
@@ -39,8 +47,10 @@ import {
 import { requestKey, spend, type LimitEnv } from './limits.ts';
 import type { GameRow, PairRow } from './metrics.ts';
 import {
+  cancelInvite,
   claimSeat,
   createTeam,
+  finishOpening,
   holdsSeat,
   inviteForPartner,
   openInvite,
@@ -130,11 +140,19 @@ export class Team extends DurableObject<Env> {
     return next;
   }
 
+  /** Closes the open link, if the one who sent it is leaving a team nobody joined. */
+  async cancel(seat: Seat, tokenHash: string): Promise<void> {
+    const team = await this.forSeat(seat, tokenHash);
+    if (team) await this.save(cancelInvite(team));
+  }
+
   /** Keeps a finished game's summary. A day has one game, so this replaces any earlier one. */
   async record(summary: GameSummary): Promise<void> {
     await this.ctx.storage.put(`game:${summary.date}`, summary);
     const team = await this.load();
-    if (team) this.count(team, team.createdAt, summary);
+    if (!team) return;
+    if (team.opening) await this.save(finishOpening(team, summary.date));
+    this.count(team, team.createdAt, summary);
   }
 
   /** Counts today's game for metrics, once its first turn is played. */
@@ -450,7 +468,7 @@ export class GameRoom extends DurableObject<Env> {
       const puzzle =
         arrival.practice !== undefined ? practicePuzzle(arrival.practice) : puzzleOn(arrival.date);
       if (!puzzle) return new Response('No puzzle today', { status: 404 });
-      this.room = newRoom(arrival.teamId, arrival.date, puzzle, practice);
+      this.room = newRoom(arrival.teamId, arrival.date, puzzle, { practice });
       await this.ctx.storage.put('room', this.room);
     }
     await this.setNames(arrival.names);
@@ -463,6 +481,14 @@ export class GameRoom extends DurableObject<Env> {
     } satisfies Attachment);
     this.broadcast();
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Starts the game with the hint a new team's invite carries (see opening.ts). */
+  async open(room: RoomRecord, names: TeamView['names']): Promise<void> {
+    if (this.room) return;
+    this.room = room;
+    await this.ctx.storage.put('room', room);
+    await this.setNames(names);
   }
 
   /** Whether this room's game has begun, so a phone may come back to it after midnight. */
@@ -531,7 +557,7 @@ export class GameRoom extends DurableObject<Env> {
       send(ws, outcome.reply);
       return;
     }
-    const firstTurn = room.state.turns.length === 0 && outcome.room.state.turns.length === 1;
+    const firstTurn = !begun(room) && begun(outcome.room);
     this.room = outcome.room;
     await this.ctx.storage.put('room', outcome.room);
     if (firstTurn && !outcome.room.practice) this.countStart(outcome.room);
