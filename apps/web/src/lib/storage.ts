@@ -75,16 +75,17 @@ export function clearGame(date: IsoDate): void {
 
 /** A hint and a guess being tried out in a two-phone game, kept while waiting for the partner. */
 export interface SavedDraft {
-  date: IsoDate;
+  /** Which game it's for: its date, or `extra-3`. */
+  game: string;
   hint: Draft;
   guess: string;
 }
 
 const draftKey = (teamId: string) => `${PREFIX}draft:${teamId}`;
 
-export function loadDraft(teamId: string, date: IsoDate): SavedDraft | null {
+export function loadDraft(teamId: string, game: string): SavedDraft | null {
   const saved = read(draftKey(teamId)) as Partial<SavedDraft> | null;
-  return saved?.date === date && Array.isArray(saved.hint) && typeof saved.guess === 'string'
+  return saved?.game === game && Array.isArray(saved.hint) && typeof saved.guess === 'string'
     ? (saved as SavedDraft)
     : null;
 }

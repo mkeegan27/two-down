@@ -5,8 +5,14 @@
  * and the web app (to preview them).
  */
 
-/** Secret words are 7 letters, or 8 on Sundays. */
-export const WORD_LENGTHS = [7, 8] as const;
+/** Secret words are 7 letters, 8 on Sundays, or 6 in extra games. */
+export const WORD_LENGTHS = [6, 7, 8] as const;
+
+/** How many letters each word has in an extra game. */
+export const EXTRA_LENGTH = 6;
+
+/** How many extra games a pair can play. */
+export const FREE_EXTRAS = 5;
 export type WordLength = (typeof WORD_LENGTHS)[number];
 
 /** Each hand is the partner's secret word plus this many decoy letters. */

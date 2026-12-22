@@ -18,7 +18,7 @@ Step 2 needs `pip install -r tools/wordbank/requirements.txt` in a virtualenv.
 
 ## Secret words
 
-Familiar (wordfreq Zipf 3.5+) 7- and 8-letter ENABLE words that aren't simple inflections (-s, -es, -ies, -ed, -ied, -ing, -ly, -ily, -iest), minus anything vetoed in `data/review.json`.
+Familiar (wordfreq Zipf 3.5+) 6-, 7- and 8-letter ENABLE words that aren't simple inflections (-s, -es, -ies, -ed, -ied, -ing, -ly, -ily, -iest), minus anything vetoed in `data/review.json`.
 
 Some words spell a near-copy of themselves from their own letters, like CHICKEN spelling CHICK: five greens in one turn. Decoys can't prevent that, so the bank lists those giveaways and the scheduler skips the word.
 
@@ -28,7 +28,7 @@ See the header of [`src/decoys.ts`](src/decoys.ts). In short: score every set of
 
 ## The real puzzles
 
-This repo is public, so the puzzles in it are locked. `data/puzzles.enc.json` holds the daily schedule, the practice pool and the private seed that ordered them, encrypted with AES-256-GCM. Everything that builds them is public; without the seed, it can't tell anyone what's next.
+This repo is public, so the puzzles in it are locked. `data/puzzles.enc.json` holds the daily schedule, the practice pool, the extra games and the private seed that ordered them, encrypted with AES-256-GCM. Everything that builds them is public; without the seed, it can't tell anyone what's next.
 
 - **The key** is the `PUZZLE_KEY` repository secret. Only the live site's deploy reads it, to unlock the puzzles, check them and bundle them into the Worker. A wrong key or a bad puzzle stops the deploy, and the site stays as it was.
 - **Everything else** (tests, PR previews, local servers) plays the samples in `data/puzzles.json`, built from words the scheduler refuses.
@@ -46,6 +46,10 @@ Two dates in [`packages/game/src/calendar.ts`](../../packages/game/src/calendar.
 To launch: approve the words with `pnpm bank:review`, set `LAUNCH_DATE` at least 4 days ahead, run `pnpm bank:build && pnpm puzzles:samples && pnpm puzzles:build`, and commit. New puzzles then only use approved words, and the test puzzles already played stay in the list.
 
 The scheduler pairs two words of similar difficulty (familiarity plus how hard the hand makes late slots to clue), never with the same first three letters, and follows a weekly curve: Monday easiest, Saturday hardest, Sunday an 8-letter day.
+
+## Extra games
+
+The extra games are 6-letter puzzles, paired like the practice pool and append-only too. The daily has no 6-letter days, so they can't spoil it or use up its words. With only 6 letters, a hint that matches 4 of them already gives the word away, so that's the limit here instead of 5. The live site has none until `pnpm puzzles:build` has added them to the encrypted file; until then the app doesn't offer any.
 
 ## Practice puzzles
 

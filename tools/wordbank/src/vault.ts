@@ -1,6 +1,6 @@
 /**
- * The encrypted puzzle file, `data/puzzles.enc.json`: every daily and practice
- * puzzle, and the private seed that ordered them. The repo is public; the key
+ * The encrypted puzzle file, `data/puzzles.enc.json`: every daily, practice
+ * and extra puzzle, and the private seed that ordered them. The repo is public; the key
  * isn't. It lives in the `PUZZLE_KEY` repository secret, which only the live
  * site's deploy reads, and in a file on the computer that made it.
  */
@@ -19,6 +19,8 @@ export interface Vault {
   /** Every daily puzzle from the first test day on, past ones included. */
   schedule: Schedule;
   practice: Practice;
+  /** Extra games. Missing from a file saved before there were any. */
+  extra?: Practice;
   /** Words from practice pools since replaced: never used again. */
   retired: string[];
 }

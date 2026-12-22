@@ -43,9 +43,11 @@ describe('sample puzzles', () => {
 
   it('use no word a real puzzle can', () => {
     const real = new Set(schedulable(bank, false).map((w) => w.word));
-    const words = [...samples.schedule.puzzles, ...samples.practice.puzzles].flatMap((p) =>
-      p.words.map((w) => w.word),
-    );
+    const words = [
+      ...samples.schedule.puzzles,
+      ...samples.practice.puzzles,
+      ...samples.extra.puzzles,
+    ].flatMap((p) => p.words.map((w) => w.word));
     expect(words.filter((w) => real.has(w))).toEqual([]);
     expect(new Set(words).size).toBe(words.length);
   });

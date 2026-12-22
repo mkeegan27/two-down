@@ -1,5 +1,6 @@
 import { bestHint, MAX_TURNS, partnerOf, sharePlayers, type Seat } from '@two-down/game';
 import { useEffect } from 'preact/hooks';
+import { ExtraGame } from '../components/ExtraGame';
 import { BestHintNod } from '../components/BestHintNod';
 import { ShareCard } from '../components/ShareCard';
 import { PairNumbers } from '../components/StatNumbers';
@@ -7,9 +8,12 @@ import { TurnList } from '../components/TurnList';
 import { upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import {
+  checkTeam,
+  extraNumber,
   goToStart,
   loadStats,
   names,
+  notice,
   openPractice,
   openStats,
   playMode,
@@ -19,6 +23,7 @@ import {
   seat,
   stats,
   status,
+  team,
   view,
   viewDate,
 } from '../store';
@@ -27,14 +32,19 @@ import {
 export function ResultsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const live = playMode.value === 'live';
-  // Practice games aren't the daily: no share card, no stats.
+  // Practice and extra games aren't the daily: no share card, no stats.
   const practiceGame = practicing.value;
+  const extraGame = live && extraNumber.value !== null;
+  const daily = !practiceGame && !extraGame;
   // Two phones: today's game is already in the team's stats, so show where it leaves them.
   useEffect(() => {
-    if (!live || practiceGame) return;
+    if (!live) return;
+    // How many extra games are left, now that this one's over.
+    void checkTeam();
+    if (!daily) return;
     stats.value = undefined;
     void loadStats();
-  }, [live, practiceGame]);
+  }, [live, daily]);
   const v = view.value;
   if (!v) return null;
   const won = status.value === 'won';
@@ -51,7 +61,7 @@ export function ResultsScreen() {
   return (
     <main class="screen results">
       <WhoIsWho live={live} />
-      {practiceGame && <p class="results-tag">Practice game</p>}
+      {!daily && <p class="results-tag">{practiceGame ? 'Practice game' : 'Extra game'}</p>}
       <h1 ref={headingRef} tabIndex={-1} class="results-title">
         {won ? 'Solved together' : 'The words were…'}
       </h1>
@@ -73,7 +83,7 @@ export function ResultsScreen() {
         />
       )}
 
-      {!practiceGame && (
+      {daily && (
         <ShareCard
           date={viewDate.value}
           turns={v.turns}
@@ -83,7 +93,7 @@ export function ResultsScreen() {
         />
       )}
 
-      {live && !practiceGame && stats.value && (
+      {live && daily && stats.value && (
         <section aria-labelledby="stats-title" class="results-stats">
           <h2 id="stats-title" class="visually-hidden">
             Your stats
@@ -108,6 +118,13 @@ export function ResultsScreen() {
           </h2>
           <TurnList turns={v.turns} names={n} />
         </section>
+      )}
+
+      {live && !practiceGame && <ExtraGame t={team.value} />}
+      {notice.value && (
+        <p class="status status--error" role="alert">
+          {notice.value}
+        </p>
       )}
 
       <div class="actions">

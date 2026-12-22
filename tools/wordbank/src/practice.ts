@@ -42,6 +42,41 @@ export function practiceWords(practice: Practice | undefined): Set<string> {
 }
 
 /**
+ * Pairs of schedulable words of one length that aren't `taken`: alike in
+ * difficulty, then shuffled by a hash of their words.
+ */
+export function pairWords(
+  bank: readonly BankWord[],
+  length: number,
+  taken: ReadonlySet<string>,
+  hash: (text: string) => string,
+): PracticePuzzle[] {
+  const pool = schedulable(bank, false);
+  const ranks = rankDifficulty(pool);
+  const difficulty = (w: BankWord) => ranks.get(w.word) ?? 0;
+  const free = pool
+    .filter((w) => w.word.length === length && !taken.has(w.word))
+    .filter((w) => difficulty(w) >= BAND[0] && difficulty(w) <= BAND[1])
+    .sort((a, b) => difficulty(a) - difficulty(b) || a.word.localeCompare(b.word));
+  const pairs: PracticePuzzle[] = [];
+  for (let i = 0; i + 1 < free.length;) {
+    const a = free[i];
+    const b = free[i + 1];
+    if (!a || !b) break;
+    if (!clash(a.word, b.word) && difficulty(b) - difficulty(a) <= PAIR_SPREAD) {
+      // Which word goes to which seat is a coin flip, so the starter doesn't always get the easier one.
+      const flip = hash(a.word + b.word).charCodeAt(0) % 2 === 1;
+      pairs.push({
+        words: flip ? [toPuzzleWord(b), toPuzzleWord(a)] : [toPuzzleWord(a), toPuzzleWord(b)],
+      });
+      i += 2;
+    } else i += 1;
+  }
+  const key = (p: PracticePuzzle) => hash(p.words[0].word + p.words[1].word);
+  return pairs.sort((x, y) => key(x).localeCompare(key(y)));
+}
+
+/**
  * The practice pool: every puzzle in `previous`, then new ones up to `size`,
  * from schedulable words that neither the schedule nor the pool already uses.
  */
@@ -62,34 +97,7 @@ export function buildPractice(options: {
   const taken = new Set([...practiceWords(previous), ...retired]);
   for (const p of schedule.puzzles) for (const { word } of p.words) taken.add(word);
 
-  const pool = schedulable(bank, false);
-  const ranks = rankDifficulty(pool);
-  const difficulty = (w: BankWord) => ranks.get(w.word) ?? 0;
-
-  // Pairs of each length, easiest first, then shuffled by a hash of their words.
-  const pairsOf = (length: number): PracticePuzzle[] => {
-    const free = pool
-      .filter((w) => w.word.length === length && !taken.has(w.word))
-      .filter((w) => difficulty(w) >= BAND[0] && difficulty(w) <= BAND[1])
-      .sort((a, b) => difficulty(a) - difficulty(b) || a.word.localeCompare(b.word));
-    const pairs: PracticePuzzle[] = [];
-    for (let i = 0; i + 1 < free.length;) {
-      const a = free[i];
-      const b = free[i + 1];
-      if (!a || !b) break;
-      if (!clash(a.word, b.word) && difficulty(b) - difficulty(a) <= PAIR_SPREAD) {
-        // Which word goes to which seat is a coin flip, so the starter doesn't always get the easier one.
-        const flip = hash(a.word + b.word).charCodeAt(0) % 2 === 1;
-        pairs.push({
-          words: flip ? [toPuzzleWord(b), toPuzzleWord(a)] : [toPuzzleWord(a), toPuzzleWord(b)],
-        });
-        i += 2;
-      } else i += 1;
-    }
-    const key = (p: PracticePuzzle) => hash(p.words[0].word + p.words[1].word);
-    return pairs.sort((x, y) => key(x).localeCompare(key(y)));
-  };
-
+  const pairsOf = (length: number) => pairWords(bank, length, taken, hash);
   const sevens = pairsOf(7);
   const eights = pairsOf(8);
   const puzzles = [...kept];
@@ -109,13 +117,14 @@ export function checkPractice(
   practice: Practice,
   bank: readonly BankWord[],
   schedule: Schedule,
+  name = 'practice',
 ): string[] {
   const problems: string[] = [];
   const byWord = new Map(bank.map((w) => [w.word, w]));
   const scheduled = new Set(schedule.puzzles.flatMap((p) => p.words.map((w) => w.word)));
   const seen = new Set<string>();
   practice.puzzles.forEach(({ words }, i) => {
-    const at = `practice ${i + 1}`;
+    const at = `${name} ${i + 1}`;
     for (const { word, decoys } of words) {
       const entry = byWord.get(word);
       if (!entry) problems.push(`${at}: ${word} isn't in the bank`);

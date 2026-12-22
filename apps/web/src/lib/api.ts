@@ -90,6 +90,8 @@ export interface TodayGames {
   view: PlayerView | null;
   /** Yesterday's game, if it was left unfinished. It closes at the end of today. */
   yesterday: { date: IsoDate; view: PlayerView } | null;
+  /** The extra game that's going, if there is one and either of you has opened it. */
+  extra: PlayerView | null;
 }
 
 /** The site's public key, which a browser needs to subscribe to notifications. */
@@ -104,6 +106,16 @@ export async function startPush(subscription: PushSubscriptionJSON): Promise<voi
 
 export async function stopPush(endpoint: string): Promise<void> {
   await call('/api/push/stop', { method: 'POST', body: { endpoint } });
+}
+
+/** Starts an extra game with this team, or finds the one that's going. Null if none are left. */
+export async function startExtra(teamId: string): Promise<TeamInfo | null> {
+  try {
+    return (await call(`/api/team/extra${forTeam(teamId)}`, { method: 'POST' })) as TeamInfo;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) return null;
+    throw error;
+  }
 }
 
 const timeZoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -213,9 +225,10 @@ export function joinLink(code: string): string {
   return `${location.origin}/join/${code}`;
 }
 
-/** The link that opens a team's game on a partner's phone that's already on it: today's, or `day`'s. */
-export function playLink(teamId: string, day?: IsoDate): string {
-  return `${location.origin}/play/${teamId}${day ? `?day=${day}` : ''}`;
+/** The link that opens a team's game on a partner's phone that's already on it: today's, `day`'s, or an extra one. */
+export function playLink(teamId: string, which: { day?: IsoDate; extra?: number } = {}): string {
+  const query = which.extra ? `?extra=${which.extra}` : which.day ? `?day=${which.day}` : '';
+  return `${location.origin}/play/${teamId}${query}`;
 }
 
 /**

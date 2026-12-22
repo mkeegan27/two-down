@@ -124,7 +124,8 @@ export function noticeAfter(
 }
 
 /** The page a notice about a team's game opens. */
-export const gamePath = (teamId: string, date: string) => `/play/${teamId}?day=${date}`;
+export const gamePath = ({ teamId, date, extra }: Pick<RoomRecord, 'teamId' | 'date' | 'extra'>) =>
+  `/play/${teamId}?${extra === undefined ? `day=${date}` : `extra=${extra}`}`;
 
 /** A day: past that, the game has closed. */
 const TTL_SECONDS = 24 * 60 * 60;

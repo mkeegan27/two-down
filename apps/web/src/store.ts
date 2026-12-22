@@ -142,6 +142,8 @@ export const firstVisit = computed(
 );
 /** Each team's game today as this phone sees it, for the start screen: null if not begun. */
 export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(new Map());
+/** Each team's extra game that's going, as this phone sees it. */
+export const extraViews = signal<ReadonlyMap<string, PlayerView | null>>(new Map());
 /** Each team's game from yesterday, if it was left unfinished and can still be finished. */
 export const yesterdayGames = signal<ReadonlyMap<string, api.TodayGames['yesterday']>>(new Map());
 /**
@@ -177,6 +179,12 @@ let socket: RoomSocket | null = null;
  * so a game on screen at midnight stays put until it's left (see `rollOver`).
  */
 const roomDate = signal<IsoDate | null>(null);
+/** The number of the extra game the socket is in, or null in a day's room. */
+export const extraNumber = signal<number | null>(null);
+/** The game the socket is in, for telling one's draft from another's. */
+const roomKey = computed(() =>
+  extraNumber.value === null ? roomDate.value : `extra-${extraNumber.value}`,
+);
 /** True from sending a move until the server plays or refuses it. */
 let moveInFlight = false;
 
@@ -224,6 +232,7 @@ export const finishingYesterday = computed(
   () =>
     playMode.value === 'live' &&
     !practicing.value &&
+    extraNumber.value === null &&
     !!team.value &&
     roomDate.value === addDays(team.value.today, -1),
 );
@@ -290,11 +299,15 @@ export function init(): void {
   if (playFor !== null) {
     // A partner's "come play" link, or a notification: straight into the game when this phone
     // is on the team.
-    const day = new URLSearchParams(location.search).get('day');
+    const query = new URLSearchParams(location.search);
+    const day = query.get('day');
+    const extra = Number(query.get('extra'));
     history.replaceState(null, '', '/');
     void checkTeam().then(() => {
       const t = playFor ? teams.value?.find((x) => x.id === playFor) : savedTeam.value;
-      if (t && partnerJoined(t) && screen.value === 'start') void playTogether(t.id, day);
+      if (!t || !partnerJoined(t) || screen.value !== 'start') return;
+      if (extra > 0) openExtra(t, extra);
+      else void playTogether(t.id, day);
     });
   } else void checkTeam();
   document.addEventListener('visibilitychange', () => {
@@ -302,7 +315,10 @@ export function init(): void {
     void closeNotices();
     void rollOver();
     // The partner may have moved while this was in the background.
-    if (screen.value === 'start') void loadToday();
+    if (screen.value !== 'start') return;
+    void loadToday();
+    // Or started an extra game.
+    void checkTeam();
   });
   void closeNotices();
   atEachMidnight(() => void rollOver());
@@ -356,7 +372,12 @@ export async function rollOver(): Promise<void> {
   // Two phones: the team's day, in its own time zone, is the server's to say.
   if (!socket || roomDate.value === null) return;
   const t = await checkTeam();
-  if (!t || t.today === roomDate.value || GAME_SCREENS.has(screen.value)) return;
+  if (
+    !t ||
+    (extraNumber.value === null && t.today === roomDate.value) ||
+    GAME_SCREENS.has(screen.value)
+  )
+    return;
   const waiting = screen.value === 'invite';
   leaveRoom();
   if (waiting && t.hasPuzzle) enterRoom(t);
@@ -493,9 +514,10 @@ export function pickHomeTeam(teamId: string): void {
 export async function loadToday(teamId: string | undefined = homeTeam.value?.id): Promise<void> {
   if (!teamId) return;
   try {
-    const { view, yesterday } = await api.fetchToday(teamId);
+    const { view, yesterday, extra } = await api.fetchToday(teamId);
     todayViews.value = new Map(todayViews.value).set(teamId, view);
     yesterdayGames.value = new Map(yesterdayGames.value).set(teamId, yesterday);
+    extraViews.value = new Map(extraViews.value).set(teamId, extra);
   } catch {
     // The card just shows no progress.
   }
@@ -910,26 +932,62 @@ export function playPractice(teamId: string): void {
   enterRoom(t);
 }
 
+// Extra games.
+
+/** Starts an extra game with a team, or goes back to the one that's going. */
+export async function playExtra(teamId = team.value?.id): Promise<void> {
+  if (!teamId || busy.value) return;
+  busy.value = true;
+  notice.value = null;
+  try {
+    const t = await api.startExtra(teamId);
+    busy.value = false;
+    if (t?.extra?.open) {
+      selectTeam(teamId);
+      keepTeam(t);
+      openExtra(t, t.extra.open);
+    } else {
+      // The partner started the last one while this was open.
+      await checkTeam();
+      notice.value = 'That was your last extra game.';
+    }
+  } catch (error) {
+    busy.value = false;
+    notice.value = `Couldn’t open an extra game. ${whatNext(error)}`;
+  }
+}
+
+function openExtra(t: TeamInfo, n: number): void {
+  // The results belong to the game being left, so there'd be nothing to show while it opens.
+  if (screen.value === 'results') screen.value = 'start';
+  selectTeam(t.id);
+  enterRoom(t, t.today, n);
+}
+
 // Two phones: the game room.
 
 /**
- * Connects to a day's room: today's, or yesterday's to finish it. The first
- * view decides which screen to show.
+ * Connects to a day's room (today's, or yesterday's to finish it), or an
+ * extra game's. The first view decides which screen to show.
  */
-function enterRoom(t: TeamInfo, day = t.today): void {
+function enterRoom(t: TeamInfo, day = t.today, extra: number | null = null): void {
   playMode.value = 'live';
   if (!partnerJoined(t)) screen.value = 'invite';
-  if (socket && roomDate.value === day) {
+  if (socket && extraNumber.value === extra && (extra !== null || roomDate.value === day)) {
     // Already connected: show what we have.
     if (liveView.value && partnerJoined(t)) showRoom();
     return;
   }
   leaveRoom();
   roomDate.value = day;
+  extraNumber.value = extra;
   busy.value = partnerJoined(t);
   socket = openRoom({
     team: t.id,
-    date: () => roomDate.value,
+    room: () => {
+      if (extraNumber.value !== null) return { extra: extraNumber.value };
+      return roomDate.value === null ? null : { date: roomDate.value };
+    },
     onMessage: onRoomMessage,
     onStatus: onSocketStatus,
     onTurnedAway: () => void onTurnedAway(t.id),
@@ -940,6 +998,7 @@ function leaveRoom(): void {
   socket?.close();
   socket = null;
   roomDate.value = null;
+  extraNumber.value = null;
   liveView.value = null;
   liveTeam.value = null;
   revealAsk.value = null;
@@ -962,7 +1021,7 @@ function showRoom(): void {
 /** Puts back the hint and guess that were being tried out before the game was closed. */
 function restoreDraft(): void {
   const t = team.value;
-  const saved = t && roomDate.value && loadDraft(t.id, roomDate.value);
+  const saved = t && roomKey.value && loadDraft(t.id, roomKey.value);
   if (!saved) return;
   if (canHint() && saved.hint.every((d) => hand()[d.slot] === d.letter)) draft.value = saved.hint;
   if (canGuess()) guessDraft.value = saved.guess.slice(0, secretLength());
@@ -971,10 +1030,10 @@ function restoreDraft(): void {
 
 // A phone in a pocket often drops the page, so what's being tried out is kept as it's typed.
 effect(() => {
-  const kept = { date: roomDate.value, hint: draft.value, guess: guessDraft.value };
+  const kept = { game: roomKey.value, hint: draft.value, guess: guessDraft.value };
   const t = team.peek();
-  if (!t || !kept.date || playMode.peek() !== 'live' || screen.peek() !== 'turn') return;
-  saveDraft(t.id, { ...kept, date: kept.date });
+  if (!t || !kept.game || playMode.peek() !== 'live' || screen.peek() !== 'turn') return;
+  saveDraft(t.id, { ...kept, game: kept.game });
 });
 
 function onSocketStatus(next: SocketStatus): void {
@@ -1033,7 +1092,7 @@ function onRoomMessage(message: ServerMessage): void {
   }
 
   // A view from another day's room (the server moved us on) starts afresh.
-  const sameDay = message.date === roomDate.value;
+  const sameDay = extraNumber.value !== null || message.date === roomDate.value;
   const before = sameDay ? liveView.value : null;
   const askBefore = revealAsk.value;
   revealAsk.value = message.revealAsk;

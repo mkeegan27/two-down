@@ -28,6 +28,6 @@ if (problems.length) {
 const last = vault.schedule.puzzles.at(-1)?.date ?? vault.schedule.start;
 if (daysBetween(utcToday(), last) < 1) throw new Error('The schedule has run out.');
 
-const { schedule, practice } = vault;
-writeFileSync(dataPath('puzzles.json'), JSON.stringify({ schedule, practice }) + '\n');
+const { schedule, practice, extra = { puzzles: [] } } = vault;
+writeFileSync(dataPath('puzzles.json'), JSON.stringify({ schedule, practice, extra }) + '\n');
 console.log(`Unlocked ${summary(vault)}.`);
