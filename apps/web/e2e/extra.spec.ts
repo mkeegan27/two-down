@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { PlayerView, ServerMessage, TeamInfo } from '@two-down/game';
-import { playedBefore } from './sample';
+import { opened, playedBefore } from './sample';
 
 /**
  * Extra games, end to end on the real Worker: a pair starts one from the start
@@ -63,10 +63,12 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await sam.page.goto('/');
   await sam.page.getByRole('button', { name: 'Start a game with a friend' }).click();
   await sam.page.getByRole('button', { name: 'Just send a link' }).click();
+  await opened(sam.page, 'Start a game with a friend');
   await sam.page.getByLabel('Your name').fill('Sam');
   await sam.page.getByRole('button', { name: 'Start a team' }).click();
   const link = (await sam.page.locator('.invite-link-url').textContent()) ?? '';
   await mike.page.goto(new URL(link).pathname);
+  await opened(mike.page, 'Sam invited you');
   await mike.page.getByLabel('Your name').fill('Mike');
   await mike.page.getByRole('button', { name: 'Join Sam' }).click();
   await expect(mike.page.getByRole('main')).toHaveClass(/turn/);

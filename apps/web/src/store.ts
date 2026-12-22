@@ -852,6 +852,7 @@ export async function join(code: string, name: string): Promise<boolean> {
     const joined = await api.joinTeam(code, name.trim());
     if (!joined) {
       notice.value = 'This link has expired or was already used. Ask for a new one.';
+      busy.value = false;
       return false;
     }
     leaveRoom();
@@ -859,13 +860,13 @@ export async function join(code: string, name: string): Promise<boolean> {
     joinCode.value = null;
     history.replaceState(null, '', '/');
     announce(`You joined ${names.value[partnerOf(joined.seat)]}.`);
+    // Stays busy until the game opens.
     enterRoom(joined);
     return true;
   } catch (error) {
     notice.value = `Couldn’t join. ${whatNext(error)}`;
-    return false;
-  } finally {
     busy.value = false;
+    return false;
   }
 }
 
