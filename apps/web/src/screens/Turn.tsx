@@ -120,7 +120,7 @@ export function TurnScreen() {
         before={before}
         cluesLabel={`Hints from ${n[them]}`}
         misses={missesBy(me)}
-        note={missesBy(me).length > 0 ? 'Not it. Guesses don’t get colors.' : undefined}
+        note={missesBy(me).length > 0 ? 'Not quite! Hints light up, guesses don’t.' : undefined}
         input={{
           word: guessing,
           colors: guessColors,
