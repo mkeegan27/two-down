@@ -1,18 +1,18 @@
 /**
- * The two Durable Objects. Each is a thin shell: storage and sockets here,
- * every rule in `teams.ts` and `referee.ts`, which are tested on their own.
+ * The Durable Objects. The two behind a game are thin shells: what any pair's
+ * game needs is in `@two-down/pair/objects`, and 2 Down's rules are in
+ * `teams.ts` and `referee.ts`, which are tested on their own.
  *
  * - `Team`, one per team: the seats, the time zone, the open join link, and
  *   a summary of every finished game, for lifetime stats.
  * - `GameRoom`, one per team per day: the game, refereed. Both phones hold a
- *   WebSocket to it. It uses WebSocket hibernation, so a game nobody is
- *   playing costs nothing while the sockets stay open.
+ *   WebSocket to it.
  */
 
 import { DurableObject } from 'cloudflare:workers';
 import {
-  MAX_MESSAGE_BYTES,
   parseClientMessage,
+  partnerOf,
   summarize,
   teamStats,
   viewFor,
@@ -26,23 +26,21 @@ import {
   type TeamView,
 } from '@two-down/game';
 import {
-  abandoned,
+  inBackground,
+  pairArrival,
+  PairRoom,
+  PairTeam,
+  type PairArrival,
+} from '@two-down/pair/objects';
+import {
   CODE_TTL_MS,
   type CodeTarget,
   countWrong,
-  holdsSeat,
-  inviteForPartner,
   mayTry,
-  names,
   newSiteKeys,
-  type Notice,
-  openInvite,
   paired,
-  type PushSubscriber,
   randomCode,
-  requestKey,
   sameString,
-  sendNotice,
   SIGNATURE_MS,
   signFor,
   type SiteKeys,
@@ -50,9 +48,6 @@ import {
   todayIn,
   TRY_WINDOW_MS,
   type TryCount,
-  withCode,
-  withoutSubscribers,
-  withSubscriber,
 } from '@two-down/pair/server';
 import { gamePath, noticeAfter } from './notices.ts';
 import { extraPuzzle, lexicon, practicePuzzle, puzzleOn } from './api.ts';
@@ -110,62 +105,26 @@ export interface Env extends LimitEnv, UpdatesEnv {
   PRACTICE_ADMIN_TOKEN?: string;
 }
 
-/** A team nobody opens for this long is deleted. Browsers forget a seat after as long. */
-const IDLE_MS = 400 * 24 * 60 * 60 * 1000;
-/** How stale the note of when a team was last opened may get, to save on writes. */
-const ACTIVE_MS = 7 * 24 * 60 * 60 * 1000;
-/** Rooms tidied at a time, and how long to wait if that fails. */
-const TIDY_ROOMS = 50;
-const TIDY_RETRY_MS = 60 * 60 * 1000;
-
-/** Going through a team's rooms after someone leaves: the day it began, and the next room. */
-interface Tidying {
-  /** New each time someone leaves, so a batch under way can tell it's out of date. */
-  id: string;
-  today: IsoDate;
-  next: number;
-}
-
-export class Team extends DurableObject<Env> {
-  private async load(): Promise<TeamRecord | null> {
-    return (await this.ctx.storage.get<TeamRecord>('team')) ?? null;
+export class Team extends PairTeam<Env, TeamRecord> {
+  protected override roomNames(team: TeamRecord, today: IsoDate): string[] {
+    return roomNames(team, today);
   }
 
-  private async save(team: TeamRecord): Promise<void> {
-    await this.ctx.storage.put('team', team);
+  protected override room(name: string) {
+    return this.env.ROOMS.getByName(name);
+  }
+
+  protected override signNotice(service: string, site: string): Promise<string> {
+    return this.env.PUSH.getByName('all').sign(service, site);
+  }
+
+  protected override withoutPlayer(team: TeamRecord, seat: Seat): TeamRecord {
+    return withoutPlayer(team, seat);
   }
 
   /** Starts the team. False if this id is already taken. */
   async create(options: Parameters<typeof createTeam>[0]): Promise<boolean> {
-    if (await this.load()) return false;
-    await this.save(createTeam(options));
-    await this.opened();
-    return true;
-  }
-
-  /** The team, if `tokenHash` holds `seat` on it. */
-  async forSeat(seat: Seat, tokenHash: string): Promise<TeamRecord | null> {
-    const team = await this.load();
-    if (!team || !holdsSeat(team, seat, tokenHash)) return null;
-    await this.opened();
-    return team;
-  }
-
-  /** Notes that the team is in use, and puts off deleting it. */
-  private async opened(): Promise<void> {
-    const now = Date.now();
-    if (now - ((await this.ctx.storage.get<number>('active')) ?? 0) < ACTIVE_MS) return;
-    await this.ctx.storage.put('active', now);
-    if (!(await this.ctx.storage.get<Tidying>('tidying'))) {
-      await this.ctx.storage.setAlarm(now + IDLE_MS);
-    }
-  }
-
-  /** The team and the invited seat, if `secret` opens it. Changes nothing. */
-  async peek(secret: string, now: number): Promise<{ team: TeamRecord; seat: Seat } | null> {
-    const team = await this.load();
-    const invite = team && openInvite(team, secret, now);
-    return team && invite ? { team, seat: invite.seat } : null;
+    return this.start(createTeam(options));
   }
 
   async claim(
@@ -178,120 +137,6 @@ export class Team extends DurableObject<Env> {
     // A seat moving to a new phone is the same pair.
     if (!paired(team)) this.count(claimed.team, options.now);
     return claimed;
-  }
-
-  /** A fresh join link for the partner of `seat`, if `tokenHash` holds it. */
-  async invite(
-    seat: Seat,
-    tokenHash: string,
-    secret: string,
-    now: number,
-  ): Promise<TeamRecord | null> {
-    const team = await this.forSeat(seat, tokenHash);
-    if (!team) return null;
-    const next = inviteForPartner(team, seat, secret, now);
-    await this.save(next);
-    return next;
-  }
-
-  /**
-   * The player in `seat` is leaving, so forget them. Once nobody is left, the
-   * whole team is deleted, games and all.
-   */
-  async left(seat: Seat, tokenHash: string): Promise<void> {
-    const team = await this.forSeat(seat, tokenHash);
-    if (!team) return;
-    await this.startTidying(withoutPlayer(team, seat));
-  }
-
-  /** Saves the team, then has the alarm bring its rooms in line with who's left on it. */
-  private async startTidying(team: TeamRecord): Promise<void> {
-    const tidying: Tidying = {
-      id: crypto.randomUUID(),
-      today: todayIn(team.timeZone, new Date()),
-      next: 0,
-    };
-    await this.ctx.storage.put({ team, tidying });
-    await this.ctx.storage.setAlarm(Date.now());
-  }
-
-  /**
-   * Tidies a team's rooms, a batch at a time: takes a player who left out of
-   * them or, with nobody left, deletes them and then the team. When there's
-   * nothing to tidy, it's here to see whether the team has been idle too long.
-   */
-  override async alarm(): Promise<void> {
-    const team = await this.load();
-    if (!team) return;
-    const tidying = await this.ctx.storage.get<Tidying>('tidying');
-    if (!tidying) {
-      const idleAt = ((await this.ctx.storage.get<number>('active')) ?? 0) + IDLE_MS;
-      if (Date.now() < idleAt) await this.ctx.storage.setAlarm(idleAt);
-      else await this.startTidying(withoutPlayer(withoutPlayer(team, 1), 2));
-      return;
-    }
-    const rooms = roomNames(team, tidying.today);
-    const next = tidying.next + TIDY_ROOMS;
-    // Someone else leaving meanwhile starts over, with an alarm of its own.
-    const current = async () => (await this.ctx.storage.get<Tidying>('tidying'))?.id === tidying.id;
-    try {
-      await Promise.all(
-        rooms.slice(tidying.next, next).map((name) => {
-          const room = this.env.ROOMS.getByName(name);
-          return abandoned(team) ? room.erase() : room.playerLeft(names(team));
-        }),
-      );
-    } catch (error) {
-      console.error('Couldn’t tidy a team’s games; trying again later', error);
-      if (await current()) await this.ctx.storage.setAlarm(Date.now() + TIDY_RETRY_MS);
-      return;
-    }
-    if (!(await current())) return;
-    if (next < rooms.length) {
-      await this.ctx.storage.put('tidying', { ...tidying, next } satisfies Tidying);
-      await this.ctx.storage.setAlarm(Date.now());
-    } else if (abandoned(team)) {
-      await this.ctx.storage.deleteAll();
-    } else {
-      await this.ctx.storage.delete('tidying');
-      await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
-    }
-  }
-
-  /** Notifies this browser from now on when `seat` is up. */
-  async subscribe(seat: Seat, tokenHash: string, subscriber: PushSubscriber): Promise<void> {
-    const team = await this.forSeat(seat, tokenHash);
-    const next = team && withSubscriber(team, seat, subscriber);
-    if (next && next !== team) await this.save(next);
-  }
-
-  async unsubscribe(seat: Seat, tokenHash: string, endpoint: string): Promise<void> {
-    const team = await this.forSeat(seat, tokenHash);
-    if (team) await this.save(withoutSubscribers(team, seat, [endpoint]));
-  }
-
-  /** Sends `notice` to every browser `seat` asked for. True if it reached a push service. */
-  async notify(seat: Seat, notice: Notice): Promise<boolean> {
-    const subscribers = (await this.load())?.push?.[seat] ?? [];
-    const results = await Promise.all(
-      subscribers.map(async (to) => {
-        try {
-          const { origin: service } = new URL(to.endpoint);
-          const authorization = await this.env.PUSH.getByName('all').sign(service, to.origin);
-          const result = await sendNotice(to, notice, authorization);
-          if (result === 'failed') console.error('A push service refused a notice', service);
-          return result;
-        } catch (error) {
-          console.error('Couldn’t send a notice', error);
-          return 'failed';
-        }
-      }),
-    );
-    const gone = subscribers.filter((_, i) => results[i] === 'gone').map((s) => s.endpoint);
-    // Read again: the team may have changed while those were on their way.
-    const team = gone.length > 0 ? await this.load() : null;
-    if (team) await this.save(withoutSubscribers(team, seat, gone));
-    return results.includes('sent');
   }
 
   /**
@@ -376,11 +221,7 @@ export class Team extends DurableObject<Env> {
       await this.env.METRICS.getByName('all').count({ team: team.id, paired: day }, games, extras);
       if (first) await this.ctx.storage.put('counted', true);
     };
-    this.ctx.waitUntil(
-      send().catch((error: unknown) => {
-        console.error('Couldn’t count for metrics', error);
-      }),
-    );
+    inBackground(this.ctx, 'Couldn’t count for metrics', send);
   }
 
   /**
@@ -400,18 +241,6 @@ export class Team extends DurableObject<Env> {
     }
     const games = await this.ctx.storage.list<GameSummary>({ prefix: 'game:' });
     return teamStats([...games.values()], today);
-  }
-
-  /** Shows a short code with the open link, if `secret` is still that link's. */
-  async attachCode(
-    secret: string,
-    code: { code: string; expiresAt: number },
-  ): Promise<TeamRecord | null> {
-    const team = await this.load();
-    const next = team && withCode(team, secret, code);
-    if (!next) return null;
-    await this.save(next);
-    return next;
   }
 }
 
@@ -659,207 +488,77 @@ export class Metrics extends DurableObject<Env> {
 }
 
 /** What the Worker tells a room about the phone it's connecting. */
-export interface Arrival {
+export interface Arrival extends PairArrival {
   teamId: string;
   date: IsoDate;
-  seat: Seat;
-  names: TeamView['names'];
   /** A practice game's puzzle, by index into the practice pool. */
   practice?: number;
   /** An extra game: its number, its puzzle by index into their pool, and who goes first. */
   extra?: { n: number; puzzle: number; by: Seat };
 }
 
-/** Request headers the Worker sets when it hands a room a WebSocket. Never from a phone. */
-const ARRIVAL_HEADER = 'x-two-down-arrival';
+export const arrivalRequest = (request: Request, arrival: Arrival) => pairArrival(request, arrival);
 
-export function arrivalRequest(request: Request, arrival: Arrival): Request {
-  const headers = new Headers(request.headers);
-  headers.set(ARRIVAL_HEADER, JSON.stringify(arrival));
-  return new Request(request.url, { method: 'GET', headers });
-}
-
-interface Attachment {
-  seat: Seat;
-  /** Whose rate limit this phone's messages count against. */
-  address: string;
-  /** The page is hidden: the phone is locked, or it's in another app or tab. */
-  away?: boolean;
-}
-
-/** Far more tabs than anyone has open; past this, a seat's new sockets are refused. */
-const MAX_SOCKETS_PER_SEAT = 8;
-
-export class GameRoom extends DurableObject<Env> {
-  private room: RoomRecord | null = null;
-  private names: TeamView['names'] = { 1: null, 2: null };
-
-  constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env);
-    // Waking from hibernation rebuilds this object; read the game back before any message.
-    void ctx.blockConcurrencyWhile(async () => {
-      this.room = (await ctx.storage.get<RoomRecord>('room')) ?? null;
-      this.names = (await ctx.storage.get<TeamView['names']>('names')) ?? this.names;
-    });
+export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, ServerMessage> {
+  protected override begin({ teamId, date, practice, extra }: Arrival): RoomRecord | null {
+    const puzzle = extra
+      ? extraPuzzle(extra.puzzle)
+      : practice !== undefined
+        ? practicePuzzle(practice)
+        : puzzleOn(date);
+    return puzzle
+      ? newRoom(teamId, date, puzzle, { practice: practice !== undefined, extra })
+      : null;
   }
 
-  override async fetch(request: Request): Promise<Response> {
-    const raw = request.headers.get(ARRIVAL_HEADER);
-    if (!raw || request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
-      return new Response('Expected a WebSocket from the Worker', { status: 400 });
-    }
-    const arrival = JSON.parse(raw) as Arrival;
-    if (this.socketsOf(arrival.seat).length >= MAX_SOCKETS_PER_SEAT) {
-      return new Response('Open in too many places', { status: 429 });
-    }
-
-    if (!this.room) {
-      const { extra } = arrival;
-      const practice = arrival.practice !== undefined;
-      const puzzle = extra
-        ? extraPuzzle(extra.puzzle)
-        : arrival.practice !== undefined
-          ? practicePuzzle(arrival.practice)
-          : puzzleOn(arrival.date);
-      if (!puzzle) return new Response('No puzzle today', { status: 404 });
-      this.room = newRoom(arrival.teamId, arrival.date, puzzle, { practice, extra });
-      await this.ctx.storage.put('room', this.room);
-    }
-    await this.setNames(arrival.names);
-
-    const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({
-      seat: arrival.seat,
-      address: requestKey(request),
-    } satisfies Attachment);
-    this.broadcast();
-    return new Response(null, { status: 101, webSocket: client });
+  protected override read(data: string): ClientMessage | null {
+    return parseClientMessage(data);
   }
 
-  /** Starts the game with the hint a new team's invite carries (see opening.ts). */
-  async open(room: RoomRecord, names: TeamView['names']): Promise<void> {
-    if (this.room) return;
-    this.room = room;
-    await this.ctx.storage.put('room', room);
-    await this.setNames(names);
+  protected override viewMessage(room: RoomRecord, seat: Seat, team: TeamView): ServerMessage {
+    return viewMessage(room, seat, team);
   }
 
-  /** Whether this room's game has begun, so a phone may come back to it after midnight. */
-  started(): boolean {
-    return this.room !== null;
+  protected override mayMessage(address: string): Promise<boolean> {
+    return spend(this.env, address);
   }
 
   /** `seat`'s view of the game, for the start screen, or null if nobody has opened it yet. */
   peek(seat: Seat): PlayerView | null {
-    const room = this.room;
+    const room = this.game;
     return room ? viewFor(room.state, seat, room.gaveUp) : null;
   }
 
   /** The finished game's summary, or null if there's no game or it's still going. */
   summary(): GameSummary | null {
-    const room = this.room;
+    const room = this.game;
     return room && isDaily(room) ? summarize(room.date, room.state, room.gaveUp) : null;
   }
 
-  /** Called by the Worker when a partner joins or moves phones, so names stay current. */
-  async refresh(names: TeamView['names']): Promise<void> {
-    await this.setNames(names);
-    this.broadcast();
-  }
-
-  /** Forgets a player who left the team, and closes any phone still open in their seat. */
-  async playerLeft(names: TeamView['names']): Promise<void> {
-    // Most days have no game. Don't store anything for those.
-    if (!this.room && this.names[1] === null && this.names[2] === null) return;
-    await this.setNames(names);
-    for (const seat of [1, 2] as const) if (names[seat] === null) this.close(seat);
-    this.broadcast();
-  }
-
-  /** Deletes the game, once nobody is left on the team. */
-  async erase(): Promise<void> {
-    this.close(1);
-    this.close(2);
-    this.room = null;
-    this.names = { 1: null, 2: null };
-    await this.ctx.storage.deleteAll();
-  }
-
-  private close(seat: Seat): void {
-    for (const ws of this.socketsOf(seat)) ws.close(1000, 'Left the team');
-  }
-
-  /** Closes `seat`'s sockets, once a new phone has taken the seat. */
-  signOut(seat: Seat): void {
-    for (const ws of this.socketsOf(seat)) {
-      send(ws, { type: 'seat-moved' });
-      ws.close(1000, 'Seat moved to another phone');
-    }
-  }
-
-  private socketsOf(seat: Seat): WebSocket[] {
-    return this.ctx
-      .getWebSockets()
-      .filter(
-        (ws) =>
-          ws.readyState === WebSocket.OPEN &&
-          (ws.deserializeAttachment() as Attachment).seat === seat,
-      );
-  }
-
-  override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
-    const { seat, address } = ws.deserializeAttachment() as Attachment;
-    if (!(await spend(this.env, address))) {
-      send(ws, { type: 'refused', reason: 'too-fast' });
-      return;
-    }
-    const message =
-      typeof data === 'string' && data.length <= MAX_MESSAGE_BYTES
-        ? parseClientMessage(data)
-        : null;
-    if (message?.type === 'looking') {
-      const seen = ws.deserializeAttachment() as Attachment;
-      if ((seen.away ?? false) === !message.here) return;
-      ws.serializeAttachment({ ...seen, away: !message.here } satisfies Attachment);
-      this.broadcast();
-      return;
-    }
-    // Read after the wait above, so a move that landed meanwhile is seen.
-    const room = this.room;
-    if (!room || !message) {
-      send(ws, { type: 'refused', reason: 'bad-message' });
-      return;
-    }
-
-    if (this.names[1] === null || this.names[2] === null) {
-      send(ws, { type: 'refused', reason: 'waiting-for-partner' });
-      return;
-    }
+  protected override async play(
+    room: RoomRecord,
+    seat: Seat,
+    message: ClientMessage,
+    ws: WebSocket,
+  ): Promise<void> {
     const outcome = judge(room, seat, message, lexicon);
     if (outcome.kind === 'refused') {
-      send(ws, outcome.reply);
+      this.send(ws, outcome.reply);
       return;
     }
-    const firstTurn = !begun(room) && begun(outcome.room);
-    this.room = outcome.room;
-    await this.ctx.storage.put('room', outcome.room);
-    if (firstTurn && isDaily(outcome.room)) this.countStart(outcome.room);
-    if (firstExtraTurn(room, outcome.room, seat)) this.countTry(outcome.room, seat);
+    const next = outcome.room;
+    await this.save(next);
+    if (!begun(room) && begun(next) && isDaily(next)) this.countStart(next);
+    if (firstExtraTurn(room, next, seat)) this.countTry(next, seat);
     // Before the phones hear the game is over, so stats they ask for include it.
     // Practice and extra games never count.
     const summary = this.summary();
-    if (summary) await this.recordForTeam(outcome.room.teamId, summary);
-    if (outcome.room.extra !== undefined && isOver(outcome.room)) {
-      await this.env.TEAMS.getByName(outcome.room.teamId).finishExtra(outcome.room.extra);
+    if (summary) await this.recordForTeam(next.teamId, summary);
+    if (next.extra !== undefined && isOver(next)) {
+      await this.env.TEAMS.getByName(next.teamId).finishExtra(next.extra);
     }
     this.broadcast();
     this.tellPartner(seat, message.type);
-  }
-
-  /** Whether `seat` has the game in front of them right now. */
-  private looking(seat: Seat): boolean {
-    return this.socketsOf(seat).some((ws) => !(ws.deserializeAttachment() as Attachment).away);
   }
 
   /**
@@ -867,12 +566,12 @@ export class GameRoom extends DurableObject<Env> {
    * awaited: neither phone waits on a push service.
    */
   private tellPartner(from: Seat, message: ClientMessage['type']): void {
-    const room = this.room;
-    const to = from === 1 ? 2 : 1;
+    const room = this.game;
+    const to = partnerOf(from);
     const text = room && noticeAfter(room, from, message, this.names, this.looking(to));
     if (!text) return;
     const turns = room.state.turns.length;
-    const tell = async () => {
+    inBackground(this.ctx, 'Couldn’t notify the partner', async () => {
       const sent = await this.env.TEAMS.getByName(room.teamId).notify(to, {
         ...text,
         path: gamePath(room),
@@ -881,29 +580,10 @@ export class GameRoom extends DurableObject<Env> {
           (room.extra === undefined ? room.date.replaceAll('-', '') : `x${room.extra}`),
       });
       // Only if it's still the turn they were told about.
-      if (!sent || message === 'reveal' || this.room?.state.turns.length !== turns) return;
-      this.room = { ...this.room, notified: true };
-      await this.ctx.storage.put('room', this.room);
+      if (!sent || message === 'reveal' || this.game?.state.turns.length !== turns) return;
+      await this.save({ ...this.game, notified: true });
       this.broadcast();
-    };
-    this.ctx.waitUntil(
-      tell().catch((error: unknown) => {
-        console.error('Couldn’t notify the partner', error);
-      }),
-    );
-  }
-
-  override webSocketClose(ws: WebSocket, code: number): void {
-    try {
-      ws.close(code === 1005 ? 1000 : code);
-    } catch {
-      // Already closed.
-    }
-    this.broadcast(ws);
-  }
-
-  override webSocketError(ws: WebSocket): void {
-    this.broadcast(ws);
+    });
   }
 
   private async recordForTeam(teamId: string, summary: GameSummary): Promise<void> {
@@ -917,53 +597,15 @@ export class GameRoom extends DurableObject<Env> {
 
   /** Counts the game as started. Not awaited: the other phone shouldn't wait on it. */
   private countStart({ teamId, date }: RoomRecord): void {
-    this.ctx.waitUntil(
-      this.env.TEAMS.getByName(teamId)
-        .began(date)
-        .catch((error: unknown) => {
-          console.error('Couldn’t count the game as started', error);
-        }),
+    inBackground(this.ctx, 'Couldn’t count the game as started', () =>
+      this.env.TEAMS.getByName(teamId).began(date),
     );
   }
 
   private countTry({ teamId, extra }: RoomRecord, seat: Seat): void {
     if (extra === undefined) return;
-    this.ctx.waitUntil(
-      this.env.TEAMS.getByName(teamId)
-        .playedExtra(extra, seat)
-        .catch((error: unknown) => {
-          console.error('Couldn’t count the extra game', error);
-        }),
+    inBackground(this.ctx, 'Couldn’t count the extra game', () =>
+      this.env.TEAMS.getByName(teamId).playedExtra(extra, seat),
     );
-  }
-
-  private async setNames(names: TeamView['names']): Promise<void> {
-    if (names[1] === this.names[1] && names[2] === this.names[2]) return;
-    this.names = names;
-    await this.ctx.storage.put('names', names);
-  }
-
-  /** Sends every open phone its own view. `leaving` is a socket that's closing. */
-  private broadcast(leaving?: WebSocket): void {
-    const room = this.room;
-    if (!room) return;
-    const sockets = this.ctx
-      .getWebSockets()
-      .filter((ws) => ws !== leaving && ws.readyState === WebSocket.OPEN);
-    const seatOf = (ws: WebSocket) => (ws.deserializeAttachment() as Attachment).seat;
-    const online = { 1: false, 2: false };
-    for (const ws of sockets) {
-      if (!(ws.deserializeAttachment() as Attachment).away) online[seatOf(ws)] = true;
-    }
-    const team: TeamView = { names: this.names, online };
-    for (const ws of sockets) send(ws, viewMessage(room, seatOf(ws), team));
-  }
-}
-
-function send(ws: WebSocket, message: ServerMessage): void {
-  try {
-    ws.send(JSON.stringify(message));
-  } catch {
-    // The phone went away mid-send; it gets a full view when it reconnects.
   }
 }

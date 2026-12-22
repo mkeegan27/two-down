@@ -4,7 +4,13 @@
  * with `parseClientMessage` before acting on it.
  */
 
-import type { IsoDate } from '@two-down/pair';
+import type {
+  IsoDate,
+  LookingMessage,
+  RoomRefusal,
+  SeatMovedMessage,
+  TeamView,
+} from '@two-down/pair';
 import type { TileColor } from './color.ts';
 import type { Move, MoveError } from './game.ts';
 import type { Seat } from './index.ts';
@@ -23,8 +29,7 @@ export type ClientMessage =
   | { type: 'reveal' }
   /** Withdraw your ask to reveal, or turn down your partner's. */
   | { type: 'keep-playing' }
-  /** Whether the game is on screen, or behind a lock screen or another app. */
-  | { type: 'looking'; here: boolean };
+  | LookingMessage;
 
 /** What `/api/team` tells a phone about the team it has a seat on. */
 export interface TeamInfo {
@@ -61,25 +66,13 @@ export interface TeamInfo {
   };
 }
 
-/** Who's on the team and who has the game open right now. */
-export interface TeamView {
-  names: Record<Seat, string | null>;
-  /** Whether each has the game in front of them now, not just connected. */
-  online: Record<Seat, boolean>;
-}
-
 export type RefusalReason =
   | MoveError
   /** The move was for a turn that has already been played. */
   | 'stale'
   /** A reveal ask that's already been made, or a keep-playing with none to answer. */
   | 'already-asked'
-  /** The partner hasn't joined the team yet. */
-  | 'waiting-for-partner'
-  /** Too many messages from one address in a minute. */
-  | 'too-fast'
-  /** The message couldn't be read. */
-  | 'bad-message';
+  | RoomRefusal;
 
 export type ServerMessage =
   /** The whole game as this phone may see it. Sent on connect and after every change. */
@@ -97,11 +90,7 @@ export type ServerMessage =
     }
   /** A move that wasn't played, and why. It cost nothing. */
   | { type: 'refused'; reason: RefusalReason; detail?: string }
-  /**
-   * The seat has moved to another phone, and the socket is about to close. A
-   * message rather than a close code, because WebKit didn't report the close in our tests.
-   */
-  | { type: 'seat-moved' };
+  | SeatMovedMessage;
 
 /** The longest client message worth reading. A move is well under this. */
 export const MAX_MESSAGE_BYTES = 512;
