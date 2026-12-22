@@ -9,8 +9,8 @@ export const STATE_OF: Record<TileColor, TileState> = {
 };
 
 /**
- * A lettered tile. Color is never the only signal: a right-spot tile has a
- * filled dot in its corner, an in-the-word tile a small ring, and a
+ * A lettered tile. Hue is never the only signal: a right-spot tile is dark
+ * with a white letter, an in-the-word tile light with a dark letter, and a
  * not-in-the-word tile fades.
  * The tile itself is decorative; whoever renders it supplies the text.
  *

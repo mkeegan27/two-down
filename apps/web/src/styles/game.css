@@ -729,15 +729,6 @@
   font-size: var(--text-xs);
 }
 
-.tile--small::after,
-.word-row--clue .tile::after {
-  top: 2px;
-  right: 2px;
-  width: 4px;
-  height: 4px;
-  border-width: 1px;
-}
-
 /* A row of slots to type into. Tapping it points the keys at that word. */
 .word-input {
   margin: 0 -6px;
@@ -972,37 +963,15 @@
 }
 
 .key--right {
-  position: relative;
   background: var(--tile-right);
   box-shadow: inset 0 -3px 0 var(--tile-right-edge);
-  color: var(--tile-state-ink);
+  color: var(--tile-right-ink);
 }
 
 .key--present {
-  position: relative;
   background: var(--tile-present);
   box-shadow: inset 0 -3px 0 var(--tile-present-edge);
-  color: var(--tile-state-ink);
-}
-
-/* The same corner marks as the tiles: a dot for right spot, a ring for in the word. */
-.key--right::after,
-.key--present::after {
-  content: '';
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.key--right::after {
-  background: var(--tile-state-ink);
-}
-
-.key--present::after {
-  border: 1.5px solid var(--tile-state-ink);
+  color: var(--tile-present-ink);
 }
 
 .key--absent {
@@ -1191,6 +1160,7 @@
 
 .share-square--yellow {
   background: var(--tile-present);
+  box-shadow: inset 0 0 0 1px var(--tile-present-edge);
 }
 
 .share-square--grey {
@@ -1321,7 +1291,7 @@
 .turn-chart-row--latest .turn-chart-bar {
   background: var(--tile-right);
   box-shadow: inset 0 calc(-1 * var(--tile-depth)) 0 var(--tile-right-edge);
-  color: var(--tile-state-ink);
+  color: var(--tile-right-ink);
 }
 
 .turn-chart-row--latest .turn-chart-label {

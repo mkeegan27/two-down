@@ -23,7 +23,7 @@ Mike plays the daily blind. Never show words from `data/schedule.json`, `data/pr
 
 ## Rules that are easy to break
 
-- Every state shows by shape as well as color: right spot has a filled dot, in the word has a ring, not in the word fades.
+- Tile states must read without telling teal from orange: right spot is dark with a white letter, in the word is light with a dark letter, not in the word fades. Mike chose this over corner marks, so keep the brightness gap.
 - All motion is off under Reduce Motion.
 - Preact is the only runtime dependency. Ask before adding another.
 - No AI in words, decoys or puzzles; the scripts must give the same result every time.

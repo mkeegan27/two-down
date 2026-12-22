@@ -210,7 +210,7 @@ function greenLook(): Keyframe {
   const v = (name: string) => root.getPropertyValue(name).trim();
   return {
     backgroundColor: v('--tile-right'),
-    color: v('--tile-state-ink'),
+    color: v('--tile-right-ink'),
     boxShadow: `0 ${v('--tile-depth')} 0 ${v('--tile-right-edge')}`,
     borderColor: 'transparent',
   };
