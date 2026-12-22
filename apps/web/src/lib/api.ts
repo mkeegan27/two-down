@@ -165,6 +165,8 @@ export interface InvitePreview {
   name: string | null;
   /** Set when the link is to a practice game. */
   practice?: true;
+  /** Set when this phone sent the link itself. */
+  own?: true;
   /** The first hint, when they sent one with the link, and how long the word it's for is. */
   hint?: NonNullable<TeamInfo['hint']>;
   length?: number;

@@ -212,17 +212,22 @@ export function parseInvite(code: string | undefined): InviteCode | null {
 }
 
 /**
- * A player's name, tidied: trimmed, inner spaces collapsed, control
- * characters dropped, at most 20 characters. Null if nothing is left.
+ * A player's name, tidied: trimmed, inner spaces collapsed, control and
+ * invisible characters dropped, at most 20 characters. The two joiners stay,
+ * since some emoji and scripts are spelled with them. Null if nothing is left.
  */
 export function cleanName(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const name = Array.from(raw.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim())
+  const visible = raw.replace(/(?![\u200c\u200d])\p{C}/gu, '').replace(/\s+/g, ' ');
+  const name = Array.from(visible.replace(JOINED_ENDS, ''))
     .slice(0, MAX_NAME_LENGTH)
     .join('')
-    .trim();
+    .replace(JOINED_ENDS, '');
   return name || null;
 }
+
+/** Spaces, and joiners with nothing to join, at either end of a name. */
+const JOINED_ENDS = /^[\s\u200c\u200d]+|[\s\u200c\u200d]+$/g;
 
 /** An IANA time zone this runtime knows, or UTC. */
 export function cleanTimeZone(raw: unknown): string {

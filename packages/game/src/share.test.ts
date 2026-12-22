@@ -103,6 +103,19 @@ describe('shareRows', () => {
   });
 });
 
+describe('a game revealed before anyone moved', () => {
+  it('shares a score and no rows', () => {
+    const text = shareText({
+      date: '2026-12-18',
+      turns: [],
+      won: false,
+      maxTurns: 9,
+      players: PLAYERS,
+    });
+    expect(text.trimEnd()).toBe('2 Down · Test puzzle 1\nX/9\n🟣 Me · 🔵 Mike');
+  });
+});
+
 describe('inviteText', () => {
   it('shows the hint’s colors', () => {
     expect(inviteText(['yellow', 'green', 'grey']).split('\n')[1]).toBe('🟧🟩⬜');
