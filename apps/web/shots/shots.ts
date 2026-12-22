@@ -112,6 +112,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/');
     await page.getByRole('button', { name: 'Join with a code' }).click();
     await page.getByRole('heading', { name: 'Join with a code' }).waitFor();
+    await page.getByLabel('The 4 letters on your partner’s phone').fill('HAR');
   },
   setup: async (page) => {
     await page.goto('/');
@@ -122,6 +123,12 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openFirstHint(page);
     await page.getByRole('button', { name: 'Just send a link' }).click();
     await page.getByRole('heading', { name: 'Start a game with a friend' }).waitFor();
+  },
+  revealed: async (page) => {
+    await playThreeHints(page);
+    await page.getByRole('button', { name: 'Stuck? Reveal the words' }).click();
+    await page.getByRole('button', { name: 'Reveal' }).click();
+    await page.getByRole('heading', { name: 'The words were…' }).waitFor();
   },
   handoff: async (page) => {
     await startSample(page);

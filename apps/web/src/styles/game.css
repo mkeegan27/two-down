@@ -205,11 +205,46 @@
   gap: 6px;
 }
 
-.text-input.code-input {
+/* Typing the code: four spots, with the real text box unseen on top of them. */
+.code-input {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  align-self: flex-start;
+  margin-block: var(--space-2);
+  --tile-size: 3.25rem;
+}
+
+.code-input .tile {
   font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
+}
+
+.code-input input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  /* 16 px or more, or iOS zooms in on focus. */
+  font-size: 1rem;
+  cursor: text;
+}
+
+.code-input .tile-slot::before {
+  background: var(--color-surface);
+  box-shadow: 0 var(--tile-depth) 0 var(--tile-edge);
+}
+
+/* The spot the next letter goes in, or the last one once they're all in. */
+.code-input input:focus + .tile--open,
+.code-input input:focus ~ .tile-slot + .tile--open,
+.code-input input:focus ~ .tile-slot:last-child .tile {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .team-section {
@@ -736,18 +771,31 @@
  */
 .tile--pending,
 .tile--input {
-  transform: rotate(var(--tilt, -3deg));
+  --rest: rotate(var(--tilt, -3deg));
+  transform: var(--rest);
 }
 
-.word-cells > :nth-child(4n + 2) {
+/* Off the turn screen, tiles turn straight when their class says so. */
+.word-so-far-row .tile,
+.code-input .tile {
+  transition: transform var(--motion-tile) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.word-cells > :nth-child(4n + 2),
+.word-so-far-row > :nth-child(4n + 2),
+.code-input > :nth-child(4n + 2) {
   --tilt: 2deg;
 }
 
-.word-cells > :nth-child(4n + 3) {
+.word-cells > :nth-child(4n + 3),
+.word-so-far-row > :nth-child(4n + 3),
+.code-input > :nth-child(4n + 3) {
   --tilt: -2deg;
 }
 
-.word-cells > :nth-child(4n) {
+.word-cells > :nth-child(4n),
+.word-so-far-row > :nth-child(4n),
+.code-input > :nth-child(4n) {
   --tilt: 3deg;
 }
 
@@ -759,6 +807,38 @@
 @media (prefers-reduced-motion: no-preference) {
   .tile--drop {
     animation: tile-drop 340ms var(--delay, 0ms) backwards;
+  }
+}
+
+/* An empty spot that stays in view until the tile set down in it lands. */
+.tile-slot {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+}
+
+.tile-slot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--tile-radius);
+  background: var(--color-bg);
+  box-shadow:
+    inset 0 0 0 2px var(--tile-edge),
+    0 var(--tile-depth) 0 var(--tile-edge);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tile-slot::before {
+    animation: slot-filled 190ms var(--delay, 0ms) backwards;
+  }
+}
+
+@keyframes slot-filled {
+  from,
+  99% {
+    opacity: 1;
   }
 }
 
@@ -787,7 +867,7 @@
   }
 
   100% {
-    transform: none;
+    transform: var(--rest, none);
   }
 }
 
@@ -1173,9 +1253,29 @@
 .results-words {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-3);
   padding: 0;
   list-style: none;
+}
+
+.results-word-label {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* Up to 38 px a tile, smaller when a long word meets a narrow phone. */
+.results-word {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+
+.results-word .tile {
+  flex: 0 1 2.375rem;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 1;
 }
 
 /* A nod to the hint that told the most. */
@@ -1454,6 +1554,15 @@
 
   .results > * {
     animation: rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  /* The words don't rise with the rest: their labels do, and the tiles are set down. */
+  .results > .results-words {
+    animation: none;
+  }
+
+  .results-word-label {
+    animation: rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 280ms backwards;
   }
 
   .results > :nth-child(2) {
