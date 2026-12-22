@@ -49,6 +49,7 @@ import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
   clearGame,
+  saveSeen,
   loadDraft,
   loadGame,
   loadNames,
@@ -975,6 +976,17 @@ effect(() => {
   const t = team.peek();
   if (!t || !kept.date || playMode.peek() !== 'live' || screen.peek() !== 'turn') return;
   saveDraft(t.id, { ...kept, date: kept.date });
+});
+
+// What's been looked at in the game, so the start screen can tell which letters are new.
+effect(() => {
+  const v = liveView.value;
+  const date = roomDate.value;
+  const t = team.peek();
+  if (!v || !date || !t || playMode.value !== 'live') return;
+  if (screen.value === 'turn' || screen.value === 'results') {
+    saveSeen(t.id, { date, turns: v.turns.length });
+  }
 });
 
 function onSocketStatus(next: SocketStatus): void {

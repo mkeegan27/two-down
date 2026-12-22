@@ -102,6 +102,28 @@ export function saveDraft(teamId: string, draft: SavedDraft): void {
   }
 }
 
+/** How far into a two-phone game this phone has looked: its day, and the turns played by then. */
+export interface Seen {
+  date: IsoDate;
+  turns: number;
+}
+
+const seenKey = (teamId: string) => `${PREFIX}seen:${teamId}`;
+
+export function loadSeen(teamId: string): Seen | null {
+  const saved = read(seenKey(teamId)) as Partial<Seen> | null;
+  return typeof saved?.date === 'string' && typeof saved.turns === 'number'
+    ? (saved as Seen)
+    : null;
+}
+
+/** Notes what's been looked at. Finishing yesterday's game doesn't undo today's. */
+export function saveSeen(teamId: string, seen: Seen): void {
+  const before = loadSeen(teamId);
+  if (before && before.date > seen.date) return;
+  write(seenKey(teamId), seen);
+}
+
 export function loadNames(): Names | null {
   const names = read(NAMES_KEY);
   if (

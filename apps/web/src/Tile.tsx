@@ -30,8 +30,11 @@ export function Tile({
   state?: TileState | undefined;
   pending?: boolean;
   small?: boolean;
-  /** An unknown letter, a faint one only the hinter sees, or a slot to type into. */
-  variant?: 'empty' | 'ghost' | 'open' | 'input' | 'cursor' | undefined;
+  /**
+   * An unknown letter, a faint one only the hinter sees, a slot to type into,
+   * or a plain block, for a letter that says nothing about anyone's word.
+   */
+  variant?: 'plain' | 'empty' | 'ghost' | 'open' | 'input' | 'cursor' | undefined;
   /** A new hint's tile, set down on the row after this long. */
   delay?: string | undefined;
   /** A letter just pinned: the hint row (by index) it lifts out of. */

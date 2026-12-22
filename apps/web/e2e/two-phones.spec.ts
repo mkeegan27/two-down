@@ -178,6 +178,8 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await expect(
     second.page.getByText(/^Your word so far: \d of \d letters found\.$/),
   ).toBeAttached();
+  // That hint was on the game screen before the reload, so none of its letters are tilted as new.
+  await expect(second.page.locator('.word-so-far-row .tile--pending')).toHaveCount(0);
   await second.page.getByRole('button', { name: `Play with ${firstName}` }).click();
   await expect(second.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(
@@ -600,8 +602,14 @@ test('joins side by side with a four-letter code', async ({ browser }, info) => 
     'That code doesn’t match. Check it on your partner’s phone.',
   );
   await expectNoAxeViolations(m.page);
-  // Lowercase works too.
-  await box.fill(code.replaceAll(' ', '').toLowerCase());
+  // Lowercase works too, and so do the spaces in a code read off as "B K T R".
+  await box.fill(code.toLowerCase());
+  await expect(box).toHaveValue(code.replaceAll(' ', ''));
+  // The box is unseen, so a tap anywhere on the tiles still deletes from the end.
+  await box.click({ position: { x: 8, y: 8 } });
+  await box.press('Backspace');
+  await expect(box).toHaveValue(code.replaceAll(' ', '').slice(0, 3));
+  await box.pressSequentially(code.slice(-1));
   await m.page.getByRole('button', { name: 'Next' }).click();
   await expect(m.page.getByRole('heading', { level: 1, name: 'Sam invited you' })).toBeFocused();
   await m.page.getByLabel('Your name').fill('Mike');
