@@ -61,9 +61,10 @@ export function TurnScreen() {
     v.turns.filter((t): t is Hint => t.kind === 'hint' && t.seat === s);
   const forMe = hintsBy(them);
   const forThem = hintsBy(me);
-  const misses = v.turns
-    .filter((t): t is Guess => t.kind === 'guess' && t.seat === me && !t.correct)
-    .map((t) => t.guess);
+  const missesBy = (s: typeof me) =>
+    v.turns
+      .filter((t): t is Guess => t.kind === 'guess' && t.seat === s && !t.correct)
+      .map((t) => t.guess);
 
   const hinting = mode.value === 'hint';
   const hint = draftWord(draft.value);
@@ -118,7 +119,8 @@ export function TurnScreen() {
         fresh={fresh}
         before={before}
         cluesLabel={`Hints from ${n[them]}`}
-        misses={misses}
+        misses={missesBy(me)}
+        note={missesBy(me).length > 0 ? 'Not quite! Hints light up, guesses don’t.' : undefined}
         input={{
           word: guessing,
           colors: guessColors,
@@ -150,6 +152,8 @@ export function TurnScreen() {
         solved={v.solved[them] ? theirs : undefined}
         clues={forThem}
         cluesLabel={`Hints you gave ${n[them]}`}
+        misses={missesBy(them)}
+        guesser={n[them]}
         input={{
           word: hint,
           colors: hintColors,

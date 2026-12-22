@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { peekInvite, type InvitePreview } from '../lib/api';
+import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import { partnerOf } from '@two-down/game';
 import { busy, goToStart, join, joinCode, notice, savedTeam } from '../store';
@@ -49,6 +50,7 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
           ? 'A practice game of 2 Down, each on your own phone. It doesn’t count toward your stats.'
           : 'Play 2 Down together, each on your own phone.'}
       </p>
+      <InAppWarning />
       <form
         class="setup-form"
         onSubmit={(event) => {

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import { busy, enterShortCode, goToStart, notice } from '../store';
 
@@ -15,6 +16,7 @@ export function CodeScreen() {
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Join with a code
       </h1>
+      <InAppWarning />
       <form
         class="setup-form"
         onSubmit={(event) => {

@@ -43,6 +43,8 @@ export function WordPanel({
   clues,
   cluesLabel,
   misses = [],
+  guesser,
+  note,
   input,
   size,
   fresh = 0,
@@ -66,6 +68,10 @@ export function WordPanel({
   /** The hint list's name, e.g. "Hints from Mike". */
   cluesLabel: string;
   misses?: readonly string[];
+  /** Who made those misses, when it isn't this player. */
+  guesser?: string | undefined;
+  /** A short line under the missed guesses. */
+  note?: string | undefined;
   input?: PanelInput | null | undefined;
   size: 'big' | 'small';
   /** How many of the last hints are new to this player, to set down. */
@@ -195,11 +201,15 @@ export function WordPanel({
                   <Tile key={n} letter={letter} variant="empty" />
                 ))}
               </span>
-              <span class="visually-hidden">Guessed {upper(word)}. Not it.</span>
+              <span class="visually-hidden">
+                {guesser ? `${guesser} guessed` : 'Guessed'} {upper(word)}. Not it.
+              </span>
             </li>
           ))}
         </ol>
       )}
+
+      {!solved && note && <p class="word-note">{note}</p>}
 
       {!solved && input && <InputRow input={input} />}
     </section>
@@ -231,6 +241,14 @@ function Chips({
   );
 }
 
+/** Scrolls the page just far enough that `row` clears the keys stuck to the bottom. */
+function showAboveKeys(row: HTMLElement) {
+  const keys = document.querySelector('.controls');
+  if (!keys) return;
+  const hidden = row.getBoundingClientRect().bottom + 8 - keys.getBoundingClientRect().top;
+  if (hidden > 0) window.scrollBy(0, hidden);
+}
+
 /**
  * How many cells an input row draws. An open-ended row shows only its letters,
  * plus the next slot while the keys are typing into it.
@@ -259,6 +277,8 @@ function InputRow({ input }: { input: PanelInput }) {
     if (word.length === 0)
       for (const a of cells?.getAnimations({ subtree: true }) ?? []) a.cancel();
     const tile = cells?.children[word.length - 1];
+    // A long screen can leave the row under the keys: bring it up to be seen.
+    if (grew && cells) showAboveKeys(cells);
     if (grew && tile instanceof HTMLElement) land(tile);
   }, [word]);
   return (

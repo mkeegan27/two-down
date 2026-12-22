@@ -73,7 +73,8 @@ export function HowToPlay({
             <h3>Spell a hint, or guess yours</h3>
             <p>
               Each turn, spell any real word from your tiles as a hint for them. It can be any
-              length from 3 letters up, not just {length}. Or guess your own word.
+              length from 3 letters up, not just {length}. Or guess your own word. A guess gets no
+              colors: it’s right or it isn’t.
             </p>
           </li>
           <li>

@@ -28,6 +28,35 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await startTurn(page, 'Mike');
     await page.keyboard.type('hold');
   },
+  missed: async (page) => {
+    await playThreeHints(page);
+    await startTurn(page, 'Mike');
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type('harness');
+    await page.keyboard.press('Enter');
+    await startTurn(page, 'Sam');
+    await page.keyboard.type('dol');
+  },
+  ownmiss: async (page) => {
+    await playThreeHints(page);
+    await startTurn(page, 'Mike');
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type('harness');
+    await page.keyboard.press('Enter');
+    await play(page, 'Sam', 'vest');
+    await startTurn(page, 'Mike');
+  },
+  inapp: async (page) => {
+    await page.addInitScript(() => {
+      const ua = `${navigator.userAgent} Reddit/2026.1`;
+      Object.defineProperty(navigator, 'userAgent', { get: () => ua });
+    });
+    await page.route('**/api/join/*', (route) =>
+      route.fulfill({ json: { from: 'Sam', name: null, practice: false } }),
+    );
+    await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'Sam invited you' }).waitFor();
+  },
   guess: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Mike');

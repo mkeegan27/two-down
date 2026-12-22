@@ -1,5 +1,6 @@
 import { partnerOf } from '@two-down/game';
 import { useState } from 'preact/hooks';
+import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import { busy, createTeam, goToStart, notice, savedTeam } from '../store';
 
@@ -27,6 +28,7 @@ export function TeamStartScreen() {
           ? `Start a team with them, then send them a link. ${savedName ?? 'Your saved partner'} stays your partner too, with your own stats.`
           : 'You each play on your own phone. Start a team, then send your partner a link.'}
       </p>
+      <InAppWarning />
       <form
         class="setup-form"
         onSubmit={(event) => {
