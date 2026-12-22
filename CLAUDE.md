@@ -9,7 +9,7 @@ Mike plays the daily blind. The real puzzles are encrypted in `data/puzzles.enc.
 ## Commands
 
 - `pnpm install`, then `pnpm check` (lint, format, types, unit tests). `pnpm format` fixes formatting.
-- `pnpm shots -g guess` takes light and dark screenshots of one screen: `first`, `solo`, `solohint`, `solodone`, `start`, `handoff`, `hint`, `guess`, `missed`, `ownmiss`, `results`, `inapp`, `firsthint`, `sendhint`, `hintsent`, `hintinvite`, `notfound` or `badlink`. They land in `apps/web/shots/out/`. Add a screen in `apps/web/shots/shots.ts` instead of writing a one-off script. Look at one theme unless colors changed. Use `SHARP=1` for pictures meant for Mike.
+- `pnpm shots -g guess` takes light and dark screenshots of one screen: `first`, `solo`, `solohint`, `solodone`, `start`, `startteam`, `menu`, `howto`, `stats`, `teams`, `practice`, `invite`, `code`, `setup`, `sendlink`, `handoff`, `hint`, `guess`, `missed`, `ownmiss`, `results`, `inapp`, `firsthint`, `sendhint`, `hintsent`, `hintinvite`, `notfound` or `badlink`. They land in `apps/web/shots/out/`. Add a screen in `apps/web/shots/shots.ts` instead of writing a one-off script. Look at one theme unless colors changed. Use `SHARP=1` for pictures meant for Mike.
 - `pnpm e2e` runs on WebKit and Chromium in CI. Claude's cloud machine has no WebKit, so the `iphone` project can't run there; leave it to CI.
 
 ## Where things are
@@ -26,6 +26,7 @@ Mike plays the daily blind. The real puzzles are encrypted in `data/puzzles.enc.
 
 - Tile states must read without telling teal from orange: right spot is dark with a white letter, in the word is light with a dark letter, not in the word fades. Mike chose this over corner marks, so keep the brightness gap.
 - All motion is off under Reduce Motion.
+- Buttons are blocks like the tiles, not pills. Corners come from `--radius-control` and `--radius-card`, and Back is `components/BackButton.tsx`.
 - Past puzzles are never changed or dropped, so they can be played again later. Rebuilds keep them and the next 3 days.
 - Preact is the only runtime dependency. Ask before adding another.
 - No AI in words, decoys or puzzles; the scripts must give the same result every time.

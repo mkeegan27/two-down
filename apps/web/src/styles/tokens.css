@@ -44,6 +44,10 @@
   /* Played tiles are blocks: this much of their side shows below the face. */
   --tile-depth: 3px;
 
+  /* Corners: one for anything you press or type in, one for the cards around them. */
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+
   /* Surfaces and text, light theme: warm paper rather than white. */
   --color-bg: #f7f3ea;
   --color-surface: #fffdf8;
@@ -73,6 +77,12 @@
   /* Seats, as in the share card: purple for one partner, blue for the other. */
   --seat-1: #7a5fcb;
   --seat-2: #2f6db5;
+
+  /* Buttons are blocks too: a face, and the side that shows below it. */
+  --button-face: #fffdf8;
+  --button-edge: #cbc2b1;
+  --button-main-face: #38342d;
+  --button-main-edge: #14120f;
 
   --input-bg: #fffdf8;
 
@@ -106,6 +116,10 @@
   --tile-absent-ink: #b0a898;
   --tile-empty: #4a463e;
   --tile-ghost-ink: #8f8676;
+  --button-face: #34312b;
+  --button-edge: #0d0c0a;
+  --button-main-face: #f2efe8;
+  --button-main-edge: #a59c8a;
   --input-bg: #262420;
   --key-bg: #3d3a34;
   --key-ink: #f2efe8;

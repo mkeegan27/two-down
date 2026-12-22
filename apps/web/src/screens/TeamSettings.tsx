@@ -1,6 +1,7 @@
 import { partnerOf, type Seat, type TeamInfo } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { InviteLink } from '../components/InviteLink';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { busy, goToStart, leave, makeInvite, notice, teams } from '../store';
 
@@ -16,9 +17,7 @@ export function TeamSettingsScreen() {
 
   return (
     <main class="screen setup">
-      <button type="button" class="button button--text back" onClick={goToStart}>
-        Back
-      </button>
+      <BackButton onClick={goToStart} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {several ? 'Your teams' : 'Your team'}
       </h1>

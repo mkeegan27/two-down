@@ -149,11 +149,7 @@ function WhoIsWho({ live }: { live: boolean }) {
   return (
     <p class="who-is-who">
       {order.map((s) => (
-        <span
-          key={s}
-          aria-hidden="true"
-          class={`who-chip seat-mark seat-mark--${s}${live && s === me ? ' who-chip--you' : ''}`}
-        >
+        <span key={s} aria-hidden="true" class={`who-chip seat-mark seat-mark--${s}`}>
           {label(s)}
         </span>
       ))}

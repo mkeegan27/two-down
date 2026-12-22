@@ -1,6 +1,7 @@
 import type { TeamInfo } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { TileRow } from '../components/TileRow';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { canShare } from '../lib/invite';
 import {
@@ -47,9 +48,7 @@ export function HintWaiting({ t, hint }: { t: TeamInfo; hint: NonNullable<TeamIn
 
   return (
     <main class="screen setup">
-      <button type="button" class="button button--text back" onClick={goToStart}>
-        Back
-      </button>
+      <BackButton onClick={goToStart} />
       <div class="first-intro hint-waiting">
         <TileRow word={hint.word} colors={hint.colors} label="Your hint" />
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">

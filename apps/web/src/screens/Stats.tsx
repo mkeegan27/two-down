@@ -1,5 +1,6 @@
 import { type Seat } from '@two-down/game';
 import { PairNumbers, PlayerNumbers, TurnChart, average } from '../components/StatNumbers';
+import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { closeStats, loadStats, stats, team } from '../store';
 
@@ -19,9 +20,7 @@ export function StatsScreen() {
 
   return (
     <main class="screen stats">
-      <button type="button" class="button button--text back" onClick={closeStats}>
-        Back
-      </button>
+      <BackButton onClick={closeStats} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Stats
       </h1>
