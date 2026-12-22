@@ -60,6 +60,10 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   extra: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 5 } });
   },
+  extralead: async (page) => {
+    await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
+    await page.getByRole('button', { name: 'See game' }).waitFor();
+  },
   extradone: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 0 } });
   },
@@ -274,6 +278,23 @@ const answered =
   played.ok && applyMove(played.state, 2, { kind: 'hint', word: 'hold' }, { isWord: () => true });
 const LIVE_VIEW = viewFor(answered && answered.ok ? answered.state : opened, 2);
 
+/** The sample game on Mike's phone, solved by both. */
+const SOLVED_VIEW = viewFor(
+  (['harvest', 'dolphin'] as const).reduce(
+    (state, word, i) => {
+      const next = applyMove(
+        state,
+        i === 0 ? 2 : 1,
+        { kind: 'guess', word },
+        { isWord: () => true },
+      );
+      return next.ok ? next.state : state;
+    },
+    played.ok ? played.state : opened,
+  ),
+  2,
+);
+
 /** The start screen on `day`, for a team whose game on the sample day is unfinished. */
 async function startLive(page: Page, day: string) {
   await page.addInitScript(() => {
@@ -335,7 +356,11 @@ const wins = (days: number[]): GameSummary[] =>
   }));
 
 /** The start screen on a phone that's on a team, one hint into today's sample game. */
-async function openWithTeam(page: Page, team: Partial<TeamInfo> = {}) {
+async function openWithTeam(
+  page: Page,
+  team: Partial<TeamInfo> = {},
+  view = played.ok ? viewFor(played.state, 2) : null,
+) {
   await playedBefore(page);
   await page.clock.setFixedTime(new Date(`${SAMPLE.date}T08:00:00`));
   const t = { ...TEAM, ...team };
@@ -347,7 +372,7 @@ async function openWithTeam(page: Page, team: Partial<TeamInfo> = {}) {
     route.fulfill({
       json: {
         date: SAMPLE.date,
-        view: played.ok ? viewFor(played.state, 2) : null,
+        view,
         yesterday: null,
         extra: null,
       },
