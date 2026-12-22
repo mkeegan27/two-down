@@ -37,9 +37,10 @@ export function PrivacyScreen() {
           reach you. They’re delivered by your browser’s maker, such as Apple or Google.
         </li>
         <li>
-          <strong>Your email, if you sign up for 2 Down Plus:</strong> we use it only to email you
-          about that. The list is kept by <a href="https://kit.com/privacy">Kit</a>, which sends the
-          emails and can tell us whether they were opened.
+          <strong>Your email, if you ask to hear about new content:</strong> we use it only to email
+          you about what’s new in 2 Down. The list is kept by{' '}
+          <a href="https://kit.com/privacy">Kit</a>, which sends the emails and can tell us whether
+          they were opened.
         </li>
         <li>
           <strong>Counts:</strong> how many games teams play and finish, under a random team number
