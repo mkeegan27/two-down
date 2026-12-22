@@ -2,10 +2,12 @@
  * What the one-phone game keeps on the device: today's game, so a reload or
  * a locked phone doesn't lose it, and the two players' names. Nothing leaves
  * the phone. A two-phone game lives on the server; the phone keeps only its
- * seat cookie, which no script can read, and the hint or guess being tried out.
+ * seat cookie, which no script can read, the hint or guess being tried out, and
+ * what the start screen last showed.
  */
 
-import type { GameState, IsoDate } from '@two-down/game';
+import type { GameState, IsoDate, TeamInfo } from '@two-down/game';
+import type { TodayGames } from './api';
 import type { Draft } from './compose';
 import type { Names } from './describe';
 
@@ -111,6 +113,29 @@ export function forgetTeam(teamId: string): void {
   } catch {
     // Nothing to forget.
   }
+}
+
+/** What the start screen last showed, so it opens looking right while it checks for news. */
+export interface SavedHome {
+  /** Bumped whenever the shape of a team or a view changes, like VERSION above. */
+  version: typeof HOME_VERSION;
+  teams: readonly TeamInfo[];
+  /** Each team's games, by its id. Good only on the day they're from. */
+  games: Readonly<Record<string, TodayGames>>;
+}
+
+const HOME_VERSION = 1;
+const HOME_KEY = `${PREFIX}home`;
+
+export function loadHome(): SavedHome | null {
+  const saved = read(HOME_KEY) as SavedHome | null;
+  return saved?.version === HOME_VERSION && Array.isArray(saved.teams) ? saved : null;
+}
+
+export function saveHome(home: Omit<SavedHome, 'version'>): void {
+  // Join codes let someone take a seat, and the start screen never shows them.
+  const teams = home.teams.map((t) => ({ ...t, invite: null, shortCode: null }));
+  write(HOME_KEY, { version: HOME_VERSION, ...home, teams });
 }
 
 /** How far into a two-phone game this phone has looked: its day, and the turns played by then. */

@@ -51,8 +51,9 @@ export function PrivacyScreen() {
       <h2 class="section-title">Cookies and IP addresses</h2>
       <p>
         Cookies remember which teams your phone is on, for up to 400 days. Your phone also saves
-        your settings and the move you’re working on. None of it follows you to other sites, so Do
-        Not Track settings change nothing here.
+        your settings, the move you’re working on and what your start screen last showed, so it
+        opens right away. None of it follows you to other sites, so Do Not Track settings change
+        nothing here.
       </p>
       <p>
         The site runs on <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which

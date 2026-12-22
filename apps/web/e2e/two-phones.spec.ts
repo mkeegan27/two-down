@@ -799,6 +799,10 @@ test('plays with someone new without losing the saved partner', async ({ browser
     await held;
     await route.continue();
   });
+  // As on a phone with no saved copy of its teams to fill the name in from meanwhile.
+  await m.page.evaluate(() => {
+    localStorage.removeItem('2down:home');
+  });
   await m.page.goto(new URL(link).pathname);
   await expect(m.page.getByRole('heading', { level: 1, name: 'Alex invited you' })).toBeFocused();
   await expect(m.page.getByLabel('Your name')).toHaveValue('');
