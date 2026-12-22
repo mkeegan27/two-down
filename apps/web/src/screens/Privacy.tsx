@@ -2,7 +2,7 @@ import { BackButton } from '../components/BackButton';
 import { useFocusOnMount } from '../lib/focus';
 import { goToStart } from '../store';
 
-const CONTACT = 'hello@mikekeegan.com';
+const CONTACT = '2down@mikekeegan.com';
 
 /**
  * The privacy page, at /privacy. It has to match what the code does: change it
