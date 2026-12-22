@@ -1,9 +1,9 @@
 /**
- * PROTOTYPE, not for the live game: the room behind `/slide`, where two phones
- * try passing a hint's tiles from one screen to the other. One room per
- * deploy, kept in memory, for one pair at a time. The phones do the thinking;
- * this pairs them, keeps the hints played, tells them the time so they can
- * share a clock, and passes everything else straight to the other phone.
+ * PROTOTYPE, not for the live game: the room behind `/bump`, where two phones
+ * try a fist bump at the win. One room per deploy, kept in memory, for one
+ * pair at a time. The phones do the thinking; this pairs them, remembers
+ * whether the game is won, tells them the time so they can share a clock, and
+ * passes everything else straight to the other phone.
  */
 
 type Seat = 1 | 2;
@@ -19,9 +19,9 @@ interface Phone {
 /** Far more than two phones need, and short of a leak. */
 const MAX_BYTES = 1024;
 
-export class SlideRoom {
+export class TryRoom {
   private phones: Phone[] = [];
-  private turns: unknown[] = [];
+  private won = false;
 
   connect(request: Request): Response {
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
@@ -62,7 +62,7 @@ export class SlideRoom {
   }
 
   private hear(from: Phone, raw: string): void {
-    let message: { t?: unknown; sent?: unknown; turn?: unknown; n?: unknown };
+    let message: { t?: unknown; sent?: unknown };
     try {
       message = JSON.parse(raw) as typeof message;
     } catch {
@@ -70,18 +70,11 @@ export class SlideRoom {
     }
     if (message.t === 'time') {
       this.send(from, JSON.stringify({ t: 'time', sent: message.sent, now: Date.now() }));
-      return;
-    }
-    if (message.t === 'restart') {
-      this.turns = [];
+    } else if (message.t === 'won' || message.t === 'again') {
+      this.won = message.t === 'won';
       this.tellAll();
-      return;
-    }
-    for (const phone of this.phones) if (phone !== from) this.send(phone, raw);
-    // The hint counts the moment it's let go, so a dropped connection can't lose it.
-    if (message.turn && message.n === this.turns.length) {
-      this.turns.push(message.turn);
-      this.tellAll();
+    } else {
+      for (const phone of this.phones) if (phone !== from) this.send(phone, raw);
     }
   }
 
@@ -93,7 +86,7 @@ export class SlideRoom {
         JSON.stringify({
           t: 'room',
           seat: phone.seat,
-          turns: this.turns,
+          won: this.won,
           partner: partner ? { width: partner.width, height: partner.height } : null,
         }),
       );
