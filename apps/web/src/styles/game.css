@@ -1,17 +1,5 @@
 /* The game screens: setup, hand-off, turn and results. Mobile first; wider screens just center. */
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
 .muted {
   color: var(--color-ink-muted);
 }
@@ -54,11 +42,6 @@
   font-weight: 600;
 }
 
-/* Headings that take focus when a screen opens show no ring: nothing to press there. */
-[tabindex='-1']:focus {
-  outline: none;
-}
-
 /* A dot in the player's seat color before their name. Their name always says it too. */
 .seat-mark::before {
   content: '';
@@ -76,89 +59,6 @@
 
 .seat-mark--2::before {
   background: var(--seat-2);
-}
-
-/*
- * Buttons. Blocks like the tiles, with a side showing along the bottom, and
- * never smaller than 44 px to tap. The main one is dark, the rest are plain.
- */
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-5);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--button-face);
-  box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.button--primary {
-  background: var(--button-main-face);
-  box-shadow: 0 var(--tile-depth) 0 var(--button-main-edge);
-  color: var(--color-bg);
-}
-
-.button:disabled {
-  background: var(--color-rule);
-  box-shadow: none;
-  color: var(--color-ink-muted);
-  cursor: default;
-}
-
-/* Pressed: the block goes down until its side is gone. */
-@media (prefers-reduced-motion: no-preference) {
-  .button:active:not(:disabled, .button--text, .menu-item),
-  .back:active .back-block {
-    box-shadow: none;
-    transform: translateY(var(--tile-depth));
-  }
-}
-
-/* High contrast: outlined, since a plain face is close to the page. */
-@media (prefers-contrast: more) {
-  .button:not(.button--text, .menu-item),
-  .back-block {
-    outline: 2px solid var(--color-ink);
-    outline-offset: -2px;
-  }
-
-  .button:focus-visible,
-  .back:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 2px;
-  }
-}
-
-.button--icon {
-  flex: none;
-  width: 2.75rem;
-  padding: 0;
-}
-
-.button--wide {
-  width: 100%;
-}
-
-.button--text,
-.button--text:disabled {
-  background: none;
-  box-shadow: none;
-}
-
-.button--text {
-  align-self: center;
-  font-weight: 400;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 
 .actions {
@@ -279,31 +179,6 @@
   padding-top: max(var(--space-2), env(safe-area-inset-top));
 }
 
-/* 44 px to tap, around a smaller block that lines up with the text below it. */
-.back {
-  display: grid;
-  place-items: center start;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--color-ink);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.back-block {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--tile-radius);
-  background: var(--button-face);
-  box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
-}
-
 /* Setup. */
 
 .setup-form {
@@ -410,8 +285,6 @@
   justify-content: flex-start;
   padding-inline: var(--space-2);
   border-radius: 0;
-  background: none;
-  box-shadow: none;
   font-weight: 400;
 }
 
@@ -734,47 +607,6 @@
   background: var(--seat-2);
 }
 
-/* Tile states only the turn screen uses. */
-
-.tile--empty {
-  border: var(--tile-border) dashed var(--tile-empty);
-  background: transparent;
-}
-
-.tile--ghost {
-  border: var(--tile-border) dashed var(--tile-empty);
-  background: transparent;
-  color: var(--tile-ghost-ink);
-}
-
-/*
- * The row the keys are typing into: its open slots are raised blocks, like a
- * rack waiting for tiles, with a ring on the next one. The other row's slots
- * stay flat and dashed. A typed letter is a plain block until it's played.
- */
-.tile--input,
-.tile--open,
-.tile--cursor {
-  border: 0;
-  box-shadow: 0 var(--tile-depth) 0 var(--tile-edge);
-}
-
-.tile--cursor {
-  box-shadow:
-    0 var(--tile-depth) 0 var(--tile-edge),
-    inset 0 0 0 2px var(--color-ink-muted);
-}
-
-/*
- * Not played yet: full blocks set down slightly askew, like tiles just
- * dropped on the table. They sit straight once played.
- */
-.tile--pending,
-.tile--input {
-  --rest: rotate(var(--tilt, -3deg));
-  transform: var(--rest);
-}
-
 /* Off the turn screen, tiles turn straight when their class says so. */
 .word-so-far-row .tile,
 .code-input .tile {
@@ -799,17 +631,6 @@
   --tilt: 3deg;
 }
 
-/*
- * A new hint from your partner is set down block by block: each one drops
- * onto the row, squashes a little as it lands, and settles. Nothing moves
- * with Reduce Motion on.
- */
-@media (prefers-reduced-motion: no-preference) {
-  .tile--drop {
-    animation: tile-drop 340ms var(--delay, 0ms) backwards;
-  }
-}
-
 /* A block between the keys and the row (lib/motion.ts), over everything on the way. */
 .tile-flying {
   position: fixed;
@@ -821,74 +642,6 @@
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
-}
-
-/* An empty spot that stays in view until the tile set down in it lands. */
-.tile-slot {
-  position: relative;
-  display: inline-grid;
-  flex: none;
-}
-
-.tile-slot::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--tile-radius);
-  background: var(--color-bg);
-  box-shadow:
-    inset 0 0 0 2px var(--tile-edge),
-    0 var(--tile-depth) 0 var(--tile-edge);
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .tile-slot::before {
-    animation: slot-filled 190ms var(--delay, 0ms) backwards;
-  }
-}
-
-@keyframes slot-filled {
-  from,
-  99% {
-    opacity: 1;
-  }
-}
-
-/* Falls (speeding up), lands with a squash, rocks back, settles. */
-@keyframes tile-drop {
-  0% {
-    visibility: hidden;
-    transform: translateY(-26px) scale(1.1);
-    box-shadow:
-      0 var(--tile-depth) 0 var(--edge),
-      0 16px 12px rgb(0 0 0 / 18%);
-    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
-  }
-
-  1% {
-    visibility: visible;
-  }
-
-  55% {
-    transform: translateY(2px) scale(1.06, 0.9);
-    animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
-  }
-
-  78% {
-    transform: translateY(-3px) scale(0.98, 1.03);
-  }
-
-  100% {
-    transform: var(--rest, none);
-  }
-}
-
-.tile--small {
-  width: 1.375rem;
-  height: 1.375rem;
-  border-radius: 0.25rem;
-  font-size: var(--text-xs);
 }
 
 /* A row of slots to type into. Tapping it points the keys at that word. */
@@ -1135,6 +888,14 @@
   background: var(--tile-present);
   box-shadow: inset 0 -3px 0 var(--tile-present-edge);
   color: var(--tile-present-ink);
+}
+
+/* High contrast: outlined, like the tile. */
+@media (prefers-contrast: more) {
+  .key--present {
+    outline: 2px solid var(--tile-present-edge);
+    outline-offset: -2px;
+  }
 }
 
 .key--absent {
@@ -1854,11 +1615,6 @@
   color: var(--color-ink-muted);
 }
 
-.button--big {
-  min-height: 3.5rem;
-  font-size: var(--text-md);
-}
-
 .today-status {
   display: flex;
   flex-wrap: wrap;
@@ -2183,6 +1939,16 @@
   justify-content: center;
   gap: 0 var(--space-5);
   font-size: var(--text-sm);
+}
+
+/* The mark's clue number, 2, in the corner of its square. */
+.mark-number {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
 }
 
 /* The logo: DOWN down a crossword column. It shrinks on short screens so the buttons still fit. */

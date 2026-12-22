@@ -1,12 +1,5 @@
-import type { TileColor } from '@two-down/game';
-
+/** In the right spot, in the word somewhere else, or not in it at all. */
 export type TileState = 'right' | 'present' | 'absent';
-
-export const STATE_OF: Record<TileColor, TileState> = {
-  green: 'right',
-  yellow: 'present',
-  grey: 'absent',
-};
 
 /**
  * A lettered tile. Hue is never the only signal: a right-spot tile is dark
@@ -14,7 +7,7 @@ export const STATE_OF: Record<TileColor, TileState> = {
  * not-in-the-word tile fades.
  * The tile itself is decorative; whoever renders it supplies the text.
  *
- * A pending tile, still being spelled, has a dashed inner outline.
+ * A pending tile, still being spelled, sits slightly askew.
  */
 export function Tile({
   letter,
@@ -23,24 +16,21 @@ export function Tile({
   small = false,
   variant,
   delay,
-  from,
-  col,
+  ...data
 }: {
   letter: string;
   state?: TileState | undefined;
   pending?: boolean;
   small?: boolean;
   /**
-   * An unknown letter, a faint one only the hinter sees, a slot to type into,
-   * or a plain block, for a letter that says nothing about anyone's word.
+   * An unknown letter, a faint one, a slot to type into, or a plain block,
+   * for a letter that says nothing about anyone's word.
    */
   variant?: 'plain' | 'empty' | 'ghost' | 'open' | 'input' | 'cursor' | undefined;
-  /** A new hint's tile, set down on the row after this long. */
+  /** Drops the tile onto its row after this long. */
   delay?: string | undefined;
-  /** A letter just pinned: the hint row (by index) it lifts out of. */
-  from?: number | undefined;
-  /** Which tile of that row, when it isn't the one in this tile's own column. */
-  col?: number | undefined;
+  /** Marks a game's own animations find the tile by. */
+  [mark: `data-${string}`]: string | number | undefined;
 }) {
   const classes = ['tile'];
   if (state) classes.push(`tile--${state}`);
@@ -53,8 +43,7 @@ export function Tile({
       class={classes.join(' ')}
       aria-hidden="true"
       style={delay ? { '--delay': delay } : undefined}
-      data-from={from}
-      data-col={col}
+      {...data}
     >
       {letter.toUpperCase()}
     </span>

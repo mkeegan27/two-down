@@ -70,7 +70,7 @@ ${stat('Games', r.extras.games, `${r.extras.finished} finished`)}
 </html>`;
 }
 
-// The app's own colors (apps/web/src/styles/tokens.css), light and dark by the phone's setting.
+// The app's own colors (packages/ui/src/tokens.css), light and dark by the phone's setting.
 const STYLE = `
 :root { color-scheme: light dark; --bg: #f7f3ea; --ink: #22201c; --muted: #5f594e; --rule: #ddd5c6; }
 @media (prefers-color-scheme: dark) {

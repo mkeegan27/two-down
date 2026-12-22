@@ -3,7 +3,8 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { land, liftUp, setDown, wave } from '../lib/motion';
 import { describeKnowledge, describeRow, upper } from '../lib/describe';
 import type { Clue, Knowledge } from '../lib/knowledge';
-import { STATE_OF, Tile } from '../Tile';
+import { STATE_OF } from '../lib/tile-state';
+import { Tile } from '@two-down/ui';
 
 export interface PanelInput {
   /** The letters typed so far. */
@@ -157,7 +158,7 @@ export function WordPanel({
             if (letter) {
               const risen = fresh > 0 && before && !before.known[i];
               return risen ? (
-                <Tile key={i} letter={letter} state="right" from={pinnedBy(i)} />
+                <Tile key={i} letter={letter} state="right" data-from={pinnedBy(i)} />
               ) : (
                 <Tile key={i} letter={letter} state="right" />
               );
@@ -230,12 +231,30 @@ function Chips({
     <span class="chips" aria-hidden="true">
       {facts.elsewhere.map((l) => {
         const from = found(l, 'present');
-        return <Tile key={l} letter={l} state="present" small from={from?.[0]} col={from?.[1]} />;
+        return (
+          <Tile
+            key={l}
+            letter={l}
+            state="present"
+            small
+            data-from={from?.[0]}
+            data-col={from?.[1]}
+          />
+        );
       })}
       {facts.absent.length > 0 && <span class="chips-gap" />}
       {facts.absent.map((l) => {
         const from = found(l, 'absent');
-        return <Tile key={l} letter={l} state="absent" small from={from?.[0]} col={from?.[1]} />;
+        return (
+          <Tile
+            key={l}
+            letter={l}
+            state="absent"
+            small
+            data-from={from?.[0]}
+            data-col={from?.[1]}
+          />
+        );
       })}
     </span>
   );

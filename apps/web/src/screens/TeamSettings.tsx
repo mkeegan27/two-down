@@ -1,7 +1,7 @@
 import { partnerOf, type Seat, type TeamInfo } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { InviteLink } from '../components/InviteLink';
-import { BackButton } from '../components/BackButton';
+import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { busy, goToStart, leave, makeInvite, notice, teams } from '../store';
 

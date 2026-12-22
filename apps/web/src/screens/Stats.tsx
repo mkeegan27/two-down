@@ -1,6 +1,6 @@
 import { type Seat } from '@two-down/game';
 import { PairNumbers, PlayerNumbers, TurnChart, average } from '../components/StatNumbers';
-import { BackButton } from '../components/BackButton';
+import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { closeStats, loadStats, stats, team } from '../store';
 

@@ -2,7 +2,7 @@ import type { TargetedMouseEvent, TargetedPointerEvent } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { COLOR_NAME, upper } from '../lib/describe';
 import { usedSlots } from '../lib/compose';
-import type { TileState } from '../Tile';
+import type { TileState } from '@two-down/ui';
 import { endFlights, reducedMotion, shuffleIn } from '../lib/motion';
 import {
   addLetter,

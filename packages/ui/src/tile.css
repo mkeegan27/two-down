@@ -1,0 +1,180 @@
+/* Tiles: blocks, like the wooden ones from the bag, and never told apart by hue alone. */
+
+.tile {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--tile-size);
+  height: var(--tile-size);
+  border: var(--tile-border) solid var(--color-rule);
+  border-radius: var(--tile-radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* A played tile shows its side along the bottom, like a block sitting on the table. */
+.tile--right,
+.tile--present,
+.tile--absent {
+  border: 0;
+  box-shadow: 0 var(--tile-depth) 0 var(--edge);
+}
+
+.tile--right {
+  --edge: var(--tile-right-edge);
+  background: var(--tile-right);
+  color: var(--tile-right-ink);
+}
+
+.tile--present {
+  --edge: var(--tile-present-edge);
+  background: var(--tile-present);
+  color: var(--tile-present-ink);
+}
+
+/* A letter that says nothing about anyone's word, like a join code's: a block with no color. */
+.tile--plain {
+  --edge: var(--button-edge);
+  border: 0;
+  background: var(--button-face);
+  box-shadow: 0 var(--tile-depth) 0 var(--edge);
+}
+
+/* High contrast: a dark outline, since the light fill is close to the page. */
+@media (prefers-contrast: more) {
+  .tile--present {
+    outline: 2px solid var(--tile-present-edge);
+    outline-offset: -2px;
+  }
+}
+
+/* Not in the word: faded into the table. */
+.tile--absent {
+  --edge: var(--tile-absent-edge);
+  background: var(--tile-absent);
+  color: var(--tile-absent-ink);
+}
+
+/* A letter nobody knows yet, and one that shows faintly. */
+
+.tile--empty {
+  border: var(--tile-border) dashed var(--tile-empty);
+  background: transparent;
+}
+
+.tile--ghost {
+  border: var(--tile-border) dashed var(--tile-empty);
+  background: transparent;
+  color: var(--tile-ghost-ink);
+}
+
+/*
+ * A row being typed into: its open slots are raised blocks, like a rack
+ * waiting for tiles, with a ring on the next one. A row that isn't stays flat
+ * and dashed. A typed letter is a plain block until it's played.
+ */
+.tile--input,
+.tile--open,
+.tile--cursor {
+  border: 0;
+  box-shadow: 0 var(--tile-depth) 0 var(--tile-edge);
+}
+
+.tile--cursor {
+  box-shadow:
+    0 var(--tile-depth) 0 var(--tile-edge),
+    inset 0 0 0 2px var(--color-ink-muted);
+}
+
+/*
+ * Not played yet: full blocks set down slightly askew, like tiles just
+ * dropped on the table. They sit straight once played. A
+ * row can vary the angle with --tilt.
+ */
+.tile--pending,
+.tile--input {
+  --rest: rotate(var(--tilt, -3deg));
+  transform: var(--rest);
+}
+
+/*
+ * A tile set down on a row: it drops, squashes a little as it lands, and
+ * settles. Nothing moves with Reduce Motion on.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .tile--drop {
+    animation: tile-drop 340ms var(--delay, 0ms) backwards;
+  }
+}
+
+/* An empty spot that stays in view until the tile set down in it lands. */
+.tile-slot {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+}
+
+.tile-slot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--tile-radius);
+  background: var(--color-bg);
+  box-shadow:
+    inset 0 0 0 2px var(--tile-edge),
+    0 var(--tile-depth) 0 var(--tile-edge);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tile-slot::before {
+    animation: slot-filled 190ms var(--delay, 0ms) backwards;
+  }
+}
+
+@keyframes slot-filled {
+  from,
+  99% {
+    opacity: 1;
+  }
+}
+
+/* Falls (speeding up), lands with a squash, rocks back, settles. */
+@keyframes tile-drop {
+  0% {
+    visibility: hidden;
+    transform: translateY(-26px) scale(1.1);
+    box-shadow:
+      0 var(--tile-depth) 0 var(--edge),
+      0 16px 12px rgb(0 0 0 / 18%);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+
+  1% {
+    visibility: visible;
+  }
+
+  55% {
+    transform: translateY(2px) scale(1.06, 0.9);
+    animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
+  }
+
+  78% {
+    transform: translateY(-3px) scale(0.98, 1.03);
+  }
+
+  100% {
+    transform: var(--rest, none);
+  }
+}
+
+.tile--small {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 0.25rem;
+  font-size: var(--text-xs);
+}

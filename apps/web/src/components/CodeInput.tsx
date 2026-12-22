@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Tile } from '../Tile';
+import { Tile } from '@two-down/ui';
 
 const LENGTH = 4;
 /** How long the last letter takes to land before the row straightens. */

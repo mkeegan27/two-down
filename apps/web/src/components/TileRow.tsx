@@ -1,6 +1,7 @@
 import type { TileColor } from '@two-down/game';
 import { describeRow, upper } from '../lib/describe';
-import { STATE_OF, Tile } from '../Tile';
+import { STATE_OF } from '../lib/tile-state';
+import { Tile } from '@two-down/ui';
 
 /** A played word in tiles, centered: teal unless it has colors of its own. */
 export function TileRow({

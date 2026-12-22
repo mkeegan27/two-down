@@ -27,7 +27,7 @@ import {
   view,
   viewDate,
 } from '../store';
-import { Tile } from '../Tile';
+import { Tile } from '@two-down/ui';
 
 /** The end of the day's game: how it went, both words, and every move. */
 export function ResultsScreen() {

@@ -9,6 +9,7 @@ apps/web/          Preact app: screens, hint rows, hand, share card
 apps/server/       Cloudflare Worker + Team and GameRoom Durable Objects
 packages/game/     Rules engine shared by both, pure TypeScript
 packages/pair/     Playing as a pair, for any game: seats, join links, codes, notifications
+packages/ui/       The look any game can share: tiles, block buttons, colors and type
 tools/wordbank/    Word bank, decoy and schedule scripts (see its README)
 data/              Outputs of those scripts, with the real puzzles encrypted
 ```
@@ -95,6 +96,6 @@ pnpm shots                     # screenshots of the sample game, into apps/web/s
 
 ## Principles
 
-- **Small.** Preact is the only runtime dependency. Styling is hand-written CSS on the tokens in `apps/web/src/styles/tokens.css`.
+- **Small.** Preact is the only runtime dependency. Styling is hand-written CSS on the tokens in `packages/ui/src/tokens.css`.
 - **Accessible.** WCAG 2.2 AA is a release gate. Every state is shown by shape as well as color, axe runs in every end-to-end test, and tests assert on the accessibility tree.
 - **Deterministic content.** No AI in the words, decoys or puzzles: the same input always builds the same puzzle.

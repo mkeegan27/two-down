@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { busy, makeShortCode, team } from '../store';
-import { Tile } from '../Tile';
+import { Tile } from '@two-down/ui';
 
 /**
  * The open link's four-letter code, as tiles, for a partner sitting next to

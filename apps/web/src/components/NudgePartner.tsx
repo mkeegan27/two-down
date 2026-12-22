@@ -29,7 +29,7 @@ export function NudgePartner({ of }: { of?: TeamInfo | null | undefined }) {
   }
 
   return (
-    <button type="button" class="button menu-item" onClick={() => void send(t)}>
+    <button type="button" class="button button--bare menu-item" onClick={() => void send(t)}>
       {copied ? 'Link copied' : `Invite ${them} to play`}
     </button>
   );

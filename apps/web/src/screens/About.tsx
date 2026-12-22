@@ -1,5 +1,5 @@
 import { wordLengthOn } from '@two-down/game';
-import { BackButton } from '../components/BackButton';
+import { BackButton } from '@two-down/ui';
 import { HowToButton } from '../components/HowToButton';
 import { useFocusOnMount } from '../lib/focus';
 import { goToStart, today } from '../store';

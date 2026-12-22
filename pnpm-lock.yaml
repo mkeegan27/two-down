@@ -63,6 +63,9 @@ importers:
       '@two-down/game':
         specifier: workspace:*
         version: link:../../packages/game
+      '@two-down/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       preact:
         specifier: ^11.3.0
         version: 11.3.0
@@ -91,6 +94,12 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261217.1
         version: 5.20261217.1
+
+  packages/ui:
+    devDependencies:
+      preact:
+        specifier: ^11.3.0
+        version: 11.3.0
 
   tools/admin: {}
 

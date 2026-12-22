@@ -5,7 +5,8 @@ import { TopBar } from '../components/TopBar';
 import { describeTurn, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { beginTurn, lastTurn, names, seat, view } from '../store';
-import { STATE_OF, Tile } from '../Tile';
+import { STATE_OF } from '../lib/tile-state';
+import { Tile } from '@two-down/ui';
 
 /**
  * Between turns. Shows only what both players may see: the move just made.

@@ -1,0 +1,118 @@
+/*
+ * Buttons. Blocks like the tiles, with a side showing along the bottom, and
+ * never smaller than 44 px to tap. The main one is dark, the rest are plain.
+ */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--button-face);
+  box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.button--primary {
+  background: var(--button-main-face);
+  box-shadow: 0 var(--tile-depth) 0 var(--button-main-edge);
+  color: var(--color-bg);
+}
+
+.button:disabled {
+  background: var(--color-rule);
+  box-shadow: none;
+  color: var(--color-ink-muted);
+  cursor: default;
+}
+
+/* Pressed: the block goes down until its side is gone. */
+@media (prefers-reduced-motion: no-preference) {
+  .button:active:not(:disabled, .button--text, .button--bare),
+  .back:active .back-block {
+    box-shadow: none;
+    transform: translateY(var(--tile-depth));
+  }
+}
+
+/* High contrast: outlined, since a plain face is close to the page. */
+@media (prefers-contrast: more) {
+  .button:not(.button--text, .button--bare),
+  .back-block {
+    outline: 2px solid var(--color-ink);
+    outline-offset: -2px;
+  }
+
+  .button:focus-visible,
+  .back:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+.button--icon {
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+}
+
+.button--wide {
+  width: 100%;
+}
+
+.button--text,
+.button--text:disabled {
+  background: none;
+  box-shadow: none;
+}
+
+.button--text {
+  align-self: center;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* No face or side of its own, for a row in a menu. */
+.button--bare {
+  background: none;
+  box-shadow: none;
+}
+
+.button--big {
+  min-height: 3.5rem;
+  font-size: var(--text-md);
+}
+
+/* 44 px to tap, around a smaller block that lines up with the text below it. */
+.back {
+  display: grid;
+  place-items: center start;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.back-block {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--tile-radius);
+  background: var(--button-face);
+  box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
+}
