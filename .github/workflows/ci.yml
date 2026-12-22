@@ -98,6 +98,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - if: steps.secrets.outputs.ready
         run: pnpm --filter @two-down/web build
+      # Swaps the real puzzles in for the samples and checks them. PR previews keep the samples.
+      - name: Unlock the puzzles
+        if: steps.secrets.outputs.ready && github.event_name == 'push'
+        env:
+          PUZZLE_KEY: ${{ secrets.PUZZLE_KEY }}
+        run: pnpm puzzles:unlock
       - name: Deploy
         id: deploy
         if: steps.secrets.outputs.ready

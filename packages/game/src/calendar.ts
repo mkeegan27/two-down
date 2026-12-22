@@ -17,15 +17,10 @@ export const TEST_START: IsoDate = '2026-12-18';
 /**
  * Launch day: puzzle No. 1. Until it's set, every puzzle is a test puzzle.
  *
- * To launch: set this, run `pnpm puzzles:schedule` to build a fresh schedule
- * from this date, and commit both. From then on past puzzles are frozen.
+ * To launch: set this a few days ahead, run `pnpm puzzles:build`, and commit
+ * both. Puzzles already played stay in the list, as test puzzles.
  */
 export const LAUNCH_DATE: IsoDate | null = null;
-
-/** The date the schedule starts on: launch day once it's set, the first test day until then. */
-export function scheduleStart(): IsoDate {
-  return LAUNCH_DATE ?? TEST_START;
-}
 
 const DAY_MS = 86_400_000;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

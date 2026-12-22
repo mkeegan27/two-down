@@ -5,36 +5,32 @@
  *
  * Two-phone play goes through `live.ts` and the Durable Objects instead.
  */
-import { addDays, sortedLexicon, type IsoDate, type PuzzleWord } from '@two-down/game';
+import {
+  addDays,
+  puzzleFor,
+  sortedLexicon,
+  type DailyPuzzle,
+  type IsoDate,
+  type PuzzleList,
+} from '@two-down/game';
 import dictionary from '../../../data/dictionary.txt';
-import practice from '../../../data/practice.json';
-import schedule from '../../../data/schedule.json';
+// Samples, except in the live site's deploy, which swaps the real puzzles in (see tools/wordbank).
+import puzzleData from '../../../data/puzzles.json';
 
-interface ScheduledPuzzle {
-  date: IsoDate;
-  words: readonly [PuzzleWord, PuzzleWord];
-}
-
-const puzzles = new Map<IsoDate, ScheduledPuzzle>(
-  (schedule.puzzles as unknown as ScheduledPuzzle[]).map((p) => [p.date, p]),
-);
+type Words = Pick<DailyPuzzle, 'words'>;
+const puzzles = puzzleData as unknown as PuzzleList & { practice: { puzzles: Words[] } };
 
 /** The scheduled puzzle for `date`, if there is one. */
-export function puzzleOn(date: IsoDate): ScheduledPuzzle | undefined {
-  return puzzles.get(date);
+export function puzzleOn(date: IsoDate): DailyPuzzle | undefined {
+  return puzzleFor(puzzles, date);
 }
 
-const practicePuzzles = (practice.puzzles as unknown as { words: ScheduledPuzzle['words'] }[]).map(
-  (p) => p.words,
-);
-
 /** How many puzzles the practice pool holds. */
-export const PRACTICE_COUNT = practicePuzzles.length;
+export const PRACTICE_COUNT = puzzles.practice.puzzles.length;
 
 /** Practice puzzle `index`'s two words, from the pool the schedule never uses. */
-export function practicePuzzle(index: number): { words: ScheduledPuzzle['words'] } | undefined {
-  const words = practicePuzzles[index];
-  return words && { words };
+export function practicePuzzle(index: number): Words | undefined {
+  return puzzles.practice.puzzles[index];
 }
 
 /** The play dictionary, searched in place. */
@@ -81,7 +77,7 @@ function puzzle(date: string, now: Date): Response {
   if (!todaySomewhere.includes(date)) {
     return json({ error: 'Not today' }, { status: 403 });
   }
-  const found = puzzles.get(date);
+  const found = puzzleOn(date);
   if (!found) return notFound();
   return json(
     { date: found.date, words: found.words },

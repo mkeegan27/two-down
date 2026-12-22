@@ -9,26 +9,24 @@ import {
   type TestInfo,
   type WebSocketRoute,
 } from '@playwright/test';
-import { puzzleNumber, type PuzzleWord } from '@two-down/game';
+import { puzzleFor, puzzleNumber, type PuzzleList, type PuzzleWord } from '@two-down/game';
 
 /**
  * Two phones, two browser contexts with their own cookies, one real Worker
  * with its Durable Objects (wrangler dev). The server picks the puzzle, so
- * these tests read today's from the committed schedule, as the server does.
+ * these tests look up today's in the sample puzzles, as the server does.
  */
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 const data = (file: string) =>
   readFileSync(new URL(`../../../data/${file}`, import.meta.url), 'utf8');
-const schedule = JSON.parse(data('schedule.json')) as {
-  puzzles: { date: string; words: [PuzzleWord, PuzzleWord] }[];
-};
+const samples = JSON.parse(data('puzzles.json')) as PuzzleList;
 const dictionary = data('dictionary.txt').split('\n');
 
 // The teams below start in UTC, so the server's "today" is the UTC date.
 const today = new Date().toISOString().slice(0, 10);
-const puzzle = schedule.puzzles.find((p) => p.date === today);
+const puzzle = puzzleFor(samples, today);
 // Sam starts the team (seat 1) and solves the first word; Mike solves the second.
 const samWord = puzzle?.words[0].word ?? '';
 const mikeWord = puzzle?.words[1].word ?? '';

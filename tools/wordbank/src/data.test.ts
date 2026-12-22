@@ -1,20 +1,17 @@
 /**
- * Content gate: the committed data is exactly what the scripts build, and
- * every scheduled puzzle passes its checks. Fails the build otherwise.
+ * Content gate: the committed data is exactly what the scripts build. The real
+ * puzzles are encrypted, so the live site's deploy checks those (cli/unlock.ts).
  */
 import { readFileSync } from 'node:fs';
-import { LAUNCH_DATE, puzzleNumber, scheduleStart } from '@two-down/game';
+import { weekday } from '@two-down/game';
 import { describe, expect, it } from 'vitest';
 import { buildBank, readBank, readReview, serializeBank } from './bank.ts';
-import { buildPractice, checkPractice, practiceWords, type Practice } from './practice.ts';
-import { buildSchedule, checkSchedule, serializeSchedule, type Schedule } from './schedule.ts';
-import { countVowels, dataPath, readDictionary, readFamiliarity } from './words.ts';
+import { schedulable } from './schedule.ts';
+import { buildSamples, serializeSamples } from './samples.ts';
+import { dataPath, readDictionary, readFamiliarity } from './words.ts';
 
 const read = (name: string) => readFileSync(dataPath(name), 'utf8');
 const bank = readBank();
-const schedule = JSON.parse(read('schedule.json')) as Schedule;
-const practice = JSON.parse(read('practice.json')) as Practice;
-const reserved = practiceWords(practice);
 
 describe('committed data', () => {
   it('rebuilds the bank byte for byte', { timeout: 180_000 }, () => {
@@ -36,48 +33,28 @@ describe('committed data', () => {
   });
 });
 
-describe('schedule', () => {
-  it('starts on the schedule start and covers a year', () => {
-    expect(schedule.start).toBe(scheduleStart());
-    expect(schedule.puzzles.length).toBeGreaterThanOrEqual(365);
+describe('sample puzzles', () => {
+  const samples = buildSamples(bank);
+
+  // Also catches the real puzzles being committed here by mistake, without printing them.
+  it('are what is committed', () => {
+    expect(serializeSamples(samples) === read('puzzles.json')).toBe(true);
   });
 
-  it('passes every puzzle check', () => {
-    expect(checkSchedule(schedule, bank, reserved)).toEqual([]);
+  it('use no word a real puzzle can', () => {
+    const real = new Set(schedulable(bank, false).map((w) => w.word));
+    const words = [...samples.schedule.puzzles, ...samples.practice.puzzles].flatMap((p) =>
+      p.words.map((w) => w.word),
+    );
+    expect(words.filter((w) => real.has(w))).toEqual([]);
+    expect(new Set(words).size).toBe(words.length);
   });
 
-  it('gives every hand at least 3 vowels', () => {
-    for (const { words } of schedule.puzzles) {
-      for (const { word, decoys } of words)
-        expect(countVowels(word + decoys)).toBeGreaterThanOrEqual(3);
+  it('repeat in whole weeks, with 8 letters on Sundays', () => {
+    const { puzzles } = samples.schedule;
+    expect(puzzles.length % 7).toBe(0);
+    for (const { date, words } of puzzles) {
+      expect(words[0].word.length).toBe(weekday(date) === 0 ? 8 : 7);
     }
-  });
-
-  it('numbers its first puzzle 1', () => {
-    expect(puzzleNumber(schedule.start)).toEqual({ number: 1, test: LAUNCH_DATE === null });
-  });
-
-  // Before launch the whole schedule is rebuilt freely; after launch, past puzzles are frozen.
-  it.runIf(LAUNCH_DATE === null)('is exactly what the scheduler builds', () => {
-    const rebuilt = buildSchedule({
-      bank,
-      start: schedule.start,
-      days: schedule.puzzles.length,
-      launched: false,
-      reserved,
-    });
-    expect(serializeSchedule(rebuilt) === read('schedule.json')).toBe(true);
-  });
-});
-
-describe('practice pool', () => {
-  it('passes every check, and shares no word with the schedule', () => {
-    expect(checkPractice(practice, bank, schedule)).toEqual([]);
-    expect(practice.puzzles.length).toBeGreaterThan(0);
-  });
-
-  it('is complete: building it again adds nothing', () => {
-    const rebuilt = buildPractice({ bank, schedule, previous: practice });
-    expect(rebuilt.puzzles.length).toBe(practice.puzzles.length);
   });
 });

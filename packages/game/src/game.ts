@@ -32,7 +32,7 @@ export interface PuzzleWord {
   decoys: string;
 }
 
-/** One day's puzzle, as `data/schedule.json` stores it. */
+/** One day's puzzle, as the puzzle list stores it. */
 export interface Puzzle {
   words: readonly [PuzzleWord, PuzzleWord];
 }

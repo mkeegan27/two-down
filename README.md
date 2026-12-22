@@ -9,7 +9,7 @@ apps/web/          Preact app: screens, hint rows, hand, share card
 apps/server/       Cloudflare Worker + Team and GameRoom Durable Objects
 packages/game/     Rules engine shared by both, pure TypeScript
 tools/wordbank/    Word bank, decoy and schedule scripts (see its README)
-data/              Committed outputs of those scripts
+data/              Outputs of those scripts, with the real puzzles encrypted
 ```
 
 There are two ways to play:
@@ -35,7 +35,7 @@ pnpm practice:key lock-all           # stop every link and lock every phone, e.g
 
 - **A link** has an expiry and a cap on phones. Opening it unlocks that phone for good; once the key expires, is revoked or is full, a forwarded link does nothing. Phones it already unlocked stay unlocked, unless you lock them (`revoke --lock-phones`, or `lock-all`). A locked phone loses the menu item and can't start games; a game already going can still be finished. The token is only applied when the site deploys: after setting or changing the secret, the next deploy picks it up, and from then on keys can be made any time.
 - **An unlocked phone** gets "Practice game" in the ⋯ menu. It starts a game and sends the usual one-use join link, so the partner doesn't need to be unlocked (but can't start games of their own), and a forwarded invite can't let a third person in.
-- **Puzzles** come from `data/practice.json`, a pool the scheduler never draws from, so practice can't spoil a daily. `pnpm puzzles:practice` adds to it; it never changes or drops a puzzle already there.
+- **Puzzles** come from a pool the scheduler never draws from, so practice can't spoil a daily.
 - **Practice games** stay out of stats, streaks and the share card.
 
 The token is the `PRACTICE_ADMIN_TOKEN` repository secret, which the deploy job hands to the Worker. Without it the key routes don't exist.

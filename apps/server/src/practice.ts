@@ -11,7 +11,7 @@
  * - An unlocked phone starts practice games. Each is a two-seat team of its
  *   own, with the usual one-use join link, so the partner needn't be unlocked
  *   and a forwarded invite can't let a third person in.
- * - Practice puzzles come from `data/practice.json`, a pool the daily schedule
+ * - Practice puzzles come from `data/puzzles.json`, a pool the daily schedule
  *   never draws from. Each new game takes the next puzzle in the pool that
  *   the starting phone hasn't played.
  *
