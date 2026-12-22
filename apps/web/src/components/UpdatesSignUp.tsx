@@ -132,8 +132,7 @@ export function UpdatesSignUp() {
                   {state === 'sending' ? 'Signing you up…' : 'Notify me'}
                 </button>
                 <p id="updates-terms" class="muted small">
-                  We’ll only email you about what’s new in 2 Down, and you can unsubscribe any time.
-                  If 2 Down gets a new owner, this list may go to them.{' '}
+                  We’ll only email you about what’s new in 2 Down, and you can unsubscribe any time.{' '}
                   <a href="/privacy">Privacy</a>
                 </p>
               </form>
