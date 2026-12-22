@@ -62,5 +62,7 @@
       ],
     },
   },
-  "observability": { "enabled": true },
+  // Errors are kept for a few days. Requests aren't logged: they'd hold players' IP addresses,
+  // and /privacy says they aren't.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
 }

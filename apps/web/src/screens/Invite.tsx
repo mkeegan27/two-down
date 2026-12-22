@@ -40,7 +40,7 @@ function LinkWaiting({ t }: { t: TeamInfo }) {
         </>
       ) : (
         <>
-          <p class="lede">Your last link has expired.</p>
+          <p class="lede">They’ll need a new link to join.</p>
           <button
             type="button"
             class="button button--primary button--wide"

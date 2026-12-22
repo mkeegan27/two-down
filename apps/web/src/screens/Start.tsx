@@ -189,6 +189,9 @@ function Today() {
       )}
 
       <HowToButton length={label ? wordLengthOn(todayIso) : 7} />
+      <a class="privacy-link" href="/privacy">
+        Privacy
+      </a>
     </main>
   );
 }

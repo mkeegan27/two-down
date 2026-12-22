@@ -273,6 +273,37 @@ test('brings a player who left back into the same game with a new link', async (
   await Promise.all([s.close(), m.close()]);
 });
 
+test('forgets a player who leaves, and the whole team once both have', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+
+  // Mike leaves from his menu while Sam is in the game.
+  await m.page.goto('/');
+  await m.page.getByRole('button', { name: 'Menu' }).click();
+  await m.page.getByRole('button', { name: 'Your team' }).click();
+  await m.page.getByRole('button', { name: 'Leave this team' }).click();
+  await expect(m.page.getByRole('group')).toContainText('We’ll delete your name from it.');
+  await m.page.getByRole('button', { name: 'Leave', exact: true }).click();
+  await expect(m.page.getByRole('button', { name: 'Play on two phones' })).toBeVisible();
+
+  await expect(heading(s.page)).toHaveText('Invite your partner');
+  const [left] = (await (await s.page.request.get('/api/teams')).json()) as TeamInfo[];
+  expect(left).toMatchObject({ names: { 1: 'Sam', 2: null } });
+
+  // Sam still has the game, until she leaves too.
+  const today = await s.page.request.get(`/api/team/today?team=${team.id}`);
+  expect(((await today.json()) as { view: unknown }).view).not.toBeNull();
+  expect((await s.page.request.post(`/api/team/leave?team=${team.id}`)).status()).toBe(204);
+  expect(await (await s.page.request.get('/api/teams')).json()).toEqual([]);
+  expect((await joinTeam(m.page, team.invite)).status()).toBe(410);
+  await Promise.all([s.close(), m.close()]);
+});
+
 test('puts partners in different time zones in the same game', async ({ browser }, info) => {
   // Kiritimati is 14 hours ahead of UTC and Pago Pago 11 behind: never the same date.
   const s = await phone(browser, info, 'Pacific/Kiritimati');
@@ -462,7 +493,7 @@ test('offers a new link when the invite on screen has expired', async ({ browser
     route.fulfill({ json: [{ ...team, invite: null, shortCode: null }] }),
   );
   await wake(s.page);
-  await expect(s.page.getByText('Your last link has expired.')).toBeVisible();
+  await expect(s.page.getByText('They’ll need a new link to join.')).toBeVisible();
   await s.page.getByRole('button', { name: 'Make a new link' }).click();
   await expect(s.page.locator('.invite-link-url')).toBeVisible();
   await expect(s.page.locator('.invite-link-url')).not.toContainText(team.invite ?? 'none');

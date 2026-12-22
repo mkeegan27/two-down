@@ -60,6 +60,9 @@ export function FirstVisit() {
           >
             Join with a code
           </button>
+          <a class="privacy-link" href="/privacy">
+            Privacy
+          </a>
         </div>
       </div>
     </main>

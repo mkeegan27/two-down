@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { FREE_EXTRAS, type Seat, type TileColor } from '@two-down/game';
 import { INVITE_TTL_MS } from './auth';
+import type { PushSubscriber } from './push';
 import {
   claimSeat,
-  cancelInvite,
+  abandoned,
   createTeam,
   extrasLeft,
   finishExtra,
@@ -18,6 +19,7 @@ import {
   startExtra,
   waitingHint,
   withCode,
+  withoutPlayer,
   withoutSubscribers,
   withSeen,
   withSubscriber,
@@ -153,11 +155,26 @@ describe('a team that starts with a hint', () => {
     expect(roomDay(joined, '2026-12-20')).toBe('2026-12-20');
   });
 
-  it('closes the link when the invite is canceled, but not once someone has joined', () => {
-    expect(openInvite(cancelInvite(opened), 'secret-1', NOW)).toBeNull();
-    const joined = claimSeat(opened, { ...claim, today: DAY })?.team ?? team;
-    const moving = inviteForPartner(joined, 1, 'secret-2', NOW);
-    expect(cancelInvite(moving)).toBe(moving);
+  it('forgets a player who leaves, but keeps a link made to bring them back', () => {
+    const joined = claimSeat(team, { ...claim, today: DAY })?.team ?? team;
+    const browser = { endpoint: 'https://push.example/1' } as PushSubscriber;
+    const full = withSeen(withSeen(withSubscriber(joined, 2, browser), 1, [3]), 2, [3, 4]);
+    const moving = inviteForPartner(full, 1, 'secret-2', NOW);
+    const left = withoutPlayer(moving, 2);
+    expect(names(left)).toEqual({ 1: 'Sam', 2: null });
+    expect(JSON.stringify(left)).not.toMatch(/Mike|hash-2|push\.example/);
+    expect(left.seen).toEqual({ 1: [3] });
+    expect(abandoned(left)).toBe(false);
+    expect(openInvite(left, 'secret-2', NOW)?.seat).toBe(2);
+    // The one who made the link leaves: it would only bring someone into an empty team.
+    expect(withoutPlayer(moving, 1).invite).toBeNull();
+    expect(abandoned(withoutPlayer(left, 1))).toBe(true);
+  });
+
+  it('closes the invite when whoever sent it leaves before anyone joins', () => {
+    const left = withoutPlayer(opened, 1);
+    expect(openInvite(left, 'secret-1', NOW)).toBeNull();
+    expect(abandoned(left)).toBe(true);
   });
 });
 
