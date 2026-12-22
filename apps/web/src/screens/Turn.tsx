@@ -11,6 +11,7 @@ import { describeRow, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import { useTyping } from '../lib/typing';
+import { FirstTurn } from './FirstTurn';
 import {
   busy,
   canGuess,
@@ -20,6 +21,7 @@ import {
   extraNumber,
   finishingYesterday,
   guessDraft,
+  guiding,
   mode,
   myTurn,
   names,
@@ -36,6 +38,11 @@ import {
 type Hint = Extract<Turn, { kind: 'hint' }>;
 type Guess = Extract<Turn, { kind: 'guess' }>;
 
+/** A turn. An invited friend's very first is guided; after that, it's both words at once. */
+export function TurnScreen() {
+  return guiding.value ? <FirstTurn /> : <BothWords />;
+}
+
 /**
  * One player's turn, split in two. On top, bigger, is their own word: what
  * the hints so far say about it, the hints themselves, and slots to type a
@@ -46,7 +53,7 @@ type Guess = Extract<Turn, { kind: 'guess' }>;
  * it stays up while the partner moves: you can spell your next hint while you
  * wait, and their move arrives on its own.
  */
-export function TurnScreen() {
+function BothWords() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   useTyping();
   const v = view.value;

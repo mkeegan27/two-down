@@ -208,6 +208,17 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'Sam left you a hint' }).waitFor();
   },
+  firstturn: async (page) => {
+    await openFirstTurn(page);
+  },
+  firstturnhint: async (page) => {
+    await openFirstTurn(page);
+    await page.getByRole('button', { name: 'Give a hint' }).click();
+    await page.keyboard.type('hold');
+  },
+  firstturnwait: async (page) => {
+    await openFirstTurn(page, viewFor(opened, 2));
+  },
   waiting: async (page) => {
     await openLive(page);
     await page.keyboard.type('polar');
@@ -281,6 +292,32 @@ const OPENED_TEAM = {
 const answered =
   played.ok && applyMove(played.state, 2, { kind: 'hint', word: 'hold' }, { isWord: () => true });
 const LIVE_VIEW = viewFor(answered && answered.ok ? answered.state : opened, 2);
+
+/** Sam's invite as it opens for a friend who has never played: `view` is the game they join. */
+async function openFirstTurn(page: Page, view = viewFor(played.ok ? played.state : opened, 2)) {
+  const names = { 1: 'Sam', 2: 'Maya' };
+  const team = { ...OPENED_TEAM, seat: 2, names, invite: null, hint: undefined };
+  await page.route('**/api/join/*', (route) =>
+    route.fulfill({ json: { from: 'Sam', name: null, hint: OPENING_HINT, length: 7 } }),
+  );
+  await page.route('**/api/join', (route) => route.fulfill({ json: team }));
+  await page.routeWebSocket(/\/api\/room/, (ws) => {
+    ws.send(
+      JSON.stringify({
+        type: 'view',
+        date: SAMPLE.date,
+        view,
+        team: { names, online: { 1: true, 2: true } },
+        revealAsk: null,
+        notified: false,
+      }),
+    );
+  });
+  await page.goto('/join/sample.invite');
+  await page.getByLabel('Your name').fill('Maya');
+  await page.getByRole('button', { name: 'Play with Sam' }).click();
+  await page.locator('.turn').waitFor();
+}
 
 /** The sample game on Mike's phone, solved by both. */
 const SOLVED_VIEW = viewFor(

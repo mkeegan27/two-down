@@ -55,10 +55,12 @@ import {
   saveSeen,
   loadDraft,
   loadGame,
+  loadGuide,
   loadNames,
   loadPlayed,
   saveDraft,
   saveGame,
+  saveGuide,
   saveNames,
   savePlayed,
 } from './lib/storage';
@@ -205,6 +207,16 @@ export const practiceVisible = computed(
 );
 /** Whether the game being played is a practice game. */
 export const practicing = computed(() => playMode.value === 'live' && !!team.value?.practice);
+/** The team whose invite brought this phone to its first game, until it has taken a turn there. */
+const guidedTeam = signal<string | null>(loadGuide());
+/** Whether the turn on screen is that first one, which is shown one word at a time. */
+export const guiding = computed(
+  () =>
+    playMode.value === 'live' &&
+    extraNumber.value === null &&
+    !!team.value &&
+    team.value.id === guidedTeam.value,
+);
 /** The join code this page was opened with, if any. */
 export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
@@ -460,12 +472,23 @@ export function play(): void {
   else screen.value = 'handoff';
 }
 
+function setGuide(teamId: string | null): void {
+  if (guidedTeam.value === teamId) return;
+  guidedTeam.value = teamId;
+  saveGuide(teamId);
+}
+
+/** A guided first turn starts on your own word, once there's a hint to guess from. */
+function guessFirst(): boolean {
+  return guiding.value && canGuess() && (view.value?.turns.length ?? 0) > 0;
+}
+
 /** Fresh slate for a turn: empty drafts, keys on whichever word can take a move. */
 function resetTurn(): void {
   draft.value = [];
   guessDraft.value = '';
   notice.value = null;
-  mode.value = canHint() ? 'hint' : 'guess';
+  mode.value = canHint() && !guessFirst() ? 'hint' : 'guess';
 }
 
 // The solo round.
@@ -900,6 +923,7 @@ export async function leave(teamId: string): Promise<void> {
   try {
     await api.leaveTeam(teamId);
     forgetTeam(teamId);
+    if (guidedTeam.value === teamId) setGuide(null);
     if (team.value?.id === teamId) {
       leaveRoom();
       stats.value = undefined;
@@ -916,7 +940,11 @@ export async function leave(teamId: string): Promise<void> {
   }
 }
 
-export async function join(code: string, name: string): Promise<boolean> {
+/**
+ * Takes the seat a join link holds. `returning` is a player coming back to
+ * their own seat, on a new phone say, who needs no introduction.
+ */
+export async function join(code: string, name: string, returning: boolean): Promise<boolean> {
   busy.value = true;
   notice.value = null;
   try {
@@ -926,7 +954,9 @@ export async function join(code: string, name: string): Promise<boolean> {
       busy.value = false;
       return false;
     }
+    const newHere = !returning && !played.value && !practice.value?.games.length;
     leaveRoom();
+    if (newHere) setGuide(joined.id);
     keepTeam(joined);
     joinCode.value = null;
     history.replaceState(null, '', '/');
@@ -1089,6 +1119,8 @@ function showRoom(): void {
     return;
   }
   if (screen.value !== 'turn') {
+    const v = view.value;
+    if (guiding.value && v?.turns.some((t) => t.seat === v.seat)) setGuide(null);
     resetTurn();
     restoreDraft();
     screen.value = 'turn';
@@ -1102,7 +1134,8 @@ function restoreDraft(): void {
   if (!saved) return;
   if (canHint() && saved.hint.every((d) => hand()[d.slot] === d.letter)) draft.value = saved.hint;
   if (canGuess()) guessDraft.value = saved.guess.slice(0, secretLength());
-  if (!draft.value.length && guessDraft.value) mode.value = 'guess';
+  if (draft.value.length) mode.value = 'hint';
+  else if (guessDraft.value) mode.value = 'guess';
 }
 
 // A phone in a pocket often drops the page, so what's being tried out is kept as it's typed.
@@ -1237,7 +1270,8 @@ function onRoomMessage(message: ServerMessage): void {
     draft.value = [];
     guessDraft.value = '';
     notice.value = null;
-  }
+    if (guiding.value) endGuide(newTurns);
+  } else if (newTurns.length > 0 && guessFirst()) mode.value = 'guess';
   // Keys follow what's still possible: no hints once the partner has solved.
   if (mode.value === 'hint' && !canHint()) mode.value = 'guess';
   if (mode.value === 'guess' && !canGuess()) mode.value = 'hint';
@@ -1267,6 +1301,21 @@ function onRoomMessage(message: ServerMessage): void {
     } else if (over.value) screen.value = 'results';
     else announce(`${describeTurn(latest, names.value)} ${turnLine()}`);
   }
+}
+
+/** How long a right first guess stays up before the turn screen takes over. */
+const FIRST_SOLVE_MS = 1600;
+
+/** The guided first turn is played. A right guess gets its moment first. */
+function endGuide(turns: readonly Turn[]): void {
+  const solved = turns.some((t) => t.kind === 'guess' && t.correct);
+  if (!solved) {
+    setGuide(null);
+    return;
+  }
+  setTimeout(() => {
+    setGuide(null);
+  }, FIRST_SOLVE_MS);
 }
 
 function bothSeated(t: TeamView): boolean {

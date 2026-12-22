@@ -70,7 +70,7 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
         class="setup-form"
         onSubmit={(event) => {
           event.preventDefault();
-          void join(code, name);
+          void join(code, name, preview.name !== null);
         }}
       >
         <div class="field">

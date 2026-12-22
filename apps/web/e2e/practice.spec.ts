@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { PlayerView, ServerMessage } from '@two-down/game';
 import { PRACTICE_ADMIN_TOKEN } from '../playwright.config';
+import { opened } from './sample';
 
 /**
  * Practice mode, end to end on the real Worker: a practice link unlocks one
@@ -118,7 +119,10 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
   // The one who started goes first. The top bar says it's practice.
   await expect(sam.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(sam.page.locator('.top-bar-tag')).toHaveText('Practice');
-  await expect(mike.page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();
+  // Mike has never played, so until he has taken a turn he sees one word at a time: Sam's, for now.
+  await opened(mike.page, 'Sam goes first');
+  await expect(mike.page.getByRole('region')).toHaveCount(1);
+  await expectNoAxeViolations(mike.page);
   await expectNoAxeViolations(sam.page);
 
   const samView = sam.views.at(-1);
@@ -126,7 +130,8 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
   expect(samView?.words[1]).toBeNull();
   await sam.page.keyboard.type(hintFrom(samView?.hand ?? [], mikeWord));
   await sam.page.keyboard.press('Enter');
-  await expect(mike.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  // The hint lands, and the screen turns to his own word.
+  await opened(mike.page, 'Can you get your word?');
 
   const samWord = mike.views.at(-1)?.words[1] ?? '';
   await mike.page.getByRole('button', { name: /^Guess your word/ }).focus();
