@@ -1,5 +1,6 @@
-import { MAX_TURNS, partnerOf, type Seat } from '@two-down/game';
+import { bestHint, MAX_TURNS, partnerOf, sharePlayers, type Seat } from '@two-down/game';
 import { useEffect } from 'preact/hooks';
+import { BestHintNod } from '../components/BestHintNod';
 import { ShareCard } from '../components/ShareCard';
 import { PairNumbers } from '../components/StatNumbers';
 import { TurnList } from '../components/TurnList';
@@ -40,6 +41,8 @@ export function ResultsScreen() {
   const turns = v.turns.length;
   const n = names.value;
 
+  const best = bestHint(v.turns);
+
   let score: string;
   if (!won) score = `Ended after ${turns} ${turns === 1 ? 'turn' : 'turns'}.`;
   else if (turns <= MAX_TURNS) score = `${turns} of ${MAX_TURNS} turns.`;
@@ -63,8 +66,21 @@ export function ResultsScreen() {
         ))}
       </ul>
 
+      {best && (
+        <BestHintNod
+          best={best}
+          whose={live && best.hint.seat === v.seat ? 'Your' : `${n[best.hint.seat]}’s`}
+        />
+      )}
+
       {!practiceGame && (
-        <ShareCard date={viewDate.value} turns={v.turns} won={won} maxTurns={MAX_TURNS} />
+        <ShareCard
+          date={viewDate.value}
+          turns={v.turns}
+          won={won}
+          maxTurns={MAX_TURNS}
+          players={sharePlayers(n, live ? v.seat : null)}
+        />
       )}
 
       {live && !practiceGame && stats.value && (

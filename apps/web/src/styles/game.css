@@ -1113,6 +1113,22 @@
   list-style: none;
 }
 
+/* A nod to the hint that told the most. */
+
+.best-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  text-wrap: balance;
+}
+
+.best-hint-tiles {
+  display: flex;
+  gap: 2px;
+}
+
 /* The share card: the game's shape in small squares, as it pastes. */
 
 .share {
@@ -1143,6 +1159,18 @@
   gap: var(--space-4);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+.share-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.share-player {
+  overflow-wrap: anywhere;
 }
 
 .share-card-score {
