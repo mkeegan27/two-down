@@ -85,6 +85,7 @@ export type Screen =
   // Both.
   | 'turn'
   | 'results'
+  | 'about'
   | 'privacy'
   // Dead ends, each with a way back.
   | 'moved'
@@ -332,6 +333,7 @@ export function init(): void {
   const key = api.practiceKeyInPath();
   const playFor = api.playLinkTeam();
   if (api.isJoinLink()) screen.value = 'join';
+  else if (/^\/about\/?$/.test(location.pathname)) screen.value = 'about';
   else if (/^\/privacy\/?$/.test(location.pathname)) screen.value = 'privacy';
   else if (key === null && playFor === null && location.pathname !== '/')
     screen.value = 'not-found';

@@ -9,6 +9,7 @@ import {
 } from '@two-down/game';
 import { useEffect } from 'preact/hooks';
 import { ExtraGame, hasExtra } from '../components/ExtraGame';
+import { FootLinks } from '../components/FootLinks';
 import { GameMenu } from '../components/GameMenu';
 import { HowToButton } from '../components/HowToButton';
 import { longDate } from '../lib/daily';
@@ -231,9 +232,9 @@ function Today() {
       )}
 
       <HowToButton length={label ? wordLengthOn(todayIso) : 7} />
-      <a class="privacy-link" href="/privacy">
-        Privacy
-      </a>
+      <div class="foot-links">
+        <FootLinks />
+      </div>
     </main>
   );
 }
