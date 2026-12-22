@@ -36,12 +36,14 @@ import {
   type CodeTarget,
   type TryCount,
 } from './codes.ts';
+import type { GameRow, PairRow } from './metrics.ts';
 import {
   claimSeat,
   createTeam,
   holdsSeat,
   inviteForPartner,
   openInvite,
+  paired,
   withCode,
   type TeamRecord,
 } from './teams.ts';
@@ -62,7 +64,11 @@ export interface Env {
   ROOMS: DurableObjectNamespace<GameRoom>;
   CODES: DurableObjectNamespace<JoinCodes>;
   PRACTICE: DurableObjectNamespace<Practice>;
-  /** Lets `pnpm practice:key` make, list and revoke practice keys. Unset: those routes don't exist. */
+  METRICS: DurableObjectNamespace<Metrics>;
+  /**
+   * Lets `pnpm practice:key` make, list and revoke practice keys, and
+   * `pnpm metrics:link` open the metrics page. Unset: those routes don't exist.
+   */
   PRACTICE_ADMIN_TOKEN?: string;
 }
 
@@ -102,6 +108,8 @@ export class Team extends DurableObject<Env> {
     const claimed = team && claimSeat(team, options);
     if (!claimed) return null;
     await this.save(claimed.team);
+    // A seat moving to a new phone is the same pair.
+    if (!paired(team)) this.count(claimed.team, options.now);
     return claimed;
   }
 
@@ -122,6 +130,43 @@ export class Team extends DurableObject<Env> {
   /** Keeps a finished game's summary. A day has one game, so this replaces any earlier one. */
   async record(summary: GameSummary): Promise<void> {
     await this.ctx.storage.put(`game:${summary.date}`, summary);
+    const team = await this.load();
+    if (team) this.count(team, team.createdAt, summary);
+  }
+
+  /** Counts today's game for metrics, once its first turn is played. */
+  async began(date: IsoDate): Promise<void> {
+    const team = await this.load();
+    if (team) this.count(team, team.createdAt, { date, turns: null, result: null });
+  }
+
+  /**
+   * Tells Metrics about this pair, without holding up the game. The first
+   * time, it sends every finished game on file, so pairs from before metrics
+   * bring their history. A missed count is logged and never blocks play.
+   */
+  private count(team: TeamRecord, pairedAt: number, game?: Omit<GameRow, 'team'>): void {
+    if (team.practice) return;
+    const send = async () => {
+      const first = !(await this.ctx.storage.get<boolean>('counted'));
+      const past = first
+        ? [...(await this.ctx.storage.list<GameSummary>({ prefix: 'game:' })).values()]
+        : [];
+      const games = [...past, ...(game ? [game] : [])].map(({ date, turns, result }) => ({
+        team: team.id,
+        date,
+        turns,
+        result,
+      }));
+      const day = todayIn(team.timeZone, new Date(pairedAt));
+      await this.env.METRICS.getByName('all').count({ team: team.id, paired: day }, games);
+      if (first) await this.ctx.storage.put('counted', true);
+    };
+    this.ctx.waitUntil(
+      send().catch((error: unknown) => {
+        console.error('Couldn’t count for metrics', error);
+      }),
+    );
   }
 
   /**
@@ -301,6 +346,51 @@ export class Practice extends DurableObject<Env> {
   }
 }
 
+/** A row as SQLite's types want it. */
+type Row<T> = T & Record<string, SqlStorageValue>;
+
+/**
+ * One row per pair and one per pair per day, for the private metrics page
+ * (see metrics.ts). One object for every team, so they can be counted together.
+ */
+export class Metrics extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS pairs (team TEXT PRIMARY KEY, paired TEXT NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS games (
+        team TEXT NOT NULL, date TEXT NOT NULL, turns INTEGER, result TEXT,
+        PRIMARY KEY (team, date)
+      ) WITHOUT ROWID;
+    `);
+  }
+
+  /** Safe to repeat, and in any order: a game that finished never goes back to unfinished. */
+  count(pair: PairRow, games: readonly GameRow[]): void {
+    const { sql } = this.ctx.storage;
+    sql.exec('INSERT OR IGNORE INTO pairs (team, paired) VALUES (?, ?)', pair.team, pair.paired);
+    for (const { team, date, turns, result } of games) {
+      sql.exec(
+        `INSERT INTO games (team, date, turns, result) VALUES (?, ?, ?, ?)
+         ON CONFLICT DO UPDATE SET turns = excluded.turns, result = excluded.result
+         WHERE excluded.result IS NOT NULL`,
+        team,
+        date,
+        turns,
+        result,
+      );
+    }
+  }
+
+  rows(): { pairs: PairRow[]; games: GameRow[] } {
+    const { sql } = this.ctx.storage;
+    return {
+      pairs: sql.exec<Row<PairRow>>('SELECT team, paired FROM pairs').toArray(),
+      games: sql.exec<Row<GameRow>>('SELECT team, date, turns, result FROM games').toArray(),
+    };
+  }
+}
+
 /** What the Worker tells a room about the phone it's connecting. */
 export interface Arrival {
   teamId: string;
@@ -405,8 +495,10 @@ export class GameRoom extends DurableObject<Env> {
       send(ws, outcome.reply);
       return;
     }
+    const firstTurn = room.state.turns.length === 0 && outcome.room.state.turns.length === 1;
     this.room = outcome.room;
     await this.ctx.storage.put('room', outcome.room);
+    if (firstTurn && !outcome.room.practice) this.countStart(outcome.room);
     // Before the phones hear the game is over, so stats they ask for include it.
     // Practice games never count.
     const summary = outcome.room.practice ? null : this.summary();
@@ -434,6 +526,17 @@ export class GameRoom extends DurableObject<Env> {
       // The game itself is saved; stats just miss it. Never let that block the game.
       console.error('Couldn’t record the game for stats', error);
     }
+  }
+
+  /** Counts the game as started. Not awaited: the other phone shouldn't wait on it. */
+  private countStart({ teamId, date }: RoomRecord): void {
+    this.ctx.waitUntil(
+      this.env.TEAMS.getByName(teamId)
+        .began(date)
+        .catch((error: unknown) => {
+          console.error('Couldn’t count the game as started', error);
+        }),
+    );
   }
 
   private async setNames(names: TeamView['names']): Promise<void> {

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "metrics-link": "node src/metrics-link.ts",
     "practice-key": "node src/practice-key.ts",
     "typecheck": "tsc -p ."
   }

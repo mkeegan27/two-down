@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { metricsReport, type GameRow } from './metrics';
+import { metricsPage } from './metrics-page';
+
+const TODAY = '2027-01-20';
+const won = (team: string, date: string, turns = 6): GameRow => ({
+  team,
+  date,
+  turns,
+  result: 'won',
+});
+const unfinished = (team: string, date: string): GameRow => ({
+  team,
+  date,
+  turns: null,
+  result: null,
+});
+
+describe('metricsReport', () => {
+  it('has nothing to say before anyone plays', () => {
+    const report = metricsReport([], [], TODAY);
+    expect(report).toMatchObject({
+      pairs: 0,
+      nextDay: { count: 0, of: 0 },
+      averageTurns: null,
+    });
+    expect(metricsPage(report)).not.toMatch(/NaN|undefined|null/);
+  });
+
+  it('counts new pairs and each pair once a week', () => {
+    const report = metricsReport(
+      [
+        { team: 'a', paired: '2027-01-13' },
+        { team: 'b', paired: '2027-01-14' },
+        { team: 'c', paired: TODAY },
+      ],
+      [won('a', '2027-01-13'), won('b', '2027-01-14'), won('b', TODAY), unfinished('c', TODAY)],
+      TODAY,
+    );
+    expect(report).toMatchObject({
+      pairs: 3,
+      newThisWeek: 2,
+      playedToday: 2,
+      playedThisWeek: 2,
+    });
+    expect(report.days).toHaveLength(14);
+    expect(report.days[0]).toEqual({ date: TODAY, newPairs: 1, played: 2, solved: 1 });
+  });
+
+  it('measures coming back only once the day in question is over', () => {
+    const games = [
+      // Played the next day and a week later.
+      won('a', '2027-01-10'),
+      won('a', '2027-01-11'),
+      won('a', '2027-01-17'),
+      // Never came back.
+      won('b', '2027-01-10'),
+      // Back after a week, but not the next day; rows in any order.
+      won('c', '2027-01-08'),
+      won('c', '2027-01-01'),
+      // First played yesterday: today could still be their next day.
+      won('d', '2027-01-19'),
+      // A week after this one's first game is today.
+      won('e', '2027-01-13'),
+    ];
+    const report = metricsReport([], games, TODAY);
+    expect(report.nextDay).toEqual({ count: 1, of: 4 });
+    expect(report.weekLater).toEqual({ count: 2, of: 3 });
+  });
+
+  it('leaves today out of the finish rate, and averages turns over solved games', () => {
+    const report = metricsReport(
+      [],
+      [
+        won('a', '2027-01-18', 5),
+        won('a', '2027-01-19', 8),
+        { team: 'b', date: '2027-01-19', turns: 12, result: 'revealed' },
+        unfinished('c', '2027-01-19'),
+        unfinished('d', TODAY),
+      ],
+      TODAY,
+    );
+    expect(report.finished).toEqual({ count: 3, of: 4 });
+    expect(report.solved).toEqual({ count: 2, of: 3 });
+    expect(report.averageTurns).toBe(6.5);
+  });
+});

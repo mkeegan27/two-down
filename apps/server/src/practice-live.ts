@@ -164,7 +164,7 @@ async function startGame(request: Request, env: Env, now: Date): Promise<Respons
 }
 
 /** Whether the request carries the admin token. False whenever no token is set. */
-async function isAdmin(request: Request, env: Env): Promise<boolean> {
+export async function isAdmin(request: Request, env: Env): Promise<boolean> {
   const expected = env.PRACTICE_ADMIN_TOKEN;
   const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
   if (!expected || !given) return false;
