@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Turn } from './game';
 import { sharePlayers, shareRows, shareScore, shareText, inviteText } from './share';
 
-/** The ruleset's sample: Sam (seat 1) solves DOLPHIN, Mike (seat 2) solves HARVEST. */
+/** The ruleset's sample: Sam (seat 1) solves DOLPHIN, Maya (seat 2) solves HARVEST. */
 const SAMPLE: Turn[] = [
   { kind: 'hint', seat: 1, word: 'hare', colors: ['green', 'green', 'green', 'yellow'] },
   { kind: 'hint', seat: 2, word: 'hold', colors: ['yellow', 'green', 'green', 'yellow'] },
@@ -10,7 +10,7 @@ const SAMPLE: Turn[] = [
   { kind: 'guess', seat: 2, guess: 'harvest', correct: true },
 ];
 
-const NAMES = { 1: 'Sam', 2: 'Mike' };
+const NAMES = { 1: 'Sam', 2: 'Maya' };
 const PLAYERS = sharePlayers(NAMES, 1);
 
 describe('sharePlayers', () => {
@@ -24,7 +24,7 @@ describe('sharePlayers', () => {
   it('gives both names when one phone was shared', () => {
     expect(sharePlayers(NAMES, null)).toEqual([
       { seat: 1, name: 'Sam' },
-      { seat: 2, name: 'Mike' },
+      { seat: 2, name: 'Maya' },
     ]);
   });
 });
@@ -42,7 +42,7 @@ describe('shareText', () => {
       [
         '2 Down · Test puzzle 1',
         '4/9',
-        '🟣 Me · 🔵 Mike',
+        '🟣 Me · 🔵 Maya',
         '',
         '🟣 🟩🟩🟩🟧',
         '🔵 🟧🟩🟩🟧',
@@ -62,7 +62,7 @@ describe('shareText', () => {
     expect(
       shareText({ date: '2026-12-19', turns, won: false, maxTurns: 9, players: PLAYERS }),
     ).toBe(
-      ['2 Down · Test puzzle 2', 'X/9', '🟣 Me · 🔵 Mike', '', '🔵 ✅', '🟣 ❌', '🔵 ➖'].join(
+      ['2 Down · Test puzzle 2', 'X/9', '🟣 Me · 🔵 Maya', '', '🔵 ✅', '🟣 ❌', '🔵 ➖'].join(
         '\n',
       ),
     );
@@ -112,7 +112,7 @@ describe('a game revealed before anyone moved', () => {
       maxTurns: 9,
       players: PLAYERS,
     });
-    expect(text.trimEnd()).toBe('2 Down · Test puzzle 1\nX/9\n🟣 Me · 🔵 Mike');
+    expect(text.trimEnd()).toBe('2 Down · Test puzzle 1\nX/9\n🟣 Me · 🔵 Maya');
   });
 });
 

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 import e2e from '../playwright.config';
 
-/** Where Claude's cloud machine keeps its browser; everywhere else uses Playwright's own. */
+/** Chromium's path on cloud dev machines that come with it; everywhere else uses Playwright's own. */
 const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium';
 
 /** `pnpm shots`: screenshots of the sample game, on an iPhone-sized Chromium. Not a test run. */

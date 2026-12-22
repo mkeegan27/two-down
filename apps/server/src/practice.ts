@@ -1,5 +1,5 @@
 /**
- * Practice mode: extra games beyond the daily, for whoever Mike gives a
+ * Practice mode: extra games beyond the daily, for whoever the admin gives a
  * practice link. Nothing in the app mentions it until a phone is unlocked.
  *
  * - A practice key is a secret link (`/practice?key=<id>.<secret>`) with an
@@ -22,7 +22,7 @@ import { randomToken } from '@two-down/pair/server';
 
 export interface KeyRecord {
   id: string;
-  /** Mike's own note, e.g. "family chat". Never shown to players. */
+  /** The admin's own note, e.g. "family chat". Never shown to players. */
   label: string;
   /** SHA-256 of the key's secret. The secret itself is only ever in the link. */
   secretHash: string;
@@ -43,7 +43,7 @@ export interface PhoneRecord {
   played: number[];
 }
 
-/** What a key list shows Mike. No secrets. */
+/** What a key list shows the admin. No secrets. */
 export interface KeySummary {
   id: string;
   label: string;

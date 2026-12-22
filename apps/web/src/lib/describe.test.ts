@@ -10,7 +10,7 @@ import {
   turnLabel,
 } from './describe';
 
-const names = { 1: 'Mike', 2: 'Sam' };
+const names = { 1: 'Maya', 2: 'Sam' };
 
 describe('describing the game in words', () => {
   it('reads a hint letter by letter', () => {
@@ -27,10 +27,10 @@ describe('describing the game in words', () => {
 
   it('reads guesses and passes', () => {
     expect(describeTurn({ kind: 'guess', seat: 1, guess: 'harvest', correct: true }, names)).toBe(
-      'Mike guessed HARVEST. Solved!',
+      'Maya guessed HARVEST. Solved!',
     );
     expect(describeTurn({ kind: 'guess', seat: 1, guess: 'hardest', correct: false }, names)).toBe(
-      'Mike guessed HARDEST. Not it.',
+      'Maya guessed HARDEST. Not it.',
     );
     expect(describeTurn({ kind: 'pass', seat: 2 }, names)).toBe('Sam passed.');
   });

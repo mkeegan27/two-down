@@ -13,7 +13,7 @@ const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const TEAM: TeamInfo = {
   id: 'AAAAAAAAAAAAAAAA',
   seat: 2,
-  names: { 1: 'Sam', 2: 'Mike' },
+  names: { 1: 'Sam', 2: 'Maya' },
   today: '2026-12-18',
   hasPuzzle: true,
   invite: null,
@@ -21,7 +21,7 @@ const TEAM: TeamInfo = {
   extra: { open: null, left: 0 },
 };
 
-/** Opens the start screen as Mike, with every extra game played. */
+/** Opens the start screen as Maya, with every extra game played. */
 async function openStart(page: Page, extra = TEAM.extra) {
   await playedBefore(page);
   await page.route('**/api/teams', (route) => route.fulfill({ json: [{ ...TEAM, extra }] }));

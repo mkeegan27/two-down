@@ -35,9 +35,9 @@ const dictionary = data('dictionary.txt').split('\n');
 // The teams below start in UTC, so the server's "today" is the UTC date.
 const today = new Date().toISOString().slice(0, 10);
 const puzzle = puzzleFor(samples, today);
-// Sam starts the team (seat 1) and solves the first word; Mike solves the second.
+// Sam starts the team (seat 1) and solves the first word; Maya solves the second.
 const samWord = puzzle?.words[0].word ?? '';
-const mikeWord = puzzle?.words[1].word ?? '';
+const mayaWord = puzzle?.words[1].word ?? '';
 const samFirst = (puzzleNumber(today)?.number ?? 1) % 2 === 1;
 
 /** A real word, 4 to 5 letters, spelled from a hand, that doesn't give the secret away. */
@@ -106,11 +106,11 @@ async function copyInsteadOfShare(page: Page) {
 }
 
 /**
- * Sam starts a team and Mike joins it from the link. Returns the link. Mike
- * has played before, so his first turn isn't guided.
+ * Sam starts a team and Maya joins it from the link. Returns the link. Maya
+ * has played before, so her first turn isn't guided.
  */
-async function pair(sam: Page, mike: Page): Promise<string> {
-  await playedBefore(mike);
+async function pair(sam: Page, maya: Page): Promise<string> {
+  await playedBefore(maya);
   await sam.goto('/');
   await sam.getByRole('button', { name: 'Start a game with a friend' }).click();
   await sam.getByRole('button', { name: 'Just send a link' }).click();
@@ -125,13 +125,13 @@ async function pair(sam: Page, mike: Page): Promise<string> {
   const link = (await sam.locator('.invite-link-url').textContent()) ?? '';
   expect(link).toMatch(/\/join\/[\w-]+\.[\w-]+$/);
 
-  await mike.goto(new URL(link).pathname);
-  await expect(mike.getByRole('heading', { level: 1, name: 'Sam invited you' })).toBeFocused();
-  await expectNoAxeViolations(mike);
-  await mike.getByLabel('Your name').fill('Mike');
-  await mike.getByRole('button', { name: 'Join Sam' }).click();
+  await maya.goto(new URL(link).pathname);
+  await expect(maya.getByRole('heading', { level: 1, name: 'Sam invited you' })).toBeFocused();
+  await expectNoAxeViolations(maya);
+  await maya.getByLabel('Your name').fill('Maya');
+  await maya.getByRole('button', { name: 'Join Sam' }).click();
   // The join link leaves the address bar once it's used.
-  await expect(mike).toHaveURL(/\/$/);
+  await expect(maya).toHaveURL(/\/$/);
   return link;
 }
 
@@ -145,8 +145,8 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await pair(s.page, m.page);
 
   const [first, second] = samFirst ? [s, m] : [m, s];
-  const [firstName, secondName] = samFirst ? ['Sam', 'Mike'] : ['Mike', 'Sam'];
-  const [firstWord, secondWord] = samFirst ? [samWord, mikeWord] : [mikeWord, samWord];
+  const [firstName, secondName] = samFirst ? ['Sam', 'Maya'] : ['Maya', 'Sam'];
+  const [firstWord, secondWord] = samFirst ? [samWord, mayaWord] : [mayaWord, samWord];
 
   // Both phones open the game: one to move, one to wait.
   await expect(first.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
@@ -219,7 +219,7 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
     await expect(stat(p, 'Streak')).toHaveText('1');
   }
   // Each phone's share card marks its own player as the sender.
-  await expect(s.page.locator('.share-player')).toHaveText(['Me', 'Mike']);
+  await expect(s.page.locator('.share-player')).toHaveText(['Me', 'Maya']);
   await expect(m.page.locator('.share-player')).toHaveText(['Me', 'Sam']);
   await expectNoAxeViolations(first.page);
 
@@ -292,24 +292,24 @@ test('sends the first hint with the invite, and the friend opens it on their tur
     m.page.getByText(/^It’s a clue to your secret word, \d letters long\./),
   ).toBeVisible();
   await expectNoAxeViolations(m.page);
-  await m.page.getByLabel('Your name').fill('Mike');
+  await m.page.getByLabel('Your name').fill('Maya');
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
 
-  // Straight to Mike's turn, whoever would have gone first today. It's his first
-  // ever, so it opens on his word alone, ready for a guess.
+  // Straight to Maya's turn, whoever would have gone first today. It's her first
+  // ever, so it opens on her word alone, ready for a guess.
   await opened(m.page, 'Can you get your word?');
   await expect(m.page.getByRole('region')).toHaveCount(1);
   await expect(m.page.getByRole('group', { name: 'Letters' })).toBeVisible();
   await expect(
     m.page.getByRole('list', { name: 'Hints from Sam' }).getByRole('listitem'),
   ).toHaveCount(1);
-  await expect(s.page.getByRole('heading', { level: 1, name: 'Mike’s turn' })).toBeVisible();
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Maya’s turn' })).toBeVisible();
   expect(s.received.join('\n').includes(samWord)).toBe(false);
-  expect(m.received.join('\n').includes(mikeWord)).toBe(false);
+  expect(m.received.join('\n').includes(mayaWord)).toBe(false);
 
   await expectNoAxeViolations(m.page);
 
-  // Or he can give a hint: then it's Sam's word alone, with a way back.
+  // Or she can give a hint: then it's Sam's word alone, with a way back.
   const reply = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
   await m.page.getByRole('button', { name: 'Give a hint' }).click();
   await opened(m.page, 'Give Sam a hint');
@@ -319,13 +319,13 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   await m.page.getByRole('button', { name: 'Back' }).click();
   await opened(m.page, 'Can you get your word?');
 
-  // Closing the app keeps his place, and the hint he was spelling.
+  // Closing the app keeps her place, and the hint she was spelling.
   await m.page.reload();
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
   await opened(m.page, 'Give Sam a hint');
   await m.page.getByRole('button', { name: `Play ${reply.toUpperCase()}` }).click();
 
-  // His turn is played, so from here on both words share the screen.
+  // Her turn is played, so from here on both words share the screen.
   await opened(m.page, 'Sam’s turn');
   await expect(m.page.getByRole('region')).toHaveCount(2);
   await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
@@ -385,7 +385,7 @@ test('finishes last night’s game first when the invite is opened the next morn
 
   await m.page.goto(`/join/${invite}`);
   await opened(m.page, 'Sam left you a hint');
-  await m.page.getByLabel('Your name').fill('Mike');
+  await m.page.getByLabel('Your name').fill('Maya');
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
   await opened(m.page, 'Can you get your word?');
   await m.page.keyboard.type(words[1].word);
@@ -396,7 +396,7 @@ test('finishes last night’s game first when the invite is opened the next morn
 
   // Sam finds it from the start screen, and it ends as any game does.
   await s.page.goto('/');
-  await s.page.getByRole('button', { name: 'Finish yesterday’s game with Mike' }).click();
+  await s.page.getByRole('button', { name: 'Finish yesterday’s game with Maya' }).click();
   await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await s.page.keyboard.type(words[0].word);
   await s.page.keyboard.press('Enter');
@@ -409,7 +409,7 @@ test('finishes last night’s game first when the invite is opened the next morn
 
   // Then it's on to today's.
   await s.page.goto('/');
-  await s.page.getByRole('button', { name: 'Play with Mike' }).click();
+  await s.page.getByRole('button', { name: 'Play with Maya' }).click();
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(s.page.getByRole('list', { name: /^Hints/ })).toHaveCount(0);
   await Promise.all([s.close(), m.close()]);
@@ -435,7 +435,7 @@ test('plays through the day: text them, try out a hint, and find it still there'
   await copyInsteadOfShare(m.page);
   await pair(s.page, m.page);
   const [first, second] = samFirst ? [s.page, m.page] : [m.page, s.page];
-  const [firstName, secondName] = samFirst ? ['Sam', 'Mike'] : ['Mike', 'Sam'];
+  const [firstName, secondName] = samFirst ? ['Sam', 'Maya'] : ['Maya', 'Sam'];
   const [forFirst, forSecond] = (puzzle?.words ?? []).toReversed().map(hintFrom);
   const hints = samFirst ? [forFirst, forSecond] : [forSecond, forFirst];
   const [firstHint = '', secondHint = ''] = hints;
@@ -496,7 +496,7 @@ test('explains the Home Screen on an iPhone, and never on Android', async ({ bro
     });
   }
   await pair(s.page, m.page);
-  const [waiting, playing] = samFirst ? [m.page, 'Sam'] : [s.page, 'Mike'];
+  const [waiting, playing] = samFirst ? [m.page, 'Sam'] : [s.page, 'Maya'];
   const bell = waiting.getByRole('button', { name: `Notify me when ${playing} plays` });
   const steps = waiting.locator('dialog', { hasText: 'Add to Home Screen' });
   if (info.project.name === 'iphone') {
@@ -548,7 +548,7 @@ test('says how to allow notifications once they’re declined, and turns them of
     });
   }
   await pair(s.page, m.page);
-  const [waiting, playing] = samFirst ? [m.page, 'Sam'] : [s.page, 'Mike'];
+  const [waiting, playing] = samFirst ? [m.page, 'Sam'] : [s.page, 'Maya'];
   const bell = waiting.getByRole('button', { name: `Notify me when ${playing} plays` });
   await bell.click();
   await expect(waiting.getByRole('alert')).toHaveText(
@@ -602,8 +602,8 @@ test('offers yesterday’s unfinished game above today’s', async ({ browser },
     });
   });
   await s.page.goto('/');
-  await expect(s.page.getByRole('heading', { name: 'Yesterday’s with Mike' })).toBeVisible();
-  await expect(s.page.getByRole('button', { name: 'Play with Mike' })).toBeVisible();
+  await expect(s.page.getByRole('heading', { name: 'Yesterday’s with Maya' })).toBeVisible();
+  await expect(s.page.getByRole('button', { name: 'Play with Maya' })).toBeVisible();
   await expectNoAxeViolations(s.page);
   const room = s.page.waitForEvent('websocket');
   await s.page.getByRole('button', { name: 'Finish yesterday’s game' }).click();
@@ -644,7 +644,7 @@ test('joins side by side with a four-letter code', async ({ browser }, info) => 
   await box.pressSequentially(code.slice(-1));
   await m.page.getByRole('button', { name: 'Next' }).click();
   await expect(m.page.getByRole('heading', { level: 1, name: 'Sam invited you' })).toBeFocused();
-  await m.page.getByLabel('Your name').fill('Mike');
+  await m.page.getByLabel('Your name').fill('Maya');
   await m.page.getByRole('button', { name: 'Join Sam' }).click();
 
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
@@ -756,7 +756,7 @@ test('reveals the words only when both players agree', async ({ browser }, info)
   await pair(s.page, m.page);
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
 
-  // Mike asks from the menu; Sam turns it down, and the game goes on.
+  // Maya asks from the menu; Sam turns it down, and the game goes on.
   await expect(m.page.getByRole('button', { name: /Reveal/ })).toHaveCount(0);
   await m.page.getByRole('button', { name: 'Menu' }).click();
   await m.page.getByRole('button', { name: 'Reveal the words' }).click();
@@ -770,10 +770,10 @@ test('reveals the words only when both players agree', async ({ browser }, info)
     'false',
   );
   await expect(
-    s.page.getByText('Mike wants to reveal both words and end today’s game.'),
+    s.page.getByText('Maya wants to reveal both words and end today’s game.'),
   ).toBeVisible();
   await expect(s.page.getByRole('status').filter({ hasText: 'wants' })).toHaveText(
-    'Mike wants to reveal the words.',
+    'Maya wants to reveal the words.',
   );
   await expectNoAxeViolations(s.page);
   await s.page.getByRole('button', { name: 'Keep playing' }).click();
@@ -781,7 +781,7 @@ test('reveals the words only when both players agree', async ({ browser }, info)
     'Sam wants to keep playing.',
   );
 
-  // Mike asks again; this time Sam agrees.
+  // Maya asks again; this time Sam agrees.
   await m.page.getByRole('button', { name: 'Menu' }).click();
   await expectNoAxeViolations(m.page);
   await m.page.getByRole('button', { name: 'Reveal the words' }).click();
@@ -790,13 +790,13 @@ test('reveals the words only when both players agree', async ({ browser }, info)
   for (const p of [s.page, m.page]) {
     await expect(p.getByRole('heading', { level: 1, name: 'The words were…' })).toBeVisible();
     await expect(p.getByText(`Sam’s word: ${samWord.toUpperCase()}, not solved`)).toBeVisible();
-    await expect(p.getByText(`Mike’s word: ${mikeWord.toUpperCase()}, not solved`)).toBeVisible();
+    await expect(p.getByText(`Maya’s word: ${mayaWord.toUpperCase()}, not solved`)).toBeVisible();
     await expect(stat(p, 'Played')).toHaveText('1');
     await expect(stat(p, 'Solved')).toHaveText('0%');
     await expect(stat(p, 'Streak')).toHaveText('0');
   }
   // Each phone says which dot is yours.
-  await expect(s.page.getByText('You’re the purple dot, Mike is blue.')).toBeAttached();
+  await expect(s.page.getByText('You’re the purple dot, Maya is blue.')).toBeAttached();
   await expect(m.page.getByText('You’re the blue dot, Sam is purple.')).toBeAttached();
   await Promise.all([s.close(), m.close()]);
 });
@@ -812,17 +812,17 @@ test('calls a partner already on the team straight into today’s game', async (
   // Sam copies a play link from the menu; it isn't a join link, so it moves nobody's seat.
   await copyInsteadOfShare(s.page);
   await s.page.reload();
-  await s.page.getByRole('button', { name: 'Play with Mike' }).click();
+  await s.page.getByRole('button', { name: 'Play with Maya' }).click();
   // The start screen has this menu too, so wait for the game's.
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await s.page.getByRole('button', { name: 'Menu' }).click();
-  await s.page.getByRole('button', { name: 'Invite Mike to play' }).click();
+  await s.page.getByRole('button', { name: 'Invite Maya to play' }).click();
   await expect(s.page.getByRole('button', { name: 'Link copied' })).toBeVisible();
   const link = await s.page.evaluate(() => (window as unknown as { copied: string }).copied);
   const path = new URL(link).pathname;
   expect(path).toMatch(/^\/play\/[\w-]+$/);
 
-  // Mike opens it later: straight past the start screen into the game, with a clean address.
+  // Maya opens it later: straight past the start screen into the game, with a clean address.
   await m.page.goto(path);
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(m.page).toHaveURL(/\/$/);
@@ -836,7 +836,7 @@ test('plays with someone new without losing the saved partner', async ({ browser
   await pair(s.page, m.page);
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
 
-  // Alex starts a team of their own and sends Mike the link.
+  // Alex starts a team of their own and sends Maya the link.
   await a.page.goto('/');
   await a.page.getByRole('button', { name: 'Start a game with a friend' }).click();
   await a.page.getByRole('button', { name: 'Just send a link' }).click();
@@ -845,7 +845,7 @@ test('plays with someone new without losing the saved partner', async ({ browser
   await a.page.getByRole('button', { name: 'Start a team' }).click();
   const link = (await a.page.locator('.invite-link-url').textContent()) ?? '';
 
-  // Joining Alex adds a team to Mike's phone; Sam stays. The phone's teams are held
+  // Joining Alex adds a team to Maya's phone; Sam stays. The phone's teams are held
   // back until the form is up: the name still fills in when they arrive.
   let sendTeams!: () => void;
   const held = new Promise<void>((resolve) => {
@@ -864,7 +864,7 @@ test('plays with someone new without losing the saved partner', async ({ browser
   await expect(m.page.getByLabel('Your name')).toHaveValue('');
   sendTeams();
   await expect(m.page.getByText('You’ll still play with Sam too.')).toBeVisible();
-  await expect(m.page.getByLabel('Your name')).toHaveValue('Mike');
+  await expect(m.page.getByLabel('Your name')).toHaveValue('Maya');
   await m.page.getByRole('button', { name: 'Join Alex' }).click();
   for (const p of [m.page, a.page]) {
     await expect(p.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
@@ -886,7 +886,7 @@ test('plays with someone new without losing the saved partner', async ({ browser
   await expectNoAxeViolations(m.page);
   await m.page.getByRole('button', { name: 'Back' }).click();
 
-  // Each opens its own game: Sam's phone sees Mike arrive in theirs.
+  // Each opens its own game: Sam's phone sees Maya arrive in theirs.
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(m.page.getByRole('region', { name: /Sam/ }).first()).toBeVisible();
@@ -899,7 +899,7 @@ test('plays with someone new without losing the saved partner', async ({ browser
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(m.page.getByRole('region', { name: /Alex/ }).first()).toBeVisible();
 
-  // Starting yet another team comes from the start screen, with Mike's name filled in.
+  // Starting yet another team comes from the start screen, with Maya's name filled in.
   await m.page.goto('/');
   await m.page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(m.page.getByRole('heading', { level: 1, name: 'Start with a hint' })).toBeFocused();
@@ -907,6 +907,6 @@ test('plays with someone new without losing the saved partner', async ({ browser
   await expect(
     m.page.getByRole('heading', { level: 1, name: 'Play with someone new' }),
   ).toBeFocused();
-  await expect(m.page.getByLabel('Your name')).toHaveValue('Mike');
+  await expect(m.page.getByLabel('Your name')).toHaveValue('Maya');
   await Promise.all([s.close(), m.close(), a.close()]);
 });

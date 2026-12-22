@@ -16,7 +16,7 @@ import { createTeam } from './teams';
 
 /**
  * The ruleset's sample game. Sam (seat 1) solves DOLPHIN and holds HARVEST +
- * OUNC; Mike (seat 2) solves HARVEST and holds DOLPHIN + EARS. Test puzzle 1
+ * OUNC; Maya (seat 2) solves HARVEST and holds DOLPHIN + EARS. Test puzzle 1
  * is odd, so Sam goes first.
  */
 const SAMPLE = {
@@ -25,7 +25,7 @@ const SAMPLE = {
     { word: 'harvest', decoys: 'ounc' },
   ],
 } as const;
-const team: TeamView = { names: { 1: 'Sam', 2: 'Mike' }, online: { 1: true, 2: true } };
+const team: TeamView = { names: { 1: 'Sam', 2: 'Maya' }, online: { 1: true, 2: true } };
 
 const move = (turn: number, m: Move): ClientMessage => ({ type: 'move', turn, move: m });
 
@@ -62,7 +62,7 @@ describe('referee', () => {
     look();
     room = play(room, 1, move(3, { kind: 'hint', word: 'stove' }));
     look();
-    // Until Mike solves, nothing sent to Mike's phone holds HARVEST.
+    // Until Maya solves, nothing sent to Maya's phone holds HARVEST.
     expect(seen[2].join('')).not.toContain('harvest');
     room = play(room, 2, move(4, { kind: 'guess', word: 'harvest' }));
     look();

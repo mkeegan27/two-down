@@ -34,7 +34,7 @@ This repo is public, so the puzzles in it are locked. `data/puzzles.enc.json` ho
 - **Everything else** (tests, PR previews, local servers) plays the samples in `data/puzzles.json`, built from words the scheduler refuses.
 - **Past puzzles** stay in the list by date, unchanged. Every rebuild keeps them and the next 3 days, so merge a rebuild within 3 days.
 
-`pnpm puzzles:new-key` makes the key, reshuffles every puzzle that isn't out yet and starts a new practice pool. Run it once to set up, and again if the key leaks. It saves the key to `~/.config/two-down/puzzle-key` and to GitHub. Keep another copy: GitHub never shows a secret again, and without the key the past puzzles can't be read or rebuilt.
+`pnpm puzzles:new-key` makes the key, reshuffles every puzzle that isn't out yet and starts a new practice pool. Run it if the key leaks; it needs the old key to read the puzzles. It saves the key to `~/.config/two-down/puzzle-key` and to GitHub. Keep another copy: GitHub never shows a secret again, and without the key the past puzzles can't be read or rebuilt.
 
 ## The schedule and the testing phase
 
@@ -53,4 +53,4 @@ The extra games are 6-letter puzzles, paired like the practice pool and append-o
 
 ## Practice puzzles
 
-The practice pool holds puzzles for hidden practice games (see the root README). They're built from bank words the schedule doesn't use, paired like a daily, three 7-letter puzzles then an 8-letter one. The pool is append-only, and the scheduler never takes a practice word: a pick that lands on one moves to the next word in line without another draw, so setting aside words the schedule never chose leaves the schedule as it was.
+The practice pool holds puzzles for hidden practice games (see [running the live game](../../docs/operations.md#practice-games-hidden)). They're built from bank words the schedule doesn't use, paired like a daily, three 7-letter puzzles then an 8-letter one. The pool is append-only, and the scheduler never takes a practice word: a pick that lands on one moves to the next word in line without another draw, so setting aside words the schedule never chose leaves the schedule as it was.

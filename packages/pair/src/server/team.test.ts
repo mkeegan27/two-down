@@ -37,7 +37,7 @@ describe('teams', () => {
   it('lets the link be used once, before it expires', () => {
     const claim = {
       secret: 'secret-1',
-      name: 'Mike',
+      name: 'Maya',
       tokenHash: 'hash-2',
       now: NOW + 1,
     };
@@ -54,17 +54,17 @@ describe('teams', () => {
   it('moves a seat to a new phone, signing out the old one', () => {
     const both = claimSeat(team, {
       secret: 'secret-1',
-      name: 'Mike',
+      name: 'Maya',
       tokenHash: 'hash-2',
       now: NOW,
     });
     if (!both) throw new Error('claim failed');
-    // Mike's new phone: Sam makes the link.
+    // Maya's new phone: Sam makes the link.
     const invited = inviteForPartner(both.team, 1, 'secret-2', NOW);
     expect(invited.invite?.seat).toBe(2);
     const moved = claimSeat(invited, {
       secret: 'secret-2',
-      name: 'Mike',
+      name: 'Maya',
       tokenHash: 'hash-3',
       now: NOW,
     });
@@ -100,7 +100,7 @@ describe('notifications', () => {
 
   it('stops for a seat’s old phone when the seat moves, and only for that seat', () => {
     const told = withSubscriber(withSubscriber(team, 1, browser(1)), 2, browser(2));
-    const claim = { secret: 'secret-1', name: 'Mike', tokenHash: 'hash-2', now: NOW };
+    const claim = { secret: 'secret-1', name: 'Maya', tokenHash: 'hash-2', now: NOW };
     const moved = claimSeat(told, claim)?.team;
     expect(moved?.push).toEqual({ 1: [browser(1)], 2: [] });
   });
@@ -109,7 +109,7 @@ describe('notifications', () => {
 describe('a game’s own fields', () => {
   it('stay on the record through every change to the pair', () => {
     const mine = { ...team, board: ['x'] };
-    const claim = { secret: 'secret-1', name: 'Mike', tokenHash: 'hash-2', now: NOW };
+    const claim = { secret: 'secret-1', name: 'Maya', tokenHash: 'hash-2', now: NOW };
     const joined = claimSeat(mine, claim)?.team ?? null;
     if (!joined) throw new Error('claim failed');
     const browser = { endpoint: 'https://push.example/1', p256dh: '', auth: '', origin: '' };
