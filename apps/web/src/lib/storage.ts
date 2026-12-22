@@ -10,6 +10,7 @@ import type { Names } from './describe';
 
 const PREFIX = '2down:';
 const NAMES_KEY = `${PREFIX}names`;
+const PLAYED_KEY = `${PREFIX}played`;
 const GAME_PREFIX = `${PREFIX}game:`;
 
 /**
@@ -85,4 +86,13 @@ export function loadNames(): Names | null {
 
 export function saveNames(names: Names): void {
   write(NAMES_KEY, [names[1], names[2]]);
+}
+
+/** Whether this phone has ever been on a team or started a one-phone game. */
+export function loadPlayed(): boolean {
+  return read(PLAYED_KEY) === true || loadNames() !== null;
+}
+
+export function savePlayed(): void {
+  write(PLAYED_KEY, true);
 }

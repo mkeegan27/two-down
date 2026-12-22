@@ -79,8 +79,10 @@ async function expectNoAxeViolations(page: Page) {
 /** Sam starts a team and Mike joins it from the link. Returns the link. */
 async function pair(sam: Page, mike: Page): Promise<string> {
   await sam.goto('/');
-  await sam.getByRole('button', { name: 'Play on two phones' }).click();
-  await expect(sam.getByRole('heading', { level: 1, name: 'Play on two phones' })).toBeFocused();
+  await sam.getByRole('button', { name: 'Start a game with a friend' }).click();
+  await expect(
+    sam.getByRole('heading', { level: 1, name: 'Start a game with a friend' }),
+  ).toBeFocused();
   await sam.getByLabel('Your name').fill('Sam');
   await sam.getByRole('button', { name: 'Start a team' }).click();
   await expect(sam.getByRole('heading', { level: 1, name: 'Invite your partner' })).toBeFocused();
@@ -207,7 +209,7 @@ test('joins side by side with a four-letter code', async ({ browser }, info) => 
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await s.page.goto('/');
-  await s.page.getByRole('button', { name: 'Play on two phones' }).click();
+  await s.page.getByRole('button', { name: 'Start a game with a friend' }).click();
   await s.page.getByLabel('Your name').fill('Sam');
   await s.page.getByRole('button', { name: 'Start a team' }).click();
   const code = (await s.page.locator('.short-code-tiles .visually-hidden').textContent()) ?? '';
@@ -247,7 +249,9 @@ test('refuses a join link the second time', async ({ browser }, info) => {
     other.page.getByRole('heading', { level: 1, name: 'This link doesn’t work' }),
   ).toBeFocused();
   await other.page.getByRole('button', { name: 'Go to 2 Down' }).click();
-  await expect(other.page.getByRole('button', { name: 'Play on two phones' })).toBeVisible();
+  await expect(
+    other.page.getByRole('button', { name: 'Start a game with a friend' }),
+  ).toBeVisible();
   await Promise.all([s.close(), m.close(), other.close()]);
 });
 
@@ -345,7 +349,7 @@ test('plays with someone new without losing the saved partner', async ({ browser
 
   // Alex starts a team of their own and sends Mike the link.
   await a.page.goto('/');
-  await a.page.getByRole('button', { name: 'Play on two phones' }).click();
+  await a.page.getByRole('button', { name: 'Start a game with a friend' }).click();
   await a.page.getByLabel('Your name').fill('Alex');
   await a.page.getByRole('button', { name: 'Start a team' }).click();
   const link = (await a.page.locator('.invite-link-url').textContent()) ?? '';

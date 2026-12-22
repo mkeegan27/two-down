@@ -21,12 +21,12 @@ export function TeamStartScreen() {
         Back
       </button>
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        {saved ? 'Play with someone new' : 'Play on two phones'}
+        {saved ? 'Play with someone new' : 'Start a game with a friend'}
       </h1>
       <p class="lede">
         {saved
           ? `Start a team with them, then send them a link. ${savedName ?? 'Your saved partner'} stays your partner too, with your own stats.`
-          : 'You each play on your own phone. Start a team, then send your partner a link.'}
+          : 'You each play on your own phone. Say who’s asking, then send your friend a link.'}
       </p>
       <InAppWarning />
       <form

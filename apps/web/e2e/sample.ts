@@ -13,6 +13,13 @@ export const SAMPLE = {
   ],
 };
 
+/** Marks this phone as one that has played before, so the start screen opens on today's puzzle. */
+export async function playedBefore(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('2down:played', 'true');
+  });
+}
+
 /** Waits for every screen, tile and key animation to finish. */
 export async function settle(page: Page) {
   await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
@@ -23,7 +30,7 @@ export async function startSample(page: Page, puzzle: typeof SAMPLE = SAMPLE) {
   await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
   await page.route('**/api/puzzle/*', (route) => route.fulfill({ json: puzzle }));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play on one phone' }).click();
+  await page.getByRole('button', { name: 'Same room? One phone' }).click();
   await page.getByLabel(/First player/).fill('Sam');
   await page.getByLabel(/Second player/).fill('Mike');
   await page.getByRole('button', { name: 'Start' }).click();

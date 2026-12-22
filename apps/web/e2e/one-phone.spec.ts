@@ -348,5 +348,5 @@ test('starts fresh instead of breaking on a game saved by an older version', asy
     );
   });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play on one phone' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Same room? One phone' })).toBeVisible();
 });
