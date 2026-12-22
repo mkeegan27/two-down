@@ -23,7 +23,7 @@ import {
   type ServerMessage,
   type TeamView,
 } from '@two-down/game';
-import { todayIn } from './auth.ts';
+import { todayIn } from '@two-down/pair/server';
 import type { TeamRecord } from './teams.ts';
 
 /** What a room stores. The current state is the puzzle folded over its turns. */

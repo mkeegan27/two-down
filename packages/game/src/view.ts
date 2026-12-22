@@ -7,14 +7,8 @@
  * have solved it or the game is over.
  */
 
-import {
-  gameStatus,
-  partnerOf,
-  secretFor,
-  type GameState,
-  type GameStatus,
-  type Progress,
-} from './game.ts';
+import { partnerOf } from '@two-down/pair';
+import { gameStatus, secretFor, type GameState, type GameStatus, type Progress } from './game.ts';
 import type { Seat } from './index.ts';
 
 export interface PlayerView extends Progress {

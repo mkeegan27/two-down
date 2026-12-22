@@ -6,7 +6,7 @@
  * Pure functions over Web Crypto, so they run the same in the Worker and in tests.
  */
 
-import type { Seat } from '@two-down/game';
+import type { Seat } from '../seat.ts';
 
 /** The cookie's name. Not `__Host-`, because local dev serves plain http. */
 export const SEAT_COOKIE = 'seat';
@@ -109,39 +109,9 @@ export function cookieValue(request: Request, name: string): string | undefined 
   return undefined;
 }
 
-/** Every seat this phone holds on a daily team, from the request's cookie. */
+/** Every seat this phone holds, from the request's cookie. */
 export function seatsFromRequest(request: Request): SeatClaim[] {
   return parseSeats(cookieValue(request, SEAT_COOKIE));
-}
-
-/**
- * Seats on practice games live in a cookie of their own, so they never take
- * a daily team's place or show among the phone's teams.
- */
-export const PRACTICE_SEAT_COOKIE = 'pseat';
-
-/** The most practice games a phone keeps a seat in; starting or joining one more drops the oldest. */
-export const MAX_PRACTICE_SEATS = 3;
-
-/** Every practice game seat this phone holds, oldest first. */
-export function practiceSeatsFromRequest(request: Request): SeatClaim[] {
-  return parseSeats(cookieValue(request, PRACTICE_SEAT_COOKIE)).slice(-MAX_PRACTICE_SEATS);
-}
-
-/**
- * The seat a request acts for: the team named in `?team=` (a daily team or a
- * practice game), or the phone's first daily team when it names none. Null
- * if the phone holds no seat on it.
- */
-export function seatFromRequest(request: Request): SeatClaim | null {
-  const seats = seatsFromRequest(request);
-  const wanted = new URL(request.url).searchParams.get('team');
-  if (wanted === null) return seats[0] ?? null;
-  return (
-    seats.find((s) => s.teamId === wanted) ??
-    practiceSeatsFromRequest(request).find((s) => s.teamId === wanted) ??
-    null
-  );
 }
 
 /** The seats with `claim` in place of any seat on its team, or added at the end. */
@@ -173,15 +143,9 @@ export function privateCookie(name: string, value: string, url: URL): string {
   return parts.join('; ');
 }
 
-/** The Set-Cookie header that gives a phone its daily team seats. No seats clears it. */
-export function seatCookie(seats: readonly SeatClaim[], url: URL): string {
-  return privateCookie(SEAT_COOKIE, seats.map(formatSeat).join(SEAT_SEPARATOR), url);
-}
-
-/** The Set-Cookie header for a phone's practice game seats, keeping only the newest few. */
-export function practiceSeatCookie(seats: readonly SeatClaim[], url: URL): string {
-  const kept = seats.slice(-MAX_PRACTICE_SEATS);
-  return privateCookie(PRACTICE_SEAT_COOKIE, kept.map(formatSeat).join(SEAT_SEPARATOR), url);
+/** The Set-Cookie header that gives a phone its seats. No seats clears it. */
+export function seatCookie(seats: readonly SeatClaim[], url: URL, name = SEAT_COOKIE): string {
+  return privateCookie(name, seats.map(formatSeat).join(SEAT_SEPARATOR), url);
 }
 
 /** One part of a path, decoded. Empty, which no route accepts, if it's garbled (`%E0%A4%A`). */

@@ -11,16 +11,13 @@ import {
   parseSeat,
   sameOrigin,
   parseSeats,
-  practiceSeatCookie,
-  practiceSeatsFromRequest,
   seatCookie,
-  seatFromRequest,
   seatsFromRequest,
   withSeat,
   withoutSeat,
   sha256,
   todayIn,
-} from './auth';
+} from './seats';
 
 describe('seat cookie', () => {
   const claim = { teamId: newTeamId(), seat: 2 as const, token: newSeatToken() };
@@ -30,14 +27,14 @@ describe('seat cookie', () => {
     const request = new Request('https://x.test/', {
       headers: { cookie: `theme=dark; seat=${formatSeat(claim)}; other=1` },
     });
-    expect(seatFromRequest(request)).toEqual(claim);
+    expect(seatsFromRequest(request)).toEqual([claim]);
   });
 
   it('refuses malformed claims', () => {
     for (const bad of ['', 'a.b', `${claim.teamId}.3.${claim.token}`, `short.1.${claim.token}`]) {
       expect(parseSeat(bad)).toBeNull();
     }
-    expect(seatFromRequest(new Request('https://x.test/'))).toBeNull();
+    expect(seatsFromRequest(new Request('https://x.test/'))).toEqual([]);
   });
 
   it('is httpOnly and same-site, and Secure over https', () => {
@@ -62,12 +59,6 @@ describe('a phone on several teams', () => {
 
   it('keeps every seat, saved partner first', () => {
     expect(seatsFromRequest(request())).toEqual([saved, other]);
-  });
-
-  it('acts for the team asked for, or the saved partner when none is', () => {
-    expect(seatFromRequest(request())).toEqual(saved);
-    expect(seatFromRequest(request(`?team=${other.teamId}`))).toEqual(other);
-    expect(seatFromRequest(request(`?team=${newTeamId()}`))).toBeNull();
   });
 
   it('replaces a seat on the same team, adds a new team at the end, and removes one', () => {
@@ -137,30 +128,6 @@ describe('sameOrigin', () => {
     expect(sameOrigin(at('https://2down.example'))).toBe(true);
     expect(sameOrigin(at())).toBe(true);
     expect(sameOrigin(at('https://evil.example'))).toBe(false);
-  });
-});
-
-describe('practice game seats', () => {
-  const seat = () => ({ teamId: newTeamId(), seat: 1 as const, token: newSeatToken() });
-
-  it('live in their own cookie, found by ?team= but never as the default team', () => {
-    const daily = seat();
-    const practice = seat();
-    const cookie = `seat=${formatSeat(daily)}; pseat=${formatSeat(practice)}`;
-    const plain = new Request('https://x.test/api/team', { headers: { cookie } });
-    expect(seatFromRequest(plain)).toEqual(daily);
-    expect(seatsFromRequest(plain)).toEqual([daily]);
-    const named = new Request(`https://x.test/api/room?team=${practice.teamId}`, {
-      headers: { cookie },
-    });
-    expect(seatFromRequest(named)).toEqual(practice);
-  });
-
-  it('keeps only the newest three', () => {
-    const four = [seat(), seat(), seat(), seat()];
-    const value = practiceSeatCookie(four, new URL('https://x.test/')).split(';')[0] ?? '';
-    const request = new Request('https://x.test/', { headers: { cookie: value } });
-    expect(practiceSeatsFromRequest(request)).toEqual(four.slice(1));
   });
 });
 

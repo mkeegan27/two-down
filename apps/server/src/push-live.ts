@@ -7,10 +7,9 @@
  *   POST /api/push/stop  stop: { endpoint }
  */
 
-import { sameOrigin, seatsFromRequest, sha256 } from './auth.ts';
+import { parseSubscriber, sameOrigin, seatsFromRequest, sha256 } from '@two-down/pair/server';
 import { answer, error, readBody } from './live.ts';
 import type { Env } from './objects.ts';
-import { parseSubscriber } from './push.ts';
 
 /** Some browsers' endpoints are several hundred characters. */
 const MAX_SUBSCRIPTION_BYTES = 2048;
