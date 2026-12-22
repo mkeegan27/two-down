@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
-import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
+import {
+  devices,
+  expect,
+  test,
+  type Browser,
+  type Page,
+  type TestInfo,
+  type WebSocketRoute,
+} from '@playwright/test';
 import { puzzleNumber, type PuzzleWord } from '@two-down/game';
 
 /**
@@ -253,6 +261,66 @@ test('refuses a join link the second time', async ({ browser }, info) => {
     other.page.getByRole('button', { name: 'Start a game with a friend' }),
   ).toBeVisible();
   await Promise.all([s.close(), m.close(), other.close()]);
+});
+
+test('signs the old phone out the moment its seat moves to a new one', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const n = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(m.page.locator('.turn')).toBeVisible();
+
+  const fresh = await s.page.request.post('/api/team/invite');
+  const { invite } = (await fresh.json()) as { invite: string };
+  await n.page.goto(`/join/${invite}`);
+  await n.page.getByRole('button', { name: 'Join Sam' }).click();
+  await expect(n.page.locator('.turn')).toBeVisible();
+
+  const heading = { level: 1, name: 'Your game moved to another phone' } as const;
+  await expect(m.page.getByRole('heading', heading)).toBeFocused();
+  await expectNoAxeViolations(m.page);
+  expect((await m.page.request.get('/api/team')).status()).toBe(401);
+  // Sam's phone plays on.
+  await expect(s.page.locator('.turn')).toBeVisible();
+  await Promise.all([s.close(), m.close(), n.close()]);
+});
+
+test('tells a phone that was asleep when its seat moved', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const n = await phone(browser, info);
+  // Asleep: the server's messages stop arriving, then the connection drops on waking.
+  let asleep = false;
+  const sockets: WebSocketRoute[] = [];
+  await m.page.routeWebSocket(/\/api\/room/, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((message) => {
+      if (!asleep) ws.send(message);
+    });
+    server.onClose((code, reason) => {
+      if (!asleep) void ws.close({ ...(code && { code }), ...(reason && { reason }) });
+    });
+    sockets.push(ws);
+  });
+  await pair(s.page, m.page);
+  await expect(m.page.locator('.turn')).toBeVisible();
+
+  asleep = true;
+  const fresh = await s.page.request.post('/api/team/invite');
+  const { invite } = (await fresh.json()) as { invite: string };
+  await n.page.goto(`/join/${invite}`);
+  await n.page.getByRole('button', { name: 'Join Sam' }).click();
+  await expect(n.page.locator('.turn')).toBeVisible();
+  await expect(m.page.locator('.turn')).toBeVisible();
+
+  asleep = false;
+  await sockets.at(-1)?.close();
+  await expect(
+    m.page.getByRole('heading', { level: 1, name: 'Your game moved to another phone' }),
+  ).toBeVisible({ timeout: 10_000 });
+  await Promise.all([s.close(), m.close(), n.close()]);
 });
 
 test('reveals the words only when both players agree', async ({ browser }, info) => {

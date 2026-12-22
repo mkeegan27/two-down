@@ -6,10 +6,12 @@
  * - `live.ts`: two-phone routes (teams, join links, the game room socket).
  * - `practice-live.ts`: practice mode, hidden until a practice link unlocks a phone.
  * - `metrics-live.ts`: the private metrics page.
+ * - `limits.ts`: rate limits, checked before any of them.
  * - `objects.ts`: the Durable Objects those routes reach.
  */
 import { handle } from './api.ts';
-import { handleLive } from './live.ts';
+import { mayProceed } from './limits.ts';
+import { error, handleLive } from './live.ts';
 import { handleMetrics } from './metrics-live.ts';
 import { handlePractice } from './practice-live.ts';
 import type { Env } from './objects.ts';
@@ -18,11 +20,37 @@ export { GameRoom, JoinCodes, Metrics, Practice, Team } from './objects.ts';
 
 export default {
   async fetch(request, env) {
-    return (
-      (await handlePractice(request, env)) ??
-      (await handleMetrics(request, env)) ??
-      (await handleLive(request, env)) ??
-      handle(request)
-    );
+    let response: Response;
+    try {
+      response = (await mayProceed(request, env))
+        ? await route(request, env)
+        : error(429, 'Too many requests. Wait a minute.');
+    } catch (cause) {
+      console.error('Couldn’t answer a request', cause);
+      response = error(500, 'Something went wrong');
+    }
+    return response.status === 404 && wantsPage(request)
+      ? notFoundPage(request, env, response)
+      : response;
   },
 } satisfies ExportedHandler<Env>;
+
+async function route(request: Request, env: Env): Promise<Response> {
+  return (
+    (await handlePractice(request, env)) ??
+    (await handleMetrics(request, env)) ??
+    (await handleLive(request, env)) ??
+    handle(request)
+  );
+}
+
+/** Whether a person opened this address in a browser, rather than the app fetching it. */
+const wantsPage = (request: Request) =>
+  request.method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html');
+
+/** The site's own not-found page, in place of the API's JSON. */
+async function notFoundPage(request: Request, env: Env, fallback: Response): Promise<Response> {
+  // No static file has an /api address, so this finds 404.html.
+  const page = await env.ASSETS?.fetch(new Request(request.url));
+  return page?.status === 404 ? page : fallback;
+}

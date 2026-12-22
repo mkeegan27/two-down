@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useFocusOnMount } from '../lib/focus';
-import { goToStart, openPractice, unlockPractice } from '../store';
+import { goToStart, notice, openPractice, unlockPractice } from '../store';
 
 /** Opened from a practice link: unlocks practice games on this phone, or says the link is spent. */
 export function PracticeUnlockScreen() {
@@ -23,7 +23,7 @@ export function PracticeUnlockScreen() {
   }
   if (result === 'offline') {
     return (
-      <Message title="Couldn’t open your link" lede="Check your connection, then try again.">
+      <Message title="Couldn’t open your link" lede={notice.value ?? 'Try again.'}>
         <button
           type="button"
           class="button button--primary button--wide"

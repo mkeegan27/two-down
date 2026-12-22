@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { peekInvite, type InvitePreview } from '../lib/api';
 import { InAppWarning } from '../components/InAppWarning';
+import { whatNext } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { useNameField } from '../lib/name';
 import { partnerOf } from '@two-down/game';
@@ -10,17 +11,17 @@ import { busy, goToStart, join, joinCode, notice, savedTeam } from '../store';
 export function JoinScreen() {
   const code = joinCode.value;
   const [preview, setPreview] = useState<InvitePreview | null | undefined>(undefined);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string>();
 
   useEffect(() => {
     if (!code) return;
-    peekInvite(code).then(setPreview, () => {
-      setFailed(true);
+    peekInvite(code).then(setPreview, (error: unknown) => {
+      setFailure(whatNext(error));
     });
   }, [code]);
 
   if (!code || preview === null) return <BadLink />;
-  if (failed) return <Offline />;
+  if (failure) return <CouldntOpen why={failure} />;
   if (preview === undefined) {
     return (
       <main class="screen setup" aria-busy="true">
@@ -103,14 +104,14 @@ function BadLink() {
   );
 }
 
-function Offline() {
+function CouldntOpen({ why }: { why: string }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen setup">
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Couldn’t open your invite
       </h1>
-      <p class="lede">Check your connection, then open the link again.</p>
+      <p class="lede">{why}</p>
       <Leave />
     </main>
   );
@@ -123,7 +124,6 @@ function Leave() {
       class="button button--primary button--wide"
       onClick={() => {
         joinCode.value = null;
-        history.replaceState(null, '', '/');
         goToStart();
       }}
     >

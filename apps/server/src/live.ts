@@ -27,6 +27,7 @@ import { normalizeCode } from './codes.ts';
 import {
   cleanName,
   cleanTimeZone,
+  decodePart,
   formatInvite,
   MAX_SEATS,
   newInviteSecret,
@@ -45,6 +46,7 @@ import {
   withSeat,
   type SeatClaim,
 } from './auth.ts';
+import { requestKey } from './limits.ts';
 import { arrivalRequest, type Env } from './objects.ts';
 import { roomDateFor, roomName } from './referee.ts';
 import { names, roomDay, type TeamRecord } from './teams.ts';
@@ -299,17 +301,16 @@ async function shortCode(request: Request, env: Env, now: Date): Promise<Respons
 }
 
 async function lookUpCode(request: Request, raw: string, env: Env, now: Date): Promise<Response> {
-  const code = normalizeCode(decodeURIComponent(raw));
+  const code = normalizeCode(decodePart(raw));
   if (!code) return error(404, 'No such code');
-  const address = request.headers.get('cf-connecting-ip') ?? 'unknown';
-  const found = await env.CODES.getByName('all').resolve(code, address, now.getTime());
+  const found = await env.CODES.getByName('all').resolve(code, requestKey(request), now.getTime());
   if (found === 'wait') return error(429, 'Too many tries. Wait a few minutes.');
   if (found === 'unknown') return error(404, 'No such code');
   return answer({ invite: formatInvite(found) });
 }
 
 async function peek(code: string, env: Env, now: Date): Promise<Response> {
-  const parsed = parseInvite(decodeURIComponent(code));
+  const parsed = parseInvite(decodePart(code));
   if (!parsed) return error(404, 'No such link');
   const found = await env.TEAMS.getByName(parsed.teamId).peek(parsed.secret, now.getTime());
   if (!found) return error(410, 'This link has expired or was already used');
@@ -350,6 +351,7 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
   if (!claimed) return error(410, 'This link has expired or was already used');
 
   const { team, seat } = claimed;
+  if (invited.team.seats[seat]) await signOutOldPhone(env, team, seat, now);
   // Tell today's room, so a partner waiting on the invite screen sees the join.
   const today = roomDay(team, todayIn(team.timeZone, now));
   await env.ROOMS.getByName(roomName(team.id, today)).refresh(names(team));
@@ -359,6 +361,14 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
   return answer(teamInfo(team, seat, now), 200, {
     'set-cookie': practice ? practiceSeatCookie(nextSeats, url) : seatCookie(nextSeats, url),
   });
+}
+
+/** Cuts off the phone that held `seat` until now, in any room it may still have open. */
+async function signOutOldPhone(env: Env, team: TeamRecord, seat: Seat, now: Date): Promise<void> {
+  const today = todayIn(team.timeZone, now);
+  // A phone can still be finishing last night's game.
+  const days = team.practice ? [team.practice.date] : [today, addDays(today, -1)];
+  await Promise.all(days.map((day) => env.ROOMS.getByName(roomName(team.id, day)).signOut(seat)));
 }
 
 async function room(request: Request, env: Env, now: Date): Promise<Response> {

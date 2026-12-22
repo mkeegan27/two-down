@@ -1,0 +1,6 @@
+# The app's own addresses get the app. Any other address gets 404.html, with a real 404.
+/join/* / 200
+/play / 200
+/play/* / 200
+/practice / 200
+/practice/ / 200

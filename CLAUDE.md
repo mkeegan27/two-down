@@ -9,7 +9,7 @@ Mike plays the daily blind. Never show words from `data/schedule.json`, `data/pr
 ## Commands
 
 - `pnpm install`, then `pnpm check` (lint, format, types, unit tests). `pnpm format` fixes formatting.
-- `pnpm shots -g guess` takes light and dark screenshots of one screen: `first`, `solo`, `solohint`, `solodone`, `start`, `handoff`, `hint`, `guess`, `missed`, `ownmiss`, `results` or `inapp`. They land in `apps/web/shots/out/`. Add a screen in `apps/web/shots/shots.ts` instead of writing a one-off script. Look at one theme unless colors changed. Use `SHARP=1` for pictures meant for Mike.
+- `pnpm shots -g guess` takes light and dark screenshots of one screen: `first`, `solo`, `solohint`, `solodone`, `start`, `handoff`, `hint`, `guess`, `missed`, `ownmiss`, `results`, `inapp`, `notfound` or `badlink`. They land in `apps/web/shots/out/`. Add a screen in `apps/web/shots/shots.ts` instead of writing a one-off script. Look at one theme unless colors changed. Use `SHARP=1` for pictures meant for Mike.
 - `pnpm e2e` runs on WebKit and Chromium in CI. Claude's cloud machine has no WebKit, so the `iphone` project can't run there; leave it to CI.
 
 ## Where things are
@@ -17,6 +17,7 @@ Mike plays the daily blind. Never show words from `data/schedule.json`, `data/pr
 - Rules, shared by the app and the server: `packages/game/src/game.ts`
 - App state and moves: `apps/web/src/store.ts`. Turn screen: `screens/Turn.tsx`, `components/WordPanel.tsx`, `components/Keys.tsx`
 - Tile colors and marks: `styles/tokens.css`, `styles/global.css`. Game layout and keys: `styles/game.css`. Motion: `lib/motion.ts`
+- Rate limits: `apps/server/src/limits.ts`. Page addresses: `apps/web/public/_redirects` (anything not listed is a 404)
 - Two-phone play: `apps/server/src/objects.ts`, `live.ts`
 
 `store.ts` and `game.css` are long. Search them and read the part you need.

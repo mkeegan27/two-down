@@ -1,0 +1,42 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+/** Wrong addresses, on the real Worker: a real 404 status, and a page with a way back. */
+
+const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+for (const path of ['/nowhere', '/.env', '/api/nowhere', '/api/metrics', '/api/join/%E0%A4%A']) {
+  test(`shows the not-found page at ${path}`, async ({ page }) => {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(404);
+    expect(response?.headers()['content-security-policy']).toContain("default-src 'self'");
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeFocused();
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    expect(violations).toEqual([]);
+
+    await page.getByRole('button', { name: 'Go to 2 Down' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  });
+}
+
+test('says a garbled join link doesn’t work', async ({ page }) => {
+  await page.goto('/join/%E0%A4%A');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This link doesn’t work' }),
+  ).toBeFocused();
+});
+
+test('answers the app itself with JSON, never the page', async ({ request }) => {
+  for (const path of ['/api/nowhere', '/api/join/%E0%A4%A', '/api/code/%E0%A4%A']) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(404);
+    expect(response.headers()['content-type']).toContain('application/json');
+  }
+});
+
+test('still opens the app at its own addresses', async ({ request }) => {
+  for (const path of ['/', '/join/some.code', '/play', '/play/some-team', '/practice?key=x']) {
+    expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+  }
+});

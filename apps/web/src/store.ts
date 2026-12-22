@@ -40,7 +40,7 @@ import {
 import * as api from './lib/api';
 import * as compose from './lib/compose';
 import * as motion from './lib/motion';
-import { describeError, describeTurn, upper, type Names } from './lib/describe';
+import { describeError, describeTurn, upper, whatNext, type Names } from './lib/describe';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
@@ -72,7 +72,10 @@ export type Screen =
   | 'practice'
   // Both.
   | 'turn'
-  | 'results';
+  | 'results'
+  // Dead ends, each with a way back.
+  | 'moved'
+  | 'not-found';
 
 /** Today's date on this phone. It moves on at midnight (see `rollOver`). */
 export const today = signal<IsoDate>(localToday());
@@ -239,15 +242,17 @@ export function firstSeatToday(): Seat {
 
 /** Runs once on load: a join link opens its screen; otherwise, see if this phone has a team. */
 export function init(): void {
-  if (joinCode.value) screen.value = 'join';
   const key = api.practiceKeyInPath();
+  const playFor = api.playLinkTeam();
+  if (api.isJoinLink()) screen.value = 'join';
+  else if (key === null && playFor === null && location.pathname !== '/')
+    screen.value = 'not-found';
   if (key !== null) {
     // Out of the address bar and history at once: the link is a secret.
     history.replaceState(null, '', '/');
     practiceKey.value = key;
     screen.value = 'practice-unlock';
   } else void checkPractice();
-  const playFor = api.playLinkTeam();
   if (playFor !== null) {
     // A partner's "come play" link: straight into today's game when this phone is on the team.
     history.replaceState(null, '', '/');
@@ -263,6 +268,7 @@ export function init(): void {
 }
 
 export function goToStart(): void {
+  if (location.pathname !== '/') history.replaceState(null, '', '/');
   notice.value = null;
   if (playMode.value === 'solo') {
     playMode.value = 'local';
@@ -373,8 +379,8 @@ export async function startGame(chosen: Names): Promise<void> {
     save();
     markPlayed();
     screen.value = 'handoff';
-  } catch {
-    notice.value = 'Couldn’t load today’s puzzle. Check your connection and try again.';
+  } catch (error) {
+    notice.value = `Couldn’t load today’s puzzle. ${whatNext(error)}`;
   } finally {
     busy.value = false;
   }
@@ -560,8 +566,8 @@ export async function createTeam(name: string): Promise<void> {
     leaveRoom();
     keepTeam(t);
     enterRoom(t);
-  } catch {
-    notice.value = 'Couldn’t start a team. Check your connection and try again.';
+  } catch (error) {
+    notice.value = `Couldn’t start a team. ${whatNext(error)}`;
   } finally {
     busy.value = false;
   }
@@ -574,8 +580,8 @@ export async function makeInvite(teamId = team.value?.id): Promise<void> {
   notice.value = null;
   try {
     keepTeam(await api.newInvite(teamId));
-  } catch {
-    notice.value = 'Couldn’t make a new link. Check your connection and try again.';
+  } catch (error) {
+    notice.value = `Couldn’t make a new link. ${whatNext(error)}`;
   } finally {
     busy.value = false;
   }
@@ -589,8 +595,8 @@ export async function makeShortCode(): Promise<void> {
   notice.value = null;
   try {
     keepTeam(await api.newShortCode(teamId));
-  } catch {
-    notice.value = 'Couldn’t make a code. Check your connection and try again.';
+  } catch (error) {
+    notice.value = `Couldn’t make a code. ${whatNext(error)}`;
   } finally {
     busy.value = false;
   }
@@ -611,8 +617,8 @@ export async function enterShortCode(raw: string): Promise<void> {
       joinCode.value = found.invite;
       screen.value = 'join';
     }
-  } catch {
-    notice.value = 'Couldn’t check the code. Check your connection and try again.';
+  } catch (error) {
+    notice.value = `Couldn’t check the code. ${whatNext(error)}`;
   } finally {
     busy.value = false;
   }
@@ -632,8 +638,8 @@ export async function leave(teamId: string): Promise<void> {
     if (team.value?.id === teamId) team.value = teams.value[0] ?? null;
     // Still on another team: stay on the teams screen to see what's left.
     if (teams.value.length === 0) screen.value = 'start';
-  } catch {
-    notice.value = 'Couldn’t leave the team. Check your connection and try again.';
+  } catch (error) {
+    notice.value = `Couldn’t leave the team. ${whatNext(error)}`;
   } finally {
     busy.value = false;
   }
@@ -655,8 +661,8 @@ export async function join(code: string, name: string): Promise<boolean> {
     announce(`You joined ${names.value[partnerOf(joined.seat)]}.`);
     enterRoom(joined);
     return true;
-  } catch {
-    notice.value = 'Couldn’t join. Check your connection and try again.';
+  } catch (error) {
+    notice.value = `Couldn’t join. ${whatNext(error)}`;
     return false;
   } finally {
     busy.value = false;
@@ -691,7 +697,8 @@ export async function unlockPractice(): Promise<boolean | 'offline'> {
     practiceKey.value = null;
     await checkPractice();
     return ok || (practice.value?.unlocked ?? false);
-  } catch {
+  } catch (error) {
+    notice.value = whatNext(error);
     return 'offline';
   }
 }
@@ -712,8 +719,8 @@ export async function startPracticeGame(name: string): Promise<void> {
     leaveRoom();
     keepTeam(t);
     enterRoom(t);
-  } catch {
-    notice.value = 'Couldn’t start a practice game. Check your connection and try again.';
+  } catch (error) {
+    notice.value = `Couldn’t start a practice game. ${whatNext(error)}`;
   } finally {
     busy.value = false;
   }
@@ -749,6 +756,7 @@ function enterRoom(t: TeamInfo): void {
     date: () => roomDate.value,
     onMessage: onRoomMessage,
     onStatus: onSocketStatus,
+    onTurnedAway: () => void onTurnedAway(t.id),
   });
 }
 
@@ -788,7 +796,36 @@ function onSocketStatus(next: SocketStatus): void {
   }
 }
 
+/** Another phone took this seat with a new link, so this one is signed out. */
+function onSeatMoved(): void {
+  leaveRoom();
+  busy.value = false;
+  team.value = null;
+  stats.value = undefined;
+  playMode.value = 'local';
+  screen.value = 'moved';
+  // Drops the seat from the cookie and the lists.
+  void checkTeam();
+  void checkPractice();
+}
+
+/**
+ * The room wouldn't connect. That's usually the network, but a phone that was
+ * asleep when its seat moved finds out here.
+ */
+async function onTurnedAway(teamId: string): Promise<void> {
+  try {
+    if (!(await api.holdsSeat(teamId)) && socket && team.value?.id === teamId) onSeatMoved();
+  } catch {
+    // Offline: the socket keeps trying.
+  }
+}
+
 function onRoomMessage(message: ServerMessage): void {
+  if (message.type === 'seat-moved') {
+    onSeatMoved();
+    return;
+  }
   if (message.type === 'refused') {
     if (moveInFlight) {
       moveInFlight = false;
