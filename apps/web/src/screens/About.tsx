@@ -16,8 +16,8 @@ export function AboutScreen() {
         About 2 Down
       </h1>
       <p>
-        Hi, I’m Mike. I enjoy playing daily games side-by-side with my wife in the morning, so I wanted to
-        make one that felt cooperative and satisfying for us to beat together.
+        Hi, I’m Mike. I enjoy playing daily games side-by-side with my wife in the morning, so I
+        wanted to make one that felt cooperative and satisfying for us to beat together.
       </p>
 
       <h2 class="section-title">Why it takes two</h2>
@@ -30,9 +30,9 @@ export function AboutScreen() {
         and yours light up theirs. You solve both or neither.
       </p>
       <p>
-        I wanted to create a game that felt impossible to do on your own, but achievable with a partner's help. 
-        I'm not quite sure if this game is there yet, so I'll be looking at balance tweaks to make sure it feels
-        satisfying to solve.
+        I wanted to create a game that felt impossible to do on your own, but achievable with a
+        partner’s help. I’m not quite sure if this game is there yet, so I’ll be looking at balance
+        tweaks to make sure it feels satisfying to solve.
       </p>
 
       <h2 class="section-title">Playing together</h2>
