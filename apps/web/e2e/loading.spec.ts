@@ -13,14 +13,14 @@ import { playedBefore, SAMPLE } from './sample';
 const TEAM: TeamInfo = {
   id: 'sample',
   seat: 2,
-  names: { 1: 'Sam', 2: 'Mike' },
+  names: { 1: 'Sam', 2: 'Maya' },
   today: SAMPLE.date,
   hasPuzzle: true,
   invite: 'secret.invite',
   shortCode: null,
 };
 
-/** The sample game after `moves`, as Mike sees it. */
+/** The sample game after `moves`, as Maya sees it. */
 function viewAfter(...moves: Move[]) {
   let state: GameState = newGame(
     { words: [SAMPLE.words[0], SAMPLE.words[1]] as unknown as Puzzle['words'] },

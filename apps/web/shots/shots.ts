@@ -87,7 +87,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   stats: async (page) => {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'Stats' }).click();
-    await page.getByRole('heading', { name: 'Sam & Mike' }).waitFor();
+    await page.getByRole('heading', { name: 'Sam & Maya' }).waitFor();
   },
   teams: async (page) => {
     await openWithTeam(page);
@@ -137,16 +137,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   handoff: async (page) => {
     await startSample(page);
     await play(page, 'Sam', 'hare');
-    await page.getByRole('heading', { name: 'Pass the phone to Mike' }).waitFor();
+    await page.getByRole('heading', { name: 'Pass the phone to Maya' }).waitFor();
   },
   hint: async (page) => {
     await playThreeHints(page);
-    await startTurn(page, 'Mike');
-    await page.keyboard.type('hold');
+    await startTurn(page, 'Maya');
+    await page.keyboard.type('polish');
   },
   missed: async (page) => {
     await playThreeHints(page);
-    await startTurn(page, 'Mike');
+    await startTurn(page, 'Maya');
     await page.getByRole('button', { name: /^Guess your word/ }).focus();
     await page.keyboard.type('harness');
     await page.keyboard.press('Enter');
@@ -155,16 +155,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   },
   ownmiss: async (page) => {
     await playThreeHints(page);
-    await startTurn(page, 'Mike');
+    await startTurn(page, 'Maya');
     await page.getByRole('button', { name: /^Guess your word/ }).focus();
     await page.keyboard.type('harness');
     await page.keyboard.press('Enter');
     await play(page, 'Sam', 'vest');
-    await startTurn(page, 'Mike');
+    await startTurn(page, 'Maya');
   },
   results: async (page) => {
     await playThreeHints(page);
-    await startTurn(page, 'Mike');
+    await startTurn(page, 'Maya');
     await page.getByRole('button', { name: /^Guess your word/ }).focus();
     await page.keyboard.type('harvest');
     await page.keyboard.press('Enter');
@@ -252,7 +252,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   },
   guess: async (page) => {
     await playThreeHints(page);
-    await startTurn(page, 'Mike');
+    await startTurn(page, 'Maya');
     await page.getByRole('button', { name: /^Guess your word/ }).focus();
     await page.keyboard.type('harv');
   },
@@ -277,12 +277,12 @@ const OPENED_TEAM = {
   hint: OPENING_HINT,
 };
 
-/** The sample game on Mike's phone, after a hint each, with Sam away. */
+/** The sample game on Maya's phone, after a hint each, with Sam away. */
 const answered =
   played.ok && applyMove(played.state, 2, { kind: 'hint', word: 'hold' }, { isWord: () => true });
 const LIVE_VIEW = viewFor(answered && answered.ok ? answered.state : opened, 2);
 
-/** The sample game on Mike's phone, solved by both. */
+/** The sample game on Maya's phone, solved by both. */
 const SOLVED_VIEW = viewFor(
   (['harvest', 'dolphin'] as const).reduce(
     (state, word, i) => {
@@ -305,7 +305,7 @@ async function startLive(page: Page, day: string) {
     Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
   });
   await page.clock.setFixedTime(new Date(`${day}T08:00:00`));
-  const names = { 1: 'Sam', 2: 'Mike' };
+  const names = { 1: 'Sam', 2: 'Maya' };
   const team = { ...OPENED_TEAM, seat: 2, names, today: day, invite: null, hint: undefined };
   const isToday = day === SAMPLE.date;
   await page.route('**/api/teams', (route) => route.fulfill({ json: [team] }));
@@ -343,7 +343,7 @@ async function openLive(page: Page) {
 const TEAM: TeamInfo = {
   id: 'sample',
   seat: 2,
-  names: { 1: 'Sam', 2: 'Mike' },
+  names: { 1: 'Sam', 2: 'Maya' },
   today: SAMPLE.date,
   hasPuzzle: true,
   invite: null,
@@ -435,7 +435,7 @@ async function play(page: Page, player: string, word: string) {
 async function playThreeHints(page: Page) {
   await startSample(page);
   await play(page, 'Sam', 'hare');
-  await play(page, 'Mike', 'hold');
+  await play(page, 'Maya', 'hold');
   await play(page, 'Sam', 'stove');
 }
 

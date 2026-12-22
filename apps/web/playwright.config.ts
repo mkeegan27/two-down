@@ -13,7 +13,7 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
   },
-  // iPhone is the main target; Android Chrome is the other half of most couples.
+  // iPhone is the main target, and many pairs have one phone of each kind.
   projects: [
     { name: 'iphone', use: { ...devices['iPhone 15'] } },
     { name: 'android', use: { ...devices['Pixel 7'] } },

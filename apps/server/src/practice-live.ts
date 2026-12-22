@@ -5,7 +5,7 @@
  *   POST /api/practice/unlock           unlock this phone: { key }
  *   POST /api/practice/game             start a practice game: { name } (unlocked phones only)
  *
- * And for Mike, with `authorization: Bearer <PRACTICE_ADMIN_TOKEN>`:
+ * And for the site's admin, with `authorization: Bearer <PRACTICE_ADMIN_TOKEN>`:
  *
  *   GET  /api/practice/keys             every key, newest first
  *   POST /api/practice/keys             make a key: { label, hours, phones }

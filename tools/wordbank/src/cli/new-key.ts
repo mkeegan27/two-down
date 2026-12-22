@@ -1,7 +1,7 @@
 /**
- * Makes a new puzzle key and reshuffles every puzzle that isn't out yet: once
- * to set up, and again if the key ever leaks. Past puzzles are kept, and
- * practice gets a new pool. Prints no words and never prints the key.
+ * Makes a new puzzle key and reshuffles every puzzle that isn't out yet, for
+ * when the key leaks. Needs the old key, to read the puzzles. Past puzzles are
+ * kept, and practice gets a new pool. Prints no words and never prints the key.
  *
  *   pnpm puzzles:new-key
  *
@@ -14,31 +14,12 @@ import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { readBank } from '../bank.ts';
-import { practiceWords, type Practice } from '../practice.ts';
+import { practiceWords } from '../practice.ts';
 import { buildVault, summary, utcToday, type Previous } from '../puzzles.ts';
-import type { Schedule } from '../schedule.ts';
-import { KEY_PATH, VAULT_PATH, newKey, readVault, writeVault, type Vault } from '../vault.ts';
+import { KEY_PATH, newKey, readVault, writeVault, type Vault } from '../vault.ts';
 import { DATA_DIR } from '../words.ts';
 
-/** The last commit that held the puzzles unencrypted, where the first run picks them up. */
-const UNENCRYPTED = '285e8ee';
-
-function fromHistory(): { schedule: Schedule; practice: Practice; retired: string[] } {
-  const read = (name: string): unknown =>
-    JSON.parse(
-      execFileSync('git', ['show', `${UNENCRYPTED}:data/${name}`], {
-        cwd: DATA_DIR,
-        encoding: 'utf8',
-      }),
-    );
-  return {
-    schedule: read('schedule.json') as Schedule,
-    practice: read('practice.json') as Practice,
-    retired: [],
-  };
-}
-
-const old = existsSync(VAULT_PATH) ? readVault() : fromHistory();
+const old = readVault();
 const previous: Previous = {
   schedule: old.schedule,
   retired: [...old.retired, ...practiceWords(old.practice)],

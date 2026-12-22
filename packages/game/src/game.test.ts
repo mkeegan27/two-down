@@ -11,8 +11,8 @@ const words = new Set(
 const lexicon: Lexicon = { isWord: (w) => words.has(w) };
 
 /**
- * The sample game from the ruleset. Mike (seat 1) solves HARVEST and holds
- * DOLPHIN + EARS; his partner (seat 2) solves DOLPHIN and holds HARVEST + OUNC.
+ * The sample game from the ruleset. Maya (seat 1) solves HARVEST and holds
+ * DOLPHIN + EARS; her partner (seat 2) solves DOLPHIN and holds HARVEST + OUNC.
  */
 const sample: Puzzle = {
   words: [

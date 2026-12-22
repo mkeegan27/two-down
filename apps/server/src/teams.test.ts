@@ -41,7 +41,7 @@ describe('a team that starts with a hint', () => {
     length: 7,
   };
   const opened = { ...team, opening };
-  const claim = { secret: 'secret-1', name: 'Mike', tokenHash: 'hash-2', now: NOW + 1 };
+  const claim = { secret: 'secret-1', name: 'Maya', tokenHash: 'hash-2', now: NOW + 1 };
 
   it('keeps the hint through the next day, while nobody has joined', () => {
     expect(roomDay(opened, DAY)).toBe(DAY);
@@ -74,7 +74,7 @@ describe('a team that starts with a hint', () => {
     const moving = inviteForPartner(full, 1, 'secret-2', NOW);
     const left = withoutPlayer(moving, 2);
     expect(names(left)).toEqual({ 1: 'Sam', 2: null });
-    expect(JSON.stringify(left)).not.toMatch(/Mike|hash-2|push\.example/);
+    expect(JSON.stringify(left)).not.toMatch(/Maya|hash-2|push\.example/);
     expect(left.seen).toEqual({ 1: [3] });
     expect(abandoned(left)).toBe(false);
     expect(openInvite(left, 'secret-2', NOW)?.seat).toBe(2);
@@ -95,7 +95,7 @@ describe('extra games', () => {
   const pair = (id: string) => ({
     ...team,
     id,
-    seats: { ...team.seats, 2: { name: 'Mike', tokenHash: 'hash-2' } },
+    seats: { ...team.seats, 2: { name: 'Maya', tokenHash: 'hash-2' } },
   });
   const start = (t: TeamRecord, by: Seat = 1, size = 10) => {
     const next = startExtra(t, by, { date: DAY, size });

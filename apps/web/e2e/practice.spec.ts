@@ -71,7 +71,7 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
   const { path } = (await made.json()) as { path: string };
 
   const sam = await phone(browser, info);
-  const mike = await phone(browser, info);
+  const maya = await phone(browser, info);
   const cy = await phone(browser, info);
 
   // Nothing mentions practice until the phone is unlocked.
@@ -97,17 +97,17 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
   const link = (await sam.page.locator('.invite-link-url').textContent()) ?? '';
 
   // The practice link was for one phone: forwarded, it does nothing.
-  await mike.page.goto(path);
+  await maya.page.goto(path);
   await expect(
-    mike.page.getByRole('heading', { level: 1, name: 'This link doesn’t work' }),
+    maya.page.getByRole('heading', { level: 1, name: 'This link doesn’t work' }),
   ).toBeVisible();
 
   // The partner joins the game without being unlocked.
-  await mike.page.goto(new URL(link).pathname);
-  await expect(mike.page.getByRole('heading', { level: 1, name: 'Sam invited you' })).toBeFocused();
-  await expect(mike.page.getByText(/A practice game of 2 Down/)).toBeVisible();
-  await mike.page.getByLabel('Your name').fill('Mike');
-  await mike.page.getByRole('button', { name: 'Join Sam' }).click();
+  await maya.page.goto(new URL(link).pathname);
+  await expect(maya.page.getByRole('heading', { level: 1, name: 'Sam invited you' })).toBeFocused();
+  await expect(maya.page.getByText(/A practice game of 2 Down/)).toBeVisible();
+  await maya.page.getByLabel('Your name').fill('Maya');
+  await maya.page.getByRole('button', { name: 'Join Sam' }).click();
 
   // A forwarded game invite can't let a third person in.
   await cy.page.goto(new URL(link).pathname);
@@ -118,25 +118,25 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
   // The one who started goes first. The top bar says it's practice.
   await expect(sam.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(sam.page.locator('.top-bar-tag')).toHaveText('Practice');
-  await expect(mike.page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();
+  await expect(maya.page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();
   await expectNoAxeViolations(sam.page);
 
   const samView = sam.views.at(-1);
-  const mikeWord = samView?.words[2] ?? '';
+  const mayaWord = samView?.words[2] ?? '';
   expect(samView?.words[1]).toBeNull();
-  await sam.page.keyboard.type(hintFrom(samView?.hand ?? [], mikeWord));
+  await sam.page.keyboard.type(hintFrom(samView?.hand ?? [], mayaWord));
   await sam.page.keyboard.press('Enter');
-  await expect(mike.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(maya.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
 
-  const samWord = mike.views.at(-1)?.words[1] ?? '';
-  await mike.page.getByRole('button', { name: /^Guess your word/ }).focus();
-  await mike.page.keyboard.type(mikeWord);
-  await mike.page.keyboard.press('Enter');
+  const samWord = maya.views.at(-1)?.words[1] ?? '';
+  await maya.page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await maya.page.keyboard.type(mayaWord);
+  await maya.page.keyboard.press('Enter');
   await expect(sam.page.getByRole('group', { name: 'Letters' })).toBeVisible();
   await sam.page.keyboard.type(samWord);
   await sam.page.keyboard.press('Enter');
 
-  for (const p of [sam.page, mike.page]) {
+  for (const p of [sam.page, maya.page]) {
     await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
     await expect(p.getByText('Practice game', { exact: true })).toBeVisible();
     // No share card, no stats: practice isn't the daily.
@@ -144,17 +144,17 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
     await expect(p.getByRole('button', { name: 'All stats' })).toHaveCount(0);
   }
   await expect(sam.page.getByRole('button', { name: 'Practice again' })).toBeVisible();
-  await expect(mike.page.getByRole('button', { name: 'Practice again' })).toHaveCount(0);
+  await expect(maya.page.getByRole('button', { name: 'Practice again' })).toHaveCount(0);
   await expectNoAxeViolations(sam.page);
 
   // The partner comes back to the game from the menu, but can't start one of their own.
-  await mike.page.getByRole('button', { name: 'Done' }).click();
-  await mike.page.getByRole('button', { name: 'Menu' }).click();
-  await mike.page.getByRole('button', { name: 'Practice game' }).click();
-  await expect(mike.page.getByRole('heading', { level: 1, name: 'Practice' })).toBeFocused();
-  await expect(mike.page.getByRole('button', { name: 'With Sam' })).toBeVisible();
-  await expect(mike.page.getByRole('button', { name: 'Start a practice game' })).toHaveCount(0);
-  await expectNoAxeViolations(mike.page);
+  await maya.page.getByRole('button', { name: 'Done' }).click();
+  await maya.page.getByRole('button', { name: 'Menu' }).click();
+  await maya.page.getByRole('button', { name: 'Practice game' }).click();
+  await expect(maya.page.getByRole('heading', { level: 1, name: 'Practice' })).toBeFocused();
+  await expect(maya.page.getByRole('button', { name: 'With Sam' })).toBeVisible();
+  await expect(maya.page.getByRole('button', { name: 'Start a practice game' })).toHaveCount(0);
+  await expectNoAxeViolations(maya.page);
 
   // Revoking with --lock-phones takes practice away from the phones the key unlocked.
   const id = new URLSearchParams(path.split('?')[1]).get('key')?.split('.')[0] ?? '';
@@ -166,10 +166,10 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
   await sam.page.getByRole('button', { name: 'Menu' }).click();
   // Sam can still get back to the game that was going, but can't start a new one.
   await sam.page.getByRole('button', { name: 'Practice game' }).click();
-  await expect(sam.page.getByRole('button', { name: 'With Mike' })).toBeVisible();
+  await expect(sam.page.getByRole('button', { name: 'With Maya' })).toBeVisible();
   await expect(sam.page.getByRole('button', { name: 'Start a practice game' })).toHaveCount(0);
 
   await sam.close();
-  await mike.close();
+  await maya.close();
   await cy.close();
 });

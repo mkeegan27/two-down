@@ -18,7 +18,7 @@ describe('what a notice says', () => {
     if (!result.ok) throw new Error(result.error);
     return result.state;
   };
-  const NAMES = { 1: 'Sam', 2: 'Mike' };
+  const NAMES = { 1: 'Sam', 2: 'Maya' };
 
   it('says what happened, then whose turn it is, without a letter from the game', () => {
     const hinted = play(start, 1, { kind: 'hint', word: 'stove' });
@@ -31,7 +31,7 @@ describe('what a notice says', () => {
 
     const missed = play(hinted, 2, { kind: 'guess', word: 'harness' });
     expect(turnNotice(missed, 1, NAMES)).toEqual({
-      title: 'Mike guessed and missed',
+      title: 'Maya guessed and missed',
       body: 'Your turn.',
     });
     const solved = play(missed, 1, { kind: 'guess', word: 'dolphin' });
@@ -42,7 +42,7 @@ describe('what a notice says', () => {
     const won = play(solved, 2, { kind: 'guess', word: 'harvest' });
     expect(turnNotice(won, 1, NAMES)).toEqual({
       title: 'Fist bump!',
-      body: 'You and Mike solved it in 4.',
+      body: 'You and Maya solved it in 4.',
     });
   });
 
@@ -68,7 +68,7 @@ describe('what a notice says', () => {
 
     it('tells them of an ask to reveal, but not of the answer', () => {
       expect(noticeAfter(room(hinted, { revealAsk: 2 }), 2, 'reveal', NAMES, false)).toEqual({
-        title: 'Mike wants to reveal the words',
+        title: 'Maya wants to reveal the words',
         body: 'Agree, or keep playing.',
       });
       expect(noticeAfter(room(hinted), 1, 'keep-playing', NAMES, false)).toBeNull();

@@ -15,23 +15,23 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
   await startSample(page);
   await expectNoAxeViolations(page);
 
-  // Turn 1, Sam types HARE as a hint for Mike's word, HARVEST.
+  // Turn 1, Sam types HARE as a hint for Maya's word, HARVEST.
   await startTurn(page, 'Sam');
   await page.keyboard.type('hare');
   await expect(
     page.getByRole('button', {
-      name: 'Hint for Mike: HARE: H right spot, A right spot, R right spot, E in the word.',
+      name: 'Hint for Maya: HARE: H right spot, A right spot, R right spot, E in the word.',
     }),
   ).toBeVisible();
   await expectNoAxeViolations(page);
   await page.keyboard.press('Enter');
 
-  // Turn 2, Mike hears Sam's hint, sees it as a row, and hints HOLD for DOLPHIN.
+  // Turn 2, Maya hears Sam's hint, sees it as a row, and hints HOLD for DOLPHIN.
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Maya' }),
   ).toBeVisible();
   await expectNoAxeViolations(page);
-  await startTurn(page, 'Mike');
+  await startTurn(page, 'Maya');
   await expect(page.getByRole('status')).toHaveText(
     'Sam played HARE. H right spot, A right spot, R right spot, E in the word. Your turn.',
   );
@@ -45,18 +45,18 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
   // Turn 3, Sam: STOVE.
   await startTurn(page, 'Sam');
   await expect(page.getByRole('status')).toHaveText(
-    'Mike played HOLD. H in the word, O right spot, L right spot, D in the word. Your turn.',
+    'Maya played HOLD. H in the word, O right spot, L right spot, D in the word. Your turn.',
   );
-  await expect(page.getByRole('list', { name: 'Hints you gave Mike' })).toMatchAriaSnapshot(`
-    - list "Hints you gave Mike":
+  await expect(page.getByRole('list', { name: 'Hints you gave Maya' })).toMatchAriaSnapshot(`
+    - list "Hints you gave Maya":
       - listitem: "HARE: H right spot, A right spot, R right spot, E in the word."
   `);
   await page.keyboard.type('stove');
   await expect(page.getByRole('button', { name: 'Play STOVE' })).toBeVisible();
   await page.keyboard.press('Enter');
 
-  // Turn 4, Mike moves to his own word, sees what the hints say, and guesses HARVEST.
-  await startTurn(page, 'Mike');
+  // Turn 4, Maya moves to her own word, sees what the hints say, and guesses HARVEST.
+  await startTurn(page, 'Maya');
   await page.getByRole('button', { name: /^Guess your word/ }).focus();
   await expect(page.getByRole('button', { name: 'Guess yours' })).toHaveAttribute(
     'aria-pressed',
@@ -79,9 +79,9 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
     }),
   ).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Mike guessed HARVEST. Solved!')).toBeAttached();
+  await expect(page.getByText('Maya guessed HARVEST. Solved!')).toBeAttached();
 
-  // Turn 5: Mike has solved, so Sam's keys start on Sam's own word.
+  // Turn 5: Maya has solved, so Sam's keys start on Sam's own word.
   await startTurn(page, 'Sam');
   await expect(page.getByRole('group', { name: 'Letters' })).toBeVisible();
   await page.keyboard.type('dolphin');
@@ -93,9 +93,9 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
     - heading "Turn by turn" [level=2]
     - list:
       - listitem: Sam played HARE. H right spot, A right spot, R right spot, E in the word.
-      - listitem: Mike played HOLD. H in the word, O right spot, L right spot, D in the word.
+      - listitem: Maya played HOLD. H in the word, O right spot, L right spot, D in the word.
       - listitem: Sam played STOVE. S in the word, T in the word, O not in the word, V right spot, E right spot.
-      - listitem: Mike guessed HARVEST. Solved!
+      - listitem: Maya guessed HARVEST. Solved!
       - listitem: Sam guessed DOLPHIN. Solved!
   `);
   await expectNoAxeViolations(page);
@@ -105,7 +105,7 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
   );
 
   // Which dot is whose, for reading the card.
-  await expect(page.getByText('Sam is the purple dot, Mike is blue.')).toBeAttached();
+  await expect(page.getByText('Sam is the purple dot, Maya is blue.')).toBeAttached();
 
   // Sharing copies the game's shape, with no letters, where the phone has no share sheet.
   await page.evaluate(() => {
@@ -126,7 +126,7 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
     [
       '2 Down · Test puzzle 1',
       '5/9',
-      '🟣 Sam · 🔵 Mike',
+      '🟣 Sam · 🔵 Maya',
       '',
       '🟣 🟩🟩🟩🟧',
       '🔵 🟧🟩🟩🟧',
@@ -156,16 +156,16 @@ test('spells a hint by tapping tiles, and a refused one costs nothing', async ({
   for (const letter of 'ARE') await tiles.getByRole('button', { name: letter, exact: true }).tap();
   await page.getByRole('button', { name: 'Play HARE' }).tap();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Maya' }),
   ).toBeVisible();
 
-  // Mike's tiles are all there; Sam's come back on Sam's next turn.
-  await page.getByRole('button', { name: 'I’m Mike' }).tap();
+  // Maya's tiles are all there; Sam's come back on Sam's next turn.
+  await page.getByRole('button', { name: 'I’m Maya' }).tap();
   // Eleven tiles, plus the delete key, in two rows of 6.
   await expect(tiles.getByRole('button')).toHaveCount(12);
   expect(await handRows(page)).toBe(2);
 
-  // Tapping Mike's own row of slots swaps the tiles for A to Z.
+  // Tapping Maya's own row of slots swaps the tiles for A to Z.
   await page.getByRole('button', { name: /^Guess your word/ }).tap();
   await expect(page.getByRole('group', { name: 'Letters' })).toBeVisible();
   await expect(tiles).toHaveCount(0);
@@ -299,7 +299,7 @@ test('fits a 7-letter hint on one row of the hand-off screen at 320 px', async (
   await page.keyboard.type('torches');
   await page.keyboard.press('Enter');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Maya' }),
   ).toBeFocused();
   const tiles = page.locator('.handoff-tiles .tile');
   await expect(tiles).toHaveCount(7);
@@ -327,13 +327,13 @@ test('picks up at the hand-off screen after a reload', async ({ page }) => {
   await page.keyboard.type('hare');
   await page.keyboard.press('Enter');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Maya' }),
   ).toBeVisible();
 
   await page.reload();
   await page.getByRole('button', { name: 'Continue on one phone' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Pass the phone to Mike' }),
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Maya' }),
   ).toBeVisible();
   await expect(page.getByText(/Sam played HARE/)).toBeAttached();
 });

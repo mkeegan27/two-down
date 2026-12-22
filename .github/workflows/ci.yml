@@ -126,7 +126,7 @@ jobs:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
           # Lets `pnpm practice:key` make practice keys. Optional: without it, practice links can't be made.
           PRACTICE_ADMIN_TOKEN: ${{ secrets.PRACTICE_ADMIN_TOKEN }}
-          # Opens the email sign-up, on the live site only (see README.md). Optional.
+          # Opens the email sign-up, on the live site only (see docs/operations.md). Optional.
           KIT_API_KEY: ${{ github.event_name == 'push' && secrets.KIT_API_KEY || '' }}
           KIT_FORM_ID: ${{ github.event_name == 'push' && secrets.KIT_FORM_ID || '' }}
           SECRETS_FILE: ${{ runner.temp }}/secrets.json

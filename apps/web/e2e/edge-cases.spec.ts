@@ -17,7 +17,7 @@ import { opened } from './sample';
  * these tests don't depend on how the invite screens look.
  */
 
-const NAMES = { sam: 'Sam', mike: 'Mike' };
+const NAMES = { sam: 'Sam', maya: 'Maya' };
 
 async function phone(browser: Browser, info: TestInfo, timezoneId = 'UTC') {
   const device = info.project.name === 'iphone' ? devices['iPhone 15'] : devices['Pixel 7'];
@@ -35,13 +35,13 @@ async function startTeam(page: Page, name = NAMES.sam): Promise<TeamInfo> {
   return (await res.json()) as TeamInfo;
 }
 
-const joinTeam = (page: Page, code: string | null, name = NAMES.mike) =>
+const joinTeam = (page: Page, code: string | null, name = NAMES.maya) =>
   page.request.post('/api/join', { data: { code, name } });
 
-/** Sam starts a team and Mike joins it. Neither has opened the game yet. */
-async function pair(sam: Page, mike: Page, names = NAMES): Promise<TeamInfo> {
+/** Sam starts a team and Maya joins it. Neither has opened the game yet. */
+async function pair(sam: Page, maya: Page, names = NAMES): Promise<TeamInfo> {
   const team = await startTeam(sam, names.sam);
-  expect((await joinTeam(mike, team.invite, names.mike)).status()).toBe(200);
+  expect((await joinTeam(maya, team.invite, names.maya)).status()).toBe(200);
   return team;
 }
 
@@ -244,7 +244,7 @@ test('will not let whoever started a team use up their own invite', async ({ bro
   ).toBeFocused();
   expect((await joinTeam(s.page, invite, 'Sam')).status()).toBe(403);
 
-  // Sam still has the seat, and the link still works for Mike.
+  // Sam still has the seat, and the link still works for Maya.
   const [team] = (await (await s.page.request.get('/api/teams')).json()) as TeamInfo[];
   expect(team).toMatchObject({ seat: 1, names: { 1: 'Sam', 2: null } });
   expect((await joinTeam(m.page, invite)).status()).toBe(200);
@@ -283,7 +283,7 @@ test('forgets a player who leaves, and the whole team once both have', async ({
   await openGame(s.page, team);
   await openGame(m.page, team);
 
-  // Mike leaves from his menu while Sam is in the game.
+  // Maya leaves from her menu while Sam is in the game.
   await m.page.goto('/');
   await m.page.getByRole('button', { name: 'Menu' }).click();
   await m.page.getByRole('button', { name: 'Your team' }).click();
@@ -296,7 +296,7 @@ test('forgets a player who leaves, and the whole team once both have', async ({
   const [left] = (await (await s.page.request.get('/api/teams')).json()) as TeamInfo[];
   expect(left).toMatchObject({ names: { 1: 'Sam', 2: null } });
 
-  // Sam still has the game, until she leaves too.
+  // Sam still has the game, until they leave too.
   const today = await s.page.request.get(`/api/team/today?team=${team.id}`);
   expect(((await today.json()) as { view: unknown }).view).not.toBeNull();
   expect((await s.page.request.post(`/api/team/leave?team=${team.id}`)).status()).toBe(204);
@@ -336,11 +336,11 @@ test('ignores a play link on a phone that is not on the team', async ({ browser 
 test('shows a name as typed, whatever is in it', async ({ browser }, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);
-  const names = { sam: '<b>Sam</b> & Co', mike: 'Zoë 🐸' };
+  const names = { sam: '<b>Sam</b> & Co', maya: 'Zoë 🐸' };
   const team = await pair(s.page, m.page, names);
   await openGame(s.page, team);
   await openGame(m.page, team);
-  await expect(s.page.getByRole('heading', { name: `${names.mike}’s word` })).toBeVisible();
+  await expect(s.page.getByRole('heading', { name: `${names.maya}’s word` })).toBeVisible();
   await expect(m.page.getByRole('heading', { name: `${names.sam}’s word` })).toBeVisible();
   await Promise.all([s.close(), m.close()]);
 });
@@ -576,7 +576,7 @@ test('stays in a two-phone game past midnight, even after reconnecting', async (
 
   // The server says the team's day has moved on, and then the connection drops.
   await first.page.route('**/api/teams', (route) =>
-    route.fulfill({ json: [{ ...team, names: { 1: 'Sam', 2: 'Mike' }, today: '2030-01-01' }] }),
+    route.fulfill({ json: [{ ...team, names: { 1: 'Sam', 2: 'Maya' }, today: '2030-01-01' }] }),
   );
   await wake(first.page);
   const before = link.connects.length;
