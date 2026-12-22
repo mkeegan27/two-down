@@ -1,4 +1,5 @@
 import { test, type Page } from '@playwright/test';
+import { applyMove, colorWord, newGame, viewFor, type Puzzle } from '@two-down/game';
 import { playedBefore, SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
 
 /**
@@ -91,6 +92,32 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'Sam invited you' }).waitFor();
   },
+  firsthint: async (page) => {
+    await openFirstHint(page);
+  },
+  sendhint: async (page) => {
+    await openFirstHint(page);
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: 'Now send it' }).waitFor();
+    await page.getByLabel('Your name').fill('Sam');
+  },
+  hintsent: async (page) => {
+    await openFirstHint(page);
+    await page.route('**/api/team', (route) => route.fulfill({ json: OPENED_TEAM }));
+    // The sample team isn't on the server, so its game room stays quiet.
+    await page.routeWebSocket(/\/api\/room/, () => undefined);
+    await page.keyboard.press('Enter');
+    await page.getByLabel('Your name').fill('Sam');
+    await page.getByRole('button', { name: 'Send to a friend' }).click();
+    await page.getByRole('heading', { name: 'Your hint is on its way' }).waitFor();
+  },
+  hintinvite: async (page) => {
+    await page.route('**/api/join/*', (route) =>
+      route.fulfill({ json: { from: 'Sam', name: null, hint: OPENING_HINT, length: 7 } }),
+    );
+    await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'Sam left you a hint' }).waitFor();
+  },
   notfound: async (page) => {
     await page.goto('/nowhere');
     await page.getByRole('heading', { name: 'Page not found' }).waitFor();
@@ -106,6 +133,47 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.keyboard.type('harv');
   },
 };
+
+/** The sample game as Sam opens it. */
+const opened = newGame(
+  { words: [SAMPLE.words[0], SAMPLE.words[1]] as unknown as Puzzle['words'] },
+  { firstSeat: 1, maxTurns: null },
+);
+const HINT = 'stove';
+const played = applyMove(opened, 1, { kind: 'hint', word: HINT }, { isWord: () => true });
+const OPENING_HINT = { word: HINT, colors: colorWord(HINT, SAMPLE.words[1]?.word ?? '') };
+const OPENED_TEAM = {
+  id: 'sample',
+  seat: 1,
+  names: { 1: 'Sam', 2: null },
+  today: SAMPLE.date,
+  hasPuzzle: true,
+  invite: 'sample.invite',
+  shortCode: null,
+  hint: OPENING_HINT,
+};
+
+/** Spells the first hint of the sample game, on a phone with a share sheet. */
+async function openFirstHint(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+  });
+  await page.route('**/api/opening?*', (route) =>
+    route.fulfill({
+      json: {
+        date: SAMPLE.date,
+        view: viewFor(
+          route.request().url().includes('hint=') && played.ok ? played.state : opened,
+          1,
+        ),
+      },
+    }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start a game with a friend' }).click();
+  await page.getByRole('heading', { name: 'Start with a hint' }).waitFor();
+  await page.keyboard.type(HINT);
+}
 
 async function openSolo(page: Page) {
   await page.goto('/');

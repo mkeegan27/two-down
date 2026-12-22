@@ -5,6 +5,7 @@
  */
 
 import type { IsoDate } from './calendar.ts';
+import type { TileColor } from './color.ts';
 import type { Move, MoveError } from './game.ts';
 import type { Seat } from './index.ts';
 import type { PlayerView } from './view.ts';
@@ -45,6 +46,10 @@ export interface TeamInfo {
    * the day it started, which it keeps.
    */
   practice?: true;
+  /** The first hint, sent with the invite, while it waits for the partner to join. */
+  hint?: { word: string; colors: TileColor[] };
+  /** The partner joined the day after that hint: `today` is its day until the game is finished. */
+  late?: true;
 }
 
 /** Who's on the team and who has the game open right now. */

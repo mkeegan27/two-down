@@ -21,7 +21,7 @@ export interface LimitEnv {
 }
 
 /** Routes that never touch a Durable Object. */
-const STATELESS = /^\/api\/(health$|words$|puzzle\/)/;
+const STATELESS = /^\/api\/(health$|words$|opening$|puzzle\/)/;
 
 /**
  * Who a request counts against. An IPv6 customer gets at least a /64, which is

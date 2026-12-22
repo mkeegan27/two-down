@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Turn } from './game';
-import { sharePlayers, shareRows, shareScore, shareText } from './share';
+import { sharePlayers, shareRows, shareScore, shareText, inviteText } from './share';
 
 /** The ruleset's sample: Sam (seat 1) solves DOLPHIN, Mike (seat 2) solves HARVEST. */
 const SAMPLE: Turn[] = [
@@ -100,5 +100,11 @@ describe('shareRows', () => {
     expect(shareRows(SAMPLE.slice(0, 1))).toEqual([
       { seat: 1, kind: 'hint', colors: ['green', 'green', 'green', 'yellow'] },
     ]);
+  });
+});
+
+describe('inviteText', () => {
+  it('shows the hint’s colors', () => {
+    expect(inviteText(['yellow', 'green', 'grey']).split('\n')[1]).toBe('🟧🟩⬜');
   });
 });

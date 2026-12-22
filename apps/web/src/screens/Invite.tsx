@@ -1,16 +1,22 @@
+import type { TeamInfo } from '@two-down/game';
 import { InviteLink } from '../components/InviteLink';
 import { ShortCode } from '../components/ShortCode';
 import { useFocusOnMount } from '../lib/focus';
-import { busy, goToStart, makeInvite, names, notice, seat, team } from '../store';
+import { HintWaiting } from './HintWaiting';
+import { busy, goToStart, makeInvite, notice, team } from '../store';
 
 /**
  * Waiting for the partner to open the link. This phone is already in today's
  * game room, so the moment they join, the game opens on its own.
  */
 export function InviteScreen() {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const t = team.value;
   if (!t) return null;
+  return t.hint ? <HintWaiting t={t} hint={t.hint} /> : <LinkWaiting t={t} />;
+}
+
+function LinkWaiting({ t }: { t: TeamInfo }) {
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
 
   return (
     <main class="screen setup">
@@ -27,7 +33,7 @@ export function InviteScreen() {
               ? 'Send them this link. It works once, for a day, and only for this game.'
               : 'Send them this link. It works once, for a day.'}
           </p>
-          <InviteLink code={t.invite} from={names.value[seat.value]} />
+          <InviteLink t={t} code={t.invite} />
           <ShortCode />
           <p class="muted" role="status">
             Waiting for them to join…

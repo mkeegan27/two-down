@@ -4,7 +4,8 @@
  *
  *   GET  /api/teams         every team this phone has a seat on, saved partner first
  *   GET  /api/team          one team this phone has a seat on (401 if none)
- *   POST /api/team          start a team: { name, timeZone }
+ *   POST /api/team          start a team: { name, timeZone }, and maybe the first
+ *                           hint to send with the invite: { hint: { date, word } }
  *   POST /api/team/invite   a fresh join link for the partner's seat
  *   POST /api/team/leave    forget the seat on this phone
  *   POST /api/team/code     a fresh four-letter code for the open link
@@ -48,8 +49,9 @@ import {
 } from './auth.ts';
 import { requestKey } from './limits.ts';
 import { arrivalRequest, type Env } from './objects.ts';
-import { roomDateFor, roomName } from './referee.ts';
-import { names, roomDay, type TeamRecord } from './teams.ts';
+import { mayOpen, openingOf, openWithHint } from './opening.ts';
+import { roomDateFor, roomName, type RoomRecord } from './referee.ts';
+import { names, roomDay, waitingHint, type TeamRecord } from './teams.ts';
 
 /** No team route answer should ever be cached: they're about one phone. */
 const PRIVATE = { 'cache-control': 'private, no-store' };
@@ -94,6 +96,10 @@ export async function handleLive(
     // Forgets one team's seat; the phone stays on any others.
     const leaving = seatFromRequest(request);
     const practice = practiceSeatsFromRequest(request);
+    // Leaving before anyone joined takes the invite back: nobody would be there to play.
+    if (leaving) {
+      await env.TEAMS.getByName(leaving.teamId).cancel(leaving.seat, await sha256(leaving.token));
+    }
     if (leaving && practice.some((s) => s.teamId === leaving.teamId)) {
       return new Response(null, {
         status: 204,
@@ -133,7 +139,9 @@ export async function seated(
 }
 
 export function teamInfo(team: TeamRecord, seat: Seat, now: Date): TeamInfo {
-  const today = roomDay(team, todayIn(team.timeZone, now));
+  const calendarDay = todayIn(team.timeZone, now);
+  const today = roomDay(team, calendarDay);
+  const hint = waitingHint(team, calendarDay)?.hint;
   const { invite } = team;
   // Show a link only to the one who'd send it, and only while it works.
   const open = invite && invite.seat !== seat && invite.expiresAt > now.getTime();
@@ -147,6 +155,8 @@ export function teamInfo(team: TeamRecord, seat: Seat, now: Date): TeamInfo {
     invite: open ? formatInvite({ teamId: team.id, secret: invite.secret }) : null,
     shortCode: code,
     ...(team.practice && { practice: true as const }),
+    ...(hint && { hint }),
+    ...(team.opening && today !== calendarDay && { late: true as const }),
   };
 }
 
@@ -229,10 +239,22 @@ async function startTeam(request: Request, env: Env, now: Date): Promise<Respons
   const seats = seatsFromRequest(request);
   if (seats.length >= MAX_SEATS) return error(409, 'This phone is on too many teams');
 
+  const timeZone = cleanTimeZone(body.timeZone);
+  const sent = body.hint as { date?: unknown; word?: unknown } | null | undefined;
+  let opened: RoomRecord | null = null;
+  if (sent) {
+    if (!mayOpen(sent.date, todayIn(timeZone, now))) return error(410, 'That puzzle is over');
+    const outcome = openWithHint('', sent.date, sent.word);
+    if (outcome?.kind !== 'changed') return error(400, 'That hint can’t be played');
+    opened = outcome.room;
+  }
+  const opening = opened && openingOf(opened);
+
   const token = newSeatToken();
   const options = {
     name,
-    timeZone: cleanTimeZone(body.timeZone),
+    timeZone,
+    ...(opening && { opening }),
     tokenHash: await sha256(token),
     inviteSecret: newInviteSecret(),
     now: now.getTime(),
@@ -244,6 +266,12 @@ async function startTeam(request: Request, env: Env, now: Date): Promise<Respons
     if (!(await stub.create({ id, ...options }))) continue;
     const created = await stub.forSeat(1, options.tokenHash);
     if (!created) break;
+    if (opened) {
+      await env.ROOMS.getByName(roomName(id, opened.date)).open(
+        { ...opened, teamId: id },
+        names(created),
+      );
+    }
     const team = await withShortCode(env, created, now);
     return answer(teamInfo(team, 1, now), 201, {
       'set-cookie': seatCookie(
@@ -316,11 +344,13 @@ async function peek(code: string, env: Env, now: Date): Promise<Response> {
   if (!found) return error(410, 'This link has expired or was already used');
   const { team, seat } = found;
   const other = seat === 1 ? 2 : 1;
+  const opening = waitingHint(team, todayIn(team.timeZone, now));
   return answer({
     from: team.seats[other]?.name ?? null,
     // A seat moving to a new phone keeps its name.
     name: team.seats[seat]?.name ?? null,
     ...(team.practice && { practice: true }),
+    ...(opening && { hint: opening.hint, length: opening.length }),
   });
 }
 
@@ -347,6 +377,7 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
     name,
     tokenHash: await sha256(token),
     now: now.getTime(),
+    today: todayIn(invited.team.timeZone, now),
   });
   if (!claimed) return error(410, 'This link has expired or was already used');
 
@@ -395,7 +426,7 @@ async function room(request: Request, env: Env, now: Date): Promise<Response> {
     );
   }
 
-  const today = todayIn(team.timeZone, now);
+  const today = roomDay(team, todayIn(team.timeZone, now));
   const date = await roomDateFor(new URL(request.url).searchParams.get('date'), today, () =>
     env.ROOMS.getByName(roomName(team.id, addDays(today, -1))).started(),
   );

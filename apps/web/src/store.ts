@@ -36,11 +36,13 @@ import {
   type TeamInfo,
   type TeamStats,
   type TeamView,
+  type Turn,
 } from '@two-down/game';
 import * as api from './lib/api';
 import * as compose from './lib/compose';
 import * as motion from './lib/motion';
 import { describeError, describeTurn, upper, whatNext, type Names } from './lib/describe';
+import { canShare, sendInvite } from './lib/invite';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
@@ -61,6 +63,8 @@ export type Screen =
   | 'setup'
   | 'handoff'
   // Two phones.
+  | 'first-hint'
+  | 'send-hint'
   | 'team'
   | 'invite'
   | 'join'
@@ -87,7 +91,7 @@ const DEFAULT_NAMES: Names = { 1: 'Player 1', 2: 'Player 2' };
 const MAX_TURNS: number | null = null;
 
 /** Which game the turn screen is showing. */
-export const playMode = signal<'local' | 'live' | 'solo'>('local');
+export const playMode = signal<'local' | 'live' | 'solo' | 'opening'>('local');
 export const screen = signal<Screen>('start');
 
 // One phone.
@@ -99,6 +103,11 @@ export const gaveUp = signal(loadGame(localDate.value)?.gaveUp ?? false);
 
 /** The solo round, while it's being played. */
 export const soloGame = signal<GameState | null>(null);
+
+/** A game with a friend that's being started: the tiles for its first hint. */
+const opening = signal<api.Opening | null>(null);
+/** That hint, once it's spelled and waiting to be sent with the invite. */
+export const openingHint = signal<Extract<Turn, { kind: 'hint' }> | null>(null);
 
 // Two phones.
 /**
@@ -178,6 +187,7 @@ export const busy = signal(false);
 export const view = computed<PlayerView | null>(() => {
   if (playMode.value === 'live') return liveView.value;
   if (playMode.value === 'solo') return soloGame.value && viewFor(soloGame.value, YOU);
+  if (playMode.value === 'opening') return opening.value?.view ?? null;
   const g = game.value;
   return g ? viewFor(g, currentSeat(g), gaveUp.value) : null;
 });
@@ -190,6 +200,7 @@ export const viewDate = computed<IsoDate>(() =>
 export const names = computed<Names>(() => {
   if (playMode.value === 'local') return localNames.value;
   if (playMode.value === 'solo') return { 1: 'your partner', 2: 'You' };
+  if (playMode.value === 'opening') return { 1: 'You', 2: 'your friend' };
   const known = liveTeam.value?.names ?? team.value?.names;
   return { 1: known?.[1] ?? DEFAULT_NAMES[1], 2: known?.[2] ?? DEFAULT_NAMES[2] };
 });
@@ -273,6 +284,10 @@ export function goToStart(): void {
   if (playMode.value === 'solo') {
     playMode.value = 'local';
     soloGame.value = null;
+  }
+  if (playMode.value === 'opening') {
+    playMode.value = 'local';
+    dropOpening();
   }
   screen.value = 'start';
   void rollOver();
@@ -524,11 +539,132 @@ function keepTeam(t: TeamInfo): void {
 }
 
 /** Starts a team with someone new. The saved partner, and any other team, stays. */
-export function playWithSomeoneNew(): void {
-  leaveRoom();
+export async function playWithSomeoneNew(): Promise<void> {
   notice.value = null;
-  team.value = null;
+  await startWithHint();
+}
+
+/** Starts a game with a friend on its first hint, which goes out with the invite. */
+async function startWithHint(why: string | null = null): Promise<void> {
+  busy.value = true;
+  try {
+    const fresh = await api.fetchOpening();
+    leaveRoom();
+    team.value = null;
+    soloGame.value = null;
+    openingHint.value = null;
+    opening.value = fresh;
+    playMode.value = 'opening';
+    resetTurn();
+    notice.value = why;
+    screen.value = 'first-hint';
+  } catch (error) {
+    notice.value =
+      error instanceof api.ApiError && error.status === 404
+        ? 'Today’s puzzle isn’t ready yet.'
+        : `Couldn’t start a game. ${whatNext(error)}`;
+  } finally {
+    busy.value = false;
+  }
+}
+
+function dropOpening(): void {
+  opening.value = null;
+  openingHint.value = null;
+  draft.value = [];
+}
+
+/** The day turned over before the hint was sent, so its puzzle is no longer today's. */
+const NEW_DAY = 'There’s a new puzzle now. Spell a new hint.';
+
+/** Plays the first hint. The server checks it by the game's own rules; nothing is sent yet. */
+async function playFirstHint(word: string): Promise<void> {
+  busy.value = true;
+  notice.value = null;
+  try {
+    const played = await api.tryOpening(word);
+    if ('refused' in played) {
+      refuse(played.refused, played.detail);
+      return;
+    }
+    if (played.date !== opening.value?.date) {
+      await startWithHint(NEW_DAY);
+      return;
+    }
+    const turn = played.view.turns[0];
+    if (turn?.kind !== 'hint') return;
+    await motion.straighten();
+    openingHint.value = turn;
+    screen.value = 'send-hint';
+  } catch (error) {
+    if (error instanceof api.ApiError) refuse('bad-message');
+    else refuse('network');
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** Back from sending, to change the hint. Its letters are still on the rack. */
+export function backToHint(): void {
+  notice.value = null;
+  screen.value = 'first-hint';
+}
+
+/** For someone in a hurry: invites a friend without a hint. */
+export function justSendLink(): void {
+  notice.value = null;
   screen.value = 'team';
+}
+
+/** Back from just sending a link. */
+export function leaveTeamStart(): void {
+  if (opening.value) backToHint();
+  else goToStart();
+}
+
+/** The join link that was last shared or copied from here. */
+const sentLink = signal<string | null>(null);
+export const inviteSent = computed(
+  () => !!team.value?.invite && team.value.invite === sentLink.value,
+);
+
+/** Starts the team with the hint waiting in its game, then opens the share sheet. */
+export async function sendHint(name: string): Promise<void> {
+  const hint = openingHint.value;
+  const from = opening.value;
+  if (!hint || !from || busy.value) return;
+  busy.value = true;
+  notice.value = null;
+  try {
+    const t = await api.startTeam(name.trim(), { date: from.date, word: hint.word });
+    leaveRoom();
+    dropOpening();
+    keepTeam(t);
+    enterRoom(t);
+  } catch (error) {
+    if (error instanceof api.ApiError && error.status === 410) await startWithHint(NEW_DAY);
+    else notice.value = `Couldn’t send it. ${whatNext(error)}`;
+    return;
+  } finally {
+    busy.value = false;
+  }
+  await sendAgain();
+}
+
+/** Shares the open invite, or copies it where there's no share sheet. */
+export async function sendAgain(): Promise<void> {
+  const t = team.value;
+  if (!t || !(await sendInvite(t))) return;
+  sentLink.value = t.invite;
+  announce(canShare() ? 'Invite sent.' : 'Invite copied.');
+}
+
+/** Takes back an invite nobody has used: its link stops working. */
+export async function cancelInvite(): Promise<void> {
+  const t = team.value;
+  if (!t) return;
+  await leave(t.id);
+  if (!notice.value) goToStart();
 }
 
 /**
@@ -548,7 +684,7 @@ export async function playTogether(teamId?: string): Promise<void> {
     return;
   }
   if (!t) {
-    screen.value = 'team';
+    await startWithHint();
     return;
   }
   if (!t.hasPuzzle) {
@@ -564,6 +700,7 @@ export async function createTeam(name: string): Promise<void> {
   try {
     const t = await api.startTeam(name.trim());
     leaveRoom();
+    dropOpening();
     keepTeam(t);
     enterRoom(t);
   } catch (error) {
@@ -1063,6 +1200,10 @@ async function submit(move: Move, words: string[]): Promise<void> {
     await motion.straighten();
     busy.value = false;
     sendMove(move);
+    return;
+  }
+  if (playMode.value === 'opening') {
+    if (move.kind === 'hint') await playFirstHint(move.word);
     return;
   }
   const solo = playMode.value === 'solo';

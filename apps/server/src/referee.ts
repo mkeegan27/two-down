@@ -33,6 +33,8 @@ export interface RoomRecord {
   revealAsk?: Seat | null;
   /** A practice game: kept out of stats, and the one who started it goes first. */
   practice?: true;
+  /** The one who started the team went first, with a hint sent along with the invite. */
+  opening?: true;
 }
 
 // Playtesting, as on one phone: play on past the 9-turn cap and count the real total.
@@ -47,9 +49,9 @@ export function newRoom(
   teamId: string,
   date: IsoDate,
   puzzle: Puzzle,
-  practice = false,
+  { practice = false, opening = false } = {},
 ): RoomRecord {
-  const firstSeat = practice ? 1 : firstSeatOn(date);
+  const firstSeat = practice || opening ? 1 : firstSeatOn(date);
   return {
     version: 1,
     teamId,
@@ -57,7 +59,16 @@ export function newRoom(
     state: newGame(puzzle, { firstSeat, maxTurns: MAX_TURNS }),
     gaveUp: false,
     ...(practice && { practice: true as const }),
+    ...(opening && { opening: true as const }),
   };
+}
+
+/**
+ * Whether the pair has begun: someone has moved since both were here. A hint
+ * sent with the invite is played before that, so it doesn't count by itself.
+ */
+export function begun(room: RoomRecord): boolean {
+  return room.state.turns.length > (room.opening ? 1 : 0);
 }
 
 export type Outcome =

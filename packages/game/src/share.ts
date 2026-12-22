@@ -103,3 +103,9 @@ export function shareText(options: {
   if (url) lines.push('', url);
   return lines.join('\n');
 }
+
+/** What goes with a join link that has a hint waiting in it: its colors, never its letters. */
+export function inviteText(colors: readonly TileColor[]): string {
+  const squares = colors.map((c) => TILE_SQUARE[c]).join('');
+  return `I left you a hint in 2 Down. Can you get your word?\n${squares}`;
+}
