@@ -10,7 +10,8 @@ import { busy, goToStart, join, joinCode, notice, savedTeam } from '../store';
 
 /** Opened from a join link: who it's from, your name, and Join. */
 export function JoinScreen() {
-  const code = joinCode.value;
+  // Kept from when the screen opened: joining uses the code up, and the form stays until the game opens.
+  const [code] = useState(joinCode.value);
   const [preview, setPreview] = useState<InvitePreview | null | undefined>(undefined);
   const [failure, setFailure] = useState<string>();
 
