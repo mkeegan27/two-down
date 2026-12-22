@@ -1,99 +1,99 @@
 # 2 Down
 
-A daily co-op word puzzle for two. Each of you is solving a secret word, and your partner holds its letters. You take turns spelling hint words from your tiles, and each hint shows as a Wordle-style row colored against your partner's word. Solve both words together in as few turns as you can.
+A daily word puzzle for two. You each have a secret word, and your partner holds its letters. Solve both together in as few turns as you can.
 
-## Layout
+**[Play it at 2down.mikekeegan.com](https://2down.mikekeegan.com)**. No account or download. On your own? The first screen has a short solo round.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/game-dark.png">
+  <img src="docs/images/game-light.png" alt="Three phone screens from a sample game: spelling the hint POLISH for a partner whose word is DOLPHIN, guessing HARVEST from the partner's hints, and the results screen with both words solved in 5 turns.">
+</picture>
+
+## How it plays
+
+- **You can see your partner's word, but not your own.** Your tiles are the letters of their word plus four decoys.
+- **Give a hint, or guess.** On your turn, spell any real word from your tiles, and its letters are colored against your partner's word, Wordle-style. Or use the hints you've been given to guess your own word.
+- **You solve it as a pair.** Every move counts as a turn, so the best hints say the most in one word.
+
+Play it live on two phones, take turns through the day, or pass one phone back and forth. Everyone gets the same puzzle each day.
+
+## What's interesting in the code
+
+**A phone never receives its own secret word.** On two phones the server is the referee. It checks each move with the same rules code the app uses, then sends each player only what they're allowed to see, so there's no answer to find in the browser's dev tools. An end-to-end test plays a full game and checks every message each phone received. See [`referee.ts`](apps/server/src/referee.ts) and [`view.ts`](packages/game/src/view.ts).
+
+**Decoys are chosen by a scoring algorithm.** Four extra letters decide whether a hand is fun or hopeless. For every secret word, a script tries every set of four, rejects any that would give the word away (HARVEST plus a D spells HARDEST), and scores the rest by the useful hints they can spell. The same word always gets the same decoys. See [`decoys.ts`](tools/wordbank/src/decoys.ts).
+
+**The answers are in this repo, encrypted.** The puzzles and the private seed that ordered them are locked with AES-256-GCM, and only the live site's deploy can open them. Tests and previews play sample puzzles that can never be real ones. See [`vault.ts`](tools/wordbank/src/vault.ts).
+
+**Pairing needs no accounts.** One player sends a one-time link. After that, a phone's seat is a random token in an httpOnly cookie, and the server stores only its hash. See [`auth.ts`](apps/server/src/auth.ts).
+
+**"Your turn" notifications use no library or outside service.** The Worker does web push's encryption and signing itself with Web Crypto, and is tested against the worked example in the standard. See [`push.ts`](apps/server/src/push.ts).
+
+**The tiles move like blocks.** They fly from the keyboard into the row, land slightly crooked and straighten when played. It's all the browser's own animations, and all of it is off under Reduce Motion. See [`motion.ts`](apps/web/src/lib/motion.ts).
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  A["Phone A<br>Preact app"] <-->|"WebSocket:<br>A's view only"| R
+  B["Phone B<br>Preact app"] <-->|"WebSocket:<br>B's view only"| R
+  subgraph Cloudflare
+    W["Worker<br>static app, API, limits"]
+    R["GameRoom<br>one per team per day"]
+    T["Team<br>seats, stats, invites"]
+    R -->|"result"| T
+    W --> T
+  end
+  A -->|"HTTPS"| W
+  B -->|"HTTPS"| W
+```
+
+One Cloudflare Worker serves both the app and the API. Each game is its own Durable Object, a small server with its own storage, so a pair's moves are handled in order in one place. The Worker checks a phone's seat before connecting it to its game.
 
 ```
-apps/web/          Preact app: screens, hint rows, hand, share card
-apps/server/       Cloudflare Worker + Team and GameRoom Durable Objects
+apps/web/          Preact app: screens, tiles, keyboard, motion
+apps/server/       Cloudflare Worker and Durable Objects
 packages/game/     Rules engine shared by both, pure TypeScript
-tools/wordbank/    Word bank, decoy and schedule scripts (see its README)
-data/              Outputs of those scripts, with the real puzzles encrypted
-```
-
-There are two ways to play:
-
-- **Two phones.** One of you starts a team and sends the other a join link. From then on each phone opens straight into your team's game for the day. The server is the referee: a `GameRoom` Durable Object per team per day holds the game, checks every move with the same rules code the app uses, and sends each phone only its own view over a WebSocket, so no phone ever receives its own secret word. You can spell the first hint before there's a team at all: it goes out with the join link, and your friend's first screen is that hint. There are no accounts; a phone's seat is a random token in an httpOnly cookie, and the server stores only its hash.
-- **One phone.** Two players pass a single phone, with a hand-off screen between turns so neither sees the other's tiles. The Worker hands out the day's puzzle (`/api/puzzle/:date`, today only) and checks words (`/api/words?w=...`).
-
-**On a first visit**, usually from a shared result, the start screen says what the game is and offers two things: a game with a friend, or a short solo round. The round (`apps/web/src/lib/solo.ts`) has fixed words that no daily or practice puzzle can use. Once a phone has been on a team or started a one-phone game, it opens on today's puzzle instead.
-
-Either way the schedule and the dictionary never ship in the static site.
-
-### Playing through the day
-
-You don't have to be on at the same time. While you wait, you can try out your next hint or guess; nothing is sent until you play it. If your partner isn't looking, a button texts them a link to the game, and the bell turns on notifications for when they've played. A game left unfinished at midnight can still be finished the next day, above the new puzzle.
-
-Notifications are standard web push (`apps/server/src/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
-
-### Extra games
-
-A pair who want more than the daily can play 5 extra games, on 6-letter words the daily never uses. Either of you starts one from the start screen or the results, and it waits in the same place for the other. They have no deadline, and stay out of stats, streaks and the share card.
-
-Every pair gets the same daily, but not the same extra games: the server keeps track of which ones each player has been given, with any partner, and picks one that's new to both.
-
-### Email sign-up
-
-A pair who've played all 5 extra games can leave an email address, to hear when there's more to play. The list lives in [Kit](https://kit.com), which emails each person a link to confirm from and puts an unsubscribe link in everything it sends. The Worker (`apps/server/src/updates.ts`) passes the address on and keeps nothing.
-
-The button only shows on a site that has both of these repository secrets, which the deploy job hands to the live Worker and never to a PR preview:
-
-- `KIT_API_KEY`: a v4 API key from Kit's developer settings.
-- `KIT_FORM_ID`: the number in the form's address in Kit. In that form's settings, turn on the confirmation email and leave "Auto-confirm new subscribers" off, or people will be added without confirming.
-
-To close sign-ups, delete them from the repository and from the Worker's secrets in Cloudflare.
-
-### Leaving and deleting
-
-Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. `/privacy` says all this to players.
-
-### Practice games (hidden)
-
-For extra games beyond the daily, without it showing to everyone else. Nothing in the app mentions practice until a phone opens a practice link.
-
-```sh
-export PRACTICE_ADMIN_TOKEN=...        # the token the site was deployed with
-pnpm practice:key new --phones 15 --hours 24 --label "family chat"   # prints the link
-pnpm practice:key list
-pnpm practice:key revoke <id>        # stop a link; add --lock-phones to lock the phones it unlocked too
-pnpm practice:key lock-all           # stop every link and lock every phone, e.g. at launch
-```
-
-- **A link** has an expiry and a cap on phones. Opening it unlocks that phone for good; once the key expires, is revoked or is full, a forwarded link does nothing. Phones it already unlocked stay unlocked, unless you lock them (`revoke --lock-phones`, or `lock-all`). A locked phone loses the menu item and can't start games; a game already going can still be finished. The token is only applied when the site deploys: after setting or changing the secret, the next deploy picks it up, and from then on keys can be made any time.
-- **An unlocked phone** gets "Practice game" in the ⋯ menu. It starts a game and sends the usual one-use join link, so the partner doesn't need to be unlocked (but can't start games of their own), and a forwarded invite can't let a third person in.
-- **Puzzles** come from a pool the scheduler never draws from, so practice can't spoil a daily.
-- **Practice games** stay out of stats, streaks and the share card.
-
-The token is the `PRACTICE_ADMIN_TOKEN` repository secret, which the deploy job hands to the Worker. Without it the key routes don't exist.
-
-### Metrics
-
-A private page shows how many pairs play, how many come back the next day and a week later, and how many games get finished and solved, and how many people have tried an extra game. Get its link, then open it on your phone, which remembers it:
-
-```sh
-PRACTICE_ADMIN_TOKEN=... pnpm metrics:link
-```
-
-One `Metrics` Durable Object keeps one row per pair per day: a team id, the date, the turns and the result, never a name or a word. It also keeps one row per extra game: which of the two players has taken a turn in it, and whether it's finished. The daily numbers count two-phone daily games only. The link comes from the same token as practice keys, so changing the token changes the link.
-
-One Worker serves the built web app as static files and handles `/api/*` itself, so the app and API share an origin.
-
-## Working on it
-
-Needs Node 22 and pnpm (`corepack enable` picks the pinned version).
-
-```sh
-pnpm install
-pnpm dev                       # web app on http://localhost:5173
-pnpm --filter @two-down/server dev   # API and game rooms on http://localhost:8787 (proxied from /api)
-pnpm check                     # lint, format, types, unit tests
-pnpm e2e                       # Playwright + axe on iPhone and Android, against the real Worker
-pnpm shots                     # screenshots of the sample game, into apps/web/shots/out/
+tools/wordbank/    Word bank, decoy and schedule scripts
+tools/admin/       Command-line tools for running the live site
+data/              What the word bank scripts build
+docs/              How each part behaves, and how the live site is run
 ```
 
 ## Principles
 
-- **Small.** Preact is the only runtime dependency. Styling is hand-written CSS on the tokens in `apps/web/src/styles/tokens.css`.
-- **Accessible.** WCAG 2.2 AA is a release gate. Every state is shown by shape as well as color, axe runs in every end-to-end test, and tests assert on the accessibility tree.
-- **Deterministic content.** No AI in the words, decoys or puzzles: the same input always builds the same puzzle.
+- **Accessible.** The target is WCAG 2.2 AA. Tile colors also differ in brightness, so they read without telling teal from orange. Moves are announced to screen readers, and axe checks the main screens in the end-to-end tests.
+- **Small.** Preact and its signals package are the only runtime dependencies. The app's HTML, CSS and JavaScript come to about 50 kB gzipped, with hand-written CSS on [design tokens](apps/web/src/styles/tokens.css).
+- **Private.** No ads, no tracking, and fonts come from the phone. Leaving a team deletes your name and seat.
+- **Predictable content.** No AI picks the words, decoys or puzzles. The same input always builds the same puzzle, and a test fails if the committed files drift from the scripts.
+- **Tested before it ships.** About 270 unit tests, and 96 end-to-end tests that run against the real Worker on iPhone (WebKit) and Android (Chromium) screens. Every pull request gets its own preview site, and only a build that passes everything goes live.
+
+## Run it
+
+Needs Node 22 or later and pnpm (`corepack enable` picks the pinned version). No keys or accounts: local games use the sample puzzles.
+
+```sh
+pnpm install
+pnpm --filter @two-down/web build      # once: the server needs a built app to start
+pnpm --filter @two-down/server dev     # API and game rooms on http://localhost:8787
+pnpm dev                               # in a second terminal: the app on http://localhost:5173
+```
+
+| Command      | What it does                                                |
+| ------------ | ----------------------------------------------------------- |
+| `pnpm check` | Lint, formatting, types and unit tests                      |
+| `pnpm e2e`   | Playwright and axe, against the real Worker running locally |
+| `pnpm shots` | Screenshots of the sample game, into `apps/web/shots/out/`  |
+
+## Read more
+
+- [How it works](docs/how-it-works.md): pairing, playing through the day, extra games, and what gets deleted
+- [The word bank](tools/wordbank/README.md): how words, decoys and the schedule are built
+- [The data files](data/README.md): what each one is and where it came from
+- [Running the live game](docs/operations.md): secrets, practice links and the metrics page
+
+## License
+
+Copyright © 2026 Mike Keegan. All rights reserved. The code is here to read, not to reuse.
+
+The word familiarity scores in `data/familiarity.tsv` come from [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer, under CC BY-SA 4.0. The dictionary is based on ENABLE, which is in the public domain.

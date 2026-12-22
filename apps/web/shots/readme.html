@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  The picture at the top of the repo's README. Run `SHARP=1 pnpm shots -g "hint|guess|results"`,
+  open this file, and screenshot #phones with no background into docs/images/game-light.png.
+  Add ?dark to the address for game-dark.png.
+-->
+<html lang="en">
+  <title>2 Down README picture</title>
+  <style>
+    body {
+      margin: 0;
+      background: transparent;
+    }
+    #phones {
+      display: flex;
+      gap: 26px;
+      width: fit-content;
+      padding: 6px;
+    }
+    img {
+      display: block;
+      width: 310px;
+      height: 512px;
+      border: 1.5px solid #d8d0bf;
+      border-radius: 26px;
+      object-fit: cover;
+      object-position: top;
+    }
+    .dark img {
+      border-color: #45423c;
+    }
+  </style>
+  <body>
+    <div id="phones"></div>
+    <script>
+      const theme = location.search === '?dark' ? 'dark' : 'light';
+      document.body.className = theme;
+      for (const screen of ['hint', 'guess', 'results']) {
+        const img = new Image();
+        img.alt = '';
+        img.src = `out/${screen}-${theme}.png`;
+        document.querySelector('#phones').append(img);
+      }
+    </script>
+  </body>
+</html>

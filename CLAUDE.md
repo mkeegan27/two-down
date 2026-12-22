@@ -1,6 +1,6 @@
 # Working on 2 Down
 
-What the game is and how it's laid out: `README.md`. This file is what saves you from finding things out twice.
+What the game is and how it's laid out: `README.md`. How each part behaves: `docs/how-it-works.md`. Secrets, practice links and metrics: `docs/operations.md`. This file is what saves you from finding things out twice.
 
 ## Never spoil the puzzle
 

@@ -142,7 +142,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   hint: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Mike');
-    await page.keyboard.type('hold');
+    await page.keyboard.type('polish');
   },
   missed: async (page) => {
     await playThreeHints(page);
