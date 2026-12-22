@@ -7,3 +7,4 @@ playwright-report/
 .DS_Store
 .dev.vars
 .venv/
+apps/web/shots/out/

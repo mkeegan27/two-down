@@ -1,0 +1,49 @@
+import { expect, type Page } from '@playwright/test';
+
+/**
+ * The ruleset's sample game. Sam (seat 1, who goes first on puzzle 1) solves
+ * DOLPHIN and holds HARVEST + OUNC; Mike (seat 2) solves HARVEST and holds
+ * DOLPHIN + EARS. The real API checks the words; only the puzzle is swapped in.
+ */
+export const SAMPLE = {
+  date: '2026-12-18',
+  words: [
+    { word: 'dolphin', decoys: 'ears' },
+    { word: 'harvest', decoys: 'ounc' },
+  ],
+};
+
+/** Waits for every screen, tile and key animation to finish. */
+export async function settle(page: Page) {
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+}
+
+/** Opens the app on test puzzle 1 with the sample swapped in, and names the players. */
+export async function startSample(page: Page, puzzle: typeof SAMPLE = SAMPLE) {
+  await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
+  await page.route('**/api/puzzle/*', (route) => route.fulfill({ json: puzzle }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play on one phone' }).click();
+  await page.getByLabel(/First player/).fill('Sam');
+  await page.getByLabel(/Second player/).fill('Mike');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Sam' }),
+  ).toBeFocused();
+}
+
+/** Keyboard only: focus a control and press it with Enter. */
+export async function press(page: Page, name: string | RegExp) {
+  await page.getByRole('button', { name }).focus();
+  await page.keyboard.press('Enter');
+}
+
+/** Hands the phone over by keyboard and waits for the turn to open on its heading. */
+export async function startTurn(page: Page, player: string) {
+  // The hand-off screen focuses its heading as it opens; wait for that first.
+  await expect(
+    page.getByRole('heading', { level: 1, name: `Pass the phone to ${player}` }),
+  ).toBeFocused();
+  await press(page, `I’m ${player}`);
+  await expect(page.getByRole('heading', { level: 1, name: `${player}’s turn` })).toBeFocused();
+}

@@ -1,0 +1,64 @@
+import { test, type Page } from '@playwright/test';
+import { SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
+
+/**
+ * Screenshots of the main screens, light and dark, saved to `shots/out/`.
+ * They always show the ruleset's sample game, never a daily puzzle.
+ *
+ *   pnpm shots                  every screen
+ *   pnpm shots -g guess         one screen, light and dark
+ *   pnpm shots -g "guess dark"  one picture
+ *   SHARP=1 pnpm shots          full phone resolution, for showing to people
+ *
+ * To picture something new, add a screen below: play to it, then stop.
+ */
+const screens: Record<string, (page: Page) => Promise<void>> = {
+  start: async (page) => {
+    await page.clock.setFixedTime(new Date(`${SAMPLE.date}T08:00:00`));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Play on one phone' }).waitFor();
+  },
+  handoff: async (page) => {
+    await startSample(page);
+    await play(page, 'Sam', 'hare');
+    await page.getByRole('heading', { name: 'Pass the phone to Mike' }).waitFor();
+  },
+  hint: async (page) => {
+    await playThreeHints(page);
+    await startTurn(page, 'Mike');
+    await page.keyboard.type('hold');
+  },
+  guess: async (page) => {
+    await playThreeHints(page);
+    await startTurn(page, 'Mike');
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type('harv');
+  },
+};
+
+async function play(page: Page, player: string, word: string) {
+  await startTurn(page, player);
+  await page.keyboard.type(word);
+  await page.keyboard.press('Enter');
+}
+
+async function playThreeHints(page: Page) {
+  await startSample(page);
+  await play(page, 'Sam', 'hare');
+  await play(page, 'Mike', 'hold');
+  await play(page, 'Sam', 'stove');
+}
+
+for (const [name, open] of Object.entries(screens)) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`${name} ${colorScheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await open(page);
+      await settle(page);
+      await page.screenshot({
+        path: `${import.meta.dirname}/out/${name}-${colorScheme}.png`,
+        scale: process.env.SHARP ? 'device' : 'css',
+      });
+    });
+  }
+}
