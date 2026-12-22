@@ -6,6 +6,7 @@
  * - `live.ts`: two-phone routes (teams, join links, the game room socket).
  * - `opening.ts`: the first hint, spelled before the invite is sent.
  * - `push-live.ts`: turning "your turn" notifications on and off.
+ * - `plus-live.ts`: the email sign-up for 2 Down Plus.
  * - `practice-live.ts`: practice mode, hidden until a practice link unlocks a phone.
  * - `metrics-live.ts`: the private metrics page.
  * - `limits.ts`: rate limits, checked before any of them.
@@ -15,6 +16,7 @@ import { handle } from './api.ts';
 import { mayProceed } from './limits.ts';
 import { error, handleLive } from './live.ts';
 import { handleMetrics } from './metrics-live.ts';
+import { handlePlus } from './plus-live.ts';
 import { handlePractice } from './practice-live.ts';
 import { handleOpening } from './opening.ts';
 import { handlePush } from './push-live.ts';
@@ -44,6 +46,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     (await handlePractice(request, env)) ??
     (await handleMetrics(request, env)) ??
     (await handlePush(request, env)) ??
+    (await handlePlus(request, env)) ??
     (await handleLive(request, env)) ??
     handleOpening(request) ??
     handle(request)

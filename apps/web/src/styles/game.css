@@ -1797,6 +1797,14 @@
   font-size: var(--text-xl);
 }
 
+.setup-form a {
+  color: inherit;
+}
+
+.plus-address {
+  overflow-wrap: anywhere;
+}
+
 .sheet-close {
   display: grid;
   place-items: center;

@@ -118,6 +118,25 @@ export async function startExtra(teamId: string): Promise<TeamInfo | null> {
   }
 }
 
+/** Whether the site takes sign-ups for 2 Down Plus. */
+export async function fetchPlusOpen(): Promise<boolean> {
+  return ((await call('/api/plus')) as { open: boolean }).open;
+}
+
+/** Asks for an email to confirm a sign-up from. It never says if the address was known already. */
+export async function signUpForPlus(
+  email: string,
+): Promise<'sent' | 'bad-email' | 'wait' | 'failed'> {
+  try {
+    await call('/api/plus', { method: 'POST', body: { email } });
+    return 'sent';
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 400) return 'bad-email';
+    if (error instanceof ApiError && error.status === 429) return 'wait';
+    return 'failed';
+  }
+}
+
 const timeZoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** A game that hasn't been sent to anyone yet, as the one starting it sees it. */

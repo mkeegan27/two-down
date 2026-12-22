@@ -60,6 +60,7 @@ import {
   type SiteKeys,
 } from './push.ts';
 import type { GameRow, PairRow } from './metrics.ts';
+import type { PlusEnv } from './plus.ts';
 import {
   cancelInvite,
   claimSeat,
@@ -89,7 +90,7 @@ import {
   type PhoneRecord,
 } from './practice.ts';
 
-export interface Env extends LimitEnv {
+export interface Env extends LimitEnv, PlusEnv {
   /** The site's static files. */
   ASSETS?: Fetcher;
   TEAMS: DurableObjectNamespace<Team>;

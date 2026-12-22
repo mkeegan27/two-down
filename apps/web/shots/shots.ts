@@ -63,6 +63,15 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   extradone: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 0 } });
   },
+  plus: async (page) => {
+    await openPlus(page);
+  },
+  plussent: async (page) => {
+    await openPlus(page);
+    await page.getByLabel('Email').fill('sam@example.com');
+    await page.getByRole('button', { name: 'Email me when it’s ready' }).click();
+    await page.getByRole('heading', { name: 'Check your inbox' }).waitFor();
+  },
   menu: async (page) => {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'Menu' }).click();
@@ -334,6 +343,13 @@ async function openWithTeam(page: Page, team: Partial<TeamInfo> = {}) {
   );
   await page.goto('/');
   await page.getByText('Playing with').waitFor();
+}
+
+/** The 2 Down Plus sign-up, for a pair who've played every extra game. */
+async function openPlus(page: Page) {
+  await page.route('**/api/plus', (route) => route.fulfill({ json: { open: true } }));
+  await openWithTeam(page, { extra: { open: null, left: 0 } });
+  await page.getByRole('button', { name: 'Want more?' }).click();
 }
 
 /** Spells the first hint of the sample game, on a phone with a share sheet. */
