@@ -13,12 +13,13 @@ import type { WordLength } from './index.ts';
 export const TEST_START: IsoDate = '2026-12-18';
 
 /**
- * Launch day: puzzle No. 1. Until it's set, every puzzle is a test puzzle.
+ * Launch day: puzzle No. 1. Every puzzle before it is a test puzzle, so this
+ * can go live ahead of the day, and the numbers restart on their own.
  *
- * To launch: set this a few days ahead, run `pnpm puzzles:build`, and commit
- * both. Puzzles already played stay in the list, as test puzzles.
+ * Moving it means running `pnpm puzzles:build` and committing both. Puzzles
+ * already played stay in the list, as test puzzles.
  */
-export const LAUNCH_DATE: IsoDate | null = null;
+export const LAUNCH_DATE: IsoDate | null = '2026-12-28';
 
 /** Sundays are the 8-letter hard-mode day; every other day is 7 letters. */
 export function wordLengthOn(date: IsoDate): WordLength {
