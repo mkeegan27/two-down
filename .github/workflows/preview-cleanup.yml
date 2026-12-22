@@ -1,0 +1,47 @@
+name: Preview cleanup
+
+# Each PR preview takes five or more of the 100 Durable Object namespaces a free Cloudflare
+# account has, so a preview goes when its PR closes. Reopening the PR deploys it again.
+on:
+  pull_request:
+    types: [closed]
+
+# Same group as the PR's CI run, so a deploy still on its way is cancelled and can't
+# bring the preview back. Must match the group in ci.yml.
+concurrency:
+  group: ci-refs/pull/${{ github.event.pull_request.number }}/merge
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  delete:
+    name: Delete the preview
+    # PRs from forks never get a preview, and can't read the Cloudflare secrets.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      # The call `wrangler preview delete` makes, without installing the repo to make it.
+      - name: Delete the preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW: pr-${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Skipping: no Cloudflare secrets, so there are no previews."
+            exit 0
+          fi
+          status=$(curl --silent --show-error --retry 3 --request DELETE \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            --output response.json --write-out '%{http_code}' \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/workers/two-down/previews/$PREVIEW")
+          case "$status" in
+            2*) echo "Deleted $PREVIEW." ;;
+            404) echo "$PREVIEW was never deployed, or is already gone." ;;
+            *)
+              echo "::error::Cloudflare answered $status when deleting $PREVIEW."
+              cat response.json
+              exit 1
+              ;;
+          esac
