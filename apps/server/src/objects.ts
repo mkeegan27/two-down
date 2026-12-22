@@ -35,6 +35,7 @@ import {
   roomNames,
   viewMessage,
   type RoomRecord,
+  firstExtraTurn,
   isDaily,
   isOver,
 } from './referee.ts';
@@ -60,7 +61,7 @@ import {
   type PushSubscriber,
   type SiteKeys,
 } from './push.ts';
-import type { GameRow, PairRow } from './metrics.ts';
+import type { ExtraRow, GameRow, PairRow } from './metrics.ts';
 import type { UpdatesEnv } from './updates.ts';
 import {
   abandoned,
@@ -318,7 +319,18 @@ export class Team extends DurableObject<Env> {
 
   async finishExtra(n: number): Promise<void> {
     const team = await this.load();
-    if (team) await this.save(finishExtra(team, n));
+    if (!team) return;
+    await this.save(finishExtra(team, n));
+    this.count(team, team.createdAt, undefined, { n, played1: 0, played2: 0, finished: 1 });
+  }
+
+  /** Counts `seat` as having tried extra game `n` for metrics, on their first turn in it. */
+  async playedExtra(n: number, seat: Seat): Promise<void> {
+    const team = await this.load();
+    if (!team) return;
+    const played1 = seat === 1 ? 1 : 0;
+    const played2 = seat === 2 ? 1 : 0;
+    this.count(team, team.createdAt, undefined, { n, played1, played2, finished: 0 });
   }
 
   /** Keeps a finished game's summary. A day has one game, so this replaces any earlier one. */
@@ -341,7 +353,12 @@ export class Team extends DurableObject<Env> {
    * time, it sends every finished game on file, so pairs from before metrics
    * bring their history. A missed count is logged and never blocks play.
    */
-  private count(team: TeamRecord, pairedAt: number, game?: Omit<GameRow, 'team'>): void {
+  private count(
+    team: TeamRecord,
+    pairedAt: number,
+    game?: Omit<GameRow, 'team'>,
+    extra?: Omit<ExtraRow, 'team'>,
+  ): void {
     if (team.practice) return;
     const send = async () => {
       const first = !(await this.ctx.storage.get<boolean>('counted'));
@@ -355,7 +372,8 @@ export class Team extends DurableObject<Env> {
         result,
       }));
       const day = todayIn(team.timeZone, new Date(pairedAt));
-      await this.env.METRICS.getByName('all').count({ team: team.id, paired: day }, games);
+      const extras = extra ? [{ team: team.id, ...extra }] : [];
+      await this.env.METRICS.getByName('all').count({ team: team.id, paired: day }, games, extras);
       if (first) await this.ctx.storage.put('counted', true);
     };
     this.ctx.waitUntil(
@@ -579,7 +597,7 @@ export class Push extends DurableObject<Env> {
 type Row<T> = T & Record<string, SqlStorageValue>;
 
 /**
- * One row per pair and one per pair per day, for the private metrics page
+ * One row per pair, one per pair per day and one per extra game, for the private metrics page
  * (see metrics.ts). One object for every team, so they can be counted together.
  */
 export class Metrics extends DurableObject<Env> {
@@ -591,11 +609,16 @@ export class Metrics extends DurableObject<Env> {
         team TEXT NOT NULL, date TEXT NOT NULL, turns INTEGER, result TEXT,
         PRIMARY KEY (team, date)
       ) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS extras (
+        team TEXT NOT NULL, n INTEGER NOT NULL,
+        played1 INTEGER NOT NULL, played2 INTEGER NOT NULL, finished INTEGER NOT NULL,
+        PRIMARY KEY (team, n)
+      ) WITHOUT ROWID;
     `);
   }
 
   /** Safe to repeat, and in any order: a game that finished never goes back to unfinished. */
-  count(pair: PairRow, games: readonly GameRow[]): void {
+  count(pair: PairRow, games: readonly GameRow[], extras: readonly ExtraRow[] = []): void {
     const { sql } = this.ctx.storage;
     sql.exec('INSERT OR IGNORE INTO pairs (team, paired) VALUES (?, ?)', pair.team, pair.paired);
     for (const { team, date, turns, result } of games) {
@@ -609,13 +632,28 @@ export class Metrics extends DurableObject<Env> {
         result,
       );
     }
+    for (const { team, n, played1, played2, finished } of extras) {
+      sql.exec(
+        `INSERT INTO extras (team, n, played1, played2, finished) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT DO UPDATE SET played1 = max(played1, excluded.played1),
+         played2 = max(played2, excluded.played2), finished = max(finished, excluded.finished)`,
+        team,
+        n,
+        played1,
+        played2,
+        finished,
+      );
+    }
   }
 
-  rows(): { pairs: PairRow[]; games: GameRow[] } {
+  rows(): { pairs: PairRow[]; games: GameRow[]; extras: ExtraRow[] } {
     const { sql } = this.ctx.storage;
     return {
       pairs: sql.exec<Row<PairRow>>('SELECT team, paired FROM pairs').toArray(),
       games: sql.exec<Row<GameRow>>('SELECT team, date, turns, result FROM games').toArray(),
+      extras: sql
+        .exec<Row<ExtraRow>>('SELECT team, n, played1, played2, finished FROM extras')
+        .toArray(),
     };
   }
 }
@@ -807,6 +845,7 @@ export class GameRoom extends DurableObject<Env> {
     this.room = outcome.room;
     await this.ctx.storage.put('room', outcome.room);
     if (firstTurn && isDaily(outcome.room)) this.countStart(outcome.room);
+    if (firstExtraTurn(room, outcome.room, seat)) this.countTry(outcome.room, seat);
     // Before the phones hear the game is over, so stats they ask for include it.
     // Practice and extra games never count.
     const summary = this.summary();
@@ -883,6 +922,17 @@ export class GameRoom extends DurableObject<Env> {
         .began(date)
         .catch((error: unknown) => {
           console.error('Couldn’t count the game as started', error);
+        }),
+    );
+  }
+
+  private countTry({ teamId, extra }: RoomRecord, seat: Seat): void {
+    if (extra === undefined) return;
+    this.ctx.waitUntil(
+      this.env.TEAMS.getByName(teamId)
+        .playedExtra(extra, seat)
+        .catch((error: unknown) => {
+          console.error('Couldn’t count the extra game', error);
         }),
     );
   }

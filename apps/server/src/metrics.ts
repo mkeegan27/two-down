@@ -4,6 +4,10 @@
  * each Team. A row holds a team id, a date and how the game went: never a
  * name or a word. Practice games and one-phone games aren't counted.
  *
+ * Extra games have rows of their own: one per game, saying which of the two
+ * players has taken a turn in it and whether it's finished. They stay out of
+ * every number about the daily.
+ *
  * Pure functions over those rows, so the arithmetic is tested without a runtime.
  */
 
@@ -21,6 +25,25 @@ export interface GameRow {
   date: IsoDate;
   turns: number | null;
   result: GameSummary['result'] | null;
+}
+
+/** A pair's extra game `n`: who has taken a turn in it, by seat, and whether it's over. */
+export interface ExtraRow {
+  team: string;
+  n: number;
+  played1: 0 | 1;
+  played2: 0 | 1;
+  finished: 0 | 1;
+}
+
+/** Who has tried extra games, and how many games that made. */
+export interface ExtraMetrics {
+  /** Players who've taken a turn in one. Someone on two teams counts on each. */
+  people: number;
+  pairs: number;
+  /** Games with at least one turn. */
+  games: number;
+  finished: number;
 }
 
 /** `count` out of `of`; the page shows both, since a percentage of a few pairs misleads. */
@@ -51,6 +74,7 @@ export interface MetricsReport {
   solved: Share;
   /** Mean turns over the games solved, or null before the first. */
   averageTurns: number | null;
+  extras: ExtraMetrics;
   /** The last two weeks, newest first. */
   days: DayMetrics[];
 }
@@ -61,6 +85,7 @@ export function metricsReport(
   pairs: readonly PairRow[],
   games: readonly GameRow[],
   today: IsoDate,
+  extras: readonly ExtraRow[] = [],
 ): MetricsReport {
   const weekStart = addDays(today, -6);
   const inWeek = (date: IsoDate) => date >= weekStart && date <= today;
@@ -97,6 +122,7 @@ export function metricsReport(
     finished: { count: past.filter((g) => g.result !== null).length, of: past.length },
     solved: { count: solved.length, of: finished.length },
     averageTurns: solved.length === 0 ? null : solvedTurns / solved.length,
+    extras: extraMetrics(extras),
     days: Array.from({ length: DAYS_SHOWN }, (_, i) => {
       const date = addDays(today, -i);
       const played = games.filter((g) => g.date === date);
@@ -107,5 +133,21 @@ export function metricsReport(
         solved: played.filter((g) => g.result === 'won').length,
       };
     }),
+  };
+}
+
+function extraMetrics(rows: readonly ExtraRow[]): ExtraMetrics {
+  const played = rows.filter((r) => r.played1 || r.played2);
+  const people = new Set(
+    played.flatMap((r) => [
+      ...(r.played1 ? [`${r.team}:1`] : []),
+      ...(r.played2 ? [`${r.team}:2`] : []),
+    ]),
+  );
+  return {
+    people: people.size,
+    pairs: new Set(played.map((r) => r.team)).size,
+    games: played.length,
+    finished: played.filter((r) => r.finished).length,
   };
 }
