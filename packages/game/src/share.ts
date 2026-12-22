@@ -18,9 +18,10 @@
  * ✅ / ❌ for a guess, or ➖ for a pass.
  */
 
-import { puzzleLabel, type IsoDate } from './calendar.ts';
+import { type IsoDate, partnerOf } from '@two-down/pair';
+import { puzzleLabel } from './calendar.ts';
 import type { TileColor } from './color.ts';
-import { partnerOf, type Turn } from './game.ts';
+import type { Turn } from './game.ts';
 import type { Seat } from './index.ts';
 
 export const SEAT_DOT: Record<Seat, string> = { 1: '🟣', 2: '🔵' };

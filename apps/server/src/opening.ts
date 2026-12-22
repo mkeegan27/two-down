@@ -12,8 +12,8 @@
  */
 
 import { addDays, parseClientMessage, viewFor, type IsoDate } from '@two-down/game';
+import { cleanTimeZone, MAX_SEATS, seatsFromRequest, todayIn } from '@two-down/pair/server';
 import { json, lexicon, puzzleOn } from './api.ts';
-import { cleanTimeZone, MAX_SEATS, seatsFromRequest, todayIn } from './auth.ts';
 import { judge, newRoom, type Outcome, type RoomRecord } from './referee.ts';
 import type { TeamRecord } from './teams.ts';
 

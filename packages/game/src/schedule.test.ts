@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays } from './calendar.ts';
+import { addDays } from '@two-down/pair';
 import { puzzleFor, type DailyPuzzle } from './schedule.ts';
 
 const start = '2026-12-18';

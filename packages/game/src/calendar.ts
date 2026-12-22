@@ -6,10 +6,8 @@
  * live in the schedule the server holds.
  */
 
+import { daysBetween, weekday, type IsoDate } from '@two-down/pair';
 import type { WordLength } from './index.ts';
-
-/** A calendar date, `YYYY-MM-DD`. */
-export type IsoDate = string;
 
 /** The first test puzzle. Test puzzles count up from here until launch. */
 export const TEST_START: IsoDate = '2026-12-18';
@@ -21,39 +19,6 @@ export const TEST_START: IsoDate = '2026-12-18';
  * both. Puzzles already played stay in the list, as test puzzles.
  */
 export const LAUNCH_DATE: IsoDate | null = null;
-
-const DAY_MS = 86_400_000;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-function toUtcMs(date: IsoDate): number {
-  if (!ISO_DATE.test(date)) throw new RangeError(`Not a YYYY-MM-DD date: ${date}`);
-  const ms = Date.parse(`${date}T00:00:00Z`);
-  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== date) {
-    throw new RangeError(`Not a real date: ${date}`);
-  }
-  return ms;
-}
-
-/** Whole days from `from` to `to`; negative when `to` is earlier. */
-export function daysBetween(from: IsoDate, to: IsoDate): number {
-  return Math.round((toUtcMs(to) - toUtcMs(from)) / DAY_MS);
-}
-
-/** The date `days` after `date`. */
-export function addDays(date: IsoDate, days: number): IsoDate {
-  return new Date(toUtcMs(date) + days * DAY_MS).toISOString().slice(0, 10);
-}
-
-/** 0 for Sunday through 6 for Saturday, as in `Date#getDay`. */
-export function weekday(date: IsoDate): number {
-  return new Date(toUtcMs(date)).getUTCDay();
-}
-
-/** Today's date in the time zone this code runs in. */
-export function localToday(now: Date = new Date()): IsoDate {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 /** Sundays are the 8-letter hard-mode day; every other day is 7 letters. */
 export function wordLengthOn(date: IsoDate): WordLength {

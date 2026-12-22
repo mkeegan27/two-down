@@ -1,7 +1,7 @@
 /* global self */
 // Shows "your turn" notifications, and opens the game when one is tapped. It
 // does nothing else: no caching, so the app is always the latest one. The
-// message comes from apps/server/src/push.ts. Newer iPhones show it without
+// message comes from packages/pair/src/server/push.ts. Newer iPhones show it without
 // asking this file.
 
 self.addEventListener('install', () => self.skipWaiting());

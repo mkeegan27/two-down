@@ -18,7 +18,6 @@
  */
 
 import type { TeamInfo } from '@two-down/game';
-import { notFound, PRACTICE_COUNT } from './api.ts';
 import {
   cleanName,
   cleanTimeZone,
@@ -26,8 +25,6 @@ import {
   newInviteSecret,
   newSeatToken,
   newTeamId,
-  practiceSeatCookie,
-  practiceSeatsFromRequest,
   privateCookie,
   sameOrigin,
   sameString,
@@ -35,7 +32,9 @@ import {
   todayIn,
   withSeat,
   type SeatClaim,
-} from './auth.ts';
+} from '@two-down/pair/server';
+import { practiceSeatCookie, practiceSeatsFromRequest } from './practice-seats.ts';
+import { notFound, PRACTICE_COUNT } from './api.ts';
 import { answer, error, readBody, teamInfo } from './live.ts';
 import type { Env } from './objects.ts';
 import {

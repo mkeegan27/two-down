@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatSeat, newSeatToken, newTeamId } from './auth';
-import { addressKey, mayProceed, type LimitEnv } from './limits';
+import { formatSeat, newSeatToken, newTeamId } from '@two-down/pair/server';
+import { mayProceed, type LimitEnv } from './limits';
 
 /** A limiter that counts like Cloudflare's: a call passes while the count is under the limit. */
 function limiter(limit: number) {
@@ -28,24 +28,6 @@ const request = (path: string, init: RequestInit = {}, address = '203.0.113.7') 
   headers.set('cf-connecting-ip', address);
   return new Request(`https://two-down.test${path}`, { ...init, headers });
 };
-
-describe('addressKey', () => {
-  it('keeps an IPv4 address whole', () => {
-    expect(addressKey('203.0.113.7')).toBe('203.0.113.7');
-  });
-
-  it('counts every address in an IPv6 /64 as one, however it is written', () => {
-    const key = addressKey('2001:db8:1:2:aaaa:bbbb:cccc:dddd');
-    expect(addressKey('2001:db8:1:2::1')).toBe(key);
-    expect(addressKey('2001:0DB8:0001:0002::ffff')).toBe(key);
-    expect(addressKey('2001:db8:1:3::1')).not.toBe(key);
-    expect(addressKey('2001:db8::1')).toBe(addressKey('2001:db8:0:0:5::'));
-  });
-
-  it('copes with no address', () => {
-    expect(addressKey(null)).toBe('unknown');
-  });
-});
 
 describe('mayProceed', () => {
   it('stops an address that starts team after team, and nobody else', async () => {

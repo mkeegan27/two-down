@@ -20,6 +20,7 @@
  * State is plain JSON so the server can store it as is. Moves never mutate it.
  */
 
+import { partnerOf } from '@two-down/pair';
 import type { TileColor } from './color.ts';
 import { colorWord } from './color.ts';
 import type { Seat } from './index.ts';
@@ -96,10 +97,6 @@ export type MoveResult =
   { ok: true; state: GameState; turn: Turn } | { ok: false; error: MoveError; detail?: string };
 
 export type GameStatus = 'playing' | 'won' | 'lost';
-
-export function partnerOf(seat: Seat): Seat {
-  return seat === 1 ? 2 : 1;
-}
 
 /** The word `seat` is solving. */
 export function secretFor(puzzle: Puzzle, seat: Seat): PuzzleWord {
