@@ -1,6 +1,6 @@
 import { partnerOf, type TeamInfo } from '@two-down/game';
-import { useState } from 'preact/hooks';
 import { useFocusOnMount } from '../lib/focus';
+import { useNameField } from '../lib/name';
 import {
   busy,
   goToStart,
@@ -21,9 +21,7 @@ export function PracticeScreen() {
   const saved = savedTeam.value;
   const games = practice.value?.games ?? [];
   const unlocked = practice.value?.unlocked ?? false;
-  const [name, setName] = useState(
-    saved?.names[saved.seat] ?? games[0]?.names[games[0].seat] ?? '',
-  );
+  const [name, setName] = useNameField(saved?.names[saved.seat] ?? games[0]?.names[games[0].seat]);
 
   return (
     <main class="screen setup">
