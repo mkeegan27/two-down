@@ -53,12 +53,18 @@ ${stat('Finished', percent(r.finished), outOf(r.finished, 'games'))}
 ${stat('Solved', percent(r.solved), outOf(r.solved, 'finished games'))}
 ${stat('Average turns', r.averageTurns === null ? '–' : r.averageTurns.toFixed(1), 'in solved games')}
 </dl>
+<h2>Extra games</h2>
+<dl>
+${stat('Tried one', r.extras.people, 'people')}
+${stat('Pairs', r.extras.pairs, `of ${r.pairs} have tried one`)}
+${stat('Games', r.extras.games, `${r.extras.finished} finished`)}
+</dl>
 <h2 id="days">Last two weeks</h2>
 <table aria-labelledby="days">
 <thead><tr><th scope="col">Day</th><th scope="col">New pairs</th><th scope="col">Played</th><th scope="col">Solved</th></tr></thead>
 <tbody>${rows}</tbody>
 </table>
-<p>Counts two-phone daily games. Coming back is measured from a pair’s first game, on exactly the next day and exactly seven days later. One-phone and practice games aren’t counted.</p>
+<p>Counts two-phone daily games. Coming back is measured from a pair’s first game, on exactly the next day and exactly seven days later. One-phone and practice games aren’t counted. Extra games appear only under their own heading: someone has tried one once they’ve taken a turn in it, and a person playing with two partners counts once for each.</p>
 </main>
 </body>
 </html>`;

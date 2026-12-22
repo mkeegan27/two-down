@@ -84,4 +84,16 @@ describe('metricsReport', () => {
     expect(report.solved).toEqual({ count: 2, of: 3 });
     expect(report.averageTurns).toBe(6.5);
   });
+
+  it('counts who has tried extra games, apart from the daily', () => {
+    const report = metricsReport([], [], TODAY, [
+      { team: 'a', n: 1, played1: 1, played2: 1, finished: 1 },
+      { team: 'a', n: 2, played1: 1, played2: 0, finished: 0 },
+      { team: 'b', n: 1, played1: 0, played2: 1, finished: 0 },
+      // Revealed before anyone took a turn: nobody tried it.
+      { team: 'c', n: 1, played1: 0, played2: 0, finished: 1 },
+    ]);
+    expect(report.extras).toEqual({ people: 3, pairs: 2, games: 3, finished: 1 });
+    expect(report.playedThisWeek).toBe(0);
+  });
 });

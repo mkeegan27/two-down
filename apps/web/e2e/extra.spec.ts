@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { PlayerView, ServerMessage } from '@two-down/game';
+import { PRACTICE_ADMIN_TOKEN } from '../playwright.config.ts';
 import { opened } from './sample';
 
 /**
@@ -134,6 +135,24 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await mike.page.getByRole('button', { name: 'Play with Sam' }).click();
   await expect(mike.page.locator('.turn')).toBeVisible();
   await expect(mike.page.locator('.top-bar-tag')).toHaveCount(0);
+
+  // Both took a turn, so metrics has them as two people who've tried one.
+  const link2 = await mike.page.request.get('/api/metrics/link', {
+    headers: { authorization: `Bearer ${PRACTICE_ADMIN_TOKEN}` },
+  });
+  const { path } = (await link2.json()) as { path: string };
+  await mike.page.goto(path);
+  const tried = mike.page
+    .locator('dl > div')
+    .filter({ has: mike.page.locator('dt', { hasText: 'Tried one' }) })
+    .locator('.value');
+  // Other tests may share the Worker, so at least these two.
+  await expect
+    .poll(async () => {
+      await mike.page.reload();
+      return Number(await tried.textContent());
+    })
+    .toBeGreaterThanOrEqual(2);
 
   await sam.close();
   await mike.close();
