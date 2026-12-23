@@ -7,7 +7,7 @@
  */
 
 import { daysBetween, weekday, type IsoDate } from '@two-down/pair';
-import type { WordLength } from './index.ts';
+import type { Seat, WordLength } from './index.ts';
 
 /** The first test puzzle. Test puzzles count up from here until launch. */
 export const TEST_START: IsoDate = '2026-12-18';
@@ -47,4 +47,9 @@ export function puzzleLabel(date: IsoDate): string | null {
   const n = puzzleNumber(date);
   if (!n) return null;
   return n.test ? `Test puzzle ${n.number}` : `No. ${n.number}`;
+}
+
+/** Seat 1 goes first on odd-numbered puzzles and seat 2 on even ones, so it alternates daily. */
+export function firstSeatOn(date: IsoDate): Seat {
+  return (puzzleNumber(date)?.number ?? 1) % 2 === 1 ? 1 : 2;
 }

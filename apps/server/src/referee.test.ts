@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { viewFor, type ClientMessage, type Move, type Seat, type TeamView } from '@two-down/game';
+import {
+  firstSeatOn,
+  viewFor,
+  type ClientMessage,
+  type Move,
+  type Seat,
+  type TeamView,
+} from '@two-down/game';
 import { lexicon } from './api';
 import {
   backfillDays,
-  firstSeatOn,
   judge,
   newRoom,
   roomDateFor,

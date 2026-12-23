@@ -6,7 +6,7 @@
 
 import { ApiError } from './api';
 import { MAX_TURNS, MIN_HINT_LENGTH } from '@two-down/game';
-import type { BestHint, RefusalReason, Seat, TileColor, Turn } from '@two-down/game';
+import type { BestHint, PlayerView, RefusalReason, Seat, TileColor, Turn } from '@two-down/game';
 
 export type Names = Readonly<Record<Seat, string>>;
 
@@ -152,4 +152,9 @@ export function describeError(
     case 'bad-message':
       return 'Something went wrong. Try again.';
   }
+}
+
+/** Whether the game is finished: solved, or the words revealed. */
+export function isOver(view: PlayerView | null | undefined): boolean {
+  return !!view && (view.status === 'won' || view.gaveUp);
 }

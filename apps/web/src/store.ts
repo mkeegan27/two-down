@@ -20,11 +20,11 @@ import {
   addDays,
   applyMove,
   currentSeat,
+  firstSeatOn,
   gameStatus,
   localToday,
   newGame,
   partnerOf,
-  puzzleNumber,
   secretFor,
   viewFor,
   type GameState,
@@ -348,11 +348,6 @@ function markPlayed(): void {
   savePlayed();
 }
 
-/** Seat 1 goes first on odd-numbered puzzles and seat 2 on even ones, so it alternates daily. */
-export function firstSeatToday(): Seat {
-  return (puzzleNumber(today.value)?.number ?? 1) % 2 === 1 ? 1 : 2;
-}
-
 // Navigation.
 
 /** Runs once on load: a join link opens its screen; otherwise, see if this phone has a team. */
@@ -487,6 +482,12 @@ export function play(): void {
   else screen.value = 'handoff';
 }
 
+/** Opens today's one-phone game, from an older one that was on screen at midnight. */
+export function playToday(): void {
+  goToStart();
+  play();
+}
+
 function setGuide(teamId: string | null): void {
   if (guidedTeam.value === teamId) return;
   guidedTeam.value = teamId;
@@ -540,7 +541,7 @@ export async function startGame(chosen: Names): Promise<void> {
   try {
     localDate.value = today.value;
     const puzzle = await api.fetchPuzzle(localDate.value);
-    game.value = newGame(puzzle, { firstSeat: firstSeatToday(), maxTurns: MAX_TURNS });
+    game.value = newGame(puzzle, { firstSeat: firstSeatOn(today.value), maxTurns: MAX_TURNS });
     gaveUp.value = false;
     save();
     markPlayed();
