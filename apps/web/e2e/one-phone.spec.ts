@@ -104,6 +104,11 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
     'Sam’s HARE placed 3 letters and found 1 more.',
   );
 
+  // It ends on tomorrow. Nobody is "you" on a shared phone, so there's nobody to notify.
+  const next = page.getByRole('region', { name: 'Maya goes first tomorrow' });
+  await expect(next).toContainText('Test puzzle 2 opens in');
+  await expect(next.getByRole('button')).toHaveCount(0);
+
   // Which dot is whose, for reading the card.
   await expect(page.getByText('Sam is the purple dot, Maya is blue.')).toBeAttached();
 

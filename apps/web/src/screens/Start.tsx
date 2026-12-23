@@ -15,6 +15,7 @@ import { HowToButton } from '../components/HowToButton';
 import { longDate } from '../lib/daily';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
+import { isOver } from '../lib/describe';
 import { knowledge } from '../lib/knowledge';
 import { loadSeen } from '../lib/storage';
 import {
@@ -266,11 +267,6 @@ type Hint = Extract<Turn, { kind: 'hint' }>;
 
 function partnerName(t: TeamInfo): string | null {
   return t.names[partnerOf(t.seat)];
-}
-
-/** Whether the game is finished: solved, or the words revealed. */
-function isOver(view: PlayerView | null | undefined): boolean {
-  return !!view && (view.status === 'won' || view.gaveUp);
 }
 
 /** "Play with Sam", or what fits before anyone has joined, or once it's over. */

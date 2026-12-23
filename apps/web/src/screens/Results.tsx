@@ -3,9 +3,9 @@ import { useEffect } from 'preact/hooks';
 import { ExtraGame } from '../components/ExtraGame';
 import { BestHintNod } from '../components/BestHintNod';
 import { ShareCard } from '../components/ShareCard';
-import { PairNumbers } from '../components/StatNumbers';
+import { NextPuzzle } from '../components/NextPuzzle';
 import { TurnList } from '../components/TurnList';
-import { upper } from '../lib/describe';
+import { isOver, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import {
   checkTeam,
@@ -17,6 +17,8 @@ import {
   openPractice,
   openStats,
   playMode,
+  playTogether,
+  playToday,
   practice,
   practicing,
   restart,
@@ -24,6 +26,8 @@ import {
   stats,
   status,
   team,
+  today,
+  todayViews,
   view,
   viewDate,
 } from '../store';
@@ -33,24 +37,30 @@ import { Tile } from '@two-down/ui';
 export function ResultsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const live = playMode.value === 'live';
+  const phoneToday = today.value;
   // Practice and extra games aren't the daily: no share card, no stats.
   const practiceGame = practicing.value;
   const extraGame = live && extraNumber.value !== null;
   const daily = !practiceGame && !extraGame;
-  // Two phones: today's game is already in the team's stats, so show where it leaves them.
+  // Two phones: today's game is already in the team's stats, so load where it leaves them.
   useEffect(() => {
     if (!live) return;
-    // How many extra games are left, now that this one's over.
+    // How many extra games are left, now that this one's over, and the team's day once it's past midnight.
     void checkTeam();
     if (!daily) return;
     stats.value = undefined;
     void loadStats();
-  }, [live, daily]);
+  }, [live, daily, phoneToday]);
   const v = view.value;
   if (!v) return null;
   const won = status.value === 'won';
   const turns = v.turns.length;
   const n = names.value;
+
+  // Two phones go by the team's day. Yesterday's game can end after today's, with nothing left to point to.
+  const now = (live ? team.value?.today : null) ?? phoneToday;
+  const todays = live && team.value ? todayViews.value.get(team.value.id) : null;
+  const doneToday = viewDate.value < now && isOver(todays);
 
   const best = bestHint(v.turns);
 
@@ -115,21 +125,18 @@ export function ResultsScreen() {
       )}
 
       {live && daily && stats.value && (
-        <section aria-labelledby="stats-title" class="results-stats">
-          <h2 id="stats-title" class="visually-hidden">
-            Your stats
-          </h2>
-          <PairNumbers pair={stats.value.pair} />
+        <p class="results-stats muted small">
+          {won && stats.value.pair.streak > 1 && `${stats.value.pair.streak} days in a row · `}
           <button
             type="button"
-            class="button button--text"
+            class="link-button"
             onClick={() => {
               openStats();
             }}
           >
             All stats
           </button>
-        </section>
+        </p>
       )}
 
       {turns > 0 && (
@@ -142,6 +149,18 @@ export function ResultsScreen() {
       )}
 
       {live && !practiceGame && <ExtraGame t={team.value} />}
+      {daily && !doneToday && (
+        <NextPuzzle
+          date={viewDate.value}
+          today={now}
+          names={n}
+          me={live ? v.seat : null}
+          onPlay={() => {
+            if (live) void playTogether(team.value?.id);
+            else playToday();
+          }}
+        />
+      )}
       {notice.value && (
         <p class="status status--error" role="alert">
           {notice.value}

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { LAUNCH_DATE, TEST_START, puzzleLabel, puzzleNumber, wordLengthOn } from './calendar.ts';
+import {
+  LAUNCH_DATE,
+  TEST_START,
+  firstSeatOn,
+  puzzleLabel,
+  puzzleNumber,
+  wordLengthOn,
+} from './calendar.ts';
 import { addDays } from '@two-down/pair';
 
 describe('calendar', () => {
@@ -20,6 +27,10 @@ describe('calendar', () => {
     expect(puzzleLabel(launch)).toBe('No. 1');
     expect(puzzleLabel(addDays(launch, 1))).toBe('No. 2');
   });
+});
+
+it('alternates who goes first, day by day', () => {
+  expect([0, 1, 2, 3].map((n) => firstSeatOn(addDays(TEST_START, n)))).toEqual([1, 2, 1, 2]);
 });
 
 describe('awkward dates', () => {

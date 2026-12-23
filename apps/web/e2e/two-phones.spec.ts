@@ -11,6 +11,7 @@ import {
 } from '@playwright/test';
 import {
   addDays,
+  firstSeatOn,
   puzzleFor,
   puzzleLabel,
   puzzleNumber,
@@ -219,18 +220,49 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
     await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
     await expect(p.getByText('3 of 9 turns.')).toBeVisible();
     await expect(p.getByRole('button', { name: 'Play it again' })).toHaveCount(0);
-    // The game is already in the team's lifetime stats.
-    await expect(stat(p, 'Played')).toHaveText('1');
-    await expect(stat(p, 'Solved')).toHaveText('100%');
-    await expect(stat(p, 'Streak')).toHaveText('1');
   }
   // Each phone's share card marks its own player as the sender.
   await expect(s.page.locator('.share-player')).toHaveText(['Me', 'Maya']);
   await expect(m.page.locator('.share-player')).toHaveText(['Me', 'Sam']);
   await expectNoAxeViolations(first.page);
 
+  // It ends on tomorrow: one phone goes first, and the other can be told when they have.
+  const [next, waiting, nextName] =
+    firstSeatOn(addDays(today, 1)) === 1 ? [s.page, m.page, 'Sam'] : [m.page, s.page, 'Maya'];
+  await expect(next.getByRole('region', { name: 'You go first tomorrow' })).toBeVisible();
+  await expect(next.getByRole('button', { name: /^Notify me/ })).toHaveCount(0);
+  await expect(
+    waiting.getByRole('region', { name: `${nextName} goes first tomorrow` }),
+  ).toBeVisible();
+  const notify = waiting.getByRole('button', { name: `Notify me when ${nextName} plays` });
+  if (info.project.name === 'iphone') {
+    await notify.click();
+    const steps = waiting.locator('dialog', { hasText: 'Add to Home Screen' });
+    await expect(steps).toBeVisible();
+    await steps.getByRole('button', { name: 'Close' }).click();
+    await expect(steps).toBeHidden();
+  } else {
+    // Push services can't be reached from a test, so the browser's part is stood in for.
+    await waiting.evaluate(() => {
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/e2e';
+      const made = {
+        endpoint,
+        toJSON: () => ({ endpoint, keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }),
+      };
+      PushManager.prototype.subscribe = () => Promise.resolve(made as unknown as PushSubscription);
+      Notification.requestPermission = () => Promise.resolve('granted');
+    });
+    await notify.click();
+    await expect(waiting.getByText(`We’ll tell you when ${nextName} plays.`)).toBeFocused();
+    await expect(notify).toHaveCount(0);
+  }
+
   await first.page.getByRole('button', { name: 'All stats' }).click();
   await expect(first.page.getByRole('heading', { level: 1, name: 'Stats' })).toBeFocused();
+  // The game is already in the team's lifetime stats.
+  await expect(stat(first.page, 'Played')).toHaveText('1');
+  await expect(stat(first.page, 'Solved')).toHaveText('100%');
+  await expect(stat(first.page, 'Streak')).toHaveText('1');
   await expect(
     first.page
       .getByRole('list', { name: /Turns to solve/ })
@@ -433,9 +465,15 @@ test('finishes last night’s game first when the invite is opened the next morn
   await s.page.keyboard.press('Enter');
   await expect(s.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
 
+  // It ends on today's puzzle, which is already open.
+  await expect(s.page.getByRole('region', { name: 'Today’s puzzle is open' })).toBeVisible();
+  await expect(s.page.getByRole('button', { name: 'Play today’s' })).toBeVisible();
+
   // It counts for yesterday, and today's game is still to play.
+  await s.page.getByRole('button', { name: 'All stats' }).click();
   await expect(stat(s.page, 'Played')).toHaveText('1');
   await expect(stat(s.page, 'Streak')).toHaveText('1');
+  await s.page.getByRole('button', { name: 'Back' }).click();
   await expect(s.page.getByText(puzzleLabel(yesterday) ?? '')).toBeVisible();
 
   // Then it's on to today's.
@@ -822,9 +860,14 @@ test('reveals the words only when both players agree', async ({ browser }, info)
     await expect(p.getByRole('heading', { level: 1, name: 'The words were…' })).toBeVisible();
     await expect(p.getByText(`Sam’s word: ${samWord.toUpperCase()}, not solved`)).toBeVisible();
     await expect(p.getByText(`Maya’s word: ${mayaWord.toUpperCase()}, not solved`)).toBeVisible();
+    // No streak to show, but the game still counts, and there's still tomorrow.
+    await expect(p.getByText('in a row')).toHaveCount(0);
+    await expect(p.getByRole('region', { name: /go(es)? first tomorrow$/ })).toBeVisible();
+    await p.getByRole('button', { name: 'All stats' }).click();
     await expect(stat(p, 'Played')).toHaveText('1');
     await expect(stat(p, 'Solved')).toHaveText('0%');
     await expect(stat(p, 'Streak')).toHaveText('0');
+    await p.getByRole('button', { name: 'Back' }).click();
   }
   // Each phone says which dot is yours.
   await expect(s.page.getByText('You’re the purple dot, Maya is blue.')).toBeAttached();

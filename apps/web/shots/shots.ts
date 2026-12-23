@@ -182,6 +182,24 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await play(page, 'Sam', 'dolphin');
     await page.getByRole('heading', { name: 'Solved together' }).waitFor();
   },
+  resultsteam: async (page) => {
+    await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
+    await page.routeWebSocket(/\/api\/room/, (ws) => {
+      ws.send(
+        JSON.stringify({
+          type: 'view',
+          date: SAMPLE.date,
+          view: SOLVED_VIEW,
+          team: { names: TEAM.names, online: { 1: true, 2: true } },
+          revealAsk: null,
+          notified: false,
+        }),
+      );
+    });
+    await page.getByRole('button', { name: 'See game' }).click();
+    await page.getByRole('heading', { name: 'Solved together' }).waitFor();
+    await page.getByRole('region', { name: /first tomorrow$/ }).scrollIntoViewIfNeeded();
+  },
   inapp: async (page) => {
     await page.addInitScript(() => {
       const ua = `${navigator.userAgent} Reddit/2026.1`;
