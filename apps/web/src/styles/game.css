@@ -2078,14 +2078,43 @@
   padding-top: var(--space-6);
 }
 
-.hint-invite .tile-row {
-  --tile-size: 3.125rem;
-  justify-content: flex-start;
+/* The word so far over the hint, in the same columns. Longer words get smaller tiles. */
+.hint-for-you {
+  display: grid;
+  gap: 6px;
   margin-block: var(--space-3);
 }
 
-.hint-invite .tile {
+.hint-for-you-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.hint-for-you-row {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 3.125rem));
+  gap: 6px;
+}
+
+.hint-for-you-row + .hint-for-you-label {
+  margin-top: var(--space-2);
+}
+
+.hint-for-you .tile {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
   font-size: var(--text-xl);
+}
+
+/* The hint they spelled, ready to sign. */
+.signed-hint {
+  margin-block: var(--space-3);
+}
+
+.signed-hint .tile-row {
+  --tile-size: 3.125rem;
+  justify-content: flex-start;
 }
 
 .hint-invite .setup-form {

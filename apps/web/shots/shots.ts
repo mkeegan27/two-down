@@ -226,8 +226,22 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openFirstTurn(page);
     await page.keyboard.type('hold');
   },
+  signhint: async (page) => {
+    await openFirstTurn(page);
+    await page.keyboard.type('hold');
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: 'Send it to Sam' }).waitFor();
+    await page.getByLabel('Your name').fill('Maya');
+  },
   firstturnwait: async (page) => {
-    await openFirstTurn(page, viewFor(opened, 2));
+    await joinFromLink(page);
+  },
+  expiredlink: async (page) => {
+    await page.route('**/api/join/*', (route) =>
+      route.fulfill({ status: 410, json: { error: 'Expired', from: 'Sam' } }),
+    );
+    await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'Sam’s link has expired' }).waitFor();
   },
   waiting: async (page) => {
     await openLive(page);
@@ -303,12 +317,27 @@ const answered =
   played.ok && applyMove(played.state, 2, { kind: 'hint', word: 'hold' }, { isWord: () => true });
 const LIVE_VIEW = viewFor(answered && answered.ok ? answered.state : opened, 2);
 
-/** Sam's invite as it opens for a friend who has never played: `view` is the game they join. */
-async function openFirstTurn(page: Page, view = viewFor(played.ok ? played.state : opened, 2)) {
+/** Sam's invite as a friend who has never played answers it, before they join. */
+async function openFirstTurn(page: Page) {
+  await page.route('**/api/join/*', (route) =>
+    route.fulfill({ json: { from: 'Sam', name: null, hint: OPENING_HINT, length: 7 } }),
+  );
+  await page.route('**/api/join/*/turn*', (route) => {
+    const tried = route.request().url().includes('hint=');
+    const state = tried && answered && answered.ok ? answered.state : played.ok && played.state;
+    return route.fulfill({ json: { date: SAMPLE.date, view: viewFor(state || opened, 2) } });
+  });
+  await page.goto('/join/sample.invite');
+  await page.getByRole('button', { name: 'Play with Sam' }).click();
+  await page.locator('.turn').waitFor();
+}
+
+/** A plain link, opened by a friend who has never played, on a day when Sam goes first. */
+async function joinFromLink(page: Page) {
   const names = { 1: 'Sam', 2: 'Maya' };
   const team = { ...OPENED_TEAM, seat: 2, names, invite: null, hint: undefined };
   await page.route('**/api/join/*', (route) =>
-    route.fulfill({ json: { from: 'Sam', name: null, hint: OPENING_HINT, length: 7 } }),
+    route.fulfill({ json: { from: 'Sam', name: null } }),
   );
   await page.route('**/api/join', (route) => route.fulfill({ json: team }));
   await page.routeWebSocket(/\/api\/room/, (ws) => {
@@ -316,7 +345,7 @@ async function openFirstTurn(page: Page, view = viewFor(played.ok ? played.state
       JSON.stringify({
         type: 'view',
         date: SAMPLE.date,
-        view,
+        view: viewFor(opened, 2),
         team: { names, online: { 1: true, 2: true } },
         revealAsk: null,
         notified: false,
@@ -325,7 +354,7 @@ async function openFirstTurn(page: Page, view = viewFor(played.ok ? played.state
   });
   await page.goto('/join/sample.invite');
   await page.getByLabel('Your name').fill('Maya');
-  await page.getByRole('button', { name: 'Play with Sam' }).click();
+  await page.getByRole('button', { name: 'Join Sam' }).click();
   await page.locator('.turn').waitFor();
 }
 

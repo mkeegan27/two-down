@@ -67,6 +67,12 @@ export function openInvite(team: PairRecord, secret: string, now: number): PairR
   return invite;
 }
 
+/** Whether `secret` is the latest link's, unused but too old to work. */
+export function inviteExpired(team: PairRecord, secret: string, now: number): boolean {
+  const { invite } = team;
+  return !!invite && invite.expiresAt <= now && sameString(invite.secret, secret);
+}
+
 /**
  * Claims the invited seat with a new token. Returns the updated team, with
  * the link used up, or null if the link isn't open.

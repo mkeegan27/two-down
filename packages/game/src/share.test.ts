@@ -117,7 +117,9 @@ describe('a game revealed before anyone moved', () => {
 });
 
 describe('inviteText', () => {
-  it('shows the hint’s colors', () => {
-    expect(inviteText(['yellow', 'green', 'grey']).split('\n')[1]).toBe('🟧🟩⬜');
+  it('says whose turn it is and shows the hint’s colors', () => {
+    expect(inviteText(['yellow', 'green', 'grey'])).toBe(
+      'I left you a hint in 2 Down. Your turn.\n🟧🟩⬜',
+    );
   });
 });

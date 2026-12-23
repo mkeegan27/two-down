@@ -6,6 +6,7 @@ import { CodeScreen } from './screens/Code';
 import { FirstHintScreen } from './screens/FirstHint';
 import { InviteScreen } from './screens/Invite';
 import { JoinScreen } from './screens/Join';
+import { FirstTurn } from './screens/FirstTurn';
 import { MovedScreen } from './screens/Moved';
 import { NotFoundScreen } from './screens/NotFound';
 import { PracticeScreen } from './screens/Practice';
@@ -14,6 +15,7 @@ import { PrivacyScreen } from './screens/Privacy';
 import { ResultsScreen } from './screens/Results';
 import { SendHintScreen } from './screens/SendHint';
 import { SetupScreen } from './screens/Setup';
+import { SignHintScreen } from './screens/SignHint';
 import { SoloScreen } from './screens/Solo';
 import { StatsScreen } from './screens/Stats';
 import { StartScreen } from './screens/Start';
@@ -32,6 +34,8 @@ const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   team: TeamStartScreen,
   invite: InviteScreen,
   join: JoinScreen,
+  'invited-turn': FirstTurn,
+  'sign-hint': SignHintScreen,
   code: CodeScreen,
   'team-settings': TeamSettingsScreen,
   stats: StatsScreen,

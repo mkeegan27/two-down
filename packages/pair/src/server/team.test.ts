@@ -6,6 +6,7 @@ import {
   holdsSeat,
   inviteForPartner,
   names,
+  inviteExpired,
   openInvite,
   paired,
   withCode,
@@ -49,6 +50,14 @@ describe('teams', () => {
 
     expect(claimSeat(team, { ...claim, secret: 'secret-x' })).toBeNull();
     expect(claimSeat(team, { ...claim, now: NOW + INVITE_TTL_MS })).toBeNull();
+  });
+
+  it('tells a link that got too old from one that was used or replaced', () => {
+    const late = NOW + INVITE_TTL_MS;
+    expect(inviteExpired(team, 'secret-1', NOW)).toBe(false);
+    expect(inviteExpired(team, 'secret-1', late)).toBe(true);
+    expect(inviteExpired(team, 'secret-x', late)).toBe(false);
+    expect(inviteExpired({ ...team, invite: null }, 'secret-1', late)).toBe(false);
   });
 
   it('moves a seat to a new phone, signing out the old one', () => {
