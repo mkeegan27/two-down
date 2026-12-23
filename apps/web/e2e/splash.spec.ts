@@ -53,6 +53,24 @@ test('explains how to play in a sheet, and names every tile state in words', asy
   await expect(open).toBeFocused();
 });
 
+test('slides the sheet away before it closes, unless motion is off', async ({ page }) => {
+  await page.goto('/');
+  const sheet = page.getByRole('dialog', { name: 'How to play' });
+  /** Presses Got it, and says whether the sheet was still open right after. */
+  const lingers = async () => {
+    await page.getByRole('button', { name: 'How to play' }).click();
+    return sheet.getByRole('button', { name: 'Got it' }).evaluate((button: HTMLElement) => {
+      button.click();
+      return button.closest('dialog')?.open;
+    });
+  };
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  expect(await lingers()).toBe(true);
+  await expect(sheet).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await lingers()).toBe(false);
+});
+
 test('keeps the page still behind the sheet', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Only Chromium can be sent a swipe.');
   await page.setViewportSize({ width: 360, height: 480 });

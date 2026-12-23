@@ -1700,7 +1700,7 @@
   font-size: var(--text-sm);
 }
 
-/* A sheet: a modal dialog that rises from the bottom edge, over a dimmed page. */
+/* A sheet: a modal dialog at the bottom edge, over a dimmed page. */
 
 .sheet {
   width: 100%;
@@ -1724,35 +1724,46 @@
   background: rgb(0 0 0 / 0.4);
 }
 
-/* Rises in and sinks back out, staying drawn until it's gone (older browsers just close it). */
-.sheet,
-.sheet::backdrop {
-  opacity: 0;
-  transition:
-    opacity var(--motion-keys) ease-out,
-    transform var(--motion-keys) ease-out,
-    overlay var(--motion-keys) allow-discrete,
-    display var(--motion-keys) allow-discrete;
-}
-
-.sheet {
-  transform: translateY(2rem);
-}
-
-.sheet[open],
-.sheet[open]::backdrop {
-  opacity: 1;
-  transform: none;
-}
-
-@starting-style {
-  .sheet[open],
-  .sheet[open]::backdrop {
-    opacity: 0;
+/* Slides up solid from the bottom edge and back down. Only the dimming fades. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    animation: sheet-up 420ms cubic-bezier(0.2, 0.9, 0.25, 1);
   }
 
-  .sheet[open] {
-    transform: translateY(2rem);
+  .sheet::backdrop {
+    animation: sheet-dim 300ms ease-out;
+  }
+
+  .sheet--closing {
+    animation: sheet-down 240ms cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
+  }
+
+  .sheet--closing::backdrop {
+    animation: sheet-undim 240ms ease-in forwards;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-dim {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-undim {
+  to {
+    opacity: 0;
   }
 }
 

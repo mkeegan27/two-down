@@ -2,6 +2,7 @@ import type { RefObject } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { pushOn, pushSupport, turnOffPush, turnOnPush } from '../lib/push';
 import { announce, notice } from '../store';
+import { closeSheet, Sheet } from './Sheet';
 
 /** Turns notifications on or off, or on an iPhone's browser, opens the steps to allow them. */
 function useNotify(sheet: RefObject<HTMLDialogElement | null>) {
@@ -91,32 +92,30 @@ function HomeScreenSteps({ dialogRef }: { dialogRef: RefObject<HTMLDialogElement
     <>Tap the bell there.</>,
   ];
   return (
-    <dialog ref={dialogRef} class="sheet" aria-labelledby="install-title">
-      <div class="sheet-body">
-        <h2 id="install-title" class="sheet-title">
-          Know when it’s your turn
-        </h2>
-        <p>iPhones and iPads only allow this for apps on your Home Screen. You do it once.</p>
-        <ol class="install-steps">
-          {steps.map((step, i) => (
-            <li key={i}>
-              <span class="install-step-number" aria-hidden="true">
-                {i + 1}
-              </span>
-              <span>{step}</span>
-            </li>
-          ))}
-        </ol>
-        <button
-          type="button"
-          class="button button--wide"
-          onClick={() => {
-            dialogRef.current?.close();
-          }}
-        >
-          Close
-        </button>
-      </div>
-    </dialog>
+    <Sheet dialogRef={dialogRef} labelledBy="install-title">
+      <h2 id="install-title" class="sheet-title">
+        Know when it’s your turn
+      </h2>
+      <p>iPhones and iPads only allow this for apps on your Home Screen. You do it once.</p>
+      <ol class="install-steps">
+        {steps.map((step, i) => (
+          <li key={i}>
+            <span class="install-step-number" aria-hidden="true">
+              {i + 1}
+            </span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        class="button button--wide"
+        onClick={() => {
+          closeSheet(dialogRef.current);
+        }}
+      >
+        Close
+      </button>
+    </Sheet>
   );
 }
