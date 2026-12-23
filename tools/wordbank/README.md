@@ -41,9 +41,11 @@ This repo is public, so the puzzles in it are locked. `data/puzzles.enc.json` ho
 Two dates in [`packages/game/src/calendar.ts`](../../packages/game/src/calendar.ts) drive numbering:
 
 - `TEST_START`: test puzzle 1. Until launch, every day is "Test puzzle N".
-- `LAUNCH_DATE`: puzzle No. 1. Unset until launch.
+- `LAUNCH_DATE`: puzzle No. 1. The numbers restart by themselves at midnight that day, so the change can go live earlier.
 
-To launch: approve the words with `pnpm bank:review`, set `LAUNCH_DATE` at least 4 days ahead, run `pnpm bank:build && pnpm puzzles:samples && pnpm puzzles:build`, and commit. New puzzles then only use approved words, and the test puzzles already played stay in the list.
+Once `LAUNCH_DATE` is set, new puzzles only use words approved in `data/review.json`, and the test puzzles already played stay in the list. After a word review, or to move the date, run `pnpm bank:build && pnpm puzzles:samples && pnpm puzzles:build` and commit. Do it at least 4 days before launch day: a rebuild leaves the next 3 days as they are, approved or not.
+
+The schedule aims for a year from launch. If the approved words run out sooner it ends early, after at least 120 days, and `pnpm puzzles:build` prints its last day. Approve more words and rebuild before then to carry it on.
 
 The scheduler pairs two words of similar difficulty (familiarity plus how hard the hand makes late slots to clue), never with the same first three letters, and follows a weekly curve: Monday easiest, Saturday hardest, Sunday an 8-letter day.
 
@@ -53,4 +55,4 @@ The extra games are 6-letter puzzles, paired like the practice pool and append-o
 
 ## Practice puzzles
 
-The practice pool holds puzzles for hidden practice games (see [running the live game](../../docs/operations.md#practice-games-hidden)). They're built from bank words the schedule doesn't use, paired like a daily, three 7-letter puzzles then an 8-letter one. The pool is append-only, and the scheduler never takes a practice word: a pick that lands on one moves to the next word in line without another draw, so setting aside words the schedule never chose leaves the schedule as it was.
+The practice pool holds puzzles for hidden practice games (see [running the live game](../../docs/operations.md#practice-games-hidden)). They're built from bank words the schedule doesn't use, paired like a daily, three 7-letter puzzles then an 8-letter one. The pool is append-only, except that a puzzle with a vetoed word is replaced in its place (extra games work the same way), and the scheduler never takes a practice word: a pick that lands on one moves to the next word in line without another draw, so setting aside words the schedule never chose leaves the schedule as it was.

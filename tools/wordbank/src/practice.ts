@@ -7,8 +7,9 @@
  *   a daily (similar difficulty, never the same first three letters).
  * - Three 7-letter puzzles, then an 8-letter one, repeating.
  * - Append-only: a rebuild keeps every puzzle already in the pool, in order,
- *   and only adds new ones after them. Practice games already played keep
- *   their words, and those words stay set aside for good.
+ *   and only adds new ones after them. The one exception is a puzzle whose word
+ *   has since left the bank: a new one takes its place. Games already started
+ *   keep their own copy of the words, and used words stay set aside for good.
  * - Seeded by the words and a private seed, so the same bank, schedule and
  *   seed build the same pool.
  */
@@ -39,6 +40,25 @@ const toPuzzleWord = ({ word, decoys }: BankWord): PuzzleWord => ({ word, decoys
 /** Every word in a practice pool. */
 export function practiceWords(practice: Practice | undefined): Set<string> {
   return new Set(practice?.puzzles.flatMap((p) => p.words.map((w) => w.word)) ?? []);
+}
+
+/**
+ * Whether today's bank still has both of a puzzle's words, with the same
+ * decoys. A word vetoed since the pool was built fails this.
+ */
+export function stillSound(puzzle: PracticePuzzle, bank: ReadonlyMap<string, BankWord>): boolean {
+  return puzzle.words.every(({ word, decoys }) => {
+    const entry = bank.get(word);
+    return entry?.decoys === decoys && entry.giveaways.length === 0;
+  });
+}
+
+/** The words of every puzzle in a pool that a rebuild will replace. */
+export function unsoundWords(pool: Practice | undefined, bank: readonly BankWord[]): string[] {
+  const byWord = new Map(bank.map((w) => [w.word, w]));
+  return (pool?.puzzles ?? [])
+    .filter((p) => !stillSound(p, byWord))
+    .flatMap((p) => p.words.map((w) => w.word));
 }
 
 /**
@@ -77,7 +97,8 @@ export function pairWords(
 }
 
 /**
- * The practice pool: every puzzle in `previous`, then new ones up to `size`,
+ * The practice pool: every puzzle in `previous` that's still sound, in its
+ * place, with new ones filling the gaps and then the rest up to `size`,
  * from schedulable words that neither the schedule nor the pool already uses.
  */
 export function buildPractice(options: {
@@ -100,13 +121,20 @@ export function buildPractice(options: {
   const pairsOf = (length: number) => pairWords(bank, length, taken, hash);
   const sevens = pairsOf(7);
   const eights = pairsOf(8);
-  const puzzles = [...kept];
-  while (puzzles.length < size) {
+  const byWord = new Map(bank.map((w) => [w.word, w]));
+  const puzzles: PracticePuzzle[] = [];
+  while (puzzles.length < Math.max(size, kept.length)) {
+    const old = kept[puzzles.length];
     const next =
-      puzzles.length % 4 === 3
-        ? (eights.shift() ?? sevens.shift())
-        : (sevens.shift() ?? eights.shift());
-    if (!next) break;
+      old && stillSound(old, byWord)
+        ? old
+        : puzzles.length % 4 === 3
+          ? (eights.shift() ?? sevens.shift())
+          : (sevens.shift() ?? eights.shift());
+    if (!next) {
+      if (puzzles.length < kept.length) throw new Error('Ran out of words for practice puzzles.');
+      break;
+    }
     puzzles.push(next);
   }
   return { puzzles };

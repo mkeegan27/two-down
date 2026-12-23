@@ -33,6 +33,13 @@ describe('committed data', () => {
   });
 });
 
+describe('words players have already seen', () => {
+  it('are never real answers: How to play shows DOLPHIN and HARVEST', () => {
+    const real = new Set(schedulable(bank, false).map((w) => w.word));
+    expect(['dolphin', 'harvest'].filter((w) => real.has(w))).toEqual([]);
+  });
+});
+
 describe('sample puzzles', () => {
   const samples = buildSamples(bank);
 

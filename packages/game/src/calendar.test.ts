@@ -14,8 +14,11 @@ describe('calendar', () => {
     expect(puzzleLabel(addDays(TEST_START, -1))).toBeNull();
   });
 
-  it.runIf(LAUNCH_DATE !== null)('restarts at No. 1 on launch day', () => {
-    expect(puzzleLabel(LAUNCH_DATE ?? '')).toBe('No. 1');
+  it.runIf(LAUNCH_DATE !== null)('restarts at No. 1 on launch day, and not before', () => {
+    const launch = LAUNCH_DATE ?? '';
+    expect(puzzleLabel(addDays(launch, -1))).toMatch(/^Test puzzle \d+$/);
+    expect(puzzleLabel(launch)).toBe('No. 1');
+    expect(puzzleLabel(addDays(launch, 1))).toBe('No. 2');
   });
 });
 
