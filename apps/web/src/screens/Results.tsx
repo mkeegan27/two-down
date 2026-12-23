@@ -193,12 +193,12 @@ export function ResultsScreen() {
   );
 }
 
-const COLOR_NAMES: Record<Seat, string> = { 1: 'purple', 2: 'blue' };
+const MARK_NAMES: Record<Seat, string> = { 1: 'purple dot', 2: 'blue diamond' };
 
 /**
- * Which dot is whose, for reading the share card: "● You  ● Sam" on two
+ * Which mark is whose, for reading the share card: "● You  ◆ Sam" on two
  * phones, both names on one. Seat colors stay the same all game, so this is
- * the key to the dots in the card and in the pasted 🟣🔵 text.
+ * the key to the marks in the card and in the pasted 🟣🔷 text.
  */
 function WhoIsWho({ live }: { live: boolean }) {
   const n = names.value;
@@ -208,8 +208,8 @@ function WhoIsWho({ live }: { live: boolean }) {
   const order: Seat[] = live ? [me, them] : [1, 2];
   const label = (s: Seat) => (live && s === me ? 'You' : n[s]);
   const spoken = live
-    ? `You’re the ${COLOR_NAMES[me]} dot, ${n[them]} is ${COLOR_NAMES[them]}.`
-    : `${n[1]} is the ${COLOR_NAMES[1]} dot, ${n[2]} is ${COLOR_NAMES[2]}.`;
+    ? `You’re the ${MARK_NAMES[me]}, ${n[them]} is the ${MARK_NAMES[them]}.`
+    : `${n[1]} is the ${MARK_NAMES[1]}, ${n[2]} is the ${MARK_NAMES[2]}.`;
   return (
     <p class="who-is-who">
       {order.map((s) => (

@@ -4,17 +4,17 @@
  *
  *   2 Down · Test puzzle 3
  *   6/9
- *   🟣 Me · 🔵 Sam
+ *   🟣 Me · 🔷 Sam
  *
  *   🟣 🟩🟩🟩🟧
- *   🔵 ⬜🟧🟩⬜⬜
+ *   🔷 ⬜🟧🟩⬜⬜
  *   🟣 ❌
  *   …
  *
- * The line under the score says whose dot is whose, sender first. On one phone
+ * The line under the score says whose mark is whose, sender first. On one phone
  * nobody knows who is sending, so it gives both names.
  *
- * One row per turn: a dot for who took it, then the hint's tile colors, or
+ * One row per turn: a mark for who took it, then the hint's tile colors, or
  * ✅ / ❌ for a guess. A pass is free, so it has no row, and the rows add up to
  * the score.
  */
@@ -25,11 +25,12 @@ import type { TileColor } from './color.ts';
 import { type Turn, turnsTaken } from './game.ts';
 import type { Seat } from './index.ts';
 
-export const SEAT_DOT: Record<Seat, string> = { 1: '🟣', 2: '🔵' };
+/** Told apart by shape as well as color, since purple and blue are about as bright. */
+export const SEAT_DOT: Record<Seat, string> = { 1: '🟣', 2: '🔷' };
 
 export const TILE_SQUARE: Record<TileColor, string> = { green: '🟩', yellow: '🟧', grey: '⬜' };
 
-/** Whose dot is whose on the card, in the order to list them. */
+/** Whose mark is whose on the card, in the order to list them. */
 export type SharePlayers = readonly { seat: Seat; name: string }[];
 
 /**

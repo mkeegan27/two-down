@@ -109,8 +109,8 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
   await expect(next).toContainText('Test puzzle 2 opens in');
   await expect(next.getByRole('button')).toHaveCount(0);
 
-  // Which dot is whose, for reading the card.
-  await expect(page.getByText('Sam is the purple dot, Maya is blue.')).toBeAttached();
+  // Which mark is whose, for reading the card.
+  await expect(page.getByText('Sam is the purple dot, Maya is the blue diamond.')).toBeAttached();
 
   // Sharing copies the game's shape, with no letters, where the phone has no share sheet.
   await page.evaluate(() => {
@@ -131,12 +131,12 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
     [
       '2 Down · Test puzzle 1',
       '5/9',
-      '🟣 Sam · 🔵 Maya',
+      '🟣 Sam · 🔷 Maya',
       '',
       '🟣 🟩🟩🟩🟧',
-      '🔵 🟧🟩🟩🟧',
+      '🔷 🟧🟩🟩🟧',
       '🟣 🟧🟧⬜🟩🟩',
-      '🔵 ✅',
+      '🔷 ✅',
       '🟣 ✅',
       '',
       new URL(page.url()).origin,

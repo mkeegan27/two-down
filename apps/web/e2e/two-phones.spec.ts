@@ -974,9 +974,9 @@ test('reveals the words only when both players agree', async ({ browser }, info)
     await expect(stat(p, 'Streak')).toHaveText('0');
     await p.getByRole('button', { name: 'Back' }).click();
   }
-  // Each phone says which dot is yours.
-  await expect(s.page.getByText('You’re the purple dot, Maya is blue.')).toBeAttached();
-  await expect(m.page.getByText('You’re the blue dot, Sam is purple.')).toBeAttached();
+  // Each phone says which mark is yours.
+  await expect(s.page.getByText('You’re the purple dot, Maya is the blue diamond.')).toBeAttached();
+  await expect(m.page.getByText('You’re the blue diamond, Sam is the purple dot.')).toBeAttached();
   await Promise.all([s.close(), m.close()]);
 });
 

@@ -42,12 +42,12 @@ describe('shareText', () => {
       [
         '2 Down · Test puzzle 1',
         '4/9',
-        '🟣 Me · 🔵 Maya',
+        '🟣 Me · 🔷 Maya',
         '',
         '🟣 🟩🟩🟩🟧',
-        '🔵 🟧🟩🟩🟧',
+        '🔷 🟧🟩🟩🟧',
         '🟣 ✅',
-        '🔵 ✅',
+        '🔷 ✅',
       ].join('\n'),
     );
     expect(text).not.toMatch(/hare|hold|dolphin|harvest/i);
@@ -61,7 +61,7 @@ describe('shareText', () => {
       { kind: 'guess', seat: 1, guess: 'dolphin', correct: true },
     ];
     expect(shareText({ date: '2026-12-19', turns, won: true, maxTurns: 9, players: PLAYERS })).toBe(
-      ['2 Down · Test puzzle 2', '3/9', '🟣 Me · 🔵 Maya', '', '🔵 ✅', '🟣 ❌', '🟣 ✅'].join(
+      ['2 Down · Test puzzle 2', '3/9', '🟣 Me · 🔷 Maya', '', '🔷 ✅', '🟣 ❌', '🟣 ✅'].join(
         '\n',
       ),
     );
@@ -111,7 +111,7 @@ describe('a game revealed before anyone moved', () => {
       maxTurns: 9,
       players: PLAYERS,
     });
-    expect(text.trimEnd()).toBe('2 Down · Test puzzle 1\nX/9\n🟣 Me · 🔵 Maya');
+    expect(text.trimEnd()).toBe('2 Down · Test puzzle 1\nX/9\n🟣 Me · 🔷 Maya');
   });
 });
 
