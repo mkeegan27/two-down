@@ -2,6 +2,7 @@ import {
   currentSeat,
   partnerOf,
   puzzleLabel,
+  turnsTaken,
   wordLengthOn,
   type PlayerView,
   type TeamInfo,
@@ -288,7 +289,7 @@ function statusLine(t: TeamInfo, view: PlayerView | null): string {
     if (!view) return 'Not started yet.';
     return currentSeat(view) === view.seat ? 'You go first.' : `${name} goes first.`;
   }
-  if (view.status === 'won') return `Solved together in ${view.turns.length} turns.`;
+  if (view.status === 'won') return `Solved together in ${turnsTaken(view.turns)} turns.`;
   if (view.gaveUp) return 'The words were revealed.';
   if (currentSeat(view) !== view.seat) return `${name}’s turn.`;
   const last = view.turns.at(-1);

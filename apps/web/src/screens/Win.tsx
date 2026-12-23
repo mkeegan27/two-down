@@ -1,3 +1,4 @@
+import { turnsTaken } from '@two-down/game';
 import { Tile } from '@two-down/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { burstMs, burstTileSize, layBurst, meetMs, spotAt } from '../lib/burst';
@@ -72,7 +73,7 @@ export function WinScreen() {
           You solved it!
         </h1>
         <p class="muted">
-          {who}, in {v.turns.length} turns.
+          {who}, in {turnsTaken(v.turns)} turns.
         </p>
       </div>
       <div

@@ -9,14 +9,14 @@
  */
 
 import { type IsoDate, addDays } from '@two-down/pair';
-import { gameStatus, type Progress } from './game.ts';
+import { countsAsTurn, gameStatus, type Progress } from './game.ts';
 import { MAX_TURNS, type Seat } from './index.ts';
 
 export interface GameSummary {
   date: IsoDate;
   /** Both words solved, the words revealed, or the turn cap ran out. */
   result: 'won' | 'revealed' | 'lost';
-  /** Turns played in all. */
+  /** Turns used in all. Passes are free. */
   turns: number;
   /** The turn (from 1, counting both players' turns) each seat solved on, or null. */
   solvedOn: Record<Seat, number | null>;
@@ -33,7 +33,8 @@ export function summarize(date: IsoDate, game: Progress, gaveUp: boolean): GameS
   const solvedOn: Record<Seat, number | null> = { 1: null, 2: null };
   const misses: Record<Seat, number> = { 1: 0, 2: 0 };
   const hints: Record<Seat, number> = { 1: 0, 2: 0 };
-  game.turns.forEach((turn, i) => {
+  const counted = game.turns.filter(countsAsTurn);
+  counted.forEach((turn, i) => {
     if (turn.kind === 'hint') hints[turn.seat]++;
     else if (turn.kind === 'guess' && turn.correct) solvedOn[turn.seat] = i + 1;
     else if (turn.kind === 'guess') misses[turn.seat]++;
@@ -41,7 +42,7 @@ export function summarize(date: IsoDate, game: Progress, gaveUp: boolean): GameS
   return {
     date,
     result: status === 'won' ? 'won' : status === 'lost' ? 'lost' : 'revealed',
-    turns: game.turns.length,
+    turns: counted.length,
     solvedOn,
     misses,
     hints,

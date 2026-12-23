@@ -22,6 +22,7 @@ import {
   currentSeat,
   firstSeatOn,
   gameStatus,
+  moveNumber,
   localToday,
   newGame,
   partnerOf,
@@ -1627,7 +1628,7 @@ function sendMove(move: Move): void {
     return;
   }
   notice.value = null;
-  if (!socket?.send({ type: 'move', turn: v.turns.length + 1, move })) {
+  if (!socket?.send({ type: 'move', turn: moveNumber(v), move })) {
     refuse('offline');
     return;
   }
