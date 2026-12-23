@@ -1712,6 +1712,12 @@
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--color-bg);
   color: var(--color-ink);
+  overscroll-behavior: contain;
+}
+
+/* The page behind stays where it is while a sheet is open. */
+:root:has(.sheet[open]) {
+  overflow: hidden;
 }
 
 .sheet::backdrop {
