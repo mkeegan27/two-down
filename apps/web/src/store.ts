@@ -52,6 +52,7 @@ import {
   forgetTeam,
   loadHome,
   saveHome,
+  loadSeen,
   saveSeen,
   loadDraft,
   loadGame,
@@ -86,6 +87,7 @@ export type Screen =
   | 'practice'
   // Both.
   | 'turn'
+  | 'win'
   | 'results'
   | 'about'
   | 'privacy'
@@ -422,7 +424,7 @@ function atEachMidnight(run: () => void): void {
 }
 
 /** Screens that show one day's game. Midnight never pulls a game out from under them. */
-const GAME_SCREENS: ReadonlySet<Screen> = new Set(['handoff', 'turn', 'results']);
+const GAME_SCREENS: ReadonlySet<Screen> = new Set(['handoff', 'turn', 'win', 'results']);
 
 /**
  * Moves to a new day's puzzle once the date has changed. A game on screen
@@ -1109,9 +1111,26 @@ function leaveRoom(): void {
   moveInFlight = false;
 }
 
+/** A game just won: the tiles celebrate, then the results come up. With Reduce Motion, just the results. */
+function celebrate(): void {
+  screen.value = motion.reducedMotion() ? 'results' : 'win';
+}
+
+/** The celebration is over, or was tapped past. */
+export function finishWin(): void {
+  if (screen.value === 'win') screen.value = 'results';
+}
+
 function showRoom(): void {
   if (over.value) {
-    screen.value = 'results';
+    // Won while this phone was away: it gets to celebrate too, the first time it looks.
+    const seen = team.value && loadSeen(team.value.id);
+    const news =
+      extraNumber.value === null &&
+      seen?.date === roomDate.value &&
+      seen.turns < (view.value?.turns.length ?? 0);
+    if (news && status.value === 'won') celebrate();
+    else if (screen.value !== 'win') screen.value = 'results';
     return;
   }
   if (screen.value !== 'turn') {
@@ -1147,7 +1166,7 @@ effect(() => {
   const date = roomDate.value;
   const t = team.peek();
   if (!v || !date || !t || playMode.value !== 'live') return;
-  if (screen.value === 'turn' || screen.value === 'results') {
+  if (screen.value === 'turn' || screen.value === 'win' || screen.value === 'results') {
     saveSeen(t.id, { date, turns: v.turns.length });
   }
 });
@@ -1287,12 +1306,10 @@ function onRoomMessage(message: ServerMessage): void {
   const latest = newTurns.at(-1);
   if (latest) {
     if (over.value && status.value === 'won' && screen.value === 'turn') {
-      // Won while you watch: the words wave before the results come up.
-      requestAnimationFrame(() => {
-        void motion.waveAll().then(() => {
-          if (over.value) screen.value = 'results';
-        });
-      });
+      // Won while you watch: a beat to see the last word go in, then the celebration.
+      setTimeout(() => {
+        if (screen.value === 'turn' && status.value === 'won') celebrate();
+      }, 450);
     } else if (over.value) screen.value = 'results';
     else announce(`${describeTurn(latest, names.value)} ${turnLine()}`);
   }
@@ -1481,8 +1498,7 @@ async function submit(move: Move, words: string[]): Promise<void> {
     }
     // Let the move land before the phone is passed on.
     await motion.straighten(result.turn.kind === 'guess' && result.turn.correct);
-    if (gameStatus(result.state) === 'won') await motion.waveAll();
-    else if (result.turn.kind === 'guess' && result.turn.correct) await motion.wave();
+    if (result.turn.kind === 'guess' && result.turn.correct) await motion.wave();
     if (solo) {
       soloMoved(result.state);
       if (result.turn.kind === 'guess' && !result.turn.correct) {
@@ -1494,7 +1510,8 @@ async function submit(move: Move, words: string[]): Promise<void> {
     draft.value = [];
     guessDraft.value = '';
     save();
-    screen.value = gameStatus(result.state) === 'won' ? 'results' : 'handoff';
+    if (gameStatus(result.state) === 'won') celebrate();
+    else screen.value = 'handoff';
   } catch {
     refuse('network');
   } finally {
