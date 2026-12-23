@@ -234,7 +234,7 @@ function BothWords() {
               disabled={busy.value}
               onClick={() => void pass()}
             >
-              Free pass
+              Pass
             </button>
           )}
           {waiting ? (

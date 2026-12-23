@@ -179,7 +179,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.keyboard.type('harvest');
     await page.keyboard.press('Enter');
     await startTurn(page, 'Sam');
-    await page.getByRole('button', { name: 'Free pass' }).click();
+    await page.getByRole('button', { name: 'Pass', exact: true }).click();
     await play(page, 'Maya', 'spin');
     await play(page, 'Sam', 'dolphin');
     await page.getByRole('heading', { name: 'Solved together' }).waitFor();

@@ -94,17 +94,17 @@ test('plays past 9 turns, passes for free after a solve, and scores the real tot
 
   await startTurn(page, 'Sam');
   // Nobody has solved, so there is nothing to pass for yet.
-  await expect(page.getByRole('button', { name: 'Free pass' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pass', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /^Guess your word/ }).focus();
   await page.keyboard.type('dolphin');
   await page.keyboard.press('Enter');
   await startTurn(page, 'Maya');
   await expect(page.getByRole('img', { name: 'Turn 12, past 9' })).toBeVisible();
-  await page.getByRole('button', { name: 'Free pass' }).click();
+  await page.getByRole('button', { name: 'Pass', exact: true }).click();
   await startTurn(page, 'Sam');
   // The pass used up no turn.
   await expect(page.getByRole('img', { name: 'Turn 12, past 9' })).toBeVisible();
-  await page.getByRole('button', { name: 'Free pass' }).click();
+  await page.getByRole('button', { name: 'Pass', exact: true }).click();
   await startTurn(page, 'Maya');
   await page.getByRole('button', { name: /^Guess your word/ }).focus();
   await page.keyboard.type('harvest');
