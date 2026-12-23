@@ -41,8 +41,8 @@ describe('what a notice says', () => {
     });
     const won = play(solved, 2, { kind: 'guess', word: 'harvest' });
     expect(turnNotice(won, 1, NAMES)).toEqual({
-      title: 'Fist bump!',
-      body: 'You and Maya solved it in 4.',
+      title: 'You solved it!',
+      body: 'You and Maya, in 4 turns.',
     });
   });
 
