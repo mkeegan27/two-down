@@ -20,6 +20,7 @@ import { StartScreen } from './screens/Start';
 import { TeamSettingsScreen } from './screens/TeamSettings';
 import { TeamStartScreen } from './screens/TeamStart';
 import { TurnScreen } from './screens/Turn';
+import { WinScreen } from './screens/Win';
 
 const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   start: StartScreen,
@@ -37,6 +38,7 @@ const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   'practice-unlock': PracticeUnlockScreen,
   practice: PracticeScreen,
   turn: TurnScreen,
+  win: WinScreen,
   results: ResultsScreen,
   about: AboutScreen,
   privacy: PrivacyScreen,

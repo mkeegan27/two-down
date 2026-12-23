@@ -25,7 +25,7 @@ export function turnNotice(
     case 'guess':
       if (!turn.correct) return { title: `${them} guessed and missed`, body: 'Your turn.' };
       return state.turns.some((t) => t.seat === seat && t.kind === 'guess' && t.correct)
-        ? { title: 'Fist bump!', body: `You and ${them} solved it in ${state.turns.length}.` }
+        ? { title: 'You solved it!', body: `You and ${them}, in ${state.turns.length} turns.` }
         : { title: `${them} got their word`, body: 'Your turn.' };
   }
 }

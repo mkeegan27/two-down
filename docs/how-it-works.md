@@ -21,6 +21,10 @@ You don't have to be on at the same time. While you wait, you can try out your n
 
 Notifications are standard web push (`packages/pair/src/server/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
 
+## The win
+
+When the last word goes in, the letters each player has been holding burst into the words they've solved (`screens/Win.tsx`), then the results come up. It plays by itself, takes about three seconds, and a tap skips it. On two phones each word flies from the phone that held it to the phone that solved it. Both work the flights out from the words alone (`lib/burst.ts`), so nothing extra is sent. A partner who was away sees it the first time they open the game. With Reduce Motion on, the results come up right away.
+
 ## Extra games
 
 A pair who want more than the daily can play 5 extra games, on 6-letter words the daily never uses. Either of you starts one from the start screen or the results, and it waits in the same place for the other. They have no deadline, and stay out of stats, streaks and the share card.

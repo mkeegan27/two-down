@@ -162,6 +162,15 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await play(page, 'Sam', 'vest');
     await startTurn(page, 'Maya');
   },
+  win: async (page) => {
+    await playThreeHints(page);
+    await startTurn(page, 'Maya');
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type('harvest');
+    await page.keyboard.press('Enter');
+    await play(page, 'Sam', 'dolphin');
+    await page.locator('.win--landed').waitFor();
+  },
   results: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Maya');

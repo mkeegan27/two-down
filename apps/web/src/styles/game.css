@@ -2074,3 +2074,77 @@
 .hint-invite .setup-form {
   margin-top: auto;
 }
+
+/* The win: loose letters burst into the solved words, then the results come up by themselves. */
+
+.win {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.win-words {
+  position: absolute;
+  inset-inline: var(--space-4);
+  bottom: calc(50% + 6.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* Said to a screen reader from the start, and seen once the tiles are down. */
+  opacity: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.win--landed .win-words {
+  opacity: 1;
+}
+
+.win-words h1:focus {
+  outline: none;
+}
+
+.win-tiles {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+
+.win-tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.win-tile .tile {
+  display: grid;
+}
+
+/* The whole screen skips ahead. */
+.win-skip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.win-skip:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .win--landed .win-words {
+    animation: win-shout 320ms cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+}
+
+@keyframes win-shout {
+  from {
+    transform: scale(0.7);
+  }
+}
