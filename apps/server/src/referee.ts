@@ -10,8 +10,8 @@ import {
   daysBetween,
   applyMove,
   gameStatus,
+  moveNumber,
   newGame,
-  turnNumber,
   viewFor,
   type ClientMessage,
   type GameState,
@@ -127,7 +127,7 @@ export function judge(
   }
 
   // A move for a turn already played is a double tap or a stale screen.
-  if (message.turn !== turnNumber(room.state)) return refuse('stale');
+  if (message.turn !== moveNumber(room.state)) return refuse('stale');
 
   const result = applyMove(room.state, seat, message.move, lexicon);
   if (!result.ok) return refuse(result.error, result.detail);

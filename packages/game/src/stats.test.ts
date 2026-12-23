@@ -50,6 +50,15 @@ describe('summarize', () => {
     });
   });
 
+  it('leaves passes out of the turns, and out of the turn each word was solved on', () => {
+    const turns: Turn[] = [...WON.slice(0, 4), { kind: 'pass', seat: 1 }];
+    turns.push({ kind: 'hint', seat: 2, word: 'hold', colors: [] }, ...WON.slice(4));
+    expect(summarize('2026-12-18', progress(turns), false)).toMatchObject({
+      turns: 6,
+      solvedOn: { 1: 6, 2: 4 },
+    });
+  });
+
   it('records a reveal, keeping the word that was solved', () => {
     const summary = summarize('2026-12-18', progress(WON.slice(0, 4)), true);
     expect(summary).toMatchObject({ result: 'revealed', turns: 4, solvedOn: { 1: null, 2: 4 } });

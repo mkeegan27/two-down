@@ -18,7 +18,7 @@ import type { PlayerView } from './view.ts';
 
 export type ClientMessage =
   /**
-   * Play a move. `turn` is the turn number the phone believes is current, so
+   * Play a move. `turn` is the `moveNumber` the phone believes is current, so
    * a double tap or a move sent from a stale screen is refused, not played twice.
    */
   | { type: 'move'; turn: number; move: Move }

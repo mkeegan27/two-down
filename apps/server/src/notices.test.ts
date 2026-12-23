@@ -44,6 +44,10 @@ describe('what a notice says', () => {
       title: 'You solved it!',
       body: 'You and Maya, in 4 turns.',
     });
+    const passed = play(solved, 2, { kind: 'pass' });
+    expect(turnNotice(passed, 1, NAMES)).toEqual({ title: 'Maya passed', body: 'Your turn.' });
+    const later = play(play(passed, 1, { kind: 'pass' }), 2, { kind: 'guess', word: 'harvest' });
+    expect(turnNotice(later, 1, NAMES)?.body).toBe('You and Maya, in 4 turns.');
   });
 
   describe('and when it’s sent', () => {

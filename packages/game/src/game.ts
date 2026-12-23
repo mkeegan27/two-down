@@ -14,8 +14,9 @@
  * - **pass**, only once one of the two has solved, since hints then help no
  *   one (or the solver may want to wait).
  *
- * Every move counts as one turn. The team wins when both words are solved and
- * loses when the turn cap runs out first.
+ * Each hint and guess counts as one turn. A pass is free: it hands the move
+ * over without using one up. The team wins when both words are solved and loses
+ * when the turn cap runs out first.
  *
  * State is plain JSON so the server can store it as is. Moves never mutate it.
  */
@@ -58,6 +59,7 @@ export interface GameState {
   /** The tiles each seat holds, alphabetical so they give nothing away. Never used up. */
   hands: Record<Seat, string[]>;
   solved: Record<Seat, boolean>;
+  /** Every move in order, passes included. For the turns used up, see `turnsTaken`. */
   turns: Turn[];
 }
 
@@ -131,19 +133,30 @@ export function newGame(
 /** The parts of a game that say whose move it is and how it stands, shared by a player's view. */
 export type Progress = Pick<GameState, 'firstSeat' | 'maxTurns' | 'solved' | 'turns'>;
 
-/** Whose move it is. Turns alternate even after one player has solved. */
+/** Whose move it is. Moves alternate even after one player has solved, and a pass is a move. */
 export function currentSeat(state: Pick<Progress, 'firstSeat' | 'turns'>): Seat {
   return state.turns.length % 2 === 0 ? state.firstSeat : partnerOf(state.firstSeat);
 }
 
-/** The number of the turn about to be played, from 1. */
-export function turnNumber(state: Pick<Progress, 'turns'>): number {
+/** Whether a move uses up a turn. Hints and guesses do; a pass is free. */
+export const countsAsTurn = (turn: Turn): boolean => turn.kind !== 'pass';
+
+/** How many turns the pair has used: the score, once they've won. */
+export function turnsTaken(turns: readonly Turn[]): number {
+  return turns.filter(countsAsTurn).length;
+}
+
+/**
+ * The place in the game of the move about to be made, from 1. It counts passes,
+ * so a phone's move can be matched to the game it was made on.
+ */
+export function moveNumber(state: Pick<Progress, 'turns'>): number {
   return state.turns.length + 1;
 }
 
 export function gameStatus(state: Progress): GameStatus {
   if (state.solved[1] && state.solved[2]) return 'won';
-  if (state.maxTurns !== null && state.turns.length >= state.maxTurns) return 'lost';
+  if (state.maxTurns !== null && turnsTaken(state.turns) >= state.maxTurns) return 'lost';
   return 'playing';
 }
 

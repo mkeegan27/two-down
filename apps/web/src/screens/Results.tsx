@@ -1,4 +1,11 @@
-import { bestHint, MAX_TURNS, partnerOf, sharePlayers, type Seat } from '@two-down/game';
+import {
+  bestHint,
+  MAX_TURNS,
+  partnerOf,
+  sharePlayers,
+  turnsTaken,
+  type Seat,
+} from '@two-down/game';
 import { useEffect } from 'preact/hooks';
 import { ExtraGame } from '../components/ExtraGame';
 import { BestHintNod } from '../components/BestHintNod';
@@ -54,7 +61,7 @@ export function ResultsScreen() {
   const v = view.value;
   if (!v) return null;
   const won = status.value === 'won';
-  const turns = v.turns.length;
+  const turns = turnsTaken(v.turns);
   const n = names.value;
 
   // Two phones go by the team's day. Yesterday's game can end after today's, with nothing left to point to.

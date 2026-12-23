@@ -23,6 +23,10 @@ You don't have to be on at the same time. While you wait, you can try out your n
 
 Notifications are standard web push (`packages/pair/src/server/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
 
+## Passing
+
+Once one of you has solved, either of you can pass (`canPass` in `packages/game/src/game.ts`). A pass hands the move over without using up a turn, so the player still solving can wait for another hint instead of guessing. Every place that counts turns uses `turnsTaken`, which leaves passes out. The game still keeps each pass as a move, because whose move it is and whether a phone's screen is out of date both depend on it.
+
 ## The win
 
 When the last word goes in, the letters each player has been holding burst into the words they've solved, and the two words meet with a bump (`screens/Win.tsx`). Then the results come up. It plays by itself, takes about three seconds, and a tap skips it. On two phones, the letters you held leap off the top of your screen and your own word drops in from the top, so it reads the same wherever the two of you sit. Then your partner's word comes in to meet yours, and both phones end on both words. Each phone works the flights out from the words alone (`lib/burst.ts`), so nothing extra is sent. A partner who was away sees it the first time they open the game. With Reduce Motion on, the results come up right away.

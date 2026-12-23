@@ -15,13 +15,14 @@
  * nobody knows who is sending, so it gives both names.
  *
  * One row per turn: a dot for who took it, then the hint's tile colors, or
- * ✅ / ❌ for a guess, or ➖ for a pass.
+ * ✅ / ❌ for a guess. A pass is free, so it has no row, and the rows add up to
+ * the score.
  */
 
 import { type IsoDate, partnerOf } from '@two-down/pair';
 import { puzzleLabel } from './calendar.ts';
 import type { TileColor } from './color.ts';
-import type { Turn } from './game.ts';
+import { type Turn, turnsTaken } from './game.ts';
 import type { Seat } from './index.ts';
 
 export const SEAT_DOT: Record<Seat, string> = { 1: '🟣', 2: '🔵' };
@@ -47,18 +48,17 @@ export function sharePlayers(names: Readonly<Record<Seat, string>>, me: Seat | n
 /** One turn on the card, without its letters. */
 export type ShareRow =
   | { seat: Seat; kind: 'hint'; colors: TileColor[] }
-  | { seat: Seat; kind: 'guess'; correct: boolean }
-  | { seat: Seat; kind: 'pass' };
+  | { seat: Seat; kind: 'guess'; correct: boolean };
 
 export function shareRows(turns: readonly Turn[]): ShareRow[] {
-  return turns.map((turn): ShareRow => {
+  return turns.flatMap((turn): ShareRow[] => {
     switch (turn.kind) {
       case 'hint':
-        return { seat: turn.seat, kind: 'hint', colors: [...turn.colors] };
+        return [{ seat: turn.seat, kind: 'hint', colors: [...turn.colors] }];
       case 'guess':
-        return { seat: turn.seat, kind: 'guess', correct: turn.correct };
+        return [{ seat: turn.seat, kind: 'guess', correct: turn.correct }];
       case 'pass':
-        return { seat: turn.seat, kind: 'pass' };
+        return [];
     }
   });
 }
@@ -75,11 +75,9 @@ function rowText(row: ShareRow): string {
   const mark =
     row.kind === 'hint'
       ? row.colors.map((c) => TILE_SQUARE[c]).join('')
-      : row.kind === 'guess'
-        ? row.correct
-          ? '✅'
-          : '❌'
-        : '➖';
+      : row.correct
+        ? '✅'
+        : '❌';
   return `${SEAT_DOT[row.seat]} ${mark}`;
 }
 
@@ -96,7 +94,7 @@ export function shareText(options: {
   const label = puzzleLabel(date);
   const lines = [
     label ? `2 Down · ${label}` : '2 Down',
-    shareScore(turns.length, won, maxTurns),
+    shareScore(turnsTaken(turns), won, maxTurns),
     players.map((p) => `${SEAT_DOT[p.seat]} ${p.name}`).join(' · '),
     '',
     ...shareRows(turns).map(rowText),

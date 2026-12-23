@@ -162,6 +162,28 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await play(page, 'Sam', 'vest');
     await startTurn(page, 'Maya');
   },
+  // Maya has solved, so Sam can wait for another hint.
+  pass: async (page) => {
+    await playThreeHints(page);
+    await startTurn(page, 'Maya');
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type('harvest');
+    await page.keyboard.press('Enter');
+    await startTurn(page, 'Sam');
+  },
+  // A win with a pass in it, which the score and the share card leave out.
+  passresults: async (page) => {
+    await playThreeHints(page);
+    await startTurn(page, 'Maya');
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type('harvest');
+    await page.keyboard.press('Enter');
+    await startTurn(page, 'Sam');
+    await page.getByRole('button', { name: 'Free pass' }).click();
+    await play(page, 'Maya', 'spin');
+    await play(page, 'Sam', 'dolphin');
+    await page.getByRole('heading', { name: 'Solved together' }).waitFor();
+  },
   win: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Maya');
