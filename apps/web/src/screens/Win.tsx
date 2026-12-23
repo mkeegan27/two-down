@@ -1,18 +1,18 @@
 import { Tile } from '@two-down/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { burstMs, burstTileSize, layBurst, spotAt } from '../lib/burst';
+import { burstMs, burstTileSize, layBurst, meetMs, spotAt } from '../lib/burst';
 import { useFocusOnMount } from '../lib/focus';
 import { finishWin, names, partner, playMode, view } from '../store';
 
 /** The loose letters are seen for a moment before they go. */
-const LOOSE_MS = 420;
-/** Then the solved words, and who solved them, before the results come up by themselves. */
+const LOOSE_MS = 320;
+/** Then both words, and who solved them, before the results come up by themselves. */
 const READ_MS = 1300;
 
 /**
  * The win, between the last guess and the results: the letters you've been
- * holding burst into the words you've solved. It plays by itself, and a tap
- * anywhere goes straight to the results.
+ * holding burst into the words you've solved, and the two words meet with a
+ * bump. It plays by itself, and a tap anywhere goes straight to the results.
  */
 export function WinScreen() {
   const v = view.value;
@@ -22,13 +22,13 @@ export function WinScreen() {
   const seat = live && v ? v.seat : null;
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const tilesRef = useRef<HTMLDivElement>(null);
-  const [landed, setLanded] = useState(false);
-  const [width] = useState(() => window.innerWidth);
+  const [met, setMet] = useState(false);
+  const [size] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   const words = { 1: one, 2: two };
-  const tiles = layBurst(words, seat, width);
+  const tiles = layBurst(words, seat, size);
 
   useLayoutEffect(() => {
-    const moving = layBurst({ 1: one, 2: two }, seat, width);
+    const moving = layBurst({ 1: one, 2: two }, seat, size);
     const all = Array.from(tilesRef.current?.children ?? []);
     const began = performance.now();
     let frame = 0;
@@ -47,26 +47,26 @@ export function WinScreen() {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [one, two, seat, width]);
+  }, [one, two, seat, size]);
 
   // Timers rather than frames, so a phone that's put away mid-burst still gets to the results.
   useEffect(() => {
-    const down = LOOSE_MS + burstMs(layBurst({ 1: one, 2: two }, seat, width));
-    const land = setTimeout(() => {
-      setLanded(true);
-    }, down);
-    const done = setTimeout(finishWin, down + READ_MS);
+    const bump = LOOSE_MS + meetMs(layBurst({ 1: one, 2: two }, seat, size));
+    const meet = setTimeout(() => {
+      setMet(true);
+    }, bump);
+    const done = setTimeout(finishWin, bump + READ_MS);
     return () => {
-      clearTimeout(land);
+      clearTimeout(meet);
       clearTimeout(done);
     };
-  }, [one, two, seat, width]);
+  }, [one, two, seat, size]);
 
   if (!v) return null;
   const n = names.value;
   const who = live ? `You and ${n[partner.value]}` : `${n[1]} and ${n[2]}`;
   return (
-    <main class={landed ? 'win win--landed' : 'win'}>
+    <main class={met ? 'win win--met' : 'win'}>
       <div class="win-words">
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
           You solved it!
@@ -78,7 +78,7 @@ export function WinScreen() {
       <div
         class="win-tiles"
         ref={tilesRef}
-        style={{ '--tile-size': `${burstTileSize(words, width)}px` }}
+        style={{ '--tile-size': `${burstTileSize(words, size.width)}px` }}
         aria-hidden="true"
       >
         {tiles.map(({ letter }, i) => (

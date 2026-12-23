@@ -23,7 +23,7 @@ Notifications are standard web push (`packages/pair/src/server/push.ts`), with n
 
 ## The win
 
-When the last word goes in, the letters each player has been holding burst into the words they've solved (`screens/Win.tsx`), then the results come up. It plays by itself, takes about three seconds, and a tap skips it. On two phones each word flies from the phone that held it to the phone that solved it. Both work the flights out from the words alone (`lib/burst.ts`), so nothing extra is sent. A partner who was away sees it the first time they open the game. With Reduce Motion on, the results come up right away.
+When the last word goes in, the letters each player has been holding burst into the words they've solved, and the two words meet with a bump (`screens/Win.tsx`). Then the results come up. It plays by itself, takes about three seconds, and a tap skips it. On two phones, the letters you held leap off the top of your screen and your own word drops in from the top, so it reads the same wherever the two of you sit. Then your partner's word comes in to meet yours, and both phones end on both words. Each phone works the flights out from the words alone (`lib/burst.ts`), so nothing extra is sent. A partner who was away sees it the first time they open the game. With Reduce Motion on, the results come up right away.
 
 ## Extra games
 
