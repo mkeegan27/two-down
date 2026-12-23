@@ -20,7 +20,7 @@ The people who build the game also play it, so upcoming answers stay secret from
 | `pnpm e2e`            | End-to-end tests on WebKit and Chromium. Where WebKit isn't installed, run only the `android` project  |
 | `pnpm shots -g guess` | Screenshots of one screen, light and dark, into `apps/web/shots/out/`. `SHARP=1` gives full resolution |
 
-For now, CI skips `pnpm e2e` on pull requests to save Actions minutes. It still runs on `main` before the deploy. When a change touches screens or play, run the `android` project yourself before pushing. To run both browsers on a branch, start the CI workflow by hand.
+CI runs `pnpm e2e` on every pull request, and on `main` before the deploy. When a change touches screens or play, run the `android` project yourself before pushing.
 
 Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To picture something new, add a screen there instead of writing a one-off script.
 
