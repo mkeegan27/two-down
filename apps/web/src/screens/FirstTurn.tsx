@@ -12,6 +12,7 @@ import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import { useTyping } from '../lib/typing';
 import {
+  backToInvite,
   busy,
   connection,
   draft,
@@ -19,6 +20,7 @@ import {
   myTurn,
   names,
   notice,
+  playMode,
   practicing,
   revealAsk,
   setMode,
@@ -31,14 +33,16 @@ const NO_LETTERS = new Map<string, never>();
 /**
  * An invited friend's first turn, with one thing to do, like the solo round:
  * give their partner a hint. The hint they were given stays on top, but there's
- * no guessing yet, since one hint is rarely enough. It's a real move in the
- * real game. Once it's played, the turn screen takes over with both words.
+ * no guessing yet, since one hint is rarely enough. With an invite, they play it
+ * before joining, and give their name when they send it. Once it's played, the
+ * turn screen takes over with both words.
  */
 export function FirstTurn() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   useTyping();
   const v = view.value;
   if (!v) return null;
+  const joining = playMode.value === 'opening';
   const them = partnerOf(v.seat);
   const partner = names.value[them];
   const theirs = v.words[them] ?? '';
@@ -49,7 +53,7 @@ export function FirstTurn() {
 
   return (
     <main class="screen turn solo">
-      <BackButton onClick={goToStart} />
+      <BackButton onClick={joining ? backToInvite : goToStart} />
       {given && (
         <div class="given-hint">
           <p class={`word-panel-title seat-mark seat-mark--${them}`} aria-hidden="true">
@@ -101,6 +105,7 @@ export function FirstTurn() {
             {notice.value}
           </p>
         ) : (
+          !joining &&
           connection.value !== 'open' && (
             <p class="notice notice--quiet" role="status">
               Connecting…

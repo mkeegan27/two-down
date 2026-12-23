@@ -28,6 +28,23 @@ export function openWithHint(teamId: string, date: IsoDate, word: unknown): Outc
   return judge(newRoom(teamId, date, puzzle, { opening: true }), 1, message, lexicon);
 }
 
+/**
+ * The game that `opening` started, with `word` played as the friend's answer,
+ * or untouched without one. For a friend trying out a hint before they join;
+ * the game itself hears about it only once they have. Null if it can't be read.
+ */
+export function answerHint(
+  opening: NonNullable<TeamRecord['opening']>,
+  word: string | null,
+): Outcome | null {
+  const opened = openWithHint('', opening.date, opening.hint.word);
+  if (opened?.kind !== 'changed' || word === null) return opened;
+  const message = parseClientMessage(
+    JSON.stringify({ type: 'move', turn: 2, move: { kind: 'hint', word } }),
+  );
+  return message && judge(opened.room, 2, message, lexicon);
+}
+
 /** What the team keeps about the hint it opened with, to show on the invite. */
 export function openingOf(room: RoomRecord): NonNullable<TeamRecord['opening']> | null {
   const turn = room.state.turns[0];

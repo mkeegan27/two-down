@@ -1,28 +1,51 @@
 import { useEffect, useState } from 'preact/hooks';
 import { peekInvite, type InvitePreview } from '../lib/api';
-import { TileRow } from '../components/TileRow';
+import { Tile } from '@two-down/ui';
 import { InAppWarning } from '../components/InAppWarning';
-import { whatNext } from '../lib/describe';
+import { describeKnowledge, describeRow, whatNext } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
+import { knowledge } from '../lib/knowledge';
 import { useNameField } from '../lib/name';
 import { partnerOf } from '@two-down/game';
-import { busy, goToStart, join, joinCode, notice, savedTeam } from '../store';
+import { STATE_OF } from '../lib/tile-state';
+import {
+  answerInvite,
+  busy,
+  goToStart,
+  join,
+  joinCode,
+  newHere,
+  notice,
+  savedTeam,
+  startSolo,
+} from '../store';
 
-/** Opened from a join link: who it's from, your name, and Join. */
+/** What the last link opened here said, so coming back from the first turn doesn't ask again. */
+let lastPeek: { code: string; preview: InvitePreview } | null = null;
+
+/** Opened from a join link: who it's from and the hint they sent, then a turn to play or a name to join with. */
 export function JoinScreen() {
   // Kept from when the screen opened: joining uses the code up, and the form stays until the game opens.
   const [code] = useState(joinCode.value);
-  const [preview, setPreview] = useState<InvitePreview | null | undefined>(undefined);
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof peekInvite>> | undefined>(
+    lastPeek?.code === code ? lastPeek.preview : undefined,
+  );
   const [failure, setFailure] = useState<string>();
 
   useEffect(() => {
-    if (!code) return;
-    peekInvite(code).then(setPreview, (error: unknown) => {
-      setFailure(whatNext(error));
-    });
+    if (!code || lastPeek?.code === code) return;
+    peekInvite(code).then(
+      (found) => {
+        if (!('gone' in found)) lastPeek = { code, preview: found };
+        setPreview(found);
+      },
+      (error: unknown) => {
+        setFailure(whatNext(error));
+      },
+    );
   }, [code]);
 
-  if (!code || preview === null) return <BadLink />;
+  if (!code) return <BadLink />;
   if (failure) return <CouldntOpen why={failure} />;
   if (preview === undefined) {
     return (
@@ -33,6 +56,7 @@ export function JoinScreen() {
       </main>
     );
   }
+  if ('gone' in preview) return preview.from ? <ExpiredLink from={preview.from} /> : <BadLink />;
   if (preview.own) return <OwnInvite />;
   return <JoinForm code={code} preview={preview} />;
 }
@@ -44,18 +68,20 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
   const [name, setName] = useNameField(preview.name ?? saved?.names[saved.seat]);
   const from = preview.from ?? 'Your partner';
   const keeping = saved ? saved.names[partnerOf(saved.seat)] : null;
+  const { hint } = preview;
+  // New to the game, with a hint to answer: they play first, and give their name when they send it.
+  const playFirst = !!hint && preview.name === null && newHere();
 
   return (
-    <main class={`screen setup${preview.hint ? ' hint-invite' : ''}`}>
+    <main class={`screen setup${hint ? ' hint-invite' : ''}`}>
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        {preview.hint ? `${from} left you a hint` : `${from} invited you`}
+        {hint ? `${from} left you a hint` : `${from} invited you`}
       </h1>
-      {preview.hint ? (
+      {hint ? (
         <>
-          <TileRow word={preview.hint.word} colors={preview.hint.colors} label="Their hint" />
-          <p class="lede">
-            It’s a clue to your secret word, {preview.length} letters long. Teal is the right spot,
-            orange is in the word, grey isn’t.
+          <HintForYou hint={hint} length={preview.length ?? hint.word.length} from={from} />
+          <p class="muted">
+            Teal is in the right spot. Orange is in your word, but somewhere else. Grey isn’t in it.
           </p>
         </>
       ) : (
@@ -70,24 +96,27 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
         class="setup-form"
         onSubmit={(event) => {
           event.preventDefault();
-          void join(code, name, preview.name !== null);
+          if (playFirst) void answerInvite(code, from);
+          else void join(code, name, preview.name !== null);
         }}
       >
-        <div class="field">
-          <label htmlFor="join-name">Your name</label>
-          <input
-            id="join-name"
-            class="text-input"
-            type="text"
-            value={name}
-            required
-            maxLength={20}
-            autoComplete="given-name"
-            onInput={(e) => {
-              setName(e.currentTarget.value);
-            }}
-          />
-        </div>
+        {!playFirst && (
+          <div class="field">
+            <label htmlFor="join-name">Your name</label>
+            <input
+              id="join-name"
+              class="text-input"
+              type="text"
+              value={name}
+              required
+              maxLength={20}
+              autoComplete="given-name"
+              onInput={(e) => {
+                setName(e.currentTarget.value);
+              }}
+            />
+          </div>
+        )}
         {!preview.practice && keeping && keeping !== from && (
           <p class="muted">You’ll still play with {keeping} too.</p>
         )}
@@ -98,12 +127,65 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
         )}
         <button
           type="submit"
-          class={`button button--primary ${preview.hint ? 'button--big' : 'button--wide'}`}
+          class={`button button--primary ${hint ? 'button--big' : 'button--wide'}`}
           disabled={busy.value}
         >
-          {busy.value ? 'Joining…' : preview.hint ? `Play with ${from}` : `Join ${from}`}
+          {busy.value && !playFirst ? 'Joining…' : hint ? `Play with ${from}` : `Join ${from}`}
         </button>
       </form>
+    </main>
+  );
+}
+
+/** Their secret word so far, with the hint lined up under it, letter for letter. */
+function HintForYou({
+  hint,
+  length,
+  from,
+}: {
+  hint: NonNullable<InvitePreview['hint']>;
+  length: number;
+  from: string;
+}) {
+  const facts = knowledge(length, [hint]);
+  return (
+    <div class="hint-for-you" style={{ '--cols': Math.max(length, hint.word.length) }}>
+      <h2 class="hint-for-you-label">Your secret word</h2>
+      <p class="hint-for-you-row">
+        <span class="visually-hidden">
+          {length} letters. {describeKnowledge(facts)}
+        </span>
+        {facts.known.map((letter, i) => (
+          <Tile
+            key={i}
+            letter={letter ?? ''}
+            {...(letter ? { state: 'right' } : { variant: 'open' })}
+          />
+        ))}
+      </p>
+      <h2 class="hint-for-you-label">{from}’s hint</h2>
+      <p class="hint-for-you-row">
+        <span class="visually-hidden">{describeRow(hint.word, hint.colors)}</span>
+        {Array.from(hint.word, (letter, i) => (
+          <Tile key={i} letter={letter} state={STATE_OF[hint.colors[i] ?? 'grey']} />
+        ))}
+      </p>
+    </div>
+  );
+}
+
+/** A link that got too old before anyone used it. Something to do while they wait for a new one. */
+function ExpiredLink({ from }: { from: string }) {
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  return (
+    <main class="screen setup">
+      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+        {from}’s link has expired
+      </h1>
+      <p class="lede">Ask {from} for a new one. While you wait, try a round on your own.</p>
+      <button type="button" class="button button--primary button--big" onClick={startSolo}>
+        Try a round on your own
+      </button>
     </main>
   );
 }

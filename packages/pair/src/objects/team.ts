@@ -8,12 +8,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { IsoDate } from '../dates.ts';
 import type { TeamView } from '../room.ts';
-import type { Seat } from '../seat.ts';
+import { partnerOf, type Seat } from '../seat.ts';
 import { todayIn } from '../server/seats.ts';
 import { sendNotice, type Notice, type PushSubscriber } from '../server/push.ts';
 import {
   abandoned,
   holdsSeat,
+  inviteExpired,
   inviteForPartner,
   names,
   openInvite,
@@ -104,6 +105,13 @@ export abstract class PairTeam<Env, Team extends PairRecord> extends DurableObje
     const team = await this.load();
     const invite = team && openInvite(team, secret, now);
     return team && invite ? { team, seat: invite.seat } : null;
+  }
+
+  /** Who sent the link `secret` is from, if it's only too old to work. */
+  async expiredFrom(secret: string, now: number): Promise<string | null> {
+    const team = await this.load();
+    if (!team?.invite || !inviteExpired(team, secret, now)) return null;
+    return team.seats[partnerOf(team.invite.seat)]?.name ?? null;
   }
 
   /** A fresh join link for the partner of `seat`, if `tokenHash` holds it. */

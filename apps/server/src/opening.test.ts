@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerView } from '@two-down/game';
 import { lexicon, puzzleOn } from './api';
-import { handleOpening, mayOpen, openingOf, openWithHint } from './opening';
+import { answerHint, handleOpening, mayOpen, openingOf, openWithHint } from './opening';
 import { begun, judge } from './referee';
 
 // An even-numbered day, when seat 2 would go first without a hint.
@@ -16,7 +16,10 @@ const get = (query: string, cookie = '') =>
 /** The first real word the tiles in `view` can spell. Never shown, so a failure can't spoil a puzzle. */
 async function aHint(): Promise<string> {
   const body = await get('')?.json<{ view: PlayerView }>();
-  const hand = body?.view.hand ?? [];
+  return spelledFrom(body?.view.hand ?? []);
+}
+
+function spelledFrom(hand: readonly string[]): string {
   for (const a of hand)
     for (const b of hand)
       for (const c of hand) {
@@ -71,6 +74,20 @@ describe('a game opened with a hint', () => {
       lexicon,
     );
     expect(next.kind === 'changed' && begun(next.room)).toBe(true);
+  });
+
+  it('lets the friend try an answer before they join', async () => {
+    const outcome = openWithHint('team', DAY, await aHint());
+    const opening = outcome?.kind === 'changed' ? openingOf(outcome.room) : null;
+    if (!opening) throw new Error('refused');
+    const start = answerHint(opening, null);
+    if (start?.kind !== 'changed') throw new Error('refused');
+    expect(start.room.state.turns).toHaveLength(1);
+    const word = spelledFrom(start.room.state.hands[2]);
+    const tried = answerHint(opening, word);
+    expect(tried?.kind === 'changed' && tried.room.state.turns[1]?.seat).toBe(2);
+    expect(answerHint(opening, 'ab')).toMatchObject({ reply: { reason: 'too-short' } });
+    expect(answerHint(opening, 'n0pe')).toBeNull();
   });
 
   it('may be for today or last night, and nothing else', () => {

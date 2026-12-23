@@ -280,7 +280,7 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   // The invite shows the hint's colors, never its letters.
   const copied = await s.page.evaluate(() => (window as unknown as { copied: string }).copied);
   const [line, squares, link = ''] = copied.split('\n');
-  expect(line).toBe('I left you a hint in 2 Down. Can you get your word?');
+  expect(line).toBe('I left you a hint in 2 Down. Your turn.');
   expect(Array.from(squares ?? '')).toHaveLength(hint.length);
 
   // Coming back later finds it still waiting.
@@ -294,11 +294,10 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   await expect(
     m.page.getByRole('heading', { level: 1, name: 'Sam left you a hint' }),
   ).toBeFocused();
-  await expect(
-    m.page.getByText(/^It’s a clue to your secret word, \d letters long\./),
-  ).toBeVisible();
+  await expect(m.page.getByRole('heading', { level: 2, name: 'Your secret word' })).toBeVisible();
   await expectNoAxeViolations(m.page);
-  await m.page.getByLabel('Your name').fill('Maya');
+  // Maya is new here, so nobody asks her name yet.
+  await expect(m.page.getByLabel('Your name')).toHaveCount(0);
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
 
   // Straight to Maya's turn, whoever would have gone first today. It's her first
@@ -307,21 +306,33 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   await expect(m.page.getByText(`Sam’s hint for you: ${hint.toUpperCase()}`)).toBeAttached();
   await expect(m.page.getByRole('region', { name: 'Sam’s word' })).toBeVisible();
   await expect(m.page.getByRole('region')).toHaveCount(1);
-  await expect(s.page.getByRole('heading', { level: 1, name: 'Maya’s turn' })).toBeVisible();
-  expect(s.received.join('\n').includes(samWord)).toBe(false);
-  expect(m.received.join('\n').includes(mayaWord)).toBe(false);
-
   await expectNoAxeViolations(m.page);
+  // She hasn't joined, so Sam is still waiting.
+  await expect(
+    s.page.getByRole('heading', { level: 1, name: 'Your hint is ready to send' }),
+  ).toBeVisible();
+  await m.page.keyboard.type('ab');
+  await m.page.keyboard.press('Enter');
+  await expect(m.page.getByRole('alert')).toBeVisible();
+  await m.page.keyboard.press('Backspace');
+  await m.page.keyboard.press('Backspace');
 
   const reply = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
   await m.page.keyboard.type(reply);
   await expectNoAxeViolations(m.page);
 
-  // Closing the app keeps her place, and the hint she was spelling.
-  await m.page.reload();
+  // Back to look at Sam's hint again, and the letters stay on the rack.
+  await m.page.getByRole('button', { name: 'Back' }).click();
+  await opened(m.page, 'Sam left you a hint');
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
   await opened(m.page, 'Now give Sam a hint');
   await m.page.getByRole('button', { name: `Play ${reply.toUpperCase()}` }).click();
+
+  // Now she says who she is, and that joins her and plays the hint.
+  await opened(m.page, 'Send it to Sam');
+  await expectNoAxeViolations(m.page);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Send to Sam' }).click();
 
   // Her turn is played, so from here on both words share the screen.
   await opened(m.page, 'Sam’s turn');
@@ -330,7 +341,101 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   await m.page.reload();
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
   await opened(m.page, 'Sam’s turn');
+  expect(s.received.join('\n').includes(samWord)).toBe(false);
+  expect(m.received.join('\n').includes(mayaWord)).toBe(false);
   await Promise.all([s.close(), m.close()]);
+});
+
+/** Sam's team over the API, with a hint waiting in the invite. */
+async function inviteWithHint(sam: Page): Promise<string> {
+  const started = await sam.request.post('/api/team', {
+    data: {
+      name: 'Sam',
+      timeZone: 'UTC',
+      hint: { date: today, word: hintFrom(puzzle?.words[1] ?? { word: '', decoys: '' }) },
+    },
+  });
+  return ((await started.json()) as { invite: string }).invite;
+}
+
+test('keeps a new friend’s hint when the connection drops as they send it', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const invite = await inviteWithHint(s.page);
+  const reply = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
+  let dropped = false;
+  await m.page.routeWebSocket(/\/api\/room/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      if (dropped || !String(message).includes('"move"')) {
+        server.send(message);
+        return;
+      }
+      dropped = true;
+      void ws.close();
+      void server.close();
+    });
+  });
+
+  await m.page.goto(`/join/${invite}`);
+  await opened(m.page, 'Sam left you a hint');
+  await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+  await opened(m.page, 'Now give Sam a hint');
+  await m.page.keyboard.type(reply);
+  await m.page.keyboard.press('Enter');
+  await opened(m.page, 'Send it to Sam');
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Send to Sam' }).click();
+
+  // She has joined, and it's still her turn, with the same letters on the rack.
+  await opened(m.page, 'Now give Sam a hint');
+  const play = m.page.getByRole('button', { name: `Play ${reply.toUpperCase()}` });
+  await expect(play).toBeVisible();
+  // Closing the app keeps her place too.
+  await m.page.reload();
+  await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+  await opened(m.page, 'Now give Sam a hint');
+  await play.click();
+  await opened(m.page, 'Sam’s turn');
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('tells a new friend when someone else took the invite first', async ({ browser }, info) => {
+  const phones = await Promise.all([0, 1, 2].map(() => phone(browser, info)));
+  const [s, m, n] = phones.map((p) => p.page) as [Page, Page, Page];
+  const invite = await inviteWithHint(s);
+  // Sam's own phone can't look at the friend's side: it has Sam's word in it.
+  expect((await s.request.get(`/api/join/${invite}/turn`)).status()).toBe(403);
+  await m.goto(`/join/${invite}`);
+  await opened(m, 'Sam left you a hint');
+  await m.getByRole('button', { name: 'Play with Sam' }).click();
+  await opened(m, 'Now give Sam a hint');
+  await m.keyboard.type(hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' }));
+  await m.keyboard.press('Enter');
+  await opened(m, 'Send it to Sam');
+  await n.request.post('/api/join', { data: { code: invite, name: 'Nat' } });
+  await m.getByLabel('Your name').fill('Maya');
+  await m.getByRole('button', { name: 'Send to Sam' }).click();
+  await expect(m.getByRole('alert')).toHaveText(
+    'This link has expired or was already used. Ask for a new one.',
+  );
+  expect((await m.request.get(`/api/join/${invite}/turn`)).status()).toBe(410);
+  await Promise.all(phones.map((p) => p.close()));
+});
+
+test('says whose link expired, and offers a round alone', async ({ browser }, info) => {
+  const m = await phone(browser, info);
+  await m.page.route('**/api/join/*', (route) =>
+    route.fulfill({ status: 410, json: { error: 'This link has expired', from: 'Sam' } }),
+  );
+  await m.page.goto('/join/sample.invite');
+  await opened(m.page, 'Sam’s link has expired');
+  await expectNoAxeViolations(m.page);
+  await m.page.getByRole('button', { name: 'Try a round on your own' }).click();
+  await opened(m.page, 'Two hints are in');
+  await m.close();
 });
 
 test('plays a solo round while the invite waits, and can take the invite back', async ({
