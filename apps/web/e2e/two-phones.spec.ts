@@ -212,7 +212,7 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   // Both phones celebrate, and move on to the results by themselves.
   await Promise.all(
     [first.page, second.page].map((p) =>
-      expect(p.getByRole('heading', { level: 1, name: 'Fist bump!' })).toBeVisible(),
+      expect(p.getByRole('heading', { level: 1, name: 'You solved it!' })).toBeVisible(),
     ),
   );
   for (const p of [first.page, second.page]) {
@@ -382,16 +382,16 @@ test('celebrates for a partner who opens the win later, once', async ({ browser 
   await second.page.getByRole('button', { name: /^Guess your word/ }).focus();
   await second.page.keyboard.type(second.word);
   await second.page.keyboard.press('Enter');
-  const bump = { level: 1, name: 'Fist bump!' } as const;
+  const cheer = { level: 1, name: 'You solved it!' } as const;
   const results = { level: 1, name: 'Solved together' } as const;
-  await expect(second.page.getByRole('heading', bump)).toBeFocused();
-  await expect(second.page.getByText(/^You and (Sam|Maya) solved it in 2\.$/)).toBeVisible();
+  await expect(second.page.getByRole('heading', cheer)).toBeFocused();
+  await expect(second.page.getByText(/^You and (Sam|Maya), in 2 turns\.$/)).toBeVisible();
   // A tap anywhere skips ahead.
   await second.page.getByRole('button', { name: 'See the results' }).click();
   await expect(second.page.getByRole('heading', results)).toBeFocused();
 
   await first.page.goto('/play');
-  await expect(first.page.getByRole('heading', bump)).toBeVisible();
+  await expect(first.page.getByRole('heading', cheer)).toBeVisible();
   await expect(first.page.getByRole('heading', results)).toBeVisible();
   await first.page.goto('/play');
   await expect(first.page.getByRole('heading', { level: 1 })).toHaveText('Solved together');

@@ -69,10 +69,10 @@ export function WinScreen() {
     <main class={landed ? 'win win--landed' : 'win'}>
       <div class="win-words">
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-          Fist bump!
+          You solved it!
         </h1>
         <p class="muted">
-          {who} solved it in {v.turns.length}.
+          {who}, in {v.turns.length} turns.
         </p>
       </div>
       <div
