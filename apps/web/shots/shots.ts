@@ -169,7 +169,9 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.keyboard.type('harvest');
     await page.keyboard.press('Enter');
     await play(page, 'Sam', 'dolphin');
-    await page.locator('.win--landed').waitFor();
+    await page.locator('.win--met').waitFor();
+    // The words knock apart and come to rest.
+    await page.waitForTimeout(500);
   },
   results: async (page) => {
     await playThreeHints(page);
