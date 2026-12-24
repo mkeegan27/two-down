@@ -1,6 +1,6 @@
-import type { Seat, TileColor } from '@two-down/game';
+import type { PlayerView, Seat, TileColor } from '@two-down/game';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { land, liftUp, setDown, wave } from '../lib/motion';
+import { boardChanging, land, liftUp, playedHere, setDown, settleBoard, wave } from '../lib/motion';
 import { describeKnowledge, describeRow, upper } from '../lib/describe';
 import type { Clue, Knowledge } from '../lib/knowledge';
 import { STATE_OF } from '../lib/tile-state';
@@ -22,6 +22,34 @@ export interface PanelInput {
   label: string;
   active: boolean;
   onActivate: () => void;
+}
+
+/**
+ * When a move changes the board, moves everything to its new place instead of
+ * jumping there. This player's own tiles go from the row they typed them in
+ * to the row they were played to.
+ */
+export function useBoardMotion(v: PlayerView | null): void {
+  useLayoutEffect(() => {
+    if (!boardChanging()) return;
+    const last = v?.turns.at(-1);
+    let row = null;
+    if (last && last.seat === v?.seat && last.kind !== 'pass') {
+      if (last.kind === 'hint') row = lastRow('theirs', '.word-row--clue:not(.word-row--miss)');
+      else row = lastRow('mine', last.correct ? '.word-row' : '.word-row--miss');
+    }
+    // The last guess of the game goes straight on to the celebration.
+    const solved = last?.kind === 'guess' && last.correct;
+    settleBoard(row, solved && v?.status !== 'won');
+  });
+}
+
+/** The tiles of the last row like `rows` in a panel. */
+function lastRow(panel: 'mine' | 'theirs', rows: string): HTMLElement | null {
+  const all = document.querySelectorAll<HTMLElement>(
+    `[aria-labelledby="${panel}-title"] ${rows} .word-cells`,
+  );
+  return all[all.length - 1] ?? null;
 }
 
 /**
@@ -50,6 +78,7 @@ export function WordPanel({
   size,
   fresh = 0,
   before,
+  onHome = false,
 }: {
   id: string;
   title: string;
@@ -79,6 +108,8 @@ export function WordPanel({
   fresh?: number;
   /** What was known before those, so letters they placed can lift into place. */
   before?: Knowledge | undefined;
+  /** Whether the start screen shows this word too, so its letters travel between the two. */
+  onHome?: boolean;
 }) {
   const firstFresh = clues.length - fresh;
   // New hints are set down block by block, a row at a time; then each letter
@@ -108,7 +139,8 @@ export function WordPanel({
   useLayoutEffect(() => {
     const was = missesRef.current;
     missesRef.current = misses.length;
-    if (misses.length <= was || !panelRef.current) return;
+    // This player's own goes there from the row it was typed in (`useBoardMotion`).
+    if (misses.length <= was || !panelRef.current || playedHere()) return;
     const rows = panelRef.current.querySelectorAll('.word-row--miss');
     for (const row of Array.from(rows).slice(was)) setDown(row.querySelector('.word-cells'));
   }, [misses.length]);
@@ -116,7 +148,7 @@ export function WordPanel({
   const wordRef = useRef<HTMLSpanElement>(null);
   const solvedRef = useRef(solved);
   useLayoutEffect(() => {
-    if (solved && !solvedRef.current) void wave(wordRef.current);
+    if (solved && !solvedRef.current && !playedHere()) void wave(wordRef.current);
     solvedRef.current = solved;
   }, [solved]);
   const cols = Math.max(length, ...clues.map((c) => c.word.length), input ? inputCells(input) : 0);
@@ -153,14 +185,31 @@ export function WordPanel({
         </span>
         <span class="word-cells" aria-hidden="true" ref={wordRef}>
           {Array.from({ length }, (_, i) => {
-            if (solved) return <Tile key={i} letter={solved[i] ?? ''} state="right" />;
+            const spot = fresh === 0 && onHome ? `mine-${i}` : undefined;
+            if (solved) {
+              return (
+                <Tile
+                  key={i}
+                  letter={solved[i] ?? ''}
+                  state="right"
+                  data-leaves={spot}
+                  data-arrives={spot}
+                />
+              );
+            }
             const letter = facts.known[i];
             if (letter) {
               const risen = fresh > 0 && before && !before.known[i];
               return risen ? (
                 <Tile key={i} letter={letter} state="right" data-from={pinnedBy(i)} />
               ) : (
-                <Tile key={i} letter={letter} state="right" />
+                <Tile
+                  key={i}
+                  letter={letter}
+                  state="right"
+                  data-leaves={spot}
+                  data-arrives={spot}
+                />
               );
             }
             const faint = ghost?.[i];
@@ -188,7 +237,15 @@ export function WordPanel({
                       delay={dropDelay(i, n)}
                     />
                   ) : (
-                    <Tile key={n} letter={letter} state={STATE_OF[clue.colors[n] ?? 'grey']} />
+                    <Tile
+                      key={n}
+                      letter={letter}
+                      state={STATE_OF[clue.colors[n] ?? 'grey']}
+                      // A first hint comes here from the screen it was sent on.
+                      data-arrives={
+                        id === 'theirs' && i === clues.length - 1 ? `played-${n}` : undefined
+                      }
+                    />
                   ),
                 )}
               </span>
@@ -315,9 +372,15 @@ function InputRow({ input }: { input: PanelInput }) {
           if (letter) {
             const color = colors?.[i];
             return color ? (
-              <Tile key={i} letter={letter} state={STATE_OF[color]} pending />
+              <Tile
+                key={i}
+                letter={letter}
+                state={STATE_OF[color]}
+                pending
+                data-leaves={`played-${i}`}
+              />
             ) : (
-              <Tile key={i} letter={letter} variant="input" />
+              <Tile key={i} letter={letter} variant="input" data-leaves={`played-${i}`} />
             );
           }
           return (

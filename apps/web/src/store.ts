@@ -271,9 +271,25 @@ const handOrders = signal<ReadonlyMap<string, readonly number[]>>(new Map());
 export const mode = signal<'hint' | 'guess'>('hint');
 /** A short line above the keys: why a move was refused, or what went wrong. */
 export const notice = signal<string | null>(null);
+/**
+ * True once something has taken long enough to say so. Buttons change their
+ * words on this rather than on `busy`, so a quick answer doesn't flash them.
+ */
+export const slow = signal(false);
 /** Text for the polite live region. Set it to announce; it's read once. */
 export const announcement = signal('');
 export const busy = signal(false);
+
+effect(() => {
+  if (!busy.value) {
+    slow.value = false;
+    return;
+  }
+  const timer = setTimeout(() => (slow.value = true), 300);
+  return () => {
+    clearTimeout(timer);
+  };
+});
 
 /** What the player looking at the screen may see of today's game. */
 export const view = computed<PlayerView | null>(() => {
@@ -332,6 +348,38 @@ export const localOver = computed(() => {
 });
 /** Whether the partner has today's game open, on two phones. */
 export const partnerOnline = computed(() => liveTeam.value?.online[partner.value] ?? false);
+
+/** Which screen the player sees: `screen`, or the step on one that has several. */
+export const place = computed(() => {
+  if (screen.value === 'solo' && view.value) return `solo-${soloStep(view.value)}`;
+  if (screen.value === 'turn' && guiding.value) return 'first-turn';
+  return screen.value;
+});
+
+/** Set while the results stay up for the next game to open. */
+let nextGame: Promise<void> | null = null;
+export const gameOpened = () => nextGame;
+
+/**
+ * From one game's results to the next: the start screen is behind them, for a
+ * connection too slow to wait for, but a quick one goes straight to the game.
+ */
+function leaveResults(): void {
+  if (screen.value !== 'results') return;
+  screen.value = 'start';
+  nextGame = new Promise((resolve) => {
+    const open = () => {
+      nextGame = null;
+      clearTimeout(timer);
+      stop();
+      resolve();
+    };
+    const timer = setTimeout(open, 600);
+    const stop = effect(() => {
+      if (screen.value !== 'start') queueMicrotask(open);
+    });
+  });
+}
 
 /** Announces `text` in the live region, even if it's the same as last time. */
 export function announce(text: string): void {
@@ -1179,8 +1227,7 @@ export async function playExtra(teamId = team.value?.id): Promise<void> {
 }
 
 function openExtra(t: TeamInfo, n: number): void {
-  // The results belong to the game being left, so there'd be nothing to show while it opens.
-  if (screen.value === 'results') screen.value = 'start';
+  leaveResults();
   selectTeam(t.id);
   enterRoom(t, t.today, n);
 }
@@ -1199,8 +1246,7 @@ function enterRoom(t: TeamInfo, day = t.today, extra: number | null = null): voi
     if (liveView.value && partnerJoined(t)) showRoom();
     return;
   }
-  // The results belong to the game being left, so there'd be nothing to show while it opens.
-  if (screen.value === 'results') screen.value = 'start';
+  leaveResults();
   leaveRoom();
   roomDate.value = day;
   extraNumber.value = extra;
@@ -1363,6 +1409,9 @@ function onRoomMessage(message: ServerMessage): void {
   const sameDay = extraNumber.value !== null || message.date === roomDate.value;
   const before = sameDay ? liveView.value : null;
   const askBefore = revealAsk.value;
+  const moves = message.view.turns.slice(before?.turns.length ?? 0);
+  if (before && moves.length > 0 && screen.value === 'turn')
+    motion.noteBoard(moves.some((t) => t.seat === message.view.seat));
   revealAsk.value = message.revealAsk;
   partnerNotified.value = message.notified;
   const wasPaired = liveTeam.value !== null && bothSeated(liveTeam.value);
@@ -1418,9 +1467,12 @@ function onRoomMessage(message: ServerMessage): void {
       showRoom();
     }
   }
-  // Keys follow what's still possible: no hints once the partner has solved.
-  if (mode.value === 'hint' && !canHint()) mode.value = 'guess';
-  if (mode.value === 'guess' && !canGuess()) mode.value = 'hint';
+  // Keys follow what's still possible: no hints once the partner has solved. After the last
+  // guess there's nothing to type, so they stay as they are.
+  if (!over.value) {
+    if (mode.value === 'hint' && !canHint()) mode.value = 'guess';
+    if (mode.value === 'guess' && !canGuess()) mode.value = 'hint';
+  }
 
   if (message.view.gaveUp && !before.gaveUp) {
     screen.value = 'results';
@@ -1441,7 +1493,7 @@ function onRoomMessage(message: ServerMessage): void {
       // Won while you watch: a beat to see the last word go in, then the celebration.
       setTimeout(() => {
         if (screen.value === 'turn' && status.value === 'won') celebrate();
-      }, 450);
+      }, 600);
     } else if (over.value) screen.value = 'results';
     else announce(`${describeTurn(latest, names.value)} ${turnLine()}`);
   }
@@ -1632,6 +1684,7 @@ async function submit(move: Move, words: string[]): Promise<void> {
     await motion.straighten(result.turn.kind === 'guess' && result.turn.correct);
     if (result.turn.kind === 'guess' && result.turn.correct) await motion.wave();
     if (solo) {
+      motion.noteBoard(true);
       soloMoved(result.state);
       if (result.turn.kind === 'guess' && !result.turn.correct) {
         announce(`${upper(result.turn.guess)} isn’t it. Hints light up, guesses don’t.`);

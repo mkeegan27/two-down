@@ -5,7 +5,7 @@ import { Keyboard, ShuffleButton } from '../components/Keys';
 import { NotifyBell } from '../components/Notify';
 import { TopBar } from '../components/TopBar';
 import { WaitingButton } from '../components/WaitingButton';
-import { WordPanel } from '../components/WordPanel';
+import { useBoardMotion, WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
@@ -57,6 +57,7 @@ function BothWords() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   useTyping();
   const v = view.value;
+  useBoardMotion(v);
   if (!v) return null;
 
   const live = playMode.value === 'live';
@@ -90,7 +91,16 @@ function BothWords() {
   const freshKeys = new Set(
     Array.from(mineFacts.letters).flatMap(([l, st]) => (before.letters.get(l) === st ? [] : [l])),
   );
-  const waiting = !myTurn.value;
+  // The moment between the last guess and the celebration. The buttons fade out as they were.
+  const done = v.status === 'won';
+  const waiting = done ? v.turns.at(-1)?.seat !== me : !myTurn.value;
+  const title = done
+    ? 'Solved!'
+    : !live
+      ? `${n[me]}’s turn`
+      : waiting
+        ? `${n[them]}’s turn`
+        : 'Your turn';
   // A guess only echoes what the hints proved: a letter in a pinned spot shows
   // green. Anything more would give the word away.
   const guessColors = Array.from(guessing, (letter, i) =>
@@ -116,9 +126,12 @@ function BothWords() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          class={`turn-title seat-mark seat-mark--${waiting ? them : me}`}
+          class={done ? 'turn-title' : `turn-title seat-mark seat-mark--${waiting ? them : me}`}
         >
-          {!live ? `${n[me]}’s turn` : waiting ? `${n[them]}’s turn` : 'Your turn'}
+          {/* Keyed, so a new turn comes in with a little lift. */}
+          <span key={title} class="turn-title-text">
+            {title}
+          </span>
         </h1>
       </TopBar>
 
@@ -136,6 +149,9 @@ function BothWords() {
         before={before}
         cluesLabel={`Hints from ${n[them]}`}
         misses={missesBy(me)}
+        onHome={
+          live && !practicing.value && extraNumber.value === null && !finishingYesterday.value
+        }
         note={missesBy(me).length > 0 ? 'Not quite! Hints light up, guesses don’t.' : undefined}
         input={{
           word: guessing,
@@ -185,7 +201,7 @@ function BothWords() {
         }}
       />
 
-      <div class="controls">
+      <div class={done ? 'controls controls--done' : 'controls'} inert={done}>
         {/* Your partner asking to reveal is the one thing from the menu that shows here. */}
         {live && revealAsk.value === them && <GiveUp />}
         {notice.value ? (
@@ -195,7 +211,7 @@ function BothWords() {
         ) : (
           live &&
           connection.value !== 'open' && (
-            <p class="notice notice--quiet" role="status">
+            <p class="notice notice--quiet late" role="status">
               Connecting…
             </p>
           )
@@ -231,7 +247,7 @@ function BothWords() {
             <button
               type="button"
               class="button button--quiet"
-              disabled={busy.value}
+              disabled={busy.value || done}
               onClick={() => void pass()}
             >
               Pass
@@ -243,7 +259,7 @@ function BothWords() {
             <button
               type="button"
               class="button button--primary controls-go"
-              disabled={busy.value}
+              disabled={busy.value || done}
               onClick={submitMode}
             >
               {hinting ? (hint ? `Play ${upper(hint)}` : 'Play hint') : 'Guess'}

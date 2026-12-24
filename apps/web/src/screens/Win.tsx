@@ -84,7 +84,12 @@ export function WinScreen() {
       >
         {tiles.map(({ letter }, i) => (
           <span key={i} class="win-tile">
-            <Tile letter={letter} state="right" delay={`${(i % 7) * 25}ms`} />
+            <Tile
+              letter={letter}
+              state="right"
+              delay={`${(i % 7) * 25}ms`}
+              data-leaves={`won-${i}`}
+            />
           </span>
         ))}
       </div>
