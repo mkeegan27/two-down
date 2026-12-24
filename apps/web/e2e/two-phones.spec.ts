@@ -683,6 +683,74 @@ test('joins side by side with a four-letter code', async ({ browser }, info) => 
   await Promise.all([s.close(), m.close()]);
 });
 
+/** Starts a team by link and leaves the phone on its invite screen. Returns the link. */
+async function invite(page: Page, name: string): Promise<string> {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start a game with a friend' }).click();
+  await page.getByRole('button', { name: 'Just send a link' }).click();
+  await page.getByLabel('Your name').fill(name);
+  await page.getByRole('button', { name: 'Start a team' }).click();
+  return (await page.locator('.invite-link-url').textContent()) ?? '';
+}
+
+test('leaves you joining another game when your own invite is taken up', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const a = await phone(browser, info);
+  await playedBefore(m.page);
+  const link = await invite(s.page, 'Sam');
+  await invite(a.page, 'Alex');
+  const code = (await a.page.locator('.short-code-tiles .visually-hidden').textContent()) ?? '';
+
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Join with a code' }).click();
+  const box = s.page.getByLabel('The 4 letters on your partner’s phone');
+  await box.pressSequentially(code.replaceAll(' ', '').slice(0, 2));
+
+  await m.page.goto(new URL(link).pathname);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+
+  // Sam hears about it, and stays where they were, letters and all.
+  await expect(s.page.getByRole('status').filter({ hasText: 'Maya joined' })).toBeAttached();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText('Join with a code');
+  await expect(box).toHaveValue(code.replaceAll(' ', '').slice(0, 2));
+
+  // And carries on into the other game.
+  await box.pressSequentially(code.replaceAll(' ', '').slice(2));
+  await s.page.getByRole('button', { name: 'Next' }).click();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText('Alex invited you');
+  await s.page.getByRole('button', { name: 'Join Alex' }).click();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$|goes first|go first/);
+  await Promise.all([s.close(), m.close(), a.close()]);
+});
+
+test('leaves you on another invite when your own is taken up', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const a = await phone(browser, info);
+  await playedBefore(m.page);
+  const link = await invite(s.page, 'Sam');
+  await invite(a.page, 'Alex');
+  const code = (await a.page.locator('.short-code-tiles .visually-hidden').textContent()) ?? '';
+
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Join with a code' }).click();
+  await s.page.getByLabel('The 4 letters on your partner’s phone').fill(code.replaceAll(' ', ''));
+  await s.page.getByRole('button', { name: 'Next' }).click();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText('Alex invited you');
+
+  await m.page.goto(new URL(link).pathname);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+
+  await expect(s.page.getByRole('status').filter({ hasText: 'Maya joined' })).toBeAttached();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText('Alex invited you');
+  await Promise.all([s.close(), m.close(), a.close()]);
+});
+
 test('keeps the invite on screen while the game opens, never saying the link is bad', async ({
   browser,
 }, info) => {

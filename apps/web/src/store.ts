@@ -1257,12 +1257,16 @@ function onRoomMessage(message: ServerMessage): void {
   // The first view, or the partner just joined: open the game.
   if (!before || (!wasPaired && bothSeated(message.team))) {
     busy.value = false;
+    // Joining another game by code: don't pull them out of it. This one waits on the home screen.
+    // (`join` clears the code before opening the room, so a friend who just joined is still taken in.)
+    const elsewhere =
+      screen.value === 'code' || (screen.value === 'join' && joinCode.value !== null);
     if (!bothSeated(message.team)) {
-      screen.value = 'invite';
+      if (!elsewhere) screen.value = 'invite';
       return;
     }
     if (before) announce(`${names.value[partner.value]} joined. ${turnLine()}`);
-    showRoom();
+    if (!elsewhere) showRoom();
     return;
   }
 
