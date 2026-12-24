@@ -5,8 +5,8 @@
  *
  * The pair wins or loses together, so streaks and the turn chart are the
  * pair's. Each player solves their own word, so "solved", "solved on turn"
- * and "first try" are each player's. Hints are each player's too, and count
- * for whoever gave them.
+ * and "first try" are each player's. So is a
+ * "one-hint solve", while the best hint counts for whoever gave it.
  */
 
 import { type IsoDate, addDays, partnerOf } from '@two-down/pair';
@@ -86,7 +86,7 @@ export interface PlayerStats {
   firstTry: number;
   /** Games where they gave the best hint. */
   bestHints: number;
-  /** Games where one hint from them was all their partner needed. */
+  /** Words solved after a single hint from their partner. */
   oneHintSolves: number;
 }
 
@@ -99,9 +99,14 @@ export interface TeamStats {
   bestHintOn: IsoDate | null;
 }
 
+/** A finished game's best hint, with the word it was about. */
+export interface AnsweredHint extends BestHint {
+  answer: string;
+}
+
 /** What the stats screen shows: the totals, with the best hint itself from that day's game. */
 export interface LifetimeStats extends TeamStats {
-  bestHint: BestHint | null;
+  bestHint: AnsweredHint | null;
 }
 
 const mean = (values: readonly number[]): number | null =>
@@ -151,8 +156,7 @@ export function teamStats(games: readonly GameSummary[], today: IsoDate): TeamSt
       firstTry: solved.filter((g) => g.misses[seat] === 0).length,
       bestHints: sorted.filter((g) => g.best?.seat === seat).length,
       // Nobody can hint once their partner has solved, so every hint came before.
-      oneHintSolves: sorted.filter((g) => g.hints[seat] === 1 && g.solvedOn[partnerOf(seat)])
-        .length,
+      oneHintSolves: solved.filter((g) => g.hints[partnerOf(seat)] === 1).length,
     };
   };
 

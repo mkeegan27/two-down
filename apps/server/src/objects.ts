@@ -23,7 +23,8 @@ import {
   type Seat,
   type ServerMessage,
   bestHint,
-  type BestHint,
+  secretFor,
+  type AnsweredHint,
   type LifetimeStats,
   type TeamView,
 } from '@two-down/game';
@@ -539,9 +540,12 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
   }
 
   /** The finished game's best hint, or null if no hint told anything or it's still going. */
-  bestHint(): BestHint | null {
+  bestHint(): AnsweredHint | null {
     const room = this.game;
-    return room && isOver(room) ? bestHint(room.state.turns) : null;
+    // Never before the game is over: the answer is one of the day's words.
+    const best = room && isOver(room) ? bestHint(room.state.turns) : null;
+    if (!room || !best) return null;
+    return { ...best, answer: secretFor(room.state.puzzle, partnerOf(best.hint.seat)).word };
   }
 
   /** The finished game's summary, or null if there's no game or it's still going. */

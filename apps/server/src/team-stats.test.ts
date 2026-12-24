@@ -1,4 +1,4 @@
-import type { BestHint, GameSummary } from '@two-down/game';
+import type { AnsweredHint, GameSummary } from '@two-down/game';
 import { expect, test, vi } from 'vitest';
 import { createTeam } from './teams';
 
@@ -13,11 +13,12 @@ vi.mock('cloudflare:workers', () => ({
 
 const { Team } = await import('./objects');
 
-const BEST: BestHint = {
+const BEST: AnsweredHint = {
   hint: { kind: 'hint', seat: 1, word: 'hare', colors: ['green', 'green', 'green', 'yellow'] },
   placed: 3,
   found: 1,
   steps: 7,
+  answer: 'harvest',
 };
 
 /** A finished game, as its room sums it up today. */

@@ -293,14 +293,20 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
       .getByRole('listitem')
       .nth(2),
   ).toContainText('3 turns: 1 game, including your last game');
-  await expect(stat(first.page, 'Words solved').first()).toHaveText('1/1');
-  // The game's one hint was the first player's, whose numbers are on the left. It was all it took.
-  const hints = first.page.getByRole('table', { name: 'Hints you’ve given' });
-  for (const row of ['Best of the day', 'One-hint solves']) {
-    await expect(hints.getByRole('row', { name: row }).getByRole('cell')).toHaveText(['1', '0']);
+  // This phone's player is on the left. Their one hint was the only one, and it was all it took.
+  const players = first.page.getByRole('table', { name: 'Each of you' });
+  for (const [row, mine, theirs] of [
+    ['Words solved', '1/1', '1/1'],
+    ['One-hint solves', '0', '1'],
+    ['Best hint of the day', '1', '0'],
+  ] as const) {
+    await expect(players.getByRole('row', { name: row }).getByRole('cell')).toHaveText([
+      mine,
+      theirs,
+    ]);
   }
   await expect(first.page.getByRole('region', { name: 'Best hint ever' })).toContainText(
-    /^Best hint ever.*Your /,
+    new RegExp(`Your [A-Z]+ for ${secondWord.toUpperCase()} `),
   );
   await expectNoAxeViolations(first.page);
   await first.page.getByRole('button', { name: 'Back' }).click();

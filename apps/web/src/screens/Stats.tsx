@@ -1,12 +1,6 @@
 import { type Seat } from '@two-down/game';
 import { BestHintNod } from '../components/BestHintNod';
-import {
-  HintNumbers,
-  PairNumbers,
-  PlayerNumbers,
-  TurnChart,
-  average,
-} from '../components/StatNumbers';
+import { PairNumbers, PlayerNumbers, TurnChart, average } from '../components/StatNumbers';
 import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { longDate } from '../lib/daily';
@@ -14,8 +8,8 @@ import { closeStats, loadStats, stats, team } from '../store';
 
 /**
  * Lifetime stats for a two-phone team: the pair's played, solved and
- * streaks with a chart of turns to solve, then each player's own word, then
- * how their hints have done, side by side, and the best one ever.
+ * streaks with a chart of turns to solve, then each player's numbers side
+ * by side, and the best hint ever.
  */
 export function StatsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -74,43 +68,30 @@ export function StatsScreen() {
               <h2 id="players-title" class="visually-hidden">
                 Each of you
               </h2>
-              {seats.map((seat) => (
-                <div key={seat} class="stats-player">
-                  <h3 class={`section-label seat-mark seat-mark--${seat}`}>
-                    {names[seat] ?? `Player ${seat}`}
-                    {seat === me && <span class="muted"> (you)</span>}
-                  </h3>
-                  <PlayerNumbers player={s.players[seat]} />
-                </div>
-              ))}
-            </section>
-          )}
-
-          {s.pair.played > 0 && (
-            <section class="stats-section" aria-labelledby="hints-title">
-              <h2 id="hints-title" class="section-label">
-                Hints you’ve given
-              </h2>
-              <HintNumbers
+              <PlayerNumbers
                 players={s.players}
                 seats={seats}
                 names={{ 1: names[1] ?? 'Player 1', 2: names[2] ?? 'Player 2' }}
-                labelledBy="hints-title"
+                labelledBy="players-title"
               />
-              {s.bestHint && s.bestHintOn && (
-                <BestHintNod
-                  best={s.bestHint}
-                  title="Best hint ever"
-                  whose={
-                    s.bestHint.hint.seat === me
-                      ? 'Your'
-                      : `${names[s.bestHint.hint.seat] ?? 'Your partner'}’s`
-                  }
-                >
-                  <p class="muted">{longDate(s.bestHintOn)}</p>
-                </BestHintNod>
-              )}
             </section>
+          )}
+
+          {s.bestHint && s.bestHintOn && (
+            <div class="stats-section">
+              <BestHintNod
+                best={s.bestHint}
+                answer={s.bestHint.answer}
+                title="Best hint ever"
+                whose={
+                  s.bestHint.hint.seat === me
+                    ? 'Your'
+                    : `${names[s.bestHint.hint.seat] ?? 'Your partner'}’s`
+                }
+              >
+                <p class="muted">{longDate(s.bestHintOn)}</p>
+              </BestHintNod>
+            </div>
           )}
         </>
       )}

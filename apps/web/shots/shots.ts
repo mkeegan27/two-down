@@ -93,7 +93,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   hintstats: async (page) => {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'Stats' }).click();
-    await page.getByRole('table', { name: 'Hints you’ve given' }).scrollIntoViewIfNeeded();
+    await page.getByRole('table', { name: 'Each of you' }).scrollIntoViewIfNeeded();
     await page.evaluate(() => {
       scrollTo(0, document.body.scrollHeight);
     });
@@ -512,7 +512,7 @@ async function openWithTeam(
     route.fulfill({
       json: {
         ...teamStats(wins([7, 6, 8, 5, 6, 7, 6, 9, 6, 5, 7, 6, 4, 6]), SAMPLE.date),
-        bestHint: played.ok ? bestHint(played.state.turns) : null,
+        bestHint: { ...bestHint(played.ok ? played.state.turns : []), answer: 'harvest' },
       },
     }),
   );

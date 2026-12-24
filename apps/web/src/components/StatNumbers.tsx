@@ -18,59 +18,51 @@ export function PairNumbers({ pair }: { pair: PairStats }) {
   );
 }
 
-/** One player's numbers, about the word they solve. */
-export function PlayerNumbers({ player }: { player: PlayerStats }) {
-  return (
-    <dl class="stat-numbers stat-numbers--small">
-      <Stat value={`${player.solved}/${player.played}`} label="Words solved" />
-      <Stat value={average(player.averageSolvedOn)} label="Avg. turn solved" />
-      <Stat value={player.firstTry} label="First guess" />
-    </dl>
-  );
-}
+const PLAYER_ROWS: readonly { label: string; value: (p: PlayerStats) => number | string }[] = [
+  { label: 'Words solved', value: (p) => `${p.solved}/${p.played}` },
+  { label: 'Avg. turn solved', value: (p) => average(p.averageSolvedOn) },
+  { label: 'First-guess solves', value: (p) => p.firstTry },
+  { label: 'One-hint solves', value: (p) => p.oneHintSolves },
+  { label: 'Best hint of the day', value: (p) => p.bestHints },
+];
 
-const HINT_ROWS = [
-  { key: 'bestHints', label: 'Best of the day' },
-  { key: 'oneHintSolves', label: 'One-hint solves' },
-] as const;
-
-/** How each player's hints have done, side by side, with what's counted between them. */
-export function HintNumbers({
+/** Each player's numbers, side by side, with what's counted between them. */
+export function PlayerNumbers({
   players,
   seats,
   names,
   labelledBy,
 }: {
   players: Record<Seat, PlayerStats>;
-  /** Whose numbers go on the left, then on the right. */
+  /** Whose numbers go on the left, then on the right. This phone's player is first. */
   seats: readonly [Seat, Seat];
   names: Record<Seat, string>;
   /** The id of the table's heading. */
   labelledBy: string;
 }) {
-  const [left, right] = seats;
-  const name = (seat: Seat) => (
-    <th scope="col" class={`hint-numbers-name seat-mark seat-mark--${seat}`}>
-      {names[seat]}
-    </th>
-  );
+  const [me, them] = seats;
   return (
-    <table class="hint-numbers" aria-labelledby={labelledBy}>
+    <table class="player-numbers" aria-labelledby={labelledBy}>
       <thead>
         <tr>
-          {name(left)}
+          <th scope="col" class={`section-label seat-mark seat-mark--${me}`}>
+            {names[me]}
+            <span class="muted"> (you)</span>
+          </th>
           <td />
-          {name(right)}
+          <th scope="col" class={`section-label seat-mark seat-mark--${them}`}>
+            {names[them]}
+          </th>
         </tr>
       </thead>
       <tbody>
-        {HINT_ROWS.map(({ key, label }) => (
-          <tr key={key}>
-            <td class="stat-value">{players[left][key]}</td>
-            <th scope="row" class="hint-numbers-label">
+        {PLAYER_ROWS.map(({ label, value }) => (
+          <tr key={label}>
+            <td class="stat-value">{value(players[me])}</td>
+            <th scope="row" class="stat-label">
               {label}
             </th>
-            <td class="stat-value">{players[right][key]}</td>
+            <td class="stat-value">{value(players[them])}</td>
           </tr>
         ))}
       </tbody>

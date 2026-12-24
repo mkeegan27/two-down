@@ -168,15 +168,16 @@ describe('hints', () => {
     expect(bestHintOn).toBe('2026-12-19');
   });
 
-  it('counts a one-hint solve for whoever gave the hint, if their partner solved', () => {
+  it('counts a one-hint solve for whoever solved, not for a word left unsolved', () => {
     const games: GameSummary[] = [
       { ...game('2026-12-18', 6), hints: { 1: 1, 2: 2 } },
       { ...game('2026-12-19', 6), hints: { 1: 1, 2: 1 }, solvedOn: { 1: null, 2: 4 } },
       { ...game('2026-12-20', 6), hints: { 1: 0, 2: 3 } },
     ];
     const { players } = teamStats(games, '2026-12-20');
-    expect(players[1].oneHintSolves).toBe(2);
-    expect(players[2].oneHintSolves).toBe(0);
+    // Seat 1 had one hint on the 19th, but didn't solve.
+    expect(players[1].oneHintSolves).toBe(0);
+    expect(players[2].oneHintSolves).toBe(2);
   });
 });
 
