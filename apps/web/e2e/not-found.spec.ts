@@ -73,10 +73,29 @@ test('still opens the app at its own addresses', async ({ request }) => {
     '/about',
     '/privacy',
     '/join/some.code',
+    '/hint/some.code',
     '/play',
     '/play/some-team',
     '/practice?key=x',
   ]) {
     expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   }
+});
+
+test('previews an invite with a hint in it with its own card', async ({ request }) => {
+  const card = async (path: string) => {
+    const response = await request.get(path);
+    expect(response.headers()['content-security-policy']).toContain("default-src 'self'");
+    const html = await response.text();
+    return (property: string) =>
+      new RegExp(`property="og:${property}"\\s+content="([^"]*)"`).exec(html)?.[1];
+  };
+  const hint = await card('/hint/some.code');
+  expect(hint('title')).toBe('A hint is waiting for you');
+  const picture = new URL(hint('image') ?? '').pathname;
+  expect((await request.get(picture)).headers()['content-type']).toBe('image/png');
+
+  // A plain invite has no hint in it, so it keeps the game's own card.
+  const plain = await card('/join/some.code');
+  expect(plain('title')).toBe('2 Down');
 });

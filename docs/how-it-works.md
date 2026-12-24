@@ -15,6 +15,8 @@ One Worker serves the built web app as static files and handles `/api/*` itself,
 
 When the invite has a hint in it, they play that turn before joining. `GET /api/join/:code/turn` sends their view of the game and checks the hint they spell, without storing anything. They give their name when they send it (`screens/SignHint.tsx`), which takes the seat and then plays the hint. If something goes wrong in between, their turn opens with the letters still on the rack.
 
+An invite with a hint in it is a `/hint/` link rather than a `/join/` one. Both open the same screen, but chats preview `/hint/` with a card that says a hint is waiting, the same for every invite (`hintPage` in `apps/web/vite.config.ts`).
+
 Either way the schedule and the dictionary never ship in the static site.
 
 ## Playing through the day

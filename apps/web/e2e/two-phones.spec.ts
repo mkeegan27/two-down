@@ -1038,7 +1038,7 @@ test('copies just the link of a first invite, even where there’s a share sheet
   await s.page.getByRole('button', { name: 'Copy just the link' }).click();
   await opened(s.page, 'Copied. Now send it');
   const copied = await s.page.evaluate(() => (window as unknown as { copied: string }).copied);
-  expect(copied).toMatch(/^http\S+\/join\/[\w-]+\.[\w-]+$/);
+  expect(copied).toMatch(/^http\S+\/hint\/[\w-]+\.[\w-]+$/);
   await s.close();
 });
 
