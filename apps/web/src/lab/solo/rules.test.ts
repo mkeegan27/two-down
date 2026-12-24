@@ -14,10 +14,11 @@ describe('down to one', () => {
     expect(steps.every((s) => s.left.includes('dolphin'))).toBe(true);
   });
 
-  it('can be done in one hint for every word', () => {
+  it('can be done in one hint for every word, with no letter in the right spot', () => {
     for (const { word, best } of TARGETS) {
       expect(best.length).toBeGreaterThan(0);
-      expect(best.every((hint) => countdown(word, [hint])[0]?.left.length === 1)).toBe(true);
+      const firsts = best.map((hint) => countdown(word, [hint])[0]);
+      expect(firsts.every((s) => s?.left.length === 1 && !s.colors.includes('green'))).toBe(true);
     }
   });
 
@@ -25,7 +26,7 @@ describe('down to one', () => {
     expect(readTarget('/lab/down-to-one')).toEqual({ target: TARGETS[0], hints: [] });
     expect(readTarget('/lab/down-to-one/2')?.target.word).toBe('harvest');
     expect(readTarget('/lab/down-to-one/1/hose-nor')?.hints).toEqual(['hose', 'nor']);
-    for (const bad of ['0', '999', 'x', '1/ho', '1/dolphin', '1/hose-', '1/h%20se']) {
+    for (const bad of ['0', '999', 'x', '1/ho', '1/dolphins', '1/hose-', '1/h%20se']) {
       expect(readTarget(`/lab/down-to-one/${bad}`)).toBeNull();
     }
   });

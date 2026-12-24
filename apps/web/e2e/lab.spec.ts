@@ -51,10 +51,10 @@ test('down to one: count down with hints, then a friend guesses from them', asyn
   await expectNoAxeViolations(page);
 
   // Too short, and not a word: neither counts.
-  await enter(page, 'no');
-  await expect(page.getByRole('alert')).toHaveText('A hint needs 3 or 4 letters.');
+  await enter(page, 'nx');
+  await expect(page.getByRole('alert')).toHaveText('A hint needs at least 3 letters.');
   await enter(page, 'xz');
-  await expect(page.getByRole('alert')).toHaveText('NOXZ isn’t in the word list.');
+  await expect(page.getByRole('alert')).toHaveText('NXXZ isn’t in the word list.');
   for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
 
   await enter(page, 'send');
@@ -64,11 +64,11 @@ test('down to one: count down with hints, then a friend guesses from them', asyn
   await expect(page.getByText(/^Like [A-Z]+, [A-Z]+, [A-Z]+…$/)).toBeVisible();
   await expectNoAxeViolations(page);
 
-  await enter(page, 'hold');
+  await enter(page, 'phone');
   await expect(title(page, 'Down to one in 2 hints')).toBeFocused();
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Send your hints to a friend' }).click();
-  await expect(page).toHaveTitle(/\/lab\/down-to-one\/1\/send-hold$/);
+  await expect(page).toHaveTitle(/\/lab\/down-to-one\/1\/send-phone$/);
 
   const friend = await (await browser.newContext()).newPage();
   await friend.goto(await page.title());
@@ -84,16 +84,18 @@ test('down to one: count down with hints, then a friend guesses from them', asyn
   await friend.context().close();
 });
 
-test('down to one: hard mode, and the way out when stuck, at 320 px', async ({ page }) => {
+test('down to one: right spots, long hints, and the way out when stuck, at 320 px', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/lab/down-to-one');
-  await page.getByRole('button', { name: 'Try hard mode' }).click();
+  await expect(title(page, /words are possible$/)).toBeFocused();
   await enter(page, 'hold');
-  await expect(page.getByRole('alert')).toHaveText('No letters in the right spot, in hard mode.');
+  await expect(page.getByRole('alert')).toHaveText('Not in the right spot: move O, L.');
   for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
 
   const hints = page.getByRole('list', { name: 'Your hints' }).getByRole('listitem');
-  for (const [i, word] of ['send', 'sea', 'tea', 'eat'].entries()) {
+  for (const [i, word] of ['send', 'sea', 'tea', 'strawberry'].entries()) {
     await enter(page, word);
     await expect(hints).toHaveCount(i + 1);
   }
@@ -104,7 +106,7 @@ test('down to one: hard mode, and the way out when stuck, at 320 px', async ({ p
   await page.getByRole('button', { name: 'Show me' }).click();
   await expect(title(page, 'One hint would do it')).toBeFocused();
 
-  await page.goto('/lab/down-to-one/1/zebra');
+  await page.goto('/lab/down-to-one/1/dolphins');
   await expect(title(page, 'This link doesn’t work')).toBeFocused();
 });
 

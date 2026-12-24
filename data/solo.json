@@ -3643,787 +3643,1618 @@
   {
    "word": "dolphin",
    "best": [
-    "deal",
-    "held",
-    "hold",
-    "holy",
-    "hole",
-    "poll",
-    "pole",
-    "doll",
-    "dale",
-    "dope",
-    "polo",
-    "halo",
-    "dell",
-    "holt",
-    "poly"
+    "period",
+    "personal",
+    "english",
+    "changed",
+    "husband",
+    "opening",
+    "handle",
+    "planned"
    ]
   },
   {
    "word": "harvest",
    "best": [
-    "have"
+    "vehicle",
+    "behavior",
+    "vehicles",
+    "archives",
+    "archive",
+    "thieves",
+    "shelves",
+    "behaving"
    ]
   },
   {
    "word": "promote",
    "best": [
-    "room",
-    "boom",
-    "zoom",
-    "doom"
+    "complete",
+    "tomorrow",
+    "motor",
+    "monster",
+    "monitor",
+    "mothers",
+    "tourism",
+    "moderate"
    ]
   },
   {
    "word": "grandma",
    "best": [
-    "gram"
+    "modern",
+    "married",
+    "campaign",
+    "manager",
+    "marriage",
+    "damage",
+    "camera",
+    "managed"
    ]
   },
   {
    "word": "unclear",
    "best": [
-    "curl"
+    "cultures",
+    "surgical",
+    "curtain",
+    "curtains",
+    "furnace"
+   ]
+  },
+  {
+   "word": "fastest",
+   "best": [
+    "artists",
+    "refuses",
+    "trustees",
+    "outfits",
+    "twelfth"
+   ]
+  },
+  {
+   "word": "command",
+   "best": [
+    "medical",
+    "accident",
+    "medium",
+    "maximum",
+    "academic",
+    "indicate",
+    "dynamic",
+    "balanced"
    ]
   },
   {
    "word": "extract",
    "best": [
-    "eats"
+    "relax",
+    "relaxed",
+    "texture",
+    "relaxing",
+    "taxation",
+    "restrict",
+    "textile",
+    "bisexual"
    ]
   },
   {
    "word": "healthy",
    "best": [
-    "hill",
-    "halt"
+    "which",
+    "although",
+    "rhythm",
+    "shepherd",
+    "thigh",
+    "thighs"
    ]
   },
   {
    "word": "blanket",
    "best": [
-    "bank",
-    "barn"
+    "taking",
+    "taken",
+    "talking",
+    "talks",
+    "ranked",
+    "tanks",
+    "notable",
+    "kindly"
    ]
   },
   {
    "word": "rivalry",
    "best": [
-    "navy",
-    "visa",
-    "rev",
-    "rave",
-    "vita"
+    "arrived",
+    "forever",
+    "valley",
+    "terrible",
+    "delivery",
+    "arrival",
+    "horrible",
+    "arrive"
    ]
   },
   {
    "word": "reactor",
    "best": [
-    "roar"
+    "contract",
+    "correct",
+    "contrast",
+    "operator",
+    "scenario",
+    "calories",
+    "cottage",
+    "predator"
+   ]
+  },
+  {
+   "word": "striker",
+   "best": [
+    "writers",
+    "remarks",
+    "artwork",
+    "restrict",
+    "regrets",
+    "brokers"
+   ]
+  },
+  {
+   "word": "ethical",
+   "best": [
+    "children",
+    "physical",
+    "clothes",
+    "teaching",
+    "chemical",
+    "catholic",
+    "clothing",
+    "charlie"
    ]
   },
   {
    "word": "eastern",
    "best": [
-    "east",
-    "earn",
-    "ears",
-    "earl"
+    "teenager"
+   ]
+  },
+  {
+   "word": "heather",
+   "best": [
+    "through",
+    "churches",
+    "thorough",
+    "cherish"
    ]
   },
   {
    "word": "villain",
    "best": [
-    "evil",
-    "veil",
-    "vile"
+    "level",
+    "levels",
+    "lovely",
+    "clinical",
+    "loving",
+    "navigate",
+    "gorilla"
    ]
   },
   {
    "word": "interim",
    "best": [
-    "mate"
-   ]
-  },
-  {
-   "word": "teacher",
-   "best": [
-    "tear"
+    "million",
+    "missing",
+    "minister",
+    "mission",
+    "criminal",
+    "martin",
+    "millions",
+    "victims"
    ]
   },
   {
    "word": "general",
    "best": [
-    "game",
-    "gave",
-    "gate",
-    "glue",
-    "gaze",
-    "gale",
-    "ling"
+    "elegant",
+    "enabling",
+    "engraved"
    ]
   },
   {
    "word": "digital",
    "best": [
-    "ding"
+    "building",
+    "thinking",
+    "original",
+    "reading",
+    "changed",
+    "writing",
+    "waiting",
+    "leading"
+   ]
+  },
+  {
+   "word": "capital",
+   "best": [
+    "peasants",
+    "peasant",
+    "alarming"
+   ]
+  },
+  {
+   "word": "printer",
+   "best": [
+    "airport",
+    "repair",
+    "corrupt",
+    "repairs",
+    "starring",
+    "terrain",
+    "airports",
+    "retiring"
    ]
   },
   {
    "word": "logical",
    "best": [
-    "long",
-    "lock",
-    "yoga",
-    "gill",
-    "ling"
+    "watching",
+    "calling",
+    "global",
+    "clearly",
+    "becoming",
+    "category",
+    "creation",
+    "catholic"
    ]
   },
   {
    "word": "improve",
    "best": [
-    "into"
+    "movie",
+    "moving",
+    "previous",
+    "positive",
+    "movies",
+    "removed",
+    "volume",
+    "remove"
+   ]
+  },
+  {
+   "word": "charter",
+   "best": [
+    "rather"
    ]
   },
   {
    "word": "nuclear",
    "best": [
-    "nail",
-    "curl"
+    "entirely"
    ]
   },
   {
    "word": "imagery",
    "best": [
-    "gray",
-    "gym"
+    "anything",
+    "campaign",
+    "manager",
+    "marriage",
+    "memory",
+    "managed",
+    "magazine",
+    "creating"
    ]
   },
   {
    "word": "habitat",
    "best": [
-    "baba"
+    "better",
+    "straight",
+    "station",
+    "behavior",
+    "bottle",
+    "attached",
+    "stations",
+    "obtained"
    ]
   },
   {
    "word": "sincere",
    "best": [
-    "sync"
+    "interest",
+    "creating",
+    "crossing",
+    "credits",
+    "entries",
+    "indirect",
+    "recipes",
+    "crashing"
    ]
   },
   {
    "word": "whereas",
    "best": [
-    "what",
-    "wear",
-    "wash",
-    "shaw"
+    "research",
+    "teacher",
+    "teachers",
+    "anywhere",
+    "somewhat",
+    "leather",
+    "sandwich",
+    "township"
+   ]
+  },
+  {
+   "word": "largest",
+   "best": [
+    "greatly",
+    "signals",
+    "stealing",
+    "relating",
+    "floating",
+    "gentle",
+    "sterling",
+    "glorious"
    ]
   },
   {
    "word": "nursery",
    "best": [
-    "news",
-    "buys",
-    "nets",
-    "ness"
+    "security",
+    "returns",
+    "ordinary",
+    "syndrome",
+    "contrary",
+    "youngest",
+    "honorary",
+    "seminary"
    ]
   },
   {
    "word": "genesis",
    "best": [
-    "sins"
+    "siblings",
+    "evenings"
+   ]
+  },
+  {
+   "word": "reverse",
+   "best": [
+    "survivor"
+   ]
+  },
+  {
+   "word": "terrain",
+   "best": [
+    "criteria",
+    "printer",
+    "printers",
+    "crater"
    ]
   },
   {
    "word": "cartoon",
    "best": [
-    "cool",
-    "cook",
-    "root",
-    "torn"
+    "location",
+    "reaction",
+    "romantic",
+    "entrance",
+    "abortion",
+    "tobacco",
+    "rotation",
+    "interact"
    ]
   },
   {
    "word": "jewelry",
    "best": [
-    "low",
-    "joke",
-    "jail",
-    "jury",
-    "jews",
-    "jake",
-    "jerk",
-    "jaw",
-    "jew",
-    "rows",
-    "jaws",
-    "lowe",
-    "howe"
+    "injury",
+    "eyebrows",
+    "narrowly"
+   ]
+  },
+  {
+   "word": "starter",
+   "best": [
+    "restart"
+   ]
+  },
+  {
+   "word": "deliver",
+   "best": [
+    "involved",
+    "lived",
+    "survival",
+    "survived",
+    "rival",
+    "traveled",
+    "rivals",
+    "violated"
+   ]
+  },
+  {
+   "word": "theatre",
+   "best": [
+    "battles",
+    "settlers",
+    "mattress"
    ]
   },
   {
    "word": "thought",
    "best": [
-    "shot",
-    "tho",
-    "thou",
-    "thru"
+    "getting",
+    "higher",
+    "starting",
+    "straight",
+    "learning",
+    "putting",
+    "setting",
+    "regional"
    ]
   },
   {
    "word": "operate",
    "best": [
-    "over",
-    "open",
-    "poet",
-    "peer",
-    "opt"
+    "complete",
+    "separate",
+    "coverage",
+    "proposal",
+    "moderate",
+    "portrait",
+    "proteins",
+    "pastor"
    ]
   },
   {
    "word": "medical",
    "best": [
-    "meal"
+    "located",
+    "dynamic",
+    "diameter",
+    "dynamics",
+    "dilemma",
+    "slammed",
+    "dialect"
+   ]
+  },
+  {
+   "word": "slavery",
+   "best": [
+    "overall",
+    "reveals",
+    "advisory",
+    "visually",
+    "vastly"
    ]
   },
   {
    "word": "gallery",
    "best": [
-    "girl",
-    "grey",
-    "gray"
+    "liberals"
    ]
   },
   {
    "word": "penalty",
    "best": [
-    "pony"
+    "typical",
+    "sleeping",
+    "egyptian",
+    "elephant",
+    "slipping",
+    "alpine",
+    "flipping",
+    "multiply"
+   ]
+  },
+  {
+   "word": "classic",
+   "best": [
+    "special",
+    "process",
+    "systems",
+    "success",
+    "specific",
+    "studies",
+    "stories",
+    "species"
    ]
   },
   {
    "word": "seventh",
    "best": [
-    "have",
-    "hive"
+    "whatever",
+    "anywhere",
+    "whenever",
+    "whereas",
+    "elephant",
+    "varying",
+    "hunters",
+    "handles"
+   ]
+  },
+  {
+   "word": "smarter",
+   "best": [
+    "tomorrow",
+    "farmers",
+    "remarks",
+    "reforms",
+    "performs",
+    "mortar",
+    "markers",
+    "rumours"
    ]
   },
   {
    "word": "honesty",
    "best": [
-    "done",
-    "gone",
-    "none",
-    "holy",
-    "zone",
-    "tone",
-    "bone",
-    "hype",
-    "lone",
-    "cone",
-    "hose"
+    "anything",
+    "physical",
+    "theory",
+    "clothes",
+    "staying",
+    "strongly",
+    "phones",
+    "trophy"
    ]
   },
   {
    "word": "gateway",
    "best": [
-    "gets",
-    "wake",
-    "wave",
-    "wet",
-    "gate",
-    "wage",
-    "gene",
-    "wade",
-    "gaze",
-    "ware"
+    "weight",
+    "weather",
+    "wearing",
+    "strategy",
+    "strange",
+    "weekly",
+    "arranged",
+    "stranger"
+   ]
+  },
+  {
+   "word": "surgeon",
+   "best": [
+    "regions",
+    "grounds",
+    "ratings",
+    "belongs",
+    "youngest",
+    "bonuses",
+    "conquest",
+    "rebounds"
    ]
   },
   {
    "word": "wealthy",
    "best": [
-    "what",
-    "why",
-    "hell",
-    "heal",
-    "heel"
+    "always",
+    "lawyer",
+    "lawyers",
+    "hardware",
+    "awhile"
    ]
   },
   {
    "word": "painter",
    "best": [
-    "pair",
-    "rain"
+    "learning",
+    "airplane",
+    "tearing",
+    "wrapping",
+    "aspiring"
+   ]
+  },
+  {
+   "word": "concern",
+   "best": [
+    "meaning",
+    "entrance",
+    "nitrogen",
+    "neurons",
+    "meanings",
+    "scanner",
+    "remnants"
    ]
   },
   {
    "word": "marshal",
    "best": [
-    "mesh",
-    "alas"
+    "animals",
+    "chairman",
+    "chemical",
+    "chamber",
+    "asshole",
+    "graham",
+    "homeless",
+    "emphasis"
+   ]
+  },
+  {
+   "word": "provide",
+   "best": [
+    "division",
+    "removed",
+    "develop",
+    "device",
+    "delivery",
+    "devices",
+    "deliver",
+    "derived"
    ]
   },
   {
    "word": "loyalty",
    "best": [
-    "lay",
-    "toll",
-    "lays"
+    "actually",
+    "attorney",
+    "mentally",
+    "cellular",
+    "globally",
+    "mutually",
+    "tally",
+    "brutally"
    ]
   },
   {
    "word": "spencer",
    "best": [
-    "open",
-    "epic",
-    "scan",
-    "spec"
+    "process",
+    "increase",
+    "percent",
+    "response",
+    "province",
+    "centers",
+    "patience",
+    "placing"
    ]
   },
   {
    "word": "refugee",
    "best": [
-    "gift"
+    "foreign",
+    "flight",
+    "flying",
+    "falling",
+    "funding",
+    "fingers",
+    "finger",
+    "fishing"
    ]
   },
   {
    "word": "speaker",
    "best": [
-    "keep",
-    "peek"
+    "replace",
+    "replaced",
+    "veterans",
+    "peaks",
+    "persuade",
+    "replaces",
+    "repeats",
+    "peaked"
+   ]
+  },
+  {
+   "word": "referee",
+   "best": [
+    "farmers",
+    "preserve",
+    "farmer",
+    "forwards"
+   ]
+  },
+  {
+   "word": "trailer",
+   "best": [
+    "horrible",
+    "circular",
+    "retailer",
+    "lecturer",
+    "reversal",
+    "anterior"
    ]
   },
   {
    "word": "royalty",
    "best": [
-    "rate",
-    "ray",
-    "rays",
-    "lays"
+    "majority",
+    "literary",
+    "literacy",
+    "tertiary"
    ]
   },
   {
    "word": "closure",
    "best": [
-    "plus"
+    "yourself",
+    "secular",
+    "journals",
+    "doubles",
+    "reckless",
+    "sherlock",
+    "boulder",
+    "modular"
    ]
   },
   {
    "word": "amongst",
    "best": [
-    "moon",
-    "amen"
+    "german",
+    "domestic",
+    "moments",
+    "contrast",
+    "morgan",
+    "germans",
+    "hosting",
+    "modeling"
    ]
   },
   {
    "word": "village",
    "best": [
-    "vile"
+    "leaving",
+    "driving",
+    "evening",
+    "negative",
+    "lovely",
+    "serving",
+    "claiming",
+    "eligible"
    ]
   },
   {
    "word": "diverse",
    "best": [
-    "give",
-    "live",
-    "five",
-    "vice",
-    "deer",
-    "dive",
-    "vibe",
-    "vine",
-    "dove",
-    "dire",
-    "vile",
-    "hive"
+    "resident",
+    "replied",
+    "refined",
+    "reside",
+    "resides"
+   ]
+  },
+  {
+   "word": "lighter",
+   "best": [
+    "children",
+    "general",
+    "gallery",
+    "horrible",
+    "charlie",
+    "grateful",
+    "thrilled",
+    "thriller"
    ]
   },
   {
    "word": "magical",
    "best": [
-    "calm",
-    "cage"
+    "amazing",
+    "german",
+    "imagine",
+    "academic",
+    "clothing",
+    "closing",
+    "dramatic",
+    "scoring"
+   ]
+  },
+  {
+   "word": "grandpa",
+   "best": [
+    "person",
+    "parents",
+    "period",
+    "happened",
+    "campaign",
+    "episode",
+    "manager",
+    "pictures"
+   ]
+  },
+  {
+   "word": "brother",
+   "best": [
+    "terrible",
+    "horrible",
+    "horror",
+    "harbor",
+    "airports",
+    "terribly",
+    "thriller",
+    "horrific"
+   ]
+  },
+  {
+   "word": "browser",
+   "best": [
+    "towards",
+    "workers",
+    "worker",
+    "warren",
+    "harbor",
+    "rewards",
+    "shadows",
+    "warfare"
    ]
   },
   {
    "word": "romance",
    "best": [
-    "come",
-    "room",
-    "rom"
+    "ceremony",
+    "scenario",
+    "cinema",
+    "magnetic",
+    "harmony",
+    "merchant",
+    "marching",
+    "mechanic"
+   ]
+  },
+  {
+   "word": "quarter",
+   "best": [
+    "equality",
+    "circular",
+    "squirrel",
+    "mosquito",
+    "router"
    ]
   },
   {
    "word": "against",
    "best": [
-    "ages",
-    "eggs"
+    "straight",
+    "campaign",
+    "material",
+    "magazine",
+    "managers",
+    "managing",
+    "earnings",
+    "passage"
    ]
   },
   {
    "word": "manager",
    "best": [
-    "rang"
+    "german",
+    "arena",
+    "graham",
+    "germans",
+    "grandma",
+    "averages",
+    "framing",
+    "alarming"
    ]
   },
   {
    "word": "coastal",
    "best": [
-    "goal",
-    "loan",
-    "load",
-    "coal",
-    "alas",
-    "casa"
+    "national",
+    "animals",
+    "articles",
+    "attacks",
+    "rational",
+    "tactical",
+    "narrator",
+    "paranoid"
    ]
   },
   {
    "word": "thereby",
    "best": [
-    "toby"
+    "brother",
+    "recently",
+    "birth",
+    "birthday",
+    "entirely",
+    "anywhere",
+    "brothers",
+    "bright"
+   ]
+  },
+  {
+   "word": "mindset",
+   "best": [
+    "combined",
+    "remained",
+    "informed",
+    "demands",
+    "dominant",
+    "reminds",
+    "reminded",
+    "reminder"
+   ]
+  },
+  {
+   "word": "theater",
+   "best": [
+    "attended",
+    "athletes",
+    "athlete",
+    "searched",
+    "patented",
+    "mattered"
    ]
   },
   {
    "word": "victory",
    "best": [
-    "very",
-    "city"
+    "service",
+    "everyone",
+    "services",
+    "cover",
+    "previous",
+    "activity",
+    "covered",
+    "provides"
    ]
   },
   {
    "word": "robbery",
    "best": [
-    "baby",
-    "rely",
-    "ruby",
-    "toby"
+    "brothers",
+    "baseball",
+    "array",
+    "berry",
+    "absorbed",
+    "browser",
+    "betrayed"
    ]
   },
   {
    "word": "drought",
    "best": [
-    "dong"
+    "reading",
+    "husband",
+    "leading",
+    "holding",
+    "method",
+    "garden",
+    "methods",
+    "shared"
+   ]
+  },
+  {
+   "word": "officer",
+   "best": [
+    "foreign",
+    "traffic",
+    "confused",
+    "confirm",
+    "focusing",
+    "forcing",
+    "forming",
+    "calories"
    ]
   },
   {
    "word": "chicken",
    "best": [
+    "accounts",
     "nick",
-    "chic"
+    "picking",
+    "occasion",
+    "kicking",
+    "nickname",
+    "necklace",
+    "nickel"
    ]
   },
   {
    "word": "formula",
    "best": [
-    "film",
-    "foul"
+    "platform",
+    "uniform",
+    "uniforms",
+    "infamous",
+    "manifest",
+    "immature",
+    "halftime",
+    "midfield"
    ]
   },
   {
    "word": "colonel",
    "best": [
-    "call",
-    "cell"
+    "proposed",
+    "promote",
+    "promoted",
+    "shallow",
+    "propose",
+    "swallow",
+    "apollo",
+    "promotes"
    ]
   },
   {
    "word": "harbour",
    "best": [
-    "hour",
-    "burn",
-    "bury",
-    "curb"
+    "south",
+    "research",
+    "brought",
+    "bought",
+    "fourth",
+    "thousand",
+    "sought",
+    "superior"
+   ]
+  },
+  {
+   "word": "musical",
+   "best": [
+    "includes",
+    "physical",
+    "remains",
+    "smile",
+    "causing",
+    "plastic",
+    "clients",
+    "couples"
+   ]
+  },
+  {
+   "word": "grocery",
+   "best": [
+    "congress",
+    "carry",
+    "younger",
+    "coverage",
+    "carrying",
+    "category",
+    "racing",
+    "covering"
    ]
   },
   {
    "word": "maximum",
    "best": [
-    "mama",
-    "faux",
-    "lax"
+    "example",
+    "explain",
+    "complex",
+    "examples",
+    "excuse",
+    "external",
+    "explains",
+    "summary"
    ]
   },
   {
    "word": "terrace",
    "best": [
-    "carr"
+    "creature",
+    "cheated",
+    "clearer"
    ]
   },
   {
    "word": "primary",
    "best": [
-    "army",
-    "poem"
+    "report",
+    "married",
+    "reported",
+    "marriage",
+    "reports",
+    "surprise",
+    "superior",
+    "employed"
    ]
   },
   {
    "word": "smaller",
    "best": [
-    "meal",
-    "mall",
-    "slam"
+    "normally",
+    "marshall",
+    "mentally",
+    "formally",
+    "maxwell",
+    "manually",
+    "mutually",
+    "molecule"
    ]
   },
   {
    "word": "breathe",
    "best": [
-    "thee"
+    "teacher",
+    "teachers",
+    "terrible",
+    "enables",
+    "cerebral",
+    "hereby"
+   ]
+  },
+  {
+   "word": "context",
+   "best": [
+    "explain",
+    "existing",
+    "excited",
+    "exciting",
+    "external",
+    "extent",
+    "explains",
+    "executed"
+   ]
+  },
+  {
+   "word": "founder",
+   "best": [
+    "refund",
+    "seafood"
    ]
   },
   {
    "word": "massage",
    "best": [
-    "gems"
+    "emerging",
+    "segments"
+   ]
+  },
+  {
+   "word": "shorter",
+   "best": [
+    "research",
+    "reports",
+    "resort",
+    "portrait",
+    "restore",
+    "harbor",
+    "restored",
+    "roster"
    ]
   },
   {
    "word": "younger",
    "best": [
-    "you",
-    "your",
-    "year",
-    "yoga",
-    "yell",
-    "yen",
-    "yuan",
-    "yarn"
+    "trying",
+    "quality",
+    "century",
+    "surgery",
+    "largely",
+    "crying",
+    "summary",
+    "ruling"
+   ]
+  },
+  {
+   "word": "renewal",
+   "best": [
+    "walking",
+    "willing",
+    "anywhere",
+    "walked",
+    "whenever",
+    "answered",
+    "warner",
+    "unaware"
    ]
   },
   {
    "word": "simpler",
    "best": [
-    "semi",
-    "slip",
-    "sip"
+    "imperial",
+    "palmer",
+    "platinum",
+    "permits",
+    "impress",
+    "realism",
+    "impaired",
+    "muscular"
    ]
   },
   {
    "word": "violent",
    "best": [
-    "lion",
-    "oval",
-    "vent"
+    "several",
+    "involved",
+    "movement",
+    "solution",
+    "festival",
+    "policies",
+    "coverage",
+    "novel"
    ]
   },
   {
    "word": "builder",
    "best": [
-    "curl"
+    "republic",
+    "rebuild",
+    "abusive",
+    "credible",
+    "peculiar",
+    "rebuilt"
    ]
   },
   {
    "word": "graphic",
    "best": [
-    "camp",
-    "crap",
-    "crop",
-    "gosh",
-    "chop",
-    "chap",
-    "clap",
-    "reap"
+    "having",
+    "perfect",
+    "personal",
+    "picture",
+    "perhaps",
+    "percent",
+    "straight",
+    "calling"
    ]
   },
   {
    "word": "several",
    "best": [
-    "save",
-    "sale"
+    "travels",
+    "elevated",
+    "elevator",
+    "valleys",
+    "flavors",
+    "avenues"
+   ]
+  },
+  {
+   "word": "greater",
+   "best": [
+    "reported",
+    "returned",
+    "terrible",
+    "register",
+    "regret",
+    "reporter",
+    "targeted",
+    "restore"
    ]
   },
   {
    "word": "brought",
    "best": [
-    "beth",
-    "herb",
-    "beau"
+    "terrible",
+    "horrible",
+    "suitable",
+    "thereby",
+    "outbreak",
+    "harbour",
+    "terribly",
+    "rubbish"
+   ]
+  },
+  {
+   "word": "country",
+   "best": [
+    "security",
+    "recently",
+    "attorney",
+    "tendency",
+    "literacy",
+    "autonomy",
+    "eternity",
+    "insecure"
    ]
   },
   {
    "word": "consult",
    "best": [
-    "nuts",
-    "lens",
-    "outs",
-    "lent"
+    "economic",
+    "increase",
+    "purchase",
+    "strongly",
+    "silence",
+    "suitable",
+    "discount",
+    "isolated"
    ]
   },
   {
    "word": "mineral",
    "best": [
-    "more",
-    "line",
-    "mine",
-    "male",
-    "mile",
-    "mere",
-    "mole",
-    "mare"
+    "normal",
+    "criminal",
+    "regional",
+    "terminal",
+    "reliance",
+    "smelling"
    ]
   },
   {
    "word": "hostile",
    "best": [
-    "lost",
-    "holt"
+    "slightly",
+    "violent",
+    "shelter",
+    "violet",
+    "exploit",
+    "shelters",
+    "smoothly",
+    "exploits"
    ]
   },
   {
    "word": "organic",
    "best": [
-    "once",
-    "coca"
+    "foreign",
+    "calling",
+    "congress",
+    "exchange",
+    "coverage",
+    "category",
+    "confirm",
+    "scoring"
    ]
   },
   {
    "word": "startup",
    "best": [
-    "step"
+    "parents",
+    "interest",
+    "products",
+    "product",
+    "protect",
+    "patients",
+    "partner",
+    "patient"
+   ]
+  },
+  {
+   "word": "trainer",
+   "best": [
+    "carrying",
+    "warrant",
+    "narrator",
+    "marrying",
+    "retailer",
+    "warranty",
+    "stirring",
+    "warrants"
+   ]
+  },
+  {
+   "word": "cleaner",
+   "best": [
+    "general",
+    "increase",
+    "relevant",
+    "decline",
+    "entrance",
+    "declined",
+    "sergeant",
+    "reliance"
    ]
   },
   {
    "word": "perfect",
    "best": [
-    "fart"
+    "specific",
+    "fleet",
+    "fletcher",
+    "specify",
+    "cheerful"
+   ]
+  },
+  {
+   "word": "shooter",
+   "best": [
+    "doctors",
+    "bathroom",
+    "horror",
+    "workshop",
+    "horizon",
+    "hormone",
+    "hormones",
+    "horrors"
    ]
   },
   {
    "word": "undergo",
    "best": [
-    "done",
-    "huge",
-    "edge",
-    "rude",
-    "urge",
-    "nude",
-    "node",
-    "gore",
-    "undo"
+    "ground",
+    "standing",
+    "trading",
+    "gained",
+    "confused",
+    "grounds",
+    "studying",
+    "tongue"
    ]
   },
   {
    "word": "freedom",
    "best": [
-    "from",
-    "form",
-    "farm",
-    "mode",
-    "prof",
-    "dome",
-    "frog",
-    "foam",
-    "fore",
-    "foe"
+    "married",
+    "coffee",
+    "removed",
+    "recorded",
+    "defined",
+    "refused",
+    "memories",
+    "informed"
    ]
   },
   {
    "word": "cabinet",
    "best": [
-    "cant"
+    "distance",
+    "becoming",
+    "instance",
+    "obtained",
+    "beating",
+    "obtain",
+    "berlin",
+    "distinct"
    ]
   },
   {
    "word": "fighter",
    "best": [
-    "fish",
-    "fist"
+    "grateful",
+    "sheriff",
+    "triangle",
+    "graffiti"
    ]
   },
   {
    "word": "surgery",
    "best": [
-    "guys"
+    "younger",
+    "grounds",
+    "annoying",
+    "regards",
+    "youngest",
+    "registry"
    ]
   },
   {
    "word": "lengthy",
    "best": [
-    "yeah",
-    "yang"
+    "against",
+    "anything",
+    "english",
+    "hospital",
+    "straight",
+    "sharing",
+    "carrying",
+    "category"
+   ]
+  },
+  {
+   "word": "factory",
+   "best": [
+    "yourself",
+    "transfer",
+    "normally",
+    "crystal",
+    "actively",
+    "monetary",
+    "infantry",
+    "literacy"
    ]
   },
   {
    "word": "adviser",
    "best": [
-    "rave"
+    "service",
+    "services",
+    "driveway",
+    "overdose"
    ]
   },
   {
    "word": "contest",
    "best": [
-    "cost"
+    "attacks",
+    "artistic",
+    "shortest"
    ]
   },
   {
    "word": "martial",
    "best": [
-    "mint"
+    "chairman",
+    "almighty",
+    "adapting"
    ]
   },
   {
    "word": "shallow",
    "best": [
-    "hell",
-    "hall"
+    "clothes",
+    "marshall",
+    "welsh",
+    "washed",
+    "wished",
+    "downhill"
    ]
   },
   {
    "word": "fulfill",
    "best": [
-    "full",
-    "fall",
-    "fell",
-    "pull",
-    "fuel",
-    "fill",
-    "bull",
-    "hull",
-    "dull",
-    "null",
-    "buff",
-    "puff",
-    "cuff"
+    "lifelong",
+    "tariffs"
    ]
   },
   {
    "word": "visitor",
    "best": [
-    "vest"
+    "original",
+    "approved",
+    "improved",
+    "origin",
+    "poverty",
+    "raising",
+    "survived",
+    "advocate"
    ]
   },
   {
    "word": "psychic",
    "best": [
-    "pays",
-    "shy",
-    "sync"
+    "church",
+    "reality",
+    "accept",
+    "accident",
+    "charges",
+    "accepted",
+    "cycle",
+    "closely"
+   ]
+  },
+  {
+   "word": "counter",
+   "best": [
+    "percent"
    ]
   },
   {
    "word": "battery",
    "best": [
-    "bars"
+    "probably",
+    "strategy",
+    "nearby",
+    "treaty",
+    "arguably"
    ]
   },
   {
    "word": "optical",
    "best": [
-    "epic",
-    "spec"
+    "complete",
+    "captain",
+    "located",
+    "location",
+    "contains",
+    "conflict",
+    "contain",
+    "collect"
    ]
   },
   {
    "word": "transit",
    "best": [
-    "than"
+    "getting",
+    "interest",
+    "sitting",
+    "setting",
+    "attorney",
+    "pattern",
+    "letting",
+    "contrast"
    ]
   },
   {
    "word": "reserve",
    "best": [
-    "rose",
-    "rise"
+    "advisors"
+   ]
+  },
+  {
+   "word": "quicker",
+   "best": [
+    "required",
+    "require",
+    "requires",
+    "struck",
+    "acquired",
+    "sequence",
+    "acquire",
+    "bankrupt"
    ]
   }
  ],

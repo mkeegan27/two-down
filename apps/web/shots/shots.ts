@@ -339,15 +339,15 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('heading', { level: 1 }).waitFor();
   },
   countdown: async (page) => {
-    await countDown(page, ['send', 'nor']);
-    await page.keyboard.type('no');
+    await countDown(page, ['window']);
+    await page.keyboard.type('child');
   },
   countdowndone: async (page) => {
-    await countDown(page, ['send', 'nor', 'hose', 'lid']);
+    await countDown(page, ['window', 'children']);
     await page.getByRole('heading', { name: /^Down to one/ }).waitFor();
   },
   countdownfriend: async (page) => {
-    await page.goto('/lab/down-to-one/1/hose-lid');
+    await page.goto('/lab/down-to-one/1/window-children');
     await page.getByRole('heading', { name: '2 hints. What’s the word?' }).waitFor();
     await page.keyboard.type('dolp');
   },

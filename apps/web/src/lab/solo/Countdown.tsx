@@ -75,7 +75,7 @@ function Round({
 }) {
   useLetters(LONGEST_HINT);
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const [hard, setHard] = useState(false);
+  const [spotsAllowed, setSpotsAllowed] = useState(false);
   const left = steps.at(-1)?.left ?? POSSIBLE;
   const typed = guessDraft.value;
   const colors = colorWord(typed, word);
@@ -88,15 +88,20 @@ function Round({
     if (busy.value || left.length === 1) return;
     const hint = guessDraft.value;
     if (hint.length < SHORTEST_HINT) {
-      refuse(`A hint needs ${SHORTEST_HINT} or ${LONGEST_HINT} letters.`);
+      refuse(`A hint needs at least ${SHORTEST_HINT} letters.`);
       return;
     }
     if (steps.some((s) => s.hint === hint)) {
       refuse(`You already played ${upper(hint)}.`);
       return;
     }
-    if (hard && colorWord(hint, word).includes('green')) {
-      refuse('No letters in the right spot, in hard mode.');
+    if (hint.includes(word)) {
+      refuse(`A hint can’t have ${upper(word)} in it.`);
+      return;
+    }
+    const placed = Array.from(hint).filter((_, i) => colors[i] === 'green');
+    if (!spotsAllowed && placed.length > 0) {
+      refuse(`Not in the right spot: move ${upper([...new Set(placed)].join(', '))}.`);
       return;
     }
     busy.value = true;
@@ -131,7 +136,7 @@ function Round({
       </h1>
       <p class="muted">
         {steps.length === 0
-          ? `Give hints for ${upper(word)} until it’s the only one left. ${SHORTEST_HINT} or ${LONGEST_HINT} letters each.`
+          ? `Give hints for ${upper(word)} until it’s the only one left. ${spotsAllowed ? 'Letters can be in the right spot.' : 'No letter can be in the right spot.'}`
           : inTheWay(left, word)}
       </p>
       <WordPanel
@@ -150,10 +155,11 @@ function Round({
           word: typed,
           colors,
           slots: LONGEST_HINT,
+          open: true,
           active: true,
           label: typed
             ? `Your hint: ${describeRow(typed, colors)}`
-            : `Your hint, ${SHORTEST_HINT} or ${LONGEST_HINT} letters`,
+            : `Your hint, ${SHORTEST_HINT} letters or more`,
           onActivate: () => undefined,
         }}
       />
@@ -161,15 +167,14 @@ function Round({
       {steps.length === 0 && (
         <button
           type="button"
-          class="button button--text hard-mode"
-          aria-pressed={hard}
+          class="button button--text spots-rule"
           onClick={() => {
-            setHard(!hard);
+            setSpotsAllowed(!spotsAllowed);
             // Back to the letters, so Enter plays the hint.
             document.querySelector<HTMLElement>('.word-input')?.focus();
           }}
         >
-          {hard ? 'Hard mode is on: no letters in the right spot' : 'Try hard mode'}
+          {spotsAllowed ? 'Don’t allow the right spot' : 'Allow the right spot'}
         </button>
       )}
 
