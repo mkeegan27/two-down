@@ -434,6 +434,47 @@ test('keeps a new friend’s hint when the connection drops as they send it', as
   await Promise.all([s.close(), m.close()]);
 });
 
+test('keeps the sender’s name on a new friend’s first hint while the game connects', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const invite = await inviteWithHint(s.page);
+  // Hold back everything the game room says, so the joined-but-not-connected moment lasts.
+  const held: (() => void)[] = [];
+  let holding = true;
+  await m.page.routeWebSocket(/\/api\/room/, (ws) => {
+    ws.connectToServer().onMessage((message) => {
+      if (holding) {
+        held.push(() => {
+          ws.send(message);
+        });
+      } else ws.send(message);
+    });
+  });
+
+  await m.page.goto(`/join/${invite}`);
+  await opened(m.page, 'Sam left you a hint');
+  await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+  await opened(m.page, 'Now give Sam a hint');
+  await m.page.keyboard.type(hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' }));
+  await m.page.keyboard.press('Enter');
+  await opened(m.page, 'Send it to Sam');
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Send to Sam' }).click();
+
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  await expect(m.page.getByRole('button', { name: 'Sending…' })).toBeVisible();
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText('Send it to Sam');
+  await expect(m.page.getByText('So Sam knows who’s playing.')).toBeVisible();
+  await expect(m.page.getByText('You joined Sam.')).toBeAttached();
+
+  holding = false;
+  for (const release of held) release();
+  await opened(m.page, 'Sam’s turn');
+  await Promise.all([s.close(), m.close()]);
+});
+
 test('tells a new friend when someone else took the invite first', async ({ browser }, info) => {
   const phones = await Promise.all([0, 1, 2].map(() => phone(browser, info)));
   const [s, m, n] = phones.map((p) => p.page) as [Page, Page, Page];
