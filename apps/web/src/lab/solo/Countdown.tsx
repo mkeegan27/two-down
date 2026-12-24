@@ -16,32 +16,33 @@ import { Count, number } from './Count';
 import {
   countdown,
   hintsAddress,
+  isDone,
   LONGEST_HINT,
   POSSIBLE,
   SHORTEST_HINT,
   targetAddress,
   TARGETS,
-  type Step,
   type Target,
 } from './rules';
 import { Steps } from './Steps';
 
 /** Hints before "Show me" is offered. */
 const STUCK_AFTER = 4;
-/** A moment to watch the count reach one. */
+/** Few enough words left to name the ones in the way. */
+const NEARLY = 4;
+/** A moment to watch the last count reach one. */
 const LAST_BEAT_MS = 1100;
 
-/** Give hints for a word you can see, until it's the only one they fit. */
+/** Give hints for two words you can see, until they're the only ones the hints fit. */
 export function Countdown({ target }: { target: Target }) {
   const [hints, setHints] = useState<readonly string[]>([]);
   const [ended, setEnded] = useState(false);
-  const steps = countdown(target.word, hints);
 
   if (ended)
     return (
       <Result
         target={target}
-        steps={steps}
+        hints={hints}
         onAgain={() => {
           setHints([]);
           setEnded(false);
@@ -51,7 +52,7 @@ export function Countdown({ target }: { target: Target }) {
   return (
     <Round
       target={target}
-      steps={steps}
+      hints={hints}
       onHint={(hint) => {
         setHints([...hints, hint]);
       }}
@@ -63,56 +64,48 @@ export function Countdown({ target }: { target: Target }) {
 }
 
 function Round({
-  target: { word },
-  steps,
+  target: { words },
+  hints,
   onHint,
   onEnd,
 }: {
   target: Target;
-  steps: readonly Step[];
+  hints: readonly string[];
   onHint: (hint: string) => void;
   onEnd: () => void;
 }) {
   useLetters(LONGEST_HINT);
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const [spotsAllowed, setSpotsAllowed] = useState(false);
-  const left = steps.at(-1)?.left ?? POSSIBLE;
   const typed = guessDraft.value;
-  const colors = colorWord(typed, word);
-  const facts = knowledge(
-    word.length,
-    steps.map(({ hint, colors }) => ({ word: hint, colors })),
-  );
+  const done = words.every((word) => isDone(countdown(word, hints)));
 
   async function play() {
-    if (busy.value || left.length === 1) return;
+    if (busy.value || done) return;
     const hint = guessDraft.value;
     if (hint.length < SHORTEST_HINT) {
       refuse(`A hint needs at least ${SHORTEST_HINT} letters.`);
       return;
     }
-    if (steps.some((s) => s.hint === hint)) {
+    if (hints.includes(hint)) {
       refuse(`You already played ${upper(hint)}.`);
       return;
     }
-    if (hint.includes(word)) {
-      refuse(`A hint can’t have ${upper(word)} in it.`);
-      return;
-    }
-    const placed = Array.from(hint).filter((_, i) => colors[i] === 'green');
-    if (!spotsAllowed && placed.length > 0) {
-      refuse(`Not in the right spot: move ${upper([...new Set(placed)].join(', '))}.`);
+    const inside = words.find((word) => hint.includes(word));
+    if (inside) {
+      refuse(`A hint can’t have ${upper(inside)} in it.`);
       return;
     }
     busy.value = true;
     if (await isRealWord(hint)) {
       await straighten();
       clearTyping();
-      const now = countdown(word, [...steps.map((s) => s.hint), hint]).at(-1)?.left.length ?? 0;
-      announce(`${upper(hint)}. ${possible(now)}.`);
+      const now = words.map((word) => countdown(word, [...hints, hint]));
+      announce(
+        `${upper(hint)}. ${words.map((word, i) => `${upper(word)}: ${possible(now[i]?.at(-1)?.left.length ?? 0)}`).join('. ')}.`,
+      );
       onHint(hint);
       // The keys rest while the last count falls.
-      if (now === 1) {
+      if (now.every(isDone)) {
         setTimeout(() => {
           busy.value = false;
           onEnd();
@@ -126,57 +119,20 @@ function Round({
 
   return (
     <main class="screen turn solo">
-      <BackButton
-        onClick={() => {
-          go('/lab');
-        }}
-      />
-      <h1 ref={headingRef} tabIndex={-1} class="screen-title count-title">
-        <Count value={left.length} /> {left.length === 1 ? 'word is' : 'words are'} possible
-      </h1>
-      <p class="muted">
-        {steps.length === 0
-          ? `Give hints for ${upper(word)} until it’s the only one left. ${spotsAllowed ? 'Letters can be in the right spot.' : 'No letter can be in the right spot.'}`
-          : inTheWay(left, word)}
-      </p>
-      <WordPanel
-        id="countdown"
-        title="The word"
-        owner={1}
-        giver={2}
-        size="small"
-        length={word.length}
-        facts={facts}
-        intro={`The word is ${upper(word)}. Your hints show:`}
-        ghost={word}
-        clues={[]}
-        cluesLabel="Your hints"
-        input={{
-          word: typed,
-          colors,
-          slots: LONGEST_HINT,
-          open: true,
-          active: true,
-          label: typed
-            ? `Your hint: ${describeRow(typed, colors)}`
-            : `Your hint, ${SHORTEST_HINT} letters or more`,
-          onActivate: () => undefined,
-        }}
-      />
-      {steps.length > 0 && <Steps steps={steps} />}
-      {steps.length === 0 && (
-        <button
-          type="button"
-          class="button button--text spots-rule"
+      <div class="solo-head">
+        <BackButton
           onClick={() => {
-            setSpotsAllowed(!spotsAllowed);
-            // Back to the letters, so Enter plays the hint.
-            document.querySelector<HTMLElement>('.word-input')?.focus();
+            go('/lab');
           }}
-        >
-          {spotsAllowed ? 'Don’t allow the right spot' : 'Allow the right spot'}
-        </button>
-      )}
+        />
+        <h1 ref={headingRef} tabIndex={-1} class="screen-title count-title">
+          Get both words down to one
+        </h1>
+      </div>
+      {hints.length === 0 && <p class="muted">Every hint counts for both words.</p>}
+      {words.map((word, i) => (
+        <Word key={word} id={`word-${i}`} word={word} hints={hints} typed={typed} />
+      ))}
 
       <div class="controls">
         {notice.value && (
@@ -184,9 +140,9 @@ function Round({
             {notice.value}
           </p>
         )}
-        <GuessKeys letters={facts.letters} />
+        <GuessKeys letters={NO_COLORS} />
         <div class="controls-actions">
-          {steps.length >= STUCK_AFTER && left.length > 1 && (
+          {hints.length >= STUCK_AFTER && !done && (
             <button
               type="button"
               class="button button--quiet"
@@ -212,36 +168,99 @@ function Round({
   );
 }
 
-const possible = (n: number) => `${number(n)} ${n === 1 ? 'word is' : 'words are'} possible`;
+/** A letter can be right for one word and wrong for the other, so the keys stay plain. */
+const NO_COLORS = new Map<string, never>();
 
-/** Names the words still to rule out: all of them near the end, or a few. */
-function inTheWay(left: readonly string[], word: string): string {
-  const others = left.filter((w) => w !== word).map(upper);
-  if (others.length === 0) return `Only ${upper(word)} is left.`;
-  if (others.length <= 4) return `Still to rule out: ${others.join(', ')}`;
-  return `Like ${others.slice(0, 3).join(', ')}…`;
+/** One of the two words: how many are possible, and the hint being typed as it colors it. */
+function Word({
+  id,
+  word,
+  hints,
+  typed,
+}: {
+  id: string;
+  word: string;
+  hints: readonly string[];
+  typed: string;
+}) {
+  const all = countdown(word, hints);
+  // Once it's the only one left, later hints are for the other word.
+  const end = all.findIndex((s) => s.left.length === 1);
+  const steps = end < 0 ? all : all.slice(0, end + 1);
+  const done = end >= 0;
+  const left = steps.at(-1)?.left ?? POSSIBLE;
+  const colors = colorWord(typed, word);
+  const facts = knowledge(
+    word.length,
+    steps.map(({ hint, colors }) => ({ word: hint, colors })),
+  );
+  return (
+    <section class="solo-word" aria-label={upper(word)}>
+      <WordPanel
+        id={id}
+        title={
+          <>
+            <Count value={left.length} /> possible
+          </>
+        }
+        owner={1}
+        giver={2}
+        size="small"
+        length={word.length}
+        // The steps below show every letter, so there's no need for chips too.
+        facts={{ ...facts, elsewhere: [], absent: [] }}
+        intro={`The word is ${upper(word)}. In the right spot so far:`}
+        ghost={word}
+        solved={done ? word : undefined}
+        clues={[]}
+        cluesLabel="Your hints"
+        input={{
+          word: typed,
+          colors,
+          slots: LONGEST_HINT,
+          open: true,
+          active: true,
+          label: typed
+            ? `Your hint, for ${upper(word)}: ${describeRow(typed, colors)}`
+            : `Your hint, for ${upper(word)}: ${SHORTEST_HINT} letters or more`,
+          onActivate: () => undefined,
+        }}
+      />
+      {steps.length > 0 && <Steps steps={steps} word={word} />}
+      {!done && left.length <= NEARLY && (
+        <p class="muted small">
+          Still to rule out:{' '}
+          {left
+            .filter((w) => w !== word)
+            .map(upper)
+            .join(', ')}
+        </p>
+      )}
+    </section>
+  );
 }
+
+const possible = (n: number) => `${number(n)} ${n === 1 ? 'word is' : 'words are'} possible`;
 
 function Result({
   target,
-  steps,
+  hints,
   onAgain,
 }: {
   target: Target;
-  steps: readonly Step[];
+  hints: readonly string[];
   onAgain: () => void;
 }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const [copied, setCopied] = useState(false);
-  const { word, best } = target;
-  const done = steps.at(-1)?.left.length === 1;
-  const others = best.filter((w) => w !== steps[0]?.hint).slice(0, 4);
+  const { words, best } = target;
+  const done = words.every((word) => isDone(countdown(word, hints)));
+  const others = best.filter((w) => w !== hints[0]).slice(0, 4);
   const next = TARGETS[target.number];
 
   async function send() {
-    const hints = steps.map((s) => s.hint);
     const url = location.origin + hintsAddress(target.number, hints);
-    const text = `${hints.length === 1 ? 'One hint' : `${hints.length} hints`}, one word. Can you get it?`;
+    const text = `${hints.length === 1 ? 'One hint' : `${hints.length} hints`}, two words. Can you get them?`;
     try {
       if (typeof navigator.share === 'function') await navigator.share({ text, url });
       else {
@@ -257,21 +276,23 @@ function Result({
   return (
     <main class="home first">
       <div class="first-intro solo-done">
-        <TileRow word={word} label="The word" />
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
           {!done
             ? 'One hint would do it'
-            : steps.length === 1
-              ? 'Down to one, in one hint!'
-              : `Down to one in ${steps.length} hints`}
+            : hints.length === 1
+              ? 'Two down, in one hint!'
+              : `Two down in ${hints.length} hints`}
         </h1>
-        <Steps steps={steps} />
-        {others.length > 0 && (
-          <p class="muted small">
-            {done && steps.length === 1 ? 'Others that do it:' : 'In one hint:'}{' '}
-            {others.map(upper).join(', ')}
-          </p>
-        )}
+        {words.map((word) => (
+          <div key={word} class="solo-word">
+            <TileRow word={word} label="The word" />
+            <Steps steps={countdown(word, hints)} word={word} />
+          </div>
+        ))}
+        <p class="muted small">
+          {done && hints.length === 1 ? 'Others that do it: ' : 'In one hint: '}
+          {others.map(upper).join(', ')}
+        </p>
       </div>
       <div class="first-actions">
         <button
@@ -281,7 +302,7 @@ function Result({
             go(next ? targetAddress(next.number) : '/lab');
           }}
         >
-          {next ? 'Next word' : 'Back to the lab'}
+          {next ? 'Next two words' : 'Back to the lab'}
         </button>
         {done && (
           <button type="button" class="button button--big" onClick={() => void send()}>
@@ -289,7 +310,7 @@ function Result({
           </button>
         )}
         <button type="button" class="button button--text" onClick={onAgain}>
-          Try this one again
+          Try these again
         </button>
       </div>
     </main>

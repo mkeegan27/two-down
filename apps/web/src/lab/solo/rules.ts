@@ -1,10 +1,10 @@
 /**
  * Two word games for one player, built on the colors of a hint.
  *
- * **Down to one:** you see a word. Every hint you give for it rules out the
- * everyday words its colors don't fit. Get down to one possible word in as few
- * hints as you can. A hint can be any length, but none of its letters can be in
- * the right spot, or a long one would often do it alone.
+ * **Down to one:** you see two words, and give hints for both at once. Each
+ * hint rules out the everyday words its colors don't fit. Get both down to one
+ * possible word in as few hints as you can. A long hint often does it alone for
+ * one word, and seldom for two.
  *
  * **What fits?** You get a hint and its colors, and find every word they fit.
  *
@@ -31,8 +31,8 @@ export function fits(hint: string, colors: readonly TileColor[], word: string): 
 export interface Target {
   /** From 1, and part of the address. */
   number: number;
-  word: string;
-  /** The most familiar hints that get down to one alone, with no letter in the right spot. */
+  words: readonly string[];
+  /** The most familiar hints that get both words down to one alone. */
   best: readonly string[];
 }
 
@@ -45,7 +45,7 @@ export interface Step {
   left: readonly string[];
 }
 
-/** What each hint in turn leaves possible. */
+/** What each hint in turn leaves possible, for one of the words. */
 export function countdown(word: string, hints: readonly string[]): Step[] {
   let left = POSSIBLE;
   return hints.map((hint) => {
@@ -55,7 +55,7 @@ export function countdown(word: string, hints: readonly string[]): Step[] {
   });
 }
 
-/** What a Down to one address asks for: a word to play, or a friend's hints to guess it from. */
+/** What a Down to one address asks for: two words to play, or a friend's hints to guess them from. */
 export function readTarget(pathname: string): { target: Target; hints: string[] } | null {
   const [, , , number = '1', sent = ''] = pathname.split('/');
   const target = TARGETS[Number(number) - 1];
@@ -63,9 +63,12 @@ export function readTarget(pathname: string): { target: Target; hints: string[] 
   const hints = sent ? sent.split('-') : [];
   // A link can be edited, so it's held to the same rules as the hints.
   const sound = new RegExp(`^[a-z]{${SHORTEST_HINT},${LONGEST_HINT}}$`);
-  const fair = (h: string) => sound.test(h) && !h.includes(target.word);
+  const fair = (h: string) => sound.test(h) && !target.words.some((w) => h.includes(w));
   return hints.length <= 12 && hints.every(fair) ? { target, hints } : null;
 }
+
+/** Whether these steps leave only the word itself. */
+export const isDone = (steps: readonly Step[]) => steps.at(-1)?.left.length === 1;
 
 export const targetAddress = (number: number) => `/lab/down-to-one/${number}`;
 export const hintsAddress = (number: number, hints: readonly string[]) =>

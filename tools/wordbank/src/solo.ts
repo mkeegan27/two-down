@@ -1,9 +1,8 @@
 /**
  * Puzzles for the two solo experiments in the app's lab.
  *
- * - **Down to one:** you see a word and give hints for it until no other
- *   everyday word fits them, with no letter in the right spot. Every word here
- *   has a hint that does it alone.
+ * - **Down to one:** you see two words, and give hints for both at once until no
+ *   other everyday word fits them. Every pair has a hint that does it alone.
  * - **What fits?** is the other way round: you get a hint and its colors, and
  *   find every word they fit.
  *
@@ -20,7 +19,7 @@ import { schedulable } from './schedule.ts';
 import { FAMILIAR_ZIPF } from './words.ts';
 
 export const SOLO_LENGTH = 7;
-/** How many hints to keep that do a Down to one word alone. */
+/** How many hints to keep that do both Down to one words alone. */
 const EXAMPLES = 8;
 /** How many What fits? puzzles there are. */
 const FITS = 60;
@@ -36,8 +35,8 @@ const SAMPLES = ['dolphin', 'harvest'];
 export interface SoloData {
   /** Everyday words of one length, most familiar first: what "possible" is counted from. */
   everyday: string[];
-  /** `best` is the most familiar hints that fit only the word, with no letter in the right spot. */
-  downToOne: { word: string; best: string[] }[];
+  /** `best` is the most familiar hints that get both words down to one alone. */
+  downToOne: { words: [string, string]; best: string[] }[];
   /** `fits` is every everyday word the hint's colors fit. */
   whatFits: { hint: string; colors: TileColor[]; fits: string[] }[];
 }
@@ -51,13 +50,15 @@ export function buildSolo(bank: readonly BankWord[], familiarity: Map<string, nu
   const known = common.filter((w) => zipf(w) >= FAMILIAR_ZIPF);
   const everyday = common.filter((w) => w.length === SOLO_LENGTH);
 
-  /** How many of each letter every everyday word has, 26 to a word. */
-  const counts = new Uint8Array(everyday.length * 26);
   const code = (word: string, i: number) => word.charCodeAt(i) - 97;
+  /** Every everyday word's letters in order, and how many of each it has, 26 to a word. */
+  const spelled = new Uint8Array(everyday.length * SOLO_LENGTH);
+  const counts = new Uint8Array(everyday.length * 26);
   everyday.forEach((w, n) => {
-    for (let i = 0; i < w.length; i++) {
-      const at = n * 26 + code(w, i);
-      counts[at] = (counts[at] ?? 0) + 1;
+    for (let i = 0; i < SOLO_LENGTH; i++) {
+      const letter = code(w, i);
+      spelled[n * SOLO_LENGTH + i] = letter;
+      counts[n * 26 + letter] = (counts[n * 26 + letter] ?? 0) + 1;
     }
   });
 
@@ -68,19 +69,28 @@ export function buildSolo(bank: readonly BankWord[], familiarity: Map<string, nu
    * much quicker to check than coloring the hint for every word.
    */
   const fitting = (hint: string, word: string, limit: number) => {
-    const letters = [...new Set(hint)].map((letter) => {
+    const spots = Array.from(hint.slice(0, SOLO_LENGTH), (letter, i) => ({
+      i,
+      letter: code(letter, 0),
+      match: letter === word[i],
+    }));
+    const letters = Array.from(new Set(hint), (letter) => {
       const most = hint.split(letter).length - 1;
-      return { at: code(letter, 0), most, found: Math.min(most, word.split(letter).length - 1) };
+      return {
+        letter: code(letter, 0),
+        most,
+        found: Math.min(most, word.split(letter).length - 1),
+      };
     });
     const fits: string[] = [];
-    for (const [n, w] of everyday.entries()) {
-      let same = true;
-      for (let i = 0; same && i < hint.length; i++) {
-        same = (hint[i] === w[i]) === (hint[i] === word[i]);
+    next: for (let n = 0; n < everyday.length; n++) {
+      for (const { i, letter, match } of spots) {
+        if ((spelled[n * SOLO_LENGTH + i] === letter) !== match) continue next;
       }
-      if (!same) continue;
-      if (!letters.every((l) => Math.min(l.most, counts[n * 26 + l.at] ?? 0) === l.found)) continue;
-      if (fits.push(w) === limit) break;
+      for (const { letter, most, found } of letters) {
+        if (Math.min(most, counts[n * 26 + letter] ?? 0) !== found) continue next;
+      }
+      if (fits.push(everyday[n] ?? '') === limit) break;
     }
     return fits;
   };
@@ -96,14 +106,26 @@ export function buildSolo(bank: readonly BankWord[], familiarity: Map<string, nu
     .filter((w) => w.giveaways.length > 0 && w.word.length === SOLO_LENGTH)
     .filter((w) => w.zipf >= WELL_KNOWN_ZIPF)
     .map((w) => w.word);
-  const downToOne = [...SAMPLES, ...shuffled(refused, 'down-to-one')].flatMap((word) => {
-    const best: string[] = [];
-    for (const hint of known) {
-      if (Array.from(hint).some((letter, i) => letter === word[i])) continue;
-      if (fitting(hint, word, 2).length === 1 && best.push(hint) === EXAMPLES) break;
+  /** For each word, the hints that leave it alone, most familiar first. */
+  const pins = new Map(
+    [...SAMPLES, ...shuffled(refused, 'down-to-one')].map((word) => [
+      word,
+      known.filter((hint) => !hint.includes(word) && fitting(hint, word, 2).length === 1),
+    ]),
+  );
+  const downToOne: SoloData['downToOne'] = [];
+  // Each word goes with the first one left that shares a hint with it.
+  for (const [word, hints] of pins) {
+    pins.delete(word);
+    const does = new Set(hints);
+    for (const [other, others] of pins) {
+      const best = others.filter((hint) => does.has(hint)).slice(0, EXAMPLES);
+      if (best.length === 0) continue;
+      downToOne.push({ words: [word, other], best });
+      pins.delete(other);
+      break;
     }
-    return best.length > 0 ? [{ word, best }] : [];
-  });
+  }
 
   const daily = new Set(schedulable(bank, false).map((w) => w.word));
   const taken = new Set<string>();

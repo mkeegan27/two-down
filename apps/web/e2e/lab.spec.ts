@@ -47,7 +47,7 @@ test('down to one: count down with hints, then a friend guesses from them', asyn
     });
   });
   await page.goto('/lab/down-to-one');
-  await expect(title(page, /^[\d,]+ words are possible$/)).toBeFocused();
+  await expect(title(page, 'Get both words down to one')).toBeFocused();
   await expectNoAxeViolations(page);
 
   // Too short, and not a word: neither counts.
@@ -57,48 +57,60 @@ test('down to one: count down with hints, then a friend guesses from them', asyn
   await expect(page.getByRole('alert')).toHaveText('NXXZ isn’t in the word list.');
   for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
 
-  await enter(page, 'send');
-  const hints = page.getByRole('list', { name: 'Your hints' }).getByRole('listitem');
-  await expect(hints).toHaveCount(1);
-  await expect(hints.first()).toContainText(/From [\d,]+ words to \d+\./);
-  await expect(page.getByText(/^Like [A-Z]+, [A-Z]+, [A-Z]+…$/)).toBeVisible();
+  await enter(page, 'thread');
+  for (const word of ['DOLPHIN', 'HARVEST']) {
+    const hints = page.getByRole('list', { name: `Your hints for ${word}` }).getByRole('listitem');
+    await expect(hints).toHaveCount(1);
+    await expect(hints).toContainText(/From [\d,]+ words to 3\./);
+  }
+  await expect(page.getByText(/^Still to rule out: [A-Z]+, [A-Z]+$/)).toHaveCount(2);
   await expectNoAxeViolations(page);
 
   await enter(page, 'phone');
-  await expect(title(page, 'Down to one in 2 hints')).toBeFocused();
+  await expect(title(page, 'Two down in 2 hints')).toBeFocused();
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Send your hints to a friend' }).click();
-  await expect(page).toHaveTitle(/\/lab\/down-to-one\/1\/send-phone$/);
+  await expect(page).toHaveTitle(/\/lab\/down-to-one\/1\/thread-phone$/);
 
   const friend = await (await browser.newContext()).newPage();
   await friend.goto(await page.title());
-  await expect(title(friend, '2 hints. What’s the word?')).toBeFocused();
+  await expect(title(friend, '2 hints, two words')).toBeFocused();
   await expect(friend.getByText('DOLPHIN')).toHaveCount(0);
   await expectNoAxeViolations(friend);
   await enter(friend, 'harness');
   await expect(friend.getByText('Guessed HARNESS. Not it.')).toBeAttached();
   await enter(friend, 'dolphin');
-  await expect(title(friend, 'You got it')).toBeFocused();
+  await expect(friend.getByText('Solved: DOLPHIN.')).toBeAttached();
+  await expect(friend.getByRole('button', { name: /^Guess the second word/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await enter(friend, 'harvest');
+  await expect(title(friend, 'You got them both')).toBeFocused();
   await friend.getByRole('button', { name: 'Give some hints' }).click();
-  await expect(friend.getByText(/^Give hints for HARVEST/)).toBeVisible();
+  await expect(title(friend, 'Get both words down to one')).toBeFocused();
   await friend.context().close();
 });
 
-test('down to one: right spots, long hints, and the way out when stuck, at 320 px', async ({
+test('down to one: one word done first, and the way out when stuck, at 320 px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/lab/down-to-one');
-  await expect(title(page, /words are possible$/)).toBeFocused();
-  await enter(page, 'hold');
-  await expect(page.getByRole('alert')).toHaveText('Not in the right spot: move O, L.');
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+  await expect(title(page, 'Get both words down to one')).toBeFocused();
+  await enter(page, 'dolphins');
+  await expect(page.getByRole('alert')).toHaveText('A hint can’t have DOLPHIN in it.');
+  for (let i = 0; i < 8; i++) await page.keyboard.press('Backspace');
 
-  const hints = page.getByRole('list', { name: 'Your hints' }).getByRole('listitem');
-  for (const [i, word] of ['send', 'sea', 'tea', 'strawberry'].entries()) {
+  const hints = (word: string) =>
+    page.getByRole('list', { name: `Your hints for ${word}` }).getByRole('listitem');
+  for (const [i, word] of ['holiday', 'nod', 'pink', 'moo'].entries()) {
     await enter(page, word);
-    await expect(hints).toHaveCount(i + 1);
+    await expect(hints('HARVEST')).toHaveCount(i + 1);
   }
+  // HOLIDAY was enough for DOLPHIN, so the rest are for HARVEST.
+  await expect(hints('DOLPHIN')).toHaveCount(1);
+  await expect(page.getByText('Solved: DOLPHIN.')).toBeAttached();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

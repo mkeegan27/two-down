@@ -47,7 +47,7 @@ Every pair gets the same daily, but not the same extra games: the server keeps t
 
 Two of them are for one player, and share the colors of a hint:
 
-- **Down to one** (`/lab/down-to-one`): you see a word, and thousands of everyday words are possible. Each hint you give for it rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. What keeps it a puzzle is that no letter can be in the right spot, since a long hint would otherwise often pin the word down at once. A button before the first hint turns that rule off, to compare. Every word has at least one hint that does it alone. The hints can be sent to a friend, who guesses the word from them.
+- **Down to one** (`/lab/down-to-one`): you see two words, and thousands of everyday words are possible for each. Every hint counts for both, and rules out the words its colors don't fit. Get both down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Having two words is what keeps it a puzzle: a long hint often pins one word down alone, but seldom both. Every pair has at least one hint that does. The hints can be sent to a friend, who guesses both words from them.
 - **What fits?** (`/lab/what-fits`): you get a hint and its colors, and find the 1 to 4 words they fit.
 
 Their words are ones the daily never uses (`tools/wordbank/src/solo.ts`), and nothing is saved.

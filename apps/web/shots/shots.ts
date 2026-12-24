@@ -339,16 +339,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('heading', { level: 1 }).waitFor();
   },
   countdown: async (page) => {
-    await countDown(page, ['window']);
-    await page.keyboard.type('child');
+    await countDown(page, ['thread']);
+    await page.keyboard.type('phon');
   },
   countdowndone: async (page) => {
-    await countDown(page, ['window', 'children']);
-    await page.getByRole('heading', { name: /^Down to one/ }).waitFor();
+    await countDown(page, ['thread', 'phone']);
+    await page.getByRole('heading', { name: /^Two down/ }).waitFor();
   },
   countdownfriend: async (page) => {
-    await page.goto('/lab/down-to-one/1/window-children');
-    await page.getByRole('heading', { name: '2 hints. What’s the word?' }).waitFor();
+    await page.goto('/lab/down-to-one/1/thread-phone');
+    await page.getByRole('heading', { name: '2 hints, two words' }).waitFor();
     await page.keyboard.type('dolp');
   },
   whatfits: async (page) => {
@@ -573,18 +573,15 @@ async function openFirstHint(page: Page) {
   await page.keyboard.type(HINT);
 }
 
-/** Gives hints for DOLPHIN in the lab's Down to one, until they're played or it's over. */
+/** Gives hints for DOLPHIN and HARVEST in the lab's Down to one. */
 async function countDown(page: Page, hints: string[]) {
   await page.goto('/lab/down-to-one');
-  const title = page.getByRole('heading', { level: 1 });
-  await title.waitFor();
-  for (const [i, hint] of hints.entries()) {
-    if (/^(1 word|Down to one)/.test((await title.textContent()) ?? '')) return;
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  for (const hint of hints) {
     await page.keyboard.type(hint);
     await page.keyboard.press('Enter');
-    await page.locator('.step').nth(i).waitFor();
-    // The count falls to its new value.
-    await page.waitForTimeout(800);
+    // The counts fall to their new values.
+    await page.waitForTimeout(1500);
   }
 }
 
