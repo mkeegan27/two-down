@@ -272,6 +272,8 @@ const roomKey = computed(() =>
 );
 /** True from sending a move until the server plays or refuses it. */
 let moveInFlight = false;
+/** How many moves this phone has sent, so a late timer knows whose answer it was waiting for. */
+let movesSent = 0;
 
 /** The hint being spelled this turn. */
 export const draft = signal<compose.Draft>([]);
@@ -1557,13 +1559,16 @@ function onSocketStatus(next: SocketStatus): void {
     busy.value = false;
     refuse('offline');
   }
-  if (moveInFlight) {
-    moveInFlight = false;
-    busy.value = false;
-    // Their first turn, with the hint still on the rack.
-    if (screen.value === 'sign-hint') showRoom();
-    refuse('offline');
-  }
+  if (moveInFlight) moveUnanswered();
+}
+
+/** The connection went before the answer came. The word stays, to send again if it never got there. */
+function moveUnanswered(): void {
+  moveInFlight = false;
+  busy.value = false;
+  // Their first turn, with the hint still on the rack.
+  if (screen.value === 'sign-hint') showRoom();
+  refuse('offline');
 }
 
 /** Another phone took this seat with a new link, so this one is signed out. */
@@ -1930,6 +1935,15 @@ function sendMove(move: Move): void {
   }
   moveInFlight = true;
   busy.value = true;
+  // A connection can die without closing, as when a phone changes networks. If no answer comes,
+  // connect again: the view that arrives says whether the move was played.
+  movesSent += 1;
+  const sent = movesSent;
+  setTimeout(() => {
+    if (!moveInFlight || movesSent !== sent) return;
+    socket?.reconnect();
+    moveUnanswered();
+  }, api.GIVE_UP_MS);
 }
 
 export async function playHint(): Promise<void> {

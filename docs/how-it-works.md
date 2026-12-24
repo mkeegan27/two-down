@@ -57,7 +57,7 @@ Every pair gets the same daily, but not the same extra games: the server keeps t
 
 A page takes its final shape at once, with a blank block over each thing that's still on its way. The blocks lie askew and lift one at a time. When the answer comes, each turns straight and pops off, with the number or letter already underneath (`Blank` in `packages/ui`). Where the page's shape depends on the answer, as with an invite, the logo's letters drop down their column instead (`WaitingPage`). `index.html` draws the same thing while the app itself loads.
 
-A button that needs the server goes down and stays down until there's an answer (`GoButton`). A word being checked or sent has its tiles tapped along the row. If a two-phone game loses its connection, only Play goes down, since the rest still works.
+A button that needs the server goes down and stays down until there's an answer (`GoButton`). A word being checked or sent has its tiles tapped along the row. If a two-phone game loses its connection, only Play goes down, since the rest still works. A connection can also die without closing, so a move with no answer after 10 seconds connects again, and the word stays on the rack unless the server already has it.
 
 Quick answers show no words. After 4 seconds a wait says it's still trying, and after 10 a request gives up, so the screen can say what went wrong. The start and stats screens open on what they last showed, kept on the phone. With Reduce Motion on, nothing moves and a short line says it's loading.
 

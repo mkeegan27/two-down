@@ -89,6 +89,8 @@ async function flakyConnection(page: Page) {
     up: true,
     /** Whether the server's messages arrive. */
     hear: true,
+    /** Whether this phone's messages reach the server. */
+    speak: true,
     /** The address of every connection it made. */
     connects: [] as string[],
     drop: async () => {
@@ -105,6 +107,9 @@ async function flakyConnection(page: Page) {
     const server = ws.connectToServer();
     server.onMessage((message) => {
       if (link.hear) ws.send(message);
+    });
+    ws.onMessage((message) => {
+      if (link.speak) server.send(message);
     });
   });
   return link;
@@ -170,22 +175,56 @@ test('keeps a hint that could not be sent, and sends it once the connection is b
   link.up = false;
   await link.drop();
   await first.page.keyboard.type(hint);
-  await play.click();
+  // Enter, not Play: the button turns into Reconnecting a moment after the drop.
+  await first.page.keyboard.press('Enter');
   await expect(first.page.getByRole('alert')).toHaveText('Not connected. Trying again…');
   // Play is the one thing that can't be done. The word stays, and so do the keys.
   await expect(first.page.getByRole('button', { name: 'Reconnecting' })).toBeDisabled();
   await expect(first.page.getByRole('button', { name: 'Shuffle tiles' })).toBeEnabled();
 
   link.up = true;
-  await expect(async () => {
-    await play.click({ timeout: 500 });
-    await expect(second.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible({
-      timeout: 1000,
-    });
-  }).toPass({ timeout: 20_000 });
+  // Play comes back with the connection, and one tap is enough.
+  await play.click();
+  await expect(heading(second.page)).toHaveText('Your turn', { timeout: 10_000 });
   await expect(
     second.page.getByRole('list', { name: /^Hints from/ }).getByRole('listitem'),
   ).toHaveCount(1);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('connects again when a hint gets no answer on a connection that looks open', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const links = new Map([
+    [s.page, await flakyConnection(s.page)],
+    [m.page, await flakyConnection(m.page)],
+  ]);
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first, second] = await inTurnOrder(s, m);
+  const link = links.get(first.page);
+  if (!link) throw new Error('no link');
+  const hint = await shortHint(first.page);
+
+  // Nothing gets through either way, and nothing says so.
+  link.speak = false;
+  link.hear = false;
+  link.up = false;
+  await first.page.keyboard.type(hint);
+  await first.page.keyboard.press('Enter');
+  await expect(first.page.getByRole('alert')).toHaveText('Not connected. Trying again…', {
+    timeout: 15_000,
+  });
+  await expect(first.page.getByRole('button', { name: 'Reconnecting' })).toBeDisabled();
+
+  link.speak = true;
+  link.hear = true;
+  link.up = true;
+  await first.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }).click();
+  await expect(heading(second.page)).toHaveText('Your turn', { timeout: 10_000 });
   await Promise.all([s.close(), m.close()]);
 });
 
