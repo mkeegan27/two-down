@@ -515,7 +515,7 @@ test('keeps the sender’s name on a new friend’s first hint while the game co
   await m.page.getByRole('button', { name: 'Send to Sam' }).click();
 
   await expect.poll(() => held.length).toBeGreaterThan(0);
-  await expect(m.page.getByRole('button', { name: 'Sending…' })).toBeVisible();
+  await expect(m.page.getByRole('button', { name: 'Sending' })).toBeVisible();
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText('Send it to Sam');
   await expect(m.page.getByText('So Sam knows who’s playing.')).toBeVisible();
   await expect(m.page.getByText('You joined Sam.')).toBeAttached();
@@ -666,7 +666,7 @@ test('finishes last night’s game first when the invite is opened the next morn
 
   // Sam finds it from the start screen, and it ends as any game does.
   await s.page.goto('/');
-  await s.page.getByRole('button', { name: 'Finish yesterday’s game with Maya' }).click();
+  await s.page.getByRole('button', { name: 'Finish yesterday’s game' }).click();
   await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await s.page.keyboard.type(words[0].word);
   await s.page.keyboard.press('Enter');
@@ -1015,7 +1015,7 @@ test('keeps the invite on screen while the game opens, never saying the link is 
     ws.connectToServer();
   });
   await pair(s.page, m.page);
-  await expect(m.page.getByRole('button', { name: 'Joining…' })).toBeDisabled();
+  await expect(m.page.getByRole('button', { name: 'Joining' })).toBeDisabled();
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText('Sam invited you');
   connect();
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);

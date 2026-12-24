@@ -1,4 +1,5 @@
 import { colorWord, partnerOf } from '@two-down/game';
+import { GoButton, ReconnectingButton } from '../components/GoButton';
 import { BackButton } from '@two-down/ui';
 import { GiveUp } from '../components/GiveUp';
 import { Keyboard, ShuffleButton } from '../components/Keys';
@@ -13,8 +14,6 @@ import { knowledge } from '../lib/knowledge';
 import { useTyping } from '../lib/typing';
 import {
   backToInvite,
-  busy,
-  connection,
   draft,
   leaveGame,
   myTurn,
@@ -24,6 +23,7 @@ import {
   practicing,
   revealAsk,
   setMode,
+  reconnecting,
   submitMode,
   view,
 } from '../store';
@@ -105,33 +105,28 @@ export function FirstTurn() {
 
       <div class="controls">
         {revealAsk.value === them && <GiveUp />}
-        {notice.value ? (
+        {notice.value && (
           <p class="notice" role="alert">
             {notice.value}
           </p>
-        ) : (
-          !joining &&
-          connection.value !== 'open' && (
-            <p class="notice notice--quiet late" role="status">
-              Connecting…
-            </p>
-          )
         )}
         <Keyboard hinting hand={v.hand} letters={NO_LETTERS} />
         <div class="controls-actions">
           <ShuffleButton />
           {waiting && !practicing.value && <NotifyBell partner={partner} />}
-          {waiting ? (
+          {reconnecting.value ? (
+            <ReconnectingButton />
+          ) : waiting ? (
             <WaitingButton partner={partner} />
           ) : (
-            <button
-              type="button"
+            <GoButton
               class="button button--primary controls-go"
-              disabled={busy.value}
+              doing="Checking"
+              only
               onClick={submitMode}
             >
               {hint ? `Play ${upper(hint)}` : 'Play hint'}
-            </button>
+            </GoButton>
           )}
         </div>
       </div>

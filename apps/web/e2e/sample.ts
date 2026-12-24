@@ -22,7 +22,13 @@ export async function playedBefore(page: Page) {
 
 /** Waits for every screen, tile and key animation to finish. */
 export async function settle(page: Page) {
-  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() => {
+    // What's still loading moves for as long as it takes.
+    const ending = document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+    return Promise.allSettled(ending.map((a) => a.finished));
+  });
 }
 
 /**

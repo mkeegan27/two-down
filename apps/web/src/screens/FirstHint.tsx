@@ -1,4 +1,5 @@
 import { colorWord } from '@two-down/game';
+import { GoButton } from '../components/GoButton';
 import { Keyboard, ShuffleButton } from '../components/Keys';
 import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
@@ -7,7 +8,7 @@ import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import { useTyping } from '../lib/typing';
-import { busy, draft, goToStart, justSendLink, notice, setMode, submitMode, view } from '../store';
+import { draft, goToStart, justSendLink, notice, setMode, submitMode, view } from '../store';
 
 const NO_LETTERS = new Map<string, never>();
 
@@ -66,14 +67,14 @@ export function FirstHintScreen() {
         <Keyboard hinting hand={v.hand} letters={NO_LETTERS} />
         <div class="controls-actions">
           <ShuffleButton />
-          <button
-            type="button"
+          <GoButton
             class="button button--primary controls-go"
-            disabled={busy.value}
+            doing="Checking"
+            only
             onClick={submitMode}
           >
             {hint ? `Play ${upper(hint)}` : 'Play hint'}
-          </button>
+          </GoButton>
         </div>
         <button type="button" class="button button--text" onClick={justSendLink}>
           Just send a link

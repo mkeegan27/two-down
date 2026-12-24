@@ -1,0 +1,119 @@
+/*
+ * Blank blocks, over what's still loading (Blank.tsx). What's underneath
+ * already has its place, so nothing on the page moves when it arrives.
+ * A game can size the block with --blank-width and --blank-height, and
+ * give it a rim with --blank-rim where the page is as light as the block.
+ */
+
+.blank {
+  --blank-tilt: -3deg;
+  position: relative;
+  display: inline-grid;
+}
+
+:nth-child(even) > .blank,
+.blank:nth-child(even) {
+  --blank-tilt: 2deg;
+}
+
+.blank-under {
+  display: inline-grid;
+}
+
+.blank--on > .blank-under {
+  visibility: hidden;
+}
+
+.blank--on::after,
+.blank--off::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: calc((100% - var(--blank-height, 100%)) / 2);
+  left: calc((100% - var(--blank-width, 100%)) / 2);
+  width: var(--blank-width, 100%);
+  height: var(--blank-height, 100%);
+  border-radius: var(--tile-radius);
+  background: var(--button-face);
+  box-shadow:
+    0 var(--tile-depth) 0 var(--button-edge),
+    0 0 0 1px var(--blank-rim, transparent);
+  transform: rotate(var(--blank-tilt));
+  pointer-events: none;
+}
+
+.blank--off::after {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .blank--on::after {
+    animation: blank-lift 3.2s calc(600ms + var(--order) * 110ms) infinite;
+  }
+
+  .blank--off::after {
+    animation: blank-off 620ms calc(var(--order) * 32ms) backwards;
+  }
+
+  /* Out of sight until its block lets go, in case it's the wider of the two. */
+  .blank--off > .blank-under {
+    animation: blank-under 1ms calc(var(--order) * 32ms + 270ms) backwards;
+  }
+}
+
+/* One at a time: each is up for the moment it takes the next to start. */
+@keyframes blank-lift {
+  0%,
+  13%,
+  100% {
+    transform: rotate(var(--blank-tilt));
+  }
+
+  6% {
+    transform: translateY(-7px) rotate(calc(var(--blank-tilt) * -1));
+  }
+}
+
+/* Turns straight, dips, then pops up and away. */
+@keyframes blank-off {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--blank-tilt));
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  34% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: ease-in;
+  }
+
+  44% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.04, 0.93);
+    animation-timing-function: cubic-bezier(0.15, 0.7, 0.4, 1);
+  }
+
+  72% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-30px) rotate(calc(var(--blank-tilt) * -2.5)) scale(0.9);
+  }
+}
+
+@keyframes blank-under {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* High contrast: outlined, like the buttons. */
+@media (prefers-contrast: more) {
+  .blank--on::after {
+    outline: 2px solid var(--color-ink);
+    outline-offset: -2px;
+  }
+}
