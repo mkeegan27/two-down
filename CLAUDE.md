@@ -38,7 +38,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Notifications:** `apps/server/src/notices.ts` (what they say), `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`
 - **Extra games** (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
 - **Email sign-up:** `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
-- **Rate limits:** `apps/server/src/limits.ts`
+- **Rate limits:** `apps/server/src/limits.ts`. Only `e2e/limits.spec.ts` plays with them on
 - **Page addresses:** `apps/web/public/_redirects`. Anything not listed is a 404
 
 `store.ts` and `game.css` are long. Search them and read the part you need.

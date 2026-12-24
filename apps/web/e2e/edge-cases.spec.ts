@@ -8,7 +8,7 @@ import {
   type WebSocketRoute,
 } from '@playwright/test';
 import type { ClientMessage, ServerMessage, TeamInfo } from '@two-down/game';
-import { opened } from './sample';
+import { opened, realWord, shortHint } from './sample';
 
 /**
  * What happens when two phones don't behave: connections that drop at the
@@ -57,28 +57,6 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 async function inTurnOrder<T extends { page: Page }>(a: T, b: T): Promise<[T, T]> {
   await expect(heading(a.page)).toHaveText(/turn$/);
   return (await heading(a.page).textContent()) === 'Your turn' ? [a, b] : [b, a];
-}
-
-/** A real word of three letters from the tiles this phone holds. */
-async function shortHint(page: Page): Promise<string> {
-  const res = await page.request.get('/api/team/today');
-  return realWord(page, ((await res.json()) as { view: { hand: string[] } }).view.hand);
-}
-
-/** A real word of three letters from `hand`. */
-async function realWord(page: Page, hand: string[]): Promise<string> {
-  const tries = hand.flatMap((a, i) =>
-    hand.flatMap((b, j) =>
-      hand.flatMap((c, k) => (i !== j && j !== k && i !== k ? [a + b + c] : [])),
-    ),
-  );
-  for (let i = 0; i < tries.length; i += 16) {
-    const res = await page.request.get(`/api/words?w=${tries.slice(i, i + 16).join(',')}`);
-    const { words } = (await res.json()) as { words: Record<string, boolean> };
-    const found = Object.keys(words).find((w) => words[w]);
-    if (found) return found;
-  }
-  throw new Error('No three-letter word in this hand');
 }
 
 /** Puts a switch on a phone's connection to the game, before it connects. */
