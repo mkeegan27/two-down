@@ -7,6 +7,18 @@ describe('links the app opens from', () => {
     expect(joinCodeInPath('/join/team-1.secret_2/')).toBe('team-1.secret_2');
   });
 
+  it('reads a join link pasted with its message on the end', () => {
+    const code = 'AAAAbbbb-1234_xy.CCCCdddd-5678_zw';
+    for (const message of [
+      '%20I%20left%20you%20a%20hint%20in%202%20Down.%20Your%20turn.%20%F0%9F%9F%A7',
+      '%0AI%20left%20you%20a%20hint',
+      'I%20left%20you%20a%20hint',
+      '%20Sam/Maya%20wants%20to%20play',
+    ]) {
+      expect(joinCodeInPath(`/join/${code}${message}`), message).toBe(code);
+    }
+  });
+
   it('knows a broken join link is still a join link, so it can say so', () => {
     for (const path of [
       '/join',

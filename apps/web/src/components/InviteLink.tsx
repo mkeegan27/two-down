@@ -1,28 +1,23 @@
 import { useState } from 'preact/hooks';
 import type { TeamInfo } from '@two-down/game';
 import { joinLink } from '../lib/api';
-import { canShare, sendInvite } from '../lib/invite';
+import { canShare, copyInviteLink, sendInvite } from '../lib/invite';
 
 /**
- * A join link: shown in full so it can be checked and selected, with a Share
- * button where the phone has a share sheet and Copy where it doesn't.
+ * A join link: shown in full so it can be checked and selected, with Copy for
+ * just the link, and Share where the phone has a share sheet.
  */
 export function InviteLink({ t, code }: { t: TeamInfo; code: string }) {
   const link = joinLink(code);
   const [copied, setCopied] = useState(false);
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    setCopied(await copyInviteLink(t));
   }
 
   return (
     <div class="invite-link">
       <p class="invite-link-url">{link}</p>
-      {canShare() ? (
+      {canShare() && (
         <button
           type="button"
           class="button button--primary button--wide"
@@ -30,15 +25,14 @@ export function InviteLink({ t, code }: { t: TeamInfo; code: string }) {
         >
           Share link
         </button>
-      ) : (
-        <button
-          type="button"
-          class="button button--primary button--wide"
-          onClick={() => void copy()}
-        >
-          {copied ? 'Copied' : 'Copy link'}
-        </button>
       )}
+      <button
+        type="button"
+        class={`button ${canShare() ? '' : 'button--primary '}button--wide`}
+        onClick={() => void copy()}
+      >
+        {copied ? 'Copied' : 'Copy link'}
+      </button>
       <p class="visually-hidden" role="status">
         {copied ? 'Link copied.' : ''}
       </p>

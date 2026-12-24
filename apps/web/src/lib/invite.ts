@@ -11,6 +11,17 @@ export function inviteMessage(t: Pick<TeamInfo, 'hint' | 'names' | 'seat'>): str
     : `${t.names[t.seat] ?? 'A friend'} wants to play 2 Down with you.`;
 }
 
+/** Copies a team's join link and nothing else. False if it couldn't. */
+export async function copyInviteLink(t: TeamInfo): Promise<boolean> {
+  if (!t.invite) return false;
+  try {
+    await navigator.clipboard.writeText(joinLink(t.invite));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Shares a team's invite, or copies it. False if it didn't go anywhere. */
 export async function sendInvite(t: TeamInfo): Promise<boolean> {
   if (!t.invite) return false;

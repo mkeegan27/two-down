@@ -33,7 +33,8 @@ export function SendHintScreen() {
         class="setup-form send-form"
         onSubmit={(event) => {
           event.preventDefault();
-          void sendHint(name);
+          const by = (event.submitter as HTMLButtonElement | null)?.value;
+          void sendHint(name, by === 'link' ? 'link' : 'invite');
         }}
       >
         <div class="field">
@@ -75,6 +76,9 @@ export function SendHintScreen() {
           )}
           <button type="submit" class="button button--primary button--big" disabled={busy.value}>
             {slow.value ? 'Sending…' : canShare() ? 'Send to a friend' : 'Copy the invite'}
+          </button>
+          <button type="submit" value="link" class="button button--big" disabled={busy.value}>
+            Copy just the link
           </button>
           <p class="muted small">The link works once, for one person.</p>
         </div>
