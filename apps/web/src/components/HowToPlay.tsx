@@ -11,7 +11,7 @@ const HINT: { letter: string; state: TileState }[] = [
 ];
 
 /**
- * How to play, as a sheet over the start screen. The sample tiles are the ruleset's HARVEST / DOLPHIN game.
+ * How to play, as a sheet over the start screen. The sample tiles are the HARVEST / DOLPHIN sample game.
  */
 export function HowToPlay({
   dialogRef,

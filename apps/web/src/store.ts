@@ -103,8 +103,7 @@ export const today = signal<IsoDate>(localToday());
 
 const DEFAULT_NAMES: Names = { 1: 'Player 1', 2: 'Player 2' };
 
-// Playtesting: keep going past the 9-turn cap and count the real total, as the
-// ruleset asks. The cap is still shown so you can see when you've gone over.
+// Nine turns is a target, not a wall: a pair can play on past it, and the real total counts.
 const MAX_TURNS: number | null = null;
 
 /** Which game the turn screen is showing. */

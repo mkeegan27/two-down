@@ -4,7 +4,7 @@ import { colorWord } from './color';
 import type { Turn } from './game';
 import type { Seat } from './index';
 
-/** Seat 1 hints at HARVEST, seat 2 at DOLPHIN, as in the ruleset's sample. */
+/** Seat 1 hints at HARVEST, seat 2 at DOLPHIN, as in the sample game. */
 function hint(seat: Seat, word: string, secret = seat === 1 ? 'harvest' : 'dolphin'): Turn {
   return { kind: 'hint', seat, word, colors: colorWord(word, secret) };
 }

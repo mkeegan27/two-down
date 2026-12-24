@@ -21,7 +21,7 @@ import {
 import { createTeam } from './teams';
 
 /**
- * The ruleset's sample game. Sam (seat 1) solves DOLPHIN and holds HARVEST +
+ * The sample game. Sam (seat 1) solves DOLPHIN and holds HARVEST +
  * OUNC; Maya (seat 2) solves HARVEST and holds DOLPHIN + EARS. Test puzzle 1
  * is odd, so Sam goes first.
  */
@@ -54,7 +54,7 @@ describe('referee', () => {
     expect(newRoom('team', '2026-12-19', SAMPLE).practice).toBeUndefined();
   });
 
-  it('referees the ruleset sample to 5 turns, never telling a phone its own word', () => {
+  it('referees the sample game to 5 turns, never telling a phone its own word', () => {
     let room = newRoom('team', '2026-12-18', SAMPLE);
     const seen: Record<Seat, string[]> = { 1: [], 2: [] };
     const look = () => {

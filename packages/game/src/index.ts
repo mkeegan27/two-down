@@ -21,7 +21,7 @@ export const DECOY_COUNT = 4;
 /** A hint word needs at least this many letters. */
 export const MIN_HINT_LENGTH = 3;
 
-/** Turns the two players share before the game is lost. Provisional until playtesting. */
+/** Turns the two players share, and aim to solve within. The app lets a pair play on past it. */
 export const MAX_TURNS = 9;
 
 export function handSize(wordLength: WordLength): number {

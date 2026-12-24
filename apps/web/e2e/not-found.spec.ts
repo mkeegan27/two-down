@@ -11,6 +11,8 @@ for (const path of ['/nowhere', '/.env', '/api/nowhere', '/api/metrics', '/api/j
     const response = await page.goto(path);
     expect(response?.status()).toBe(404);
     expect(response?.headers()['content-security-policy']).toContain("default-src 'self'");
+    // Without this, Cloudflare adds its analytics script to the page.
+    expect(response?.headers()['cache-control']).toContain('no-transform');
     await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeFocused();
     // The screen fades in, and half-faded text fails the contrast check.
     await settle(page);

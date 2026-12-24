@@ -18,7 +18,7 @@ export const COLOR_NAME: Record<TileColor, string> = {
 
 export const upper = (word: string) => word.toUpperCase();
 
-/** "Turn 3 of 9", or past the cap while playtesting: "Turn 11, past 9". */
+/** "Turn 3 of 9", or past the cap: "Turn 11, past 9". */
 export function turnLabel(n: number): string {
   return n <= MAX_TURNS ? `Turn ${n} of ${MAX_TURNS}` : `Turn ${n}, past ${MAX_TURNS}`;
 }
