@@ -541,6 +541,16 @@ test('finishes last night’s game first when the invite is opened the next morn
 }, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);
+  // Lets a slow connection be played: while holding, Sam's room doesn't open.
+  let holding = false;
+  let connect!: () => void;
+  const held = new Promise<void>((resolve) => {
+    connect = resolve;
+  });
+  await s.page.routeWebSocket(/\/api\/room/, async (ws) => {
+    if (holding) await held;
+    ws.connectToServer();
+  });
   // Sam's hint is for yesterday's puzzle, as if it was sent before midnight.
   const yesterday = addDays(today, -1);
   const { words } = (await (await s.page.request.get(`/api/puzzle/${yesterday}`)).json()) as {
@@ -581,9 +591,11 @@ test('finishes last night’s game first when the invite is opened the next morn
   await s.page.getByRole('button', { name: 'Back' }).click();
   await expect(s.page.getByText(puzzleLabel(yesterday) ?? '')).toBeVisible();
 
-  // Then it's on to today's.
-  await s.page.goto('/');
-  await s.page.getByRole('button', { name: 'Play with Maya' }).click();
+  // Then it's on to today's. There's no blank page while it opens.
+  holding = true;
+  await s.page.getByRole('button', { name: 'Play today’s' }).click();
+  await expect(s.page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
+  connect();
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(s.page.getByRole('list', { name: /^Hints/ })).toHaveCount(0);
   await Promise.all([s.close(), m.close()]);
