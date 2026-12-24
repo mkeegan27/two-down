@@ -77,6 +77,10 @@ docs/              How each part behaves, and how the live site is run
 - **Predictable content.** No AI picks the words, decoys or puzzles. The same input always builds the same puzzle, and a test fails if the committed files drift from the scripts.
 - **Tested before it ships.** About 300 unit tests, and more than 100 end-to-end tests that run against the real Worker on iPhone (WebKit) and Android (Chromium) screens. Every pull request gets its own preview site, and only a build that passes everything goes live.
 
+## How it was built
+
+I use AI tools to help with the code. The design and decisions are mine.
+
 ## Run it
 
 Needs Node 22 or later and pnpm (`corepack enable` picks the pinned version). No keys or accounts: local games use the sample puzzles.
