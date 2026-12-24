@@ -1179,6 +1179,8 @@ function enterRoom(t: TeamInfo, day = t.today, extra: number | null = null): voi
     if (liveView.value && partnerJoined(t)) showRoom();
     return;
   }
+  // The results belong to the game being left, so there'd be nothing to show while it opens.
+  if (screen.value === 'results') screen.value = 'start';
   leaveRoom();
   roomDate.value = day;
   extraNumber.value = extra;
