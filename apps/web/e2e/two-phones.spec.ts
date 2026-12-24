@@ -849,8 +849,11 @@ test('leaves you joining another game when your own invite is taken up', async (
 
   await s.page.getByRole('button', { name: 'Back' }).click();
   await s.page.getByRole('button', { name: 'Join with a code' }).click();
+  // The heading takes focus as the screen opens: typing sooner would lose letters to it.
+  await opened(s.page, 'Join with a code');
   const box = s.page.getByLabel('The 4 letters on your partner’s phone');
   await box.pressSequentially(code.replaceAll(' ', '').slice(0, 2));
+  await expect(box).toHaveValue(code.replaceAll(' ', '').slice(0, 2));
 
   await m.page.goto(new URL(link).pathname);
   await m.page.getByLabel('Your name').fill('Maya');
