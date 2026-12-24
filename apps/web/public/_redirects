@@ -8,3 +8,5 @@
 /about/ / 200
 /practice / 200
 /practice/ / 200
+/lab / 200
+/lab/* / 200

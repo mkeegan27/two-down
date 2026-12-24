@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { weekday } from '@two-down/game';
 import { describe, expect, it } from 'vitest';
 import { buildBank, readBank, readReview, serializeBank } from './bank.ts';
+import { buildGolf, serializeGolf } from './golf.ts';
 import { schedulable } from './schedule.ts';
 import { buildSamples, serializeSamples } from './samples.ts';
 import { dataPath, readDictionary, readFamiliarity } from './words.ts';
@@ -65,5 +66,19 @@ describe('sample puzzles', () => {
     for (const { date, words } of puzzles) {
       expect(words[0].word.length).toBe(weekday(date) === 0 ? 8 : 7);
     }
+  });
+});
+
+describe('hint golf words', () => {
+  const golf = buildGolf(bank, readFamiliarity());
+
+  it('are what is committed', () => {
+    expect(serializeGolf(golf) === read('golf.json')).toBe(true);
+  });
+
+  it('use no word a real puzzle can', () => {
+    const real = new Set(schedulable(bank, false).map((w) => w.word));
+    expect(golf.holes.filter((h) => real.has(h.word))).toEqual([]);
+    expect(new Set(golf.holes.map((h) => h.word)).size).toBe(golf.holes.length);
   });
 });

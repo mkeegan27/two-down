@@ -9,5 +9,11 @@ const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app root element');
 
 watchTheme();
-init();
-render(<App />, root);
+if (/^\/lab(\/|$)/.test(location.pathname)) {
+  // Experiments, in a file of their own that players never download.
+  const { Lab } = await import('./lab/Lab');
+  render(<Lab />, root);
+} else {
+  init();
+  render(<App />, root);
+}

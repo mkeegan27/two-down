@@ -1,11 +1,15 @@
-import { useLayoutEffect } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { backspace, submitMode, typeLetter } from '../store';
 
 /**
  * On a keyboard, typing goes to whichever word the keys point at: letters
  * add, Backspace takes the last back, Enter plays it.
  */
-export function useTyping() {
+export function useTyping(submit: () => void = submitMode) {
+  const submitRef = useRef(submit);
+  useLayoutEffect(() => {
+    submitRef.current = submit;
+  });
   // Listen before the screen paints, so no keystroke lands between the two.
   useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -16,7 +20,7 @@ export function useTyping() {
       const onControl = target?.closest('button:not(.word-input), a') != null;
       if (/^[a-z]$/i.test(event.key)) typeLetter(event.key);
       else if (event.key === 'Backspace') backspace();
-      else if (event.key === 'Enter' && !onControl) submitMode();
+      else if (event.key === 'Enter' && !onControl) submitRef.current();
       else return;
       event.preventDefault();
     };
