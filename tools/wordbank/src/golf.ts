@@ -5,12 +5,13 @@
  * The words are ones the real scheduler refuses, because their own letters give
  * them away, so a round of golf can never spoil a daily. "Could only mean"
  * counts against every everyday word of the same length. Par is the length of
- * the shortest everyday hint that leaves just the one.
+ * the shortest hint people know that leaves just the one.
  */
 
 import { createHash } from 'node:crypto';
 import { colorWord } from '@two-down/game';
 import { commonHintWords, type BankWord } from './bank.ts';
+import { FAMILIAR_ZIPF } from './words.ts';
 
 export const GOLF_LENGTH = 7;
 /** How many words there are to play. */
@@ -31,7 +32,7 @@ export interface GolfHole {
   word: string;
   decoys: string;
   par: number;
-  /** Every everyday hint that makes par, most familiar first. */
+  /** Every hint people know that makes par, most familiar first. */
   best: string[];
 }
 
@@ -59,6 +60,8 @@ export function buildGolf(
     .filter((w) => !RUDE.test(w))
     .sort((a, b) => (familiarity.get(b) ?? 0) - (familiarity.get(a) ?? 0) || (a < b ? -1 : 1));
   const everyday = common.filter((w) => w.length === GOLF_LENGTH);
+  // Par is fair only if it's a word most people would think of.
+  const known = common.filter((w) => (familiarity.get(w) ?? 0) >= FAMILIAR_ZIPF);
   const onlyFits = (hint: string, word: string) => {
     const seen = colorWord(hint, word).join();
     return everyday.every((w) => w === word || colorWord(hint, w).join() !== seen);
@@ -74,7 +77,7 @@ export function buildGolf(
   const built: GolfHole[] = [];
   for (const { word, decoys } of [...SAMPLES, ...refused]) {
     if (built.length === holes) break;
-    const hints = common.filter((w) => !w.includes(word) && canSpell(word + decoys, w));
+    const hints = known.filter((w) => !w.includes(word) && canSpell(word + decoys, w));
     for (let par = 3; par <= LONGEST_PAR; par++) {
       const best = hints.filter((w) => w.length === par && onlyFits(w, word));
       if (best.length === 0) continue;

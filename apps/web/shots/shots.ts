@@ -325,6 +325,22 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'This is your own invite' }).waitFor();
   },
+  golf: async (page) => {
+    await page.goto('/lab/golf');
+    await tryGolfHints(page, ['send', 'hose']);
+    await page.keyboard.type('hol');
+    await page.getByRole('button', { name: 'Try HOL' }).waitFor();
+  },
+  golfdone: async (page) => {
+    await page.goto('/lab/golf');
+    await tryGolfHints(page, ['send', 'hose', 'hold']);
+    await page.getByRole('heading', { name: 'Par' }).waitFor();
+  },
+  golffriend: async (page) => {
+    await page.goto('/lab/golf/1/hold');
+    await page.getByRole('heading', { name: 'One hint. What’s the word?' }).waitFor();
+    await page.keyboard.type('dolp');
+  },
   guess: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Maya');
@@ -534,6 +550,15 @@ async function openFirstHint(page: Page) {
   await page.getByRole('button', { name: 'Start a game with a friend' }).click();
   await page.getByRole('heading', { name: 'Start with a hint' }).waitFor();
   await page.keyboard.type(HINT);
+}
+
+async function tryGolfHints(page: Page, words: string[]) {
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  for (const [i, word] of words.entries()) {
+    await page.keyboard.type(word);
+    await page.keyboard.press('Enter');
+    if (i < words.length - 1 || words.length < 3) await page.locator('.golf-try').nth(i).waitFor();
+  }
 }
 
 async function openSolo(page: Page) {

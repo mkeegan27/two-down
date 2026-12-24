@@ -112,7 +112,9 @@ function Tries({
       }
       await straighten();
       const a = attempt(hole, word);
-      clearTyping();
+      // Letters typed while it was being played start the next one.
+      draft.value = draft.value.slice(word.length);
+      notice.value = null;
       announce(`${upper(word)}. ${verdict(a, hole)}`);
       onAttempt(a);
     } catch {

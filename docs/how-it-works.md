@@ -41,6 +41,12 @@ A pair who want more than the daily can play 5 extra games, on 6-letter words th
 
 Every pair gets the same daily, but not the same extra games: the server keeps track of which ones each player has been given, with any partner, and picks one that's new to both.
 
+## The lab
+
+`/lab` holds experiments that aren't part of the game. Nothing in the app links to it, and `main.tsx` loads it as a separate file, so players never download it. Each experiment is one entry in `apps/web/src/lab/Lab.tsx`, with its pages under `/lab/<name>`.
+
+**Hint golf** (`/lab/golf`) is for one player. You see a word and the tiles a partner would hold, and look for the shortest hint that could only mean that word: its colors have to rule out every other everyday word of that length. Par is the shortest well-known word that does it. A hint that works can be sent to a friend, whose link shows only the hint and asks for the word. The words are ones the daily refuses (`tools/wordbank/src/golf.ts`), and nothing is saved.
+
 ## Leaving and deleting
 
 Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. `/privacy` says all this to players.

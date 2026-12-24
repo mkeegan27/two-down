@@ -16,7 +16,7 @@ export interface Hole {
   word: string;
   decoys: string;
   par: number;
-  /** Every everyday hint that makes par. */
+  /** Every hint people know that makes par. */
   best: readonly string[];
 }
 

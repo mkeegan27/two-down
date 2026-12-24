@@ -3,9 +3,16 @@
   {
    "word": "dolphin",
    "decoys": "ears",
-   "par": 3,
+   "par": 4,
    "best": [
-    "pol"
+    "deal",
+    "held",
+    "hold",
+    "hole",
+    "pole",
+    "dale",
+    "dope",
+    "halo"
    ]
   },
   {
@@ -63,10 +70,7 @@
    "decoys": "deir",
    "par": 4,
    "best": [
-    "amen",
-    "moan",
-    "omen",
-    "smog"
+    "amen"
    ]
   },
   {
@@ -88,10 +92,12 @@
   {
    "word": "musical",
    "decoys": "efnr",
-   "par": 4,
+   "par": 5,
    "best": [
-    "mule",
-    "macs"
+    "music",
+    "smile",
+    "clues",
+    "mails"
    ]
   },
   {
@@ -109,8 +115,7 @@
    "best": [
     "beth",
     "herb",
-    "beau",
-    "grub"
+    "beau"
    ]
   },
   {
@@ -136,12 +141,7 @@
    "best": [
     "wears",
     "crews",
-    "swore",
-    "crows",
-    "robes",
-    "brows",
-    "wares",
-    "warts"
+    "swore"
    ]
   },
   {
@@ -150,8 +150,7 @@
    "par": 3,
    "best": [
     "jaw",
-    "jew",
-    "yew"
+    "jew"
    ]
   },
   {
@@ -188,9 +187,7 @@
     "chess",
     "seals",
     "isles",
-    "sails",
-    "liars",
-    "laces"
+    "sails"
    ]
   },
   {
@@ -202,17 +199,7 @@
     "micro",
     "sperm",
     "paved",
-    "vapor",
-    "moira"
-   ]
-  },
-  {
-   "word": "refugee",
-   "decoys": "adin",
-   "par": 5,
-   "best": [
-    "fungi",
-    "fudge"
+    "vapor"
    ]
   },
   {
@@ -221,8 +208,7 @@
    "par": 4,
    "best": [
     "lost",
-    "holt",
-    "lash"
+    "holt"
    ]
   },
   {
@@ -261,9 +247,10 @@
   {
    "word": "quicker",
    "decoys": "anot",
-   "par": 4,
+   "par": 5,
    "best": [
-    "turk"
+    "truck",
+    "trunk"
    ]
   },
   {
@@ -271,8 +258,7 @@
    "decoys": "cenr",
    "par": 4,
    "best": [
-    "ding",
-    "deli"
+    "ding"
    ]
   },
   {
@@ -280,8 +266,7 @@
    "decoys": "hort",
    "par": 4,
    "best": [
-    "meal",
-    "deli"
+    "meal"
    ]
   },
   {
@@ -292,9 +277,7 @@
     "heart",
     "habit",
     "brent",
-    "trait",
-    "latte",
-    "britt"
+    "trait"
    ]
   },
   {
@@ -303,8 +286,7 @@
    "par": 4,
    "best": [
     "room",
-    "doom",
-    "moot"
+    "doom"
    ]
   },
   {
@@ -322,10 +304,7 @@
    "best": [
     "lion",
     "oval",
-    "vent",
-    "vial",
-    "veal",
-    "vail"
+    "vent"
    ]
   },
   {
@@ -333,8 +312,7 @@
    "decoys": "dimn",
    "par": 4,
    "best": [
-    "thee",
-    "beet"
+    "thee"
    ]
   },
   {
@@ -343,8 +321,7 @@
    "par": 5,
    "best": [
     "toxic",
-    "oxide",
-    "toxin"
+    "oxide"
    ]
   },
   {
@@ -357,8 +334,7 @@
     "chop",
     "chap",
     "clap",
-    "reap",
-    "carp"
+    "reap"
    ]
   },
   {
@@ -366,10 +342,7 @@
    "decoys": "acpw",
    "par": 5,
    "best": [
-    "large",
-    "liter",
-    "regal",
-    "lager"
+    "large"
    ]
   },
   {
@@ -392,11 +365,7 @@
     "fall",
     "fell",
     "fuel",
-    "fill",
-    "riff",
-    "fife",
-    "lull",
-    "ruff"
+    "fill"
    ]
   },
   {
@@ -444,9 +413,10 @@
   {
    "word": "magical",
    "decoys": "enst",
-   "par": 3,
+   "par": 4,
    "best": [
-    "mig"
+    "calm",
+    "cage"
    ]
   },
   {
@@ -461,9 +431,10 @@
   {
    "word": "cartoon",
    "decoys": "deis",
-   "par": 3,
+   "par": 4,
    "best": [
-    "coo"
+    "root",
+    "torn"
    ]
   },
   {
@@ -474,17 +445,18 @@
     "route",
     "rogue",
     "rouge",
-    "suing",
-    "rouse",
-    "gusto"
+    "suing"
    ]
   },
   {
    "word": "slavery",
    "decoys": "dopu",
-   "par": 4,
+   "par": 5,
    "best": [
-    "slay"
+    "plays",
+    "solve",
+    "slave",
+    "slope"
    ]
   },
   {
@@ -500,8 +472,7 @@
    "decoys": "afil",
    "par": 5,
    "best": [
-    "truly",
-    "corny"
+    "truly"
    ]
   },
   {
@@ -534,9 +505,7 @@
     "lived",
     "valid",
     "devil",
-    "rival",
-    "delve",
-    "revel"
+    "rival"
    ]
   },
   {
@@ -583,6 +552,15 @@
    "par": 3,
    "best": [
     "wet"
+   ]
+  },
+  {
+   "word": "officer",
+   "decoys": "anpt",
+   "par": 5,
+   "best": [
+    "after",
+    "offer"
    ]
   }
  ],

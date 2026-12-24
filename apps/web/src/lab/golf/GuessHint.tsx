@@ -10,7 +10,7 @@ import { shake, straighten, wave } from '../../lib/motion';
 import { useTyping } from '../../lib/typing';
 import { announce, busy, guessDraft, notice } from '../../store';
 import { go } from '../path';
-import { attempt, holeAddress, nextHole, type Hole } from './rules';
+import { attempt, holeAddress, isIn, nextHole, type Hole } from './rules';
 import { clearTyping, useTable } from './table';
 
 /** A friend's hint, and the word to guess from it alone. */
@@ -19,7 +19,8 @@ export function GuessHint({ hole, hint }: { hole: Hole; hint: string }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const [misses, setMisses] = useState<readonly string[]>([]);
   const [end, setEnd] = useState<'solved' | 'shown' | null>(null);
-  const { colors } = attempt(hole, hint);
+  const played = attempt(hole, hint);
+  const { colors } = played;
   const clues = [{ word: hint, colors }];
   const length = hole.word.length;
   const facts = knowledge(length, clues);
@@ -77,8 +78,8 @@ export function GuessHint({ hole, hint }: { hole: Hole; hint: string }) {
         One hint. What’s the word?
       </h1>
       <p class="muted">
-        A friend picked it for you. Teal is the right spot, orange is in the word. Only one everyday
-        word fits.
+        A friend picked it for you. Teal is the right spot, orange is in the word.
+        {isIn(played) && ' Only one everyday word fits.'}
       </p>
       <WordPanel
         id="golf"

@@ -36,6 +36,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **2 Down's two-phone play**, on top of that: `apps/server/src/objects.ts`, `live.ts`
 - **Notifications:** `apps/server/src/notices.ts` (what they say), `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`
 - **Extra games** (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
+- **Lab** (experiments at `/lab`, which nothing in the app links to; players never download it): `apps/web/src/lab/`
 - **Email sign-up:** `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
 - **Rate limits:** `apps/server/src/limits.ts`
 - **Page addresses:** `apps/web/public/_redirects`. Anything not listed is a 404
