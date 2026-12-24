@@ -348,7 +348,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   },
   countdownfriend: async (page) => {
     await page.goto('/lab/down-to-one/1/thread-phone');
-    await page.getByRole('heading', { name: '2 hints, two words' }).waitFor();
+    await page.getByRole('heading', { name: 'Guess both from a friend’s 2 hints' }).waitFor();
     await page.keyboard.type('dolp');
   },
   whatfits: async (page) => {

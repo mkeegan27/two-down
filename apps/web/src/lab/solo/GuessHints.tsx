@@ -68,10 +68,9 @@ export function GuessHints({ target, hints }: { target: Target; hints: readonly 
   if (ended) return <Answer target={target} solved={solved} guesses={guesses} />;
   return (
     <main class="screen turn solo">
-      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        {hints.length === 1 ? 'One hint' : `${hints.length} hints`}, two words
+      <h1 ref={headingRef} tabIndex={-1} class="screen-title count-title">
+        Guess both from a friend’s {hints.length === 1 ? 'hint' : `${hints.length} hints`}
       </h1>
-      <p class="muted">From a friend. Guess them both.</p>
       {words.map((w, i) => {
         const clues = cluesFor(w, hints);
         const facts = knowledge(w.length, clues);

@@ -74,7 +74,7 @@ test('down to one: count down with hints, then a friend guesses from them', asyn
 
   const friend = await (await browser.newContext()).newPage();
   await friend.goto(await page.title());
-  await expect(title(friend, '2 hints, two words')).toBeFocused();
+  await expect(title(friend, 'Guess both from a friend’s 2 hints')).toBeFocused();
   await expect(friend.getByText('DOLPHIN')).toHaveCount(0);
   await expectNoAxeViolations(friend);
   await enter(friend, 'harness');
