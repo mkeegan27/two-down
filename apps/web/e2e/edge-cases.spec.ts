@@ -601,8 +601,10 @@ test('keeps a hint the server was too busy for', async ({ browser }, info) => {
     await p.routeWebSocket(/\/api\/room/, (ws) => {
       const server = ws.connectToServer();
       ws.onMessage((message) => {
-        if (busy) ws.send(JSON.stringify({ type: 'refused', reason: 'too-fast' }));
-        else server.send(message);
+        // Only a move hears back. A letter being typed is just dropped.
+        const move = String(message).includes('"type":"move"');
+        if (busy && move) ws.send(JSON.stringify({ type: 'refused', reason: 'too-fast' }));
+        else if (!busy) server.send(message);
       });
     });
   }

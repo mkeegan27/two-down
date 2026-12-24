@@ -29,7 +29,21 @@ export type ClientMessage =
   | { type: 'reveal' }
   /** Withdraw your ask to reveal, or turn down your partner's. */
   | { type: 'keep-playing' }
+  | Spelling
   | LookingMessage;
+
+/**
+ * How many letters the player whose turn it is has down, and for what. Only
+ * ever how many: which ones would tell their partner more than a hint may.
+ * It's passed on as it comes and never kept.
+ */
+export interface Spelling {
+  type: 'spelling';
+  /** The `moveNumber` it's for. */
+  turn: number;
+  kind: 'hint' | 'guess';
+  count: number;
+}
 
 /** What `/api/team` tells a phone about the team it has a seat on. */
 export interface TeamInfo {
@@ -88,6 +102,8 @@ export type ServerMessage =
       /** Whoever's turn it is wasn't looking, and has been sent a notification. */
       notified: boolean;
     }
+  /** The partner put a letter down, or took one back. */
+  | Spelling
   /** A move that wasn't played, and why. It cost nothing. */
   | { type: 'refused'; reason: RefusalReason; detail?: string }
   | SeatMovedMessage;
@@ -95,6 +111,7 @@ export type ServerMessage =
 /** The longest client message worth reading. A move is well under this. */
 export const MAX_MESSAGE_BYTES = 512;
 
+const MAX_LETTERS = 15;
 const WORD = /^[a-z]{1,15}$/i;
 
 /** Reads a message from a phone, or null if it isn't one. */
@@ -113,10 +130,17 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   if (data.type === 'looking' && typeof data.here === 'boolean') {
     return { type: 'looking', here: data.here };
   }
-  if (data.type !== 'move') return null;
+  if (data.type !== 'move' && data.type !== 'spelling') return null;
 
   const { turn, move } = data;
   if (typeof turn !== 'number' || !Number.isInteger(turn) || turn < 1) return null;
+  if (data.type === 'spelling') {
+    const { kind, count } = data;
+    if (kind !== 'hint' && kind !== 'guess') return null;
+    if (typeof count !== 'number' || !Number.isInteger(count)) return null;
+    if (count < 0 || count > MAX_LETTERS) return null;
+    return { type: 'spelling', turn, kind, count };
+  }
   if (!isRecord(move)) return null;
   if (move.kind === 'pass') return { type: 'move', turn, move: { kind: 'pass' } };
   if ((move.kind === 'hint' || move.kind === 'guess') && typeof move.word === 'string') {

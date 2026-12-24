@@ -61,6 +61,7 @@ import {
   backfillDays,
   begun,
   judge,
+  mayShowSpelling,
   newRoom,
   roomName,
   roomNames,
@@ -572,8 +573,18 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
     return viewMessage(room, seat, team);
   }
 
-  protected override mayMessage(address: string): Promise<boolean> {
-    return spend(this.env, address);
+  protected override async mayMessage(
+    address: string,
+    message: ClientMessage | null,
+  ): Promise<boolean> {
+    // Counted apart, so typing never uses up what moves need.
+    if (message?.type !== 'spelling') return spend(this.env, address);
+    if (this.env.RATE_LIMITS === 'off') return true;
+    return (await this.env.TYPING_LIMIT.limit({ key: address })).success;
+  }
+
+  protected override passing(message: ClientMessage): boolean {
+    return message.type === 'spelling';
   }
 
   /** `seat`'s view of the game, for the start screen, or null if nobody has opened it yet. */
@@ -603,6 +614,10 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
     message: ClientMessage,
     ws: WebSocket,
   ): Promise<void> {
+    if (message.type === 'spelling') {
+      if (mayShowSpelling(room, seat, message)) this.sendTo(partnerOf(seat), message);
+      return;
+    }
     const outcome = judge(room, seat, message, lexicon);
     if (outcome.kind === 'refused') {
       this.send(ws, outcome.reply);

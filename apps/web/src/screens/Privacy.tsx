@@ -27,7 +27,8 @@ export function PrivacyScreen() {
       <ul>
         <li>
           <strong>On two phones:</strong> the name you type, your time zone, and your team’s games
-          and results. Your partner sees your name and your turns.
+          and results. Your partner sees your name and your turns. While you spell a word, they also
+          see how many letters you have down, but not which ones. We don’t keep that.
         </li>
         <li>
           <strong>On one phone or on your own:</strong> your names and game stay on your phone.

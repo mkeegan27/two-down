@@ -76,22 +76,22 @@ class TapRoom extends PairRoom<
   { blocked?: string },
   Record<Seat, number>,
   { seat: Seat; names: TeamView['names'] },
-  { type: 'tap' },
+  { type: 'tap' | 'hover' },
   TapView
 > {
   protected override begin() {
     return { 1: 0, 2: 0 };
   }
   protected override read(data: string) {
-    return data === 'tap'
-      ? { type: 'tap' as const }
-      : data === 'hide'
-        ? { type: 'looking' as const, here: false }
-        : null;
+    if (data === 'tap' || data === 'hover') return { type: data } as const;
+    return data === 'hide' ? { type: 'looking' as const, here: false } : null;
   }
   protected override async play(game: Record<Seat, number>, seat: Seat) {
     await this.save({ ...game, [seat]: game[seat] + 1 });
     this.broadcast();
+  }
+  protected override passing(message: { type: string }) {
+    return message.type === 'hover';
   }
   protected override viewMessage(game: Record<Seat, number>, seat: Seat, team: TeamView) {
     return { type: 'taps' as const, yours: game[seat], theirs: game[seat === 1 ? 2 : 1], team };
@@ -149,8 +149,13 @@ test('a room turns away what it can’t read, a flood, and a move with no partne
   expect(sam.sent).toEqual([{ type: 'refused', reason: 'bad-message' }]);
   await from(maya, 'tap');
   expect(maya.sent).toEqual([{ type: 'refused', reason: 'too-fast' }]);
+  // One that only matters in the moment is dropped, without a word.
+  await from(maya, 'hover');
+  expect(maya.sent).toHaveLength(1);
 
   const alone = await tapRoom({ 1: 'Sam', 2: null });
+  await alone.from(alone.sam, 'hover');
+  expect(alone.sam.sent).toEqual([]);
   await alone.from(alone.sam, 'tap');
   expect(alone.sam.sent).toEqual([{ type: 'refused', reason: 'waiting-for-partner' }]);
   expect(alone.data.get('room')).toEqual({ 1: 0, 2: 0 });

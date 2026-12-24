@@ -5,6 +5,7 @@
  */
 
 import {
+  currentSeat,
   firstSeatOn,
   addDays,
   daysBetween,
@@ -21,6 +22,7 @@ import {
   type Puzzle,
   type Seat,
   type ServerMessage,
+  type Spelling,
   type TeamView,
 } from '@two-down/game';
 import { todayIn } from '@two-down/pair/server';
@@ -109,8 +111,8 @@ export function judge(
   message: ClientMessage,
   lexicon: Lexicon,
 ): Outcome {
-  // Not a move: the room answers it itself.
-  if (message.type === 'looking') return refuse('bad-message');
+  // Not moves: the room deals with these itself.
+  if (message.type === 'looking' || message.type === 'spelling') return refuse('bad-message');
   // A reveal can cross the winning guess on its way here; the win stands.
   if (isOver(room)) return refuse('game-over');
 
@@ -142,6 +144,11 @@ function refuse(
     kind: 'refused',
     reply: detail === undefined ? { type: 'refused', reason } : { type: 'refused', reason, detail },
   };
+}
+
+/** Whether `seat`'s partner should hear how many letters they have down: only on their own turn. */
+export function mayShowSpelling(room: RoomRecord, seat: Seat, { turn }: Spelling): boolean {
+  return !isOver(room) && turn === moveNumber(room.state) && currentSeat(room.state) === seat;
 }
 
 /** What `seat`'s phone is sent: its own view and the team. */
