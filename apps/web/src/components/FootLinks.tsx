@@ -1,13 +1,15 @@
+import { PageLink } from './PageLink';
+
 /** The quiet links at the foot of the start screens. */
 export function FootLinks() {
   return (
     <>
-      <a class="foot-link" href="/about">
+      <PageLink page="about" class="foot-link">
         About
-      </a>
-      <a class="foot-link" href="/privacy">
+      </PageLink>
+      <PageLink page="privacy" class="foot-link">
         Privacy
-      </a>
+      </PageLink>
     </>
   );
 }

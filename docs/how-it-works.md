@@ -15,6 +15,8 @@ One Worker serves the built web app as static files and handles `/api/*` itself,
 
 When the invite has a hint in it, they play that turn before joining. `GET /api/join/:code/turn` sends their view of the game and checks the hint they spell, without storing anything. They give their name when they send it (`screens/SignHint.tsx`), which takes the seat and then plays the hint. If something goes wrong in between, their turn opens with the letters still on the rack.
 
+An invite with a hint in it is a `/hint/` link rather than a `/join/` one. Both open the same screen, but chats preview `/hint/` with a card that says a hint is waiting, the same for every invite (`hintPage` in `apps/web/vite.config.ts`).
+
 Either way the schedule and the dictionary never ship in the static site.
 
 ## Playing through the day
@@ -42,6 +44,14 @@ The results end on tomorrow: who goes first, and when the puzzle opens. If that'
 A pair who want more than the daily can play 5 extra games, on 6-letter words the daily never uses. Either of you starts one from the start screen or the results, and it waits in the same place for the other. They have no deadline, and stay out of stats, streaks and the share card.
 
 Every pair gets the same daily, but not the same extra games: the server keeps track of which ones each player has been given, with any partner, and picks one that's new to both.
+
+## While something loads
+
+A page takes its final shape at once, with a blank block over each thing that's still on its way. The blocks lie askew and lift one at a time. When the answer comes, each turns straight and pops off, with the number or letter already underneath (`Blank` in `packages/ui`). Where the page's shape depends on the answer, as with an invite, the logo's letters drop down their column instead (`WaitingPage`). `index.html` draws the same thing while the app itself loads.
+
+A button that needs the server goes down and stays down until there's an answer (`GoButton`). A word being checked or sent has its tiles tapped along the row. If a two-phone game loses its connection, only Play goes down, since the rest still works.
+
+Quick answers show no words. After 4 seconds a wait says it's still trying, and after 10 a request gives up, so the screen can say what went wrong. The start and stats screens open on what they last showed, kept on the phone. With Reduce Motion on, nothing moves and a short line says it's loading.
 
 ## Leaving and deleting
 

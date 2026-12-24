@@ -1,4 +1,5 @@
 import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
+import { GoButton, ReconnectingButton } from '../components/GoButton';
 import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
 import { Keyboard, ShuffleButton } from '../components/Keys';
@@ -16,7 +17,6 @@ import {
   busy,
   canGuess,
   canHint,
-  connection,
   draft,
   extraNumber,
   finishingYesterday,
@@ -31,6 +31,7 @@ import {
   playMode,
   revealAsk,
   setMode,
+  reconnecting,
   submitMode,
   view,
 } from '../store';
@@ -205,17 +206,10 @@ function BothWords() {
       <div class={done ? 'controls controls--done' : 'controls'} inert={done}>
         {/* Your partner asking to reveal is the one thing from the menu that shows here. */}
         {live && revealAsk.value === them && <GiveUp />}
-        {notice.value ? (
+        {notice.value && (
           <p class="notice" role="alert">
             {notice.value}
           </p>
-        ) : (
-          live &&
-          connection.value !== 'open' && (
-            <p class="notice notice--quiet late" role="status">
-              Connecting…
-            </p>
-          )
         )}
         {both && (
           <div class="mode-toggle" role="group" aria-label="Keyboard">
@@ -254,17 +248,20 @@ function BothWords() {
               Pass
             </button>
           )}
-          {waiting ? (
+          {reconnecting.value ? (
+            <ReconnectingButton />
+          ) : waiting ? (
             <WaitingButton partner={n[them]} />
           ) : (
-            <button
-              type="button"
+            <GoButton
               class="button button--primary controls-go"
-              disabled={busy.value || done}
+              doing={live ? 'Sending' : 'Checking'}
+              only
+              disabled={done}
               onClick={submitMode}
             >
               {hinting ? (hint ? `Play ${upper(hint)}` : 'Play hint') : 'Guess'}
-            </button>
+            </GoButton>
           )}
         </div>
       </div>

@@ -3,10 +3,10 @@
  * a locked phone doesn't lose it, and the two players' names. Nothing leaves
  * the phone. A two-phone game lives on the server; the phone keeps only its
  * seat cookie, which no script can read, the hint or guess being tried out, and
- * what the start screen last showed.
+ * what the start and stats screens last showed.
  */
 
-import type { GameState, IsoDate, TeamInfo } from '@two-down/game';
+import type { GameState, IsoDate, LifetimeStats, TeamInfo } from '@two-down/game';
 import type { TodayGames } from './api';
 import type { Draft } from './compose';
 import type { Names } from './describe';
@@ -111,6 +111,7 @@ export function forgetTeam(teamId: string): void {
   try {
     localStorage.removeItem(draftKey(teamId));
     localStorage.removeItem(seenKey(teamId));
+    localStorage.removeItem(statsKey(teamId));
   } catch {
     // Nothing to forget.
   }
@@ -137,6 +138,20 @@ export function saveHome(home: Omit<SavedHome, 'version'>): void {
   // Join codes let someone take a seat, and the start screen never shows them.
   const teams = home.teams.map((t) => ({ ...t, invite: null, shortCode: null }));
   write(HOME_KEY, { version: HOME_VERSION, ...home, teams });
+}
+
+/** Bumped whenever the shape of the stats changes, like VERSION above. */
+const STATS_VERSION = 1;
+const statsKey = (teamId: string) => `${PREFIX}stats:${teamId}`;
+
+/** A team's stats as this phone last saw them, so their screen opens on numbers. */
+export function loadSavedStats(teamId: string): LifetimeStats | undefined {
+  const saved = read(statsKey(teamId)) as { version: number; stats: LifetimeStats } | null;
+  return saved?.version === STATS_VERSION ? saved.stats : undefined;
+}
+
+export function saveStats(teamId: string, stats: LifetimeStats): void {
+  write(statsKey(teamId), { version: STATS_VERSION, stats });
 }
 
 /** How far into a two-phone game this phone has looked: its day, and the turns played by then. */

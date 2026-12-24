@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { busy, makeShortCode, team } from '../store';
+import { GoButton } from './GoButton';
+import { makeShortCode, team } from '../store';
 import { Tile } from '@two-down/ui';
 
 /**
@@ -42,14 +43,13 @@ export function ShortCode() {
           <p class="muted small">Works for 10 minutes.</p>
         </>
       ) : (
-        <button
-          type="button"
+        <GoButton
           class="button button--wide"
-          disabled={busy.value}
+          doing="Making a code"
           onClick={() => void makeShortCode()}
         >
           Show a code to type instead
-        </button>
+        </GoButton>
       )}
     </section>
   );

@@ -11,11 +11,15 @@ export function inviteMessage(t: Pick<TeamInfo, 'hint' | 'names' | 'seat'>): str
     : `${t.names[t.seat] ?? 'A friend'} wants to play 2 Down with you.`;
 }
 
+/** A team's join link, for the code in its invite. */
+export const inviteLink = (t: Pick<TeamInfo, 'hint'>, code: string) =>
+  joinLink(code, t.hint !== undefined);
+
 /** Copies a team's join link and nothing else. False if it couldn't. */
 export async function copyInviteLink(t: TeamInfo): Promise<boolean> {
   if (!t.invite) return false;
   try {
-    await navigator.clipboard.writeText(joinLink(t.invite));
+    await navigator.clipboard.writeText(inviteLink(t, t.invite));
     return true;
   } catch {
     return false;
@@ -26,7 +30,7 @@ export async function copyInviteLink(t: TeamInfo): Promise<boolean> {
 export async function sendInvite(t: TeamInfo): Promise<boolean> {
   if (!t.invite) return false;
   const text = inviteMessage(t);
-  const url = joinLink(t.invite);
+  const url = inviteLink(t, t.invite);
   try {
     if (canShare()) await navigator.share({ title: '2 Down', text, url });
     else await navigator.clipboard.writeText(`${text}\n${url}`);

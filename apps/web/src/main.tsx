@@ -12,4 +12,6 @@ if (!root) throw new Error('Missing #app root element');
 watchTheme();
 init();
 smoothScreens(() => place.value, gameOpened);
+// The logo that stood in while this loaded.
+document.getElementById('boot')?.remove();
 render(<App />, root);

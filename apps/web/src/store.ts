@@ -43,7 +43,14 @@ import {
 import * as api from './lib/api';
 import * as compose from './lib/compose';
 import * as motion from './lib/motion';
-import { describeError, describeTurn, upper, whatNext, type Names } from './lib/describe';
+import {
+  describeError,
+  NOT_CONNECTED,
+  describeTurn,
+  upper,
+  whatNext,
+  type Names,
+} from './lib/describe';
 import { canShare, copyInviteLink, sendInvite } from './lib/invite';
 import { closeNotices, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
@@ -52,7 +59,9 @@ import {
   clearGame,
   forgetTeam,
   loadHome,
+  loadSavedStats,
   saveHome,
+  saveStats,
   loadSeen,
   saveSeen,
   loadDraft,
@@ -182,9 +191,15 @@ const teamsFailed = signal(false);
 const todayFailed = signal(false);
 /** The start screen doesn't know yet who this phone plays with. */
 export const teamsLoading = computed(() => teams.value === undefined && !teamsFailed.value);
+/** It couldn't find out who. */
+export const teamsUnknown = computed(() => teams.value === undefined && teamsFailed.value);
 /** It knows who, but not yet where their game stands: true while asking, false if that failed. */
 export const todayLoading = computed(
   () => !!homeTeam.value && !todayViews.value.has(homeTeam.value.id) && !todayFailed.value,
+);
+/** It couldn't find that out either. */
+export const todayUnknown = computed(
+  () => !!homeTeam.value && !todayViews.value.has(homeTeam.value.id) && todayFailed.value,
 );
 effect(() => {
   if (!teams.value) return;
@@ -285,6 +300,27 @@ effect(() => {
     return;
   }
   const timer = setTimeout(() => (slow.value = true), 300);
+  return () => {
+    clearTimeout(timer);
+  };
+});
+// A word that's taking a while to check or send: its tiles are tapped along the row.
+effect(() => (slow.value ? motion.tapAlong() : undefined));
+
+/** True once a two-phone game has been without its connection long enough to say so. */
+export const reconnecting = signal(false);
+const lostTouch = computed(
+  () => playMode.value === 'live' && !!liveView.value && connection.value !== 'open',
+);
+effect(() => {
+  if (!lostTouch.value) {
+    reconnecting.value = false;
+    return;
+  }
+  const timer = setTimeout(() => {
+    reconnecting.value = true;
+    announce('Connection lost. Trying again…');
+  }, 600);
   return () => {
     clearTimeout(timer);
   };
@@ -407,8 +443,7 @@ export function init(): void {
   const key = api.practiceKeyInPath();
   const playFor = api.playLinkTeam();
   if (api.isJoinLink()) screen.value = 'join';
-  else if (/^\/about\/?$/.test(location.pathname)) screen.value = 'about';
-  else if (/^\/privacy\/?$/.test(location.pathname)) screen.value = 'privacy';
+  else if (pageInPath()) screen.value = pageInPath() ?? 'start';
   else if (key === null && playFor === null && location.pathname !== '/')
     screen.value = 'not-found';
   if (key !== null) {
@@ -455,6 +490,52 @@ export function init(): void {
   });
   void closeNotices();
   atEachMidnight(() => void rollOver());
+  // The app says where the page is scrolled to, so the browser doesn't move it first.
+  history.scrollRestoration = 'manual';
+  // The browser's own back and forward, to and from About and Privacy.
+  window.addEventListener('popstate', () => {
+    const page = pageInPath();
+    if (page) showPage(page);
+    else if (screen.value !== shownUnderPage()) {
+      if (pageFrom === 'start') goToStart();
+      else screen.value = pageFrom;
+    }
+  });
+}
+
+// About and Privacy. They have their own addresses, but moving to one inside the app doesn't
+// load a new page.
+
+export type Page = 'about' | 'privacy';
+
+/** The screen Back returns to from one of those pages. */
+let pageFrom: Screen = 'start';
+
+function pageInPath(): Page | null {
+  const found = /^\/(about|privacy)\/?$/.exec(location.pathname);
+  return found ? (found[1] as Page) : null;
+}
+
+/** The screen that's showing, or the one waiting under About or Privacy. */
+function shownUnderPage(): Screen {
+  return screen.value === 'about' || screen.value === 'privacy' ? pageFrom : screen.value;
+}
+
+function showPage(page: Page): void {
+  pageFrom = shownUnderPage();
+  notice.value = null;
+  screen.value = page;
+}
+
+export function openPage(page: Page): void {
+  history.pushState({ inApp: true }, '', `/${page}`);
+  showPage(page);
+}
+
+export function closePage(): void {
+  // Opened from a link, there's nothing of the app's behind it.
+  if ((history.state as { inApp?: boolean } | null)?.inApp) history.back();
+  else goToStart();
 }
 
 export function goToStart(): void {
@@ -511,7 +592,7 @@ export async function rollOver(): Promise<void> {
       yesterdayGames.value = new Map();
     });
   }
-  if (GAME_SCREENS.has(screen.value)) return;
+  if (GAME_SCREENS.has(shownUnderPage())) return;
 
   if (localDate.value !== today.value) {
     localDate.value = today.value;
@@ -526,7 +607,7 @@ export async function rollOver(): Promise<void> {
   if (
     !t ||
     (extraNumber.value === null && t.today === roomDate.value) ||
-    GAME_SCREENS.has(screen.value)
+    GAME_SCREENS.has(shownUnderPage())
   )
     return;
   const waiting = screen.value === 'invite';
@@ -660,10 +741,13 @@ export async function loadStats(): Promise<void> {
   const t = team.value;
   // Practice games are kept out of stats.
   if (!t || t.practice) return;
+  if (stats.value === null) stats.value = undefined;
   try {
-    stats.value = await api.fetchStats(t.id);
+    const fresh = await api.fetchStats(t.id);
+    saveStats(t.id, fresh);
+    if (team.value?.id === t.id) stats.value = fresh;
   } catch {
-    stats.value ??= null;
+    if (team.value?.id === t.id) stats.value ??= null;
   }
 }
 
@@ -696,6 +780,8 @@ export function openStats(teamId?: string): void {
     selectTeam(teamId);
     stats.value = undefined;
   }
+  // Last time's numbers, if there are any, until the new ones land.
+  if (team.value) stats.value ??= loadSavedStats(team.value.id);
   statsFrom = screen.value;
   notice.value = null;
   screen.value = 'stats';
@@ -728,6 +814,12 @@ export async function checkTeam(): Promise<TeamInfo | null | undefined> {
     if (!teamsChecked) return undefined;
   }
   return team.value;
+}
+
+/** The start screen's Try again, when it couldn't find out who this phone plays with. */
+export function retryTeams(): void {
+  teamsFailed.value = false;
+  void checkTeam();
 }
 
 /** Makes one of this phone's teams the current one. */
@@ -989,13 +1081,20 @@ export async function playTogether(teamId?: string, day: string | null = null): 
   // Ask afresh: the team's day may have turned over since the page opened.
   busy.value = true;
   const t = await checkTeam();
-  busy.value = false;
+  // Together, so what comes next picks up the wait without the button coming back up.
+  batch(() => {
+    busy.value = false;
+    openTeam(t, day);
+  });
+}
+
+function openTeam(t: TeamInfo | null | undefined, day: string | null): void {
   if (t === undefined) {
     notice.value = 'Couldn’t reach 2 Down. Check your connection and try again.';
     return;
   }
   if (!t) {
-    await startWithHint();
+    void startWithHint();
     return;
   }
   if (day !== null && day === addDays(t.today, -1) && partnerJoined(t)) {
@@ -1301,6 +1400,8 @@ export function finishWin(): void {
 }
 
 function showRoom(): void {
+  // A reconnect doesn't pull someone off a page they're reading.
+  if (screen.value !== shownUnderPage()) return;
   if (over.value) {
     // Won while this phone was away: it gets to celebrate too, the first time it looks.
     const seen = team.value && loadSeen(team.value.id);
@@ -1364,6 +1465,7 @@ effect(() => {
 
 function onSocketStatus(next: SocketStatus): void {
   connection.value = next;
+  if (next === 'open' && notice.value === NOT_CONNECTED) notice.value = null;
   if (next !== 'closed') return;
   if (!liveView.value && busy.value) {
     // Never got in. It keeps trying, and opens the game if it gets through.
