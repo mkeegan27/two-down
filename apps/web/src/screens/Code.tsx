@@ -3,7 +3,7 @@ import { InAppWarning } from '../components/InAppWarning';
 import { BackButton } from '@two-down/ui';
 import { CodeInput } from '../components/CodeInput';
 import { useFocusOnMount } from '../lib/focus';
-import { busy, enterShortCode, goToStart, notice } from '../store';
+import { busy, enterShortCode, goToStart, notice, slow } from '../store';
 
 /** Joining side by side: type the four letters on your partner's screen. */
 export function CodeScreen() {
@@ -39,7 +39,7 @@ export function CodeScreen() {
           </p>
         )}
         <button type="submit" class="button button--primary button--wide" disabled={busy.value}>
-          {busy.value ? 'Checking…' : 'Next'}
+          {slow.value ? 'Checking…' : 'Next'}
         </button>
       </form>
     </main>

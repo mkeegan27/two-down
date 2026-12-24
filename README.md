@@ -29,7 +29,7 @@ Play it live on two phones, take turns through the day, or pass one phone back a
 
 **"Your turn" notifications use no library or outside service.** The Worker does web push's encryption and signing itself with Web Crypto, and is tested against the worked example in the standard. See [`push.ts`](packages/pair/src/server/push.ts).
 
-**The tiles move like blocks.** They fly from the keyboard into the row, land slightly crooked and straighten when played. It's all the browser's own animations, and all of it is off under Reduce Motion. See [`motion.ts`](apps/web/src/lib/motion.ts).
+**The tiles move like blocks.** They fly from the keyboard into the row, land slightly crooked and straighten when played. Then they travel: a word you play moves to its place on the board or the next screen. It's all the browser's own animations, and all of it is off under Reduce Motion. See [`motion.ts`](apps/web/src/lib/motion.ts) and [`transition.ts`](apps/web/src/lib/transition.ts).
 
 ## Decisions and trade-offs
 

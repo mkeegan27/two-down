@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 
 /**
  * Moves focus to an element when a screen opens, so a screen reader starts at
@@ -8,7 +8,8 @@ import { useEffect, useRef } from 'preact/hooks';
  */
 export function useFocusOnMount<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  useEffect(() => {
+  // Before the screen is first painted, so it's never seen partway down.
+  useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, []);

@@ -8,11 +8,14 @@ export function TileRow({
   word,
   colors,
   label,
+  travels = 'played',
 }: {
   word: string;
   colors?: readonly TileColor[];
   /** Said before the word, e.g. "Your hint". */
   label: string;
+  /** Which tiles these are, on their way between screens (`lib/transition.ts`). */
+  travels?: 'played' | 'given';
 }) {
   return (
     <p class="tile-row">
@@ -20,7 +23,13 @@ export function TileRow({
         {label}: {colors ? describeRow(word, colors) : `${upper(word)}.`}
       </span>
       {Array.from(word, (letter, i) => (
-        <Tile key={i} letter={letter} state={STATE_OF[colors?.[i] ?? 'green']} />
+        <Tile
+          key={i}
+          letter={letter}
+          state={STATE_OF[colors?.[i] ?? 'green']}
+          data-leaves={`${travels}-${i}`}
+          data-arrives={`${travels}-${i}`}
+        />
       ))}
     </p>
   );

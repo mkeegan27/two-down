@@ -41,6 +41,21 @@
     box-shadow: none;
     transform: translateY(var(--tile-depth));
   }
+
+  /* A button that's only off for a moment doesn't blink. */
+  .button:disabled {
+    transition:
+      background-color 120ms 120ms,
+      box-shadow 120ms 120ms,
+      color 120ms 120ms;
+  }
+}
+
+/* A link or a bare row has no side to go down, so it dims. */
+.button--text:active,
+.button--bare:active,
+a:active {
+  opacity: 0.6;
 }
 
 /* High contrast: outlined, since a plain face is close to the page. */

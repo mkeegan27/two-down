@@ -59,7 +59,12 @@ export function FirstTurn() {
           <p class={`word-panel-title seat-mark seat-mark--${them}`} aria-hidden="true">
             {partner}’s hint for you
           </p>
-          <TileRow word={given.word} colors={given.colors} label={`${partner}’s hint for you`} />
+          <TileRow
+            word={given.word}
+            colors={given.colors}
+            label={`${partner}’s hint for you`}
+            travels="given"
+          />
         </div>
       )}
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
@@ -107,7 +112,7 @@ export function FirstTurn() {
         ) : (
           !joining &&
           connection.value !== 'open' && (
-            <p class="notice notice--quiet" role="status">
+            <p class="notice notice--quiet late" role="status">
               Connecting…
             </p>
           )
