@@ -3,6 +3,9 @@
  * opening today's game room.
  *
  *   GET  /api/teams         every team this phone has a seat on, saved partner first
+ *   POST /api/teams/code    a six-letter code that puts this phone's teams in its
+ *                           Home Screen app too, which has cookies of its own
+ *   POST /api/teams/bring   from the app: add the teams a code stands for: { code }
  *   GET  /api/team          one team this phone has a seat on (401 if none)
  *   POST /api/team          start a team: { name, timeZone }, and maybe the first
  *                           hint to send with the invite: { hint: { date, word } }
@@ -28,6 +31,7 @@
 
 import { addDays, viewFor, type Seat, type TeamInfo } from '@two-down/game';
 import {
+  APP_CODE_LENGTH,
   cleanName,
   cleanTimeZone,
   decodePart,
@@ -78,6 +82,7 @@ export async function handleLive(
 
   const isLive =
     pathname === '/api/teams' ||
+    pathname.startsWith('/api/teams/') ||
     pathname === '/api/team' ||
     pathname.startsWith('/api/team/') ||
     pathname === '/api/join' ||
@@ -89,6 +94,8 @@ export async function handleLive(
   if (method !== 'GET' && !sameOrigin(request)) return error(403, 'Wrong origin');
 
   if (pathname === '/api/teams' && method === 'GET') return getTeams(request, env, now);
+  if (pathname === '/api/teams/code' && method === 'POST') return appCode(request, env, now);
+  if (pathname === '/api/teams/bring' && method === 'POST') return bringTeams(request, env, now);
   if (pathname === '/api/team' && method === 'GET') return getTeam(request, env, now);
   if (pathname === '/api/team' && method === 'POST') return startTeam(request, env, now);
   if (pathname === '/api/team/invite' && method === 'POST') return invite(request, env, now);
@@ -193,21 +200,28 @@ async function getTeam(request: Request, env: Env, now: Date): Promise<Response>
   return answer(teamInfo(found.team, found.claim.seat, now));
 }
 
+/** The seats in this phone's cookie that still work, with their teams. */
+async function liveSeats(
+  request: Request,
+  env: Env,
+): Promise<{ claim: SeatClaim; team: TeamRecord }[]> {
+  const found = await Promise.all(
+    seatsFromRequest(request).map(async (claim) => ({
+      claim,
+      team: await env.TEAMS.getByName(claim.teamId).forSeat(claim.seat, await sha256(claim.token)),
+    })),
+  );
+  return found.filter((f): f is { claim: SeatClaim; team: TeamRecord } => f.team !== null);
+}
+
 /**
  * Every team this phone is on, saved partner first. A seat that no longer
  * works (moved to another phone, say) is dropped from the cookie.
  */
 async function getTeams(request: Request, env: Env, now: Date): Promise<Response> {
-  const seats = seatsFromRequest(request);
-  const found = await Promise.all(
-    seats.map(async (claim) => ({
-      claim,
-      team: await env.TEAMS.getByName(claim.teamId).forSeat(claim.seat, await sha256(claim.token)),
-    })),
-  );
-  const live = found.filter((f): f is { claim: SeatClaim; team: TeamRecord } => f.team !== null);
+  const live = await liveSeats(request, env);
   const headers =
-    live.length === seats.length
+    live.length === seatsFromRequest(request).length
       ? {}
       : {
           'set-cookie': seatCookie(
@@ -219,6 +233,65 @@ async function getTeams(request: Request, env: Env, now: Date): Promise<Response
     live.map(({ claim, team }) => teamInfo(team, claim.seat, now)),
     200,
     headers,
+  );
+}
+
+/** A code that puts this phone's teams in its Home Screen app too. */
+async function appCode(request: Request, env: Env, now: Date): Promise<Response> {
+  const live = await liveSeats(request, env);
+  if (live.length === 0) return error(401, 'No team on this phone');
+  const held = await Promise.all(
+    live.map(async ({ claim: { teamId, seat, token } }) => ({
+      teamId,
+      seat,
+      tokenHash: await sha256(token),
+    })),
+  );
+  return answer(await env.CODES.getByName('all').issueForApp(held, now.getTime()), 201);
+}
+
+/**
+ * Adds the teams behind an app code to the ones already here. Each gets a
+ * token of its own, so the browser the code came from keeps its seats. A team
+ * that's here already is left alone.
+ */
+async function bringTeams(request: Request, env: Env, now: Date): Promise<Response> {
+  const body = await readBody(request);
+  const code = normalizeCode(typeof body?.code === 'string' ? body.code : '', APP_CODE_LENGTH);
+  if (!code) return error(404, 'No such code');
+  const codes = env.CODES.getByName('all');
+  const offered = await codes.resolveForApp(code, requestKey(request), now.getTime());
+  if (offered === 'wait') return error(429, 'Too many tries. Wait a few minutes.');
+  if (offered === 'unknown') return error(404, 'No such code');
+
+  const live = await liveSeats(request, env);
+  const missing = offered.filter((o) => !live.some((l) => l.claim.teamId === o.teamId));
+  // Checked before the code is used up, so it still works after leaving a team.
+  if (live.length + missing.length > MAX_SEATS) {
+    return error(409, 'This phone is on too many teams');
+  }
+  if (!(await codes.useForApp(code))) return error(404, 'No such code');
+
+  const brought = await Promise.all(
+    missing.map(async ({ teamId, seat, tokenHash }) => {
+      const token = newSeatToken();
+      const held = await env.TEAMS.getByName(teamId).alsoHold(seat, tokenHash, await sha256(token));
+      return held ? { teamId, seat, token } : null;
+    }),
+  );
+  const added = brought.filter((claim) => claim !== null);
+  const seats = [...live.map((l) => l.claim), ...added];
+  await shareSeen(seats, env);
+  const teams = await Promise.all(
+    seats.map(async ({ teamId, seat, token }) => {
+      const team = await env.TEAMS.getByName(teamId).forSeat(seat, await sha256(token));
+      return team && teamInfo(team, seat, now);
+    }),
+  );
+  return answer(
+    { teams: teams.filter((t) => t !== null), added: added.map((claim) => claim.teamId) },
+    200,
+    { 'set-cookie': seatCookie(seats, new URL(request.url)) },
   );
 }
 

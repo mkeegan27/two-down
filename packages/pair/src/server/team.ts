@@ -17,6 +17,12 @@ export interface SeatRecord {
   name: string;
   /** SHA-256 of the seat token. The token itself is only ever in the phone's cookie. */
   tokenHash: string;
+  /**
+   * The same for other places this player has the game, oldest first. An
+   * iPhone's Home Screen app has cookies of its own, so it needs a token of
+   * its own to be on the same teams as the browser.
+   */
+  alsoHeldBy?: string[];
 }
 
 export interface PairRecord {
@@ -57,7 +63,28 @@ export function createPair(options: {
 /** Whether `tokenHash` is the hash on file for `seat`. */
 export function holdsSeat(team: PairRecord, seat: Seat, tokenHash: string): boolean {
   const record = team.seats[seat];
-  return record !== null && sameString(record.tokenHash, tokenHash);
+  if (!record) return false;
+  return [record.tokenHash, ...(record.alsoHeldBy ?? [])].some((h) => sameString(h, tokenHash));
+}
+
+/** How many places besides the first one a seat can be held from. */
+const MAX_ALSO_HELD = 3;
+
+/**
+ * Lets a second token hold `seat` too, for the same player's Home Screen app.
+ * The place that asked, known by `tokenHash`, keeps the seat. Null if it
+ * doesn't hold it any more. Moving the seat to a new phone drops them all.
+ */
+export function alsoHeldBy<T extends PairRecord>(
+  team: T,
+  seat: Seat,
+  tokenHash: string,
+  added: string,
+): T | null {
+  const record = team.seats[seat];
+  if (!record || !holdsSeat(team, seat, tokenHash)) return null;
+  const others = [...(record.alsoHeldBy ?? []), added].slice(-MAX_ALSO_HELD);
+  return { ...team, seats: { ...team.seats, [seat]: { ...record, alsoHeldBy: others } } };
 }
 
 /** The open invite, if `secret` matches it and it hasn't expired. */

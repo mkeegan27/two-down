@@ -4,6 +4,7 @@ import { GameMenu } from '../components/GameMenu';
 import { HowToButton } from '../components/HowToButton';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
+import { inHomeScreenApp } from '../lib/push';
 import { busy, notice, play, playTogether, screen, startSolo, today } from '../store';
 
 /**
@@ -47,18 +48,16 @@ export function FirstVisit() {
         <button type="button" class="button button--quiet" onClick={startSolo}>
           Try it on your own
         </button>
+        {inHomeScreenApp() && (
+          <button type="button" class="link-button" onClick={openCode}>
+            Already playing in your browser?
+          </button>
+        )}
         <div class="first-more">
           <button type="button" class="link-button" onClick={play}>
             Same room? One phone
           </button>
-          <button
-            type="button"
-            class="link-button"
-            onClick={() => {
-              notice.value = null;
-              screen.value = 'code';
-            }}
-          >
+          <button type="button" class="link-button" onClick={openCode}>
             Join with a code
           </button>
           <div class="foot-links">
@@ -68,6 +67,11 @@ export function FirstVisit() {
       </div>
     </main>
   );
+}
+
+function openCode() {
+  notice.value = null;
+  screen.value = 'code';
 }
 
 /** The logo: DOWN entered down a crossword column, clue number 2. The h1 says the name. */

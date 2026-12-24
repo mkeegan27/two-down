@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INVITE_TTL_MS } from './seats';
 import {
+  alsoHeldBy,
   claimSeat,
   createPair,
   holdsSeat,
@@ -80,6 +81,32 @@ describe('teams', () => {
     expect(moved && holdsSeat(moved.team, 2, 'hash-3')).toBe(true);
     expect(moved && holdsSeat(moved.team, 2, 'hash-2')).toBe(false);
     expect(moved && holdsSeat(moved.team, 1, 'hash-1')).toBe(true);
+  });
+
+  it('lets a player’s Home Screen app hold the seat too, until it moves or they leave', () => {
+    const both = alsoHeldBy(team, 1, 'hash-1', 'hash-app');
+    if (!both) throw new Error('not added');
+    expect(holdsSeat(both, 1, 'hash-1')).toBe(true);
+    expect(holdsSeat(both, 1, 'hash-app')).toBe(true);
+    expect(holdsSeat(both, 2, 'hash-app')).toBe(false);
+    // Only from a place that holds that seat.
+    expect(alsoHeldBy(team, 1, 'hash-x', 'hash-app')).toBeNull();
+    expect(alsoHeldBy(team, 2, 'hash-1', 'hash-app')).toBeNull();
+
+    const invited = inviteForPartner(both, 2, 'secret-2', NOW);
+    const claim = { secret: 'secret-2', name: 'Sam', tokenHash: 'hash-new', now: NOW };
+    const moved = claimSeat(invited, claim)?.team;
+    for (const next of [moved, withoutPlayer(both, 1)]) {
+      expect(next && holdsSeat(next, 1, 'hash-1')).toBe(false);
+      expect(next && holdsSeat(next, 1, 'hash-app')).toBe(false);
+    }
+  });
+
+  it('forgets the oldest extra places a seat is held from, never the first', () => {
+    let next = team;
+    for (const n of [1, 2, 3, 4]) next = alsoHeldBy(next, 1, 'hash-1', `app-${n}`) ?? next;
+    const holding = ['hash-1', 'app-1', 'app-2', 'app-4'].map((h) => holdsSeat(next, 1, h));
+    expect(holding).toEqual([true, false, true, true]);
   });
 
   it('attaches a short code only to the link it was made for', () => {

@@ -13,6 +13,7 @@ import { todayIn } from '../server/seats.ts';
 import { sendNotice, type Notice, type PushSubscriber } from '../server/push.ts';
 import {
   abandoned,
+  alsoHeldBy,
   holdsSeat,
   inviteExpired,
   inviteForPartner,
@@ -133,6 +134,15 @@ export abstract class PairTeam<Env, Team extends PairRecord> extends DurableObje
     if (!next) return null;
     await this.save(next);
     return next;
+  }
+
+  /** Lets the same player hold `seat` from their Home Screen app too. False if they've lost it. */
+  async alsoHold(seat: Seat, tokenHash: string, added: string): Promise<boolean> {
+    const team = await this.forSeat(seat, tokenHash);
+    const next = team && alsoHeldBy(team, seat, tokenHash, added);
+    if (!next) return false;
+    await this.save(next);
+    return true;
   }
 
   /**

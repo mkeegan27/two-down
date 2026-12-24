@@ -45,7 +45,7 @@ import * as compose from './lib/compose';
 import * as motion from './lib/motion';
 import { describeError, describeTurn, upper, whatNext, type Names } from './lib/describe';
 import { canShare, copyInviteLink, sendInvite } from './lib/invite';
-import { closeNotices, syncPush } from './lib/push';
+import { closeNotices, inHomeScreenApp, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
@@ -713,14 +713,7 @@ export function closeStats(): void {
 export async function checkTeam(): Promise<TeamInfo | null | undefined> {
   try {
     const all = await api.fetchTeams();
-    teamsChecked = true;
-    teams.value = all;
-    if (all.length > 0) markPlayed();
-    // A practice game being played isn't among the teams; it stays the current one.
-    const current = team.value;
-    team.value = current?.practice
-      ? current
-      : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
+    keepTeams(all);
   } catch {
     // Offline: the start screen still offers two phones, and asks again when tapped.
     teamsFailed.value = true;
@@ -728,6 +721,18 @@ export async function checkTeam(): Promise<TeamInfo | null | undefined> {
     if (!teamsChecked) return undefined;
   }
   return team.value;
+}
+
+/** Takes the server's list of teams, keeping the current one if it's still there. */
+function keepTeams(all: readonly TeamInfo[]): void {
+  teamsChecked = true;
+  teams.value = all;
+  if (all.length > 0) markPlayed();
+  // A practice game being played isn't among the teams; it stays the current one.
+  const current = team.value;
+  team.value = current?.practice
+    ? current
+    : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
 }
 
 /** Makes one of this phone's teams the current one. */
@@ -827,6 +832,7 @@ export function backToInvite(): void {
   screen.value = 'join';
 }
 
+const TOO_MANY_TRIES = 'Too many tries. Wait a few minutes, then try again.';
 const LINK_GONE = 'This link has expired or was already used. Ask for a new one.';
 const linkGone = (error: unknown) =>
   error instanceof api.ApiError && (error.status === 404 || error.status === 410);
@@ -1054,15 +1060,49 @@ export async function makeShortCode(): Promise<void> {
   }
 }
 
-/** Opens the join screen for the link a typed four-letter code stands for. */
+/** Brings the teams in the browser into the Home Screen app, and shows the first new one. */
+async function bringTeams(code: string): Promise<void> {
+  busy.value = true;
+  notice.value = null;
+  try {
+    const brought = await api.bringTeams(code);
+    if (brought === 'wait') {
+      notice.value = TOO_MANY_TRIES;
+    } else if (brought === 'unknown') {
+      notice.value = 'That code doesn’t match. Check it in your browser, or get a new one there.';
+    } else if (brought === 'full') {
+      notice.value = 'That’s more teams than the app can hold. Leave one, then try again.';
+    } else if (brought.added.length === 0) {
+      notice.value = 'All your teams are here already.';
+    } else {
+      keepTeams(brought.teams);
+      goToStart();
+      pickHomeTeam(brought.added[0] ?? '');
+      announce(brought.added.length === 1 ? 'Your team is here.' : 'Your teams are here.');
+    }
+  } catch (error) {
+    notice.value = `Couldn’t bring your teams. ${whatNext(error)}`;
+  } finally {
+    busy.value = false;
+  }
+}
+
+/**
+ * Opens the join screen for the link a typed four-letter code stands for. In
+ * the Home Screen app, a longer code is one from the browser, for its teams.
+ */
 export async function enterShortCode(raw: string): Promise<void> {
   const code = raw.trim().toUpperCase();
+  if (inHomeScreenApp() && code.length > 4) {
+    await bringTeams(code);
+    return;
+  }
   busy.value = true;
   notice.value = null;
   try {
     const found = /^[A-Z]{4}$/.test(code) ? await api.lookUpShortCode(code) : 'unknown';
     if (found === 'wait') {
-      notice.value = 'Too many tries. Wait a few minutes, then try again.';
+      notice.value = TOO_MANY_TRIES;
     } else if (found === 'unknown') {
       notice.value = 'That code doesn’t match. Check it on your partner’s phone.';
     } else {

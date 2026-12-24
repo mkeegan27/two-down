@@ -133,6 +133,11 @@
   font-size: var(--text-xl);
 }
 
+/* Six letters, small enough to fit the narrowest phones. */
+.code-input--long {
+  --tile-size: min(2.75rem, 12vw);
+}
+
 .code-input input {
   position: absolute;
   inset: 0;
@@ -167,8 +172,15 @@
   gap: var(--space-4);
 }
 
-/* Several teams: a rule between them. */
-.team-section + .team-section {
+.app-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Several teams: a rule between them, and before the code for the Home Screen app. */
+.team-section + .team-section,
+.team-section + .app-code {
   padding-top: var(--space-5);
   border-top: 1px solid var(--color-rule);
 }

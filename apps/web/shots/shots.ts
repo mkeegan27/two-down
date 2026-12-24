@@ -127,6 +127,33 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('heading', { name: 'Join with a code' }).waitFor();
     await page.getByLabel('The 4 letters on your partner’s phone').fill('HAR');
   },
+  appcode: async (page) => {
+    await openWithTeam(page);
+    await page.route('**/api/teams/code', (route) =>
+      route.fulfill({
+        json: { code: 'BKTRMP', expiresAt: Date.parse(`${SAMPLE.date}T23:00:00`) },
+      }),
+    );
+    await openTeams(page);
+    await page.getByRole('button', { name: 'Get a code for the app' }).click();
+    await page.getByText('Works once').scrollIntoViewIfNeeded();
+  },
+  appteams: async (page) => {
+    await inHomeScreenApp(page);
+    await openWithTeam(page);
+    await openTeams(page);
+  },
+  bringteams: async (page) => {
+    await inHomeScreenApp(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Already playing in your browser?' }).click();
+    await page.getByLabel('or 6 from your browser').fill('BKTRM');
+  },
+  appfirst: async (page) => {
+    await inHomeScreenApp(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Already playing in your browser?' }).waitFor();
+  },
   setup: async (page) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Same room? One phone' }).click();
@@ -521,6 +548,19 @@ async function openWithTeam(
 }
 
 /** The email sign-up, for a pair who've played every extra game. */
+async function openTeams(page: Page) {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Your team' }).click();
+  await page.getByRole('heading', { name: 'Your team' }).waitFor();
+}
+
+/** Makes the page think it was opened from an iPhone's Home Screen. */
+async function inHomeScreenApp(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { value: true });
+  });
+}
+
 async function openSignUp(page: Page) {
   await page.route('**/api/updates', (route) => route.fulfill({ json: { open: true } }));
   await openWithTeam(page, { extra: { open: null, left: 0 } });

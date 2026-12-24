@@ -36,9 +36,12 @@ import {
   type PairArrival,
 } from '@two-down/pair/objects';
 import {
+  APP_CODE_LENGTH,
+  type AppCodeTarget,
   CODE_TTL_MS,
   type CodeTarget,
   countWrong,
+  type HeldSeat,
   mayTry,
   newSiteKeys,
   paired,
@@ -255,9 +258,9 @@ export class Team extends PairTeam<Env, TeamRecord> {
 }
 
 /**
- * Every live short join code, in one object: codes are global, so one place
- * has to hand them out without clashes. It also counts wrong tries per
- * address. An alarm sweeps out what has expired.
+ * Every live short join code and app code, in one object: codes are global,
+ * so one place has to hand them out without clashes. It also counts wrong
+ * tries per address, for both kinds together. An alarm sweeps out what has expired.
  */
 export class JoinCodes extends DurableObject<Env> {
   /** A fresh code for a team's open link. */
@@ -265,16 +268,30 @@ export class JoinCodes extends DurableObject<Env> {
     target: Omit<CodeTarget, 'expiresAt'>,
     now: number,
   ): Promise<{ code: string; expiresAt: number }> {
+    return this.handOut('code', () => randomCode(), target, now);
+  }
+
+  /** A fresh code that puts `seats` in their player's Home Screen app too. */
+  async issueForApp(seats: HeldSeat[], now: number): Promise<{ code: string; expiresAt: number }> {
+    return this.handOut('app', () => randomCode(APP_CODE_LENGTH), { seats }, now);
+  }
+
+  private async handOut(
+    kind: 'code' | 'app',
+    pick: () => string,
+    target: object,
+    now: number,
+  ): Promise<{ code: string; expiresAt: number }> {
     const expiresAt = now + CODE_TTL_MS;
     for (let attempt = 0; attempt < 50; attempt++) {
-      const code = randomCode();
-      const taken = await this.ctx.storage.get<CodeTarget>(`code:${code}`);
+      const code = pick();
+      const taken = await this.ctx.storage.get<{ expiresAt: number }>(`${kind}:${code}`);
       if (taken && taken.expiresAt > now) continue;
-      await this.ctx.storage.put(`code:${code}`, { ...target, expiresAt } satisfies CodeTarget);
+      await this.ctx.storage.put(`${kind}:${code}`, { ...target, expiresAt });
       await this.sweepLater(now);
       return { code, expiresAt };
     }
-    throw new Error('No free join code');
+    throw new Error('No free code');
   }
 
   /**
@@ -286,11 +303,35 @@ export class JoinCodes extends DurableObject<Env> {
     address: string,
     now: number,
   ): Promise<Omit<CodeTarget, 'expiresAt'> | 'unknown' | 'wait'> {
+    const target = await this.lookUp<CodeTarget>(`code:${code}`, address, now);
+    return typeof target === 'string' ? target : { teamId: target.teamId, secret: target.secret };
+  }
+
+  /** The seats an app code stands for, or why not, as `resolve` does. Doesn't use the code up. */
+  async resolveForApp(
+    code: string,
+    address: string,
+    now: number,
+  ): Promise<HeldSeat[] | 'unknown' | 'wait'> {
+    const target = await this.lookUp<AppCodeTarget>(`app:${code}`, address, now);
+    return typeof target === 'string' ? target : target.seats;
+  }
+
+  /** Uses an app code up. False if something else got there first. */
+  async useForApp(code: string): Promise<boolean> {
+    return this.ctx.storage.delete(`app:${code}`);
+  }
+
+  private async lookUp<Target extends { expiresAt: number }>(
+    key: string,
+    address: string,
+    now: number,
+  ): Promise<Target | 'unknown' | 'wait'> {
     const triesKey = `tries:${address}`;
     const tries = await this.ctx.storage.get<TryCount>(triesKey);
     if (!mayTry(tries, now)) return 'wait';
-    const target = await this.ctx.storage.get<CodeTarget>(`code:${code}`);
-    if (target && target.expiresAt > now) return { teamId: target.teamId, secret: target.secret };
+    const target = await this.ctx.storage.get<Target>(key);
+    if (target && target.expiresAt > now) return target;
     await this.ctx.storage.put(triesKey, countWrong(tries, now));
     await this.sweepLater(now);
     return 'unknown';
@@ -299,7 +340,9 @@ export class JoinCodes extends DurableObject<Env> {
   override async alarm(): Promise<void> {
     const now = Date.now();
     const stale: string[] = [];
-    for (const [key, value] of await this.ctx.storage.list<CodeTarget | TryCount>()) {
+    for (const [key, value] of await this.ctx.storage.list<
+      CodeTarget | AppCodeTarget | TryCount
+    >()) {
       const done =
         'expiresAt' in value ? value.expiresAt <= now : now - value.windowStart >= TRY_WINDOW_MS;
       if (done) stale.push(key);

@@ -36,6 +36,7 @@ export async function mayProceed(request: Request, env: LimitEnv): Promise<boole
   // These look up every seat in the cookie, so they cost as many as it holds.
   const everySeat =
     pathname === '/api/teams' ||
+    pathname.startsWith('/api/teams/') ||
     (pathname === '/api/room' && searchParams.has('extra')) ||
     (request.method === 'POST' &&
       (pathname.startsWith('/api/push') ||
