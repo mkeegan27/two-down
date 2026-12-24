@@ -9,22 +9,10 @@
  * for whoever gave them.
  */
 
-import { type IsoDate, addDays } from '@two-down/pair';
-import { bestHint } from './best-hint.ts';
+import { type IsoDate, addDays, partnerOf } from '@two-down/pair';
+import { bestHint, type BestHint } from './best-hint.ts';
 import { countsAsTurn, gameStatus, type Progress } from './game.ts';
 import { MAX_TURNS, type Seat } from './index.ts';
-
-/** What one player's hints showed, in one game or over many. */
-export interface HintTally {
-  /** Games where they gave the best hint: 0 or 1 in a single game. */
-  best: number;
-  /** Letters shown in the right spot. A letter shown again in a later hint counts again. */
-  rightSpot: number;
-  /** Letters shown to be in the word, but in another spot. */
-  inWord: number;
-  /** Hints with every letter in the word. */
-  allIn: number;
-}
 
 export interface GameSummary {
   date: IsoDate;
@@ -38,25 +26,11 @@ export interface GameSummary {
   misses: Record<Seat, number>;
   /** Hints each seat gave. */
   hints: Record<Seat, number>;
-  /** What each seat's hints showed. Missing from games summed up before this was kept. */
-  shown?: Record<Seat, HintTally>;
-}
-
-const noHints = (): HintTally => ({ best: 0, rightSpot: 0, inWord: 0, allIn: 0 });
-
-/** What each seat's hints showed over one game. */
-function tallyHints(turns: Progress['turns']): Record<Seat, HintTally> {
-  const shown: Record<Seat, HintTally> = { 1: noHints(), 2: noHints() };
-  for (const turn of turns) {
-    if (turn.kind !== 'hint') continue;
-    const tally = shown[turn.seat];
-    tally.rightSpot += turn.colors.filter((c) => c === 'green').length;
-    tally.inWord += turn.colors.filter((c) => c === 'yellow').length;
-    if (turn.colors.every((c) => c !== 'grey')) tally.allIn++;
-  }
-  const best = bestHint(turns);
-  if (best) shown[best.hint.seat].best = 1;
-  return shown;
+  /**
+   * Who gave the best hint and how much it told, or null if none told anything.
+   * Missing from games summed up before this was kept.
+   */
+  best?: { seat: Seat; steps: number } | null;
 }
 
 /** A finished game's summary, or null while it's still being played. */
@@ -72,6 +46,7 @@ export function summarize(date: IsoDate, game: Progress, gaveUp: boolean): GameS
     else if (turn.kind === 'guess' && turn.correct) solvedOn[turn.seat] = i + 1;
     else if (turn.kind === 'guess') misses[turn.seat]++;
   });
+  const best = bestHint(game.turns);
   return {
     date,
     result: status === 'won' ? 'won' : status === 'lost' ? 'lost' : 'revealed',
@@ -79,7 +54,7 @@ export function summarize(date: IsoDate, game: Progress, gaveUp: boolean): GameS
     solvedOn,
     misses,
     hints,
-    shown: tallyHints(game.turns),
+    best: best && { seat: best.hint.seat, steps: best.steps },
   };
 }
 
@@ -109,8 +84,10 @@ export interface PlayerStats {
   averageSolvedOn: number | null;
   /** Words solved without a wrong guess. */
   firstTry: number;
-  /** What the hints they gave showed their partner. */
-  hints: HintTally;
+  /** Games where they gave the best hint. */
+  bestHints: number;
+  /** Games where one hint from them was all their partner needed. */
+  oneHintSolves: number;
 }
 
 export interface TeamStats {
@@ -118,6 +95,13 @@ export interface TeamStats {
   players: Record<Seat, PlayerStats>;
   /** The most recent finished game, so a chart can mark it. */
   latest: GameSummary | null;
+  /** The day of the pair's best hint ever, the earlier one on a tie, or null before the first. */
+  bestHintOn: IsoDate | null;
+}
+
+/** What the stats screen shows: the totals, with the best hint itself from that day's game. */
+export interface LifetimeStats extends TeamStats {
+  bestHint: BestHint | null;
 }
 
 const mean = (values: readonly number[]): number | null =>
@@ -150,6 +134,14 @@ export function teamStats(games: readonly GameSummary[], today: IsoDate): TeamSt
     day = addDays(day, -1);
   }
 
+  let bestHintOn: IsoDate | null = null;
+  let most = 0;
+  for (const g of sorted) {
+    if (!g.best || g.best.steps <= most) continue;
+    most = g.best.steps;
+    bestHintOn = g.date;
+  }
+
   const player = (seat: Seat): PlayerStats => {
     const solved = sorted.filter((g) => g.solvedOn[seat] !== null);
     return {
@@ -157,15 +149,10 @@ export function teamStats(games: readonly GameSummary[], today: IsoDate): TeamSt
       solved: solved.length,
       averageSolvedOn: mean(solved.map((g) => g.solvedOn[seat] ?? 0)),
       firstTry: solved.filter((g) => g.misses[seat] === 0).length,
-      hints: sorted.reduce((sum, { shown }) => {
-        const one = shown?.[seat] ?? noHints();
-        return {
-          best: sum.best + one.best,
-          rightSpot: sum.rightSpot + one.rightSpot,
-          inWord: sum.inWord + one.inWord,
-          allIn: sum.allIn + one.allIn,
-        };
-      }, noHints()),
+      bestHints: sorted.filter((g) => g.best?.seat === seat).length,
+      // Nobody can hint once their partner has solved, so every hint came before.
+      oneHintSolves: sorted.filter((g) => g.hints[seat] === 1 && g.solvedOn[partnerOf(seat)])
+        .length,
     };
   };
 
@@ -180,5 +167,6 @@ export function teamStats(games: readonly GameSummary[], today: IsoDate): TeamSt
     },
     players: { 1: player(1), 2: player(2) },
     latest: sorted.at(-1) ?? null,
+    bestHintOn,
   };
 }

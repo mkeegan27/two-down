@@ -22,7 +22,9 @@ import {
   type PlayerView,
   type Seat,
   type ServerMessage,
-  type TeamStats,
+  bestHint,
+  type BestHint,
+  type LifetimeStats,
   type TeamView,
 } from '@two-down/game';
 import {
@@ -227,21 +229,27 @@ export class Team extends PairTeam<Env, TeamRecord> {
   /**
    * The team's lifetime stats, as of `today` in its time zone. The first time,
    * it gathers earlier games from their rooms: ones finished before stats
-   * were kept, or before a summary said what the hints showed.
+   * were kept, or before a summary said whose hint was best.
+   * The best hint ever comes from its game's room, as summaries hold no letters.
    */
-  async stats(today: IsoDate): Promise<TeamStats | null> {
+  async stats(today: IsoDate): Promise<LifetimeStats | null> {
     const team = await this.load();
     if (!team) return null;
-    if (!(await this.ctx.storage.get<boolean>('backfilledHints'))) {
+    if (!(await this.ctx.storage.get<boolean>('backfilledBest'))) {
       const startedOn = todayIn(team.timeZone, new Date(team.createdAt));
       for (const date of backfillDays(startedOn, today)) {
         const summary = await this.env.ROOMS.getByName(roomName(team.id, date)).summary();
         if (summary) await this.record(summary);
       }
-      await this.ctx.storage.put('backfilledHints', true);
+      await this.ctx.storage.put('backfilledBest', true);
     }
     const games = await this.ctx.storage.list<GameSummary>({ prefix: 'game:' });
-    return teamStats([...games.values()], today);
+    const totals = teamStats([...games.values()], today);
+    const best =
+      totals.bestHintOn === null
+        ? null
+        : await this.env.ROOMS.getByName(roomName(team.id, totals.bestHintOn)).bestHint();
+    return { ...totals, bestHint: best };
   }
 }
 
@@ -528,6 +536,12 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
   peek(seat: Seat): PlayerView | null {
     const room = this.game;
     return room ? viewFor(room.state, seat, room.gaveUp) : null;
+  }
+
+  /** The finished game's best hint, or null if no hint told anything or it's still going. */
+  bestHint(): BestHint | null {
+    const room = this.game;
+    return room && isOver(room) ? bestHint(room.state.turns) : null;
   }
 
   /** The finished game's summary, or null if there's no game or it's still going. */

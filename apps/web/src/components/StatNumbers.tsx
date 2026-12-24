@@ -1,10 +1,4 @@
-import {
-  MAX_TURNS,
-  type HintTally,
-  type PairStats,
-  type PlayerStats,
-  type Seat,
-} from '@two-down/game';
+import { MAX_TURNS, type PairStats, type PlayerStats, type Seat } from '@two-down/game';
 
 /** One decimal place, or a dash before there's anything to average. */
 export function average(value: number | null): string {
@@ -35,14 +29,12 @@ export function PlayerNumbers({ player }: { player: PlayerStats }) {
   );
 }
 
-const HINT_ROWS: readonly { key: keyof HintTally; label: string; swatch?: string }[] = [
-  { key: 'best', label: 'Best of the day' },
-  { key: 'rightSpot', label: 'Right spot', swatch: 'green' },
-  { key: 'inWord', label: 'In the word', swatch: 'yellow' },
-  { key: 'allIn', label: 'No grey letters' },
-];
+const HINT_ROWS = [
+  { key: 'bestHints', label: 'Best of the day' },
+  { key: 'oneHintSolves', label: 'One-hint solves' },
+] as const;
 
-/** What each player's hints have shown, side by side, with what's counted between them. */
+/** How each player's hints have done, side by side, with what's counted between them. */
 export function HintNumbers({
   players,
   seats,
@@ -72,14 +64,13 @@ export function HintNumbers({
         </tr>
       </thead>
       <tbody>
-        {HINT_ROWS.map(({ key, label, swatch }) => (
+        {HINT_ROWS.map(({ key, label }) => (
           <tr key={key}>
-            <td class="stat-value">{players[left].hints[key]}</td>
+            <td class="stat-value">{players[left][key]}</td>
             <th scope="row" class="hint-numbers-label">
-              {swatch && <span class={`share-square share-square--${swatch}`} aria-hidden="true" />}
               {label}
             </th>
-            <td class="stat-value">{players[right].hints[key]}</td>
+            <td class="stat-value">{players[right][key]}</td>
           </tr>
         ))}
       </tbody>

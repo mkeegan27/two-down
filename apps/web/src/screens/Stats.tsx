@@ -1,4 +1,5 @@
 import { type Seat } from '@two-down/game';
+import { BestHintNod } from '../components/BestHintNod';
 import {
   HintNumbers,
   PairNumbers,
@@ -8,12 +9,13 @@ import {
 } from '../components/StatNumbers';
 import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
+import { longDate } from '../lib/daily';
 import { closeStats, loadStats, stats, team } from '../store';
 
 /**
  * Lifetime stats for a two-phone team: the pair's played, solved and
  * streaks with a chart of turns to solve, then each player's own word, then
- * what their hints showed, side by side.
+ * how their hints have done, side by side, and the best one ever.
  */
 export function StatsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -95,6 +97,19 @@ export function StatsScreen() {
                 names={{ 1: names[1] ?? 'Player 1', 2: names[2] ?? 'Player 2' }}
                 labelledBy="hints-title"
               />
+              {s.bestHint && s.bestHintOn && (
+                <BestHintNod
+                  best={s.bestHint}
+                  title="Best hint ever"
+                  whose={
+                    s.bestHint.hint.seat === me
+                      ? 'Your'
+                      : `${names[s.bestHint.hint.seat] ?? 'Your partner'}’s`
+                  }
+                >
+                  <p class="muted">{longDate(s.bestHintOn)}</p>
+                </BestHintNod>
+              )}
             </section>
           )}
         </>

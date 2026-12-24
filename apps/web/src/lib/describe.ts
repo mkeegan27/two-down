@@ -96,7 +96,10 @@ export function whatNext(error: unknown): string {
 }
 
 /** "Sam’s HARE placed 3 letters and found 1 more." `whose` is "Sam’s" or "Your". */
-export function describeBestHint({ hint, placed, found }: BestHint, whose: string): string {
+export function describeBestHint(
+  { hint, placed, found }: Omit<BestHint, 'steps'>,
+  whose: string,
+): string {
   const letters = (n: number) => `${n} ${n === 1 ? 'letter' : 'letters'}`;
   const did =
     placed === 0

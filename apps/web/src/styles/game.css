@@ -1314,12 +1314,6 @@
   font-weight: 400;
 }
 
-.hint-numbers-label .share-square {
-  display: inline-block;
-  margin-right: var(--space-2);
-  vertical-align: -0.15em;
-}
-
 .turn-chart {
   display: flex;
   flex-direction: column;

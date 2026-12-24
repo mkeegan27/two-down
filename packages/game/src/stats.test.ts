@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Progress, Turn } from './game';
+import type { Seat } from './index';
 import { summarize, teamStats, type GameSummary } from './stats';
 
 /** Seat 1 solves DOLPHIN, seat 2 solves HARVEST, as in the sample game. */
@@ -47,10 +48,7 @@ describe('summarize', () => {
       solvedOn: { 1: 5, 2: 4 },
       misses: { 1: 1, 2: 0 },
       hints: { 1: 1, 2: 1 },
-      shown: {
-        1: { best: 1, rightSpot: 3, inWord: 1, allIn: 1 },
-        2: { best: 0, rightSpot: 2, inWord: 2, allIn: 1 },
-      },
+      best: { seat: 1, steps: 7 },
     });
   });
 
@@ -59,8 +57,7 @@ describe('summarize', () => {
       { kind: 'hint', seat: 1, word: 'coo', colors: ['grey', 'grey', 'grey'] },
       ...WON.slice(3),
     ];
-    const none = { best: 0, rightSpot: 0, inWord: 0, allIn: 0 };
-    expect(summarize('2026-12-18', progress(turns), false)?.shown).toEqual({ 1: none, 2: none });
+    expect(summarize('2026-12-18', progress(turns), false)?.best).toBeNull();
   });
 
   it('leaves passes out of the turns, and out of the turn each word was solved on', () => {
@@ -97,9 +94,11 @@ describe('teamStats', () => {
       solved: 0,
       averageSolvedOn: null,
       firstTry: 0,
-      hints: { best: 0, rightSpot: 0, inWord: 0, allIn: 0 },
+      bestHints: 0,
+      oneHintSolves: 0,
     });
     expect(stats.latest).toBeNull();
+    expect(stats.bestHintOn).toBeNull();
   });
 
   it('totals the pair, with a chart of turns to solve', () => {
@@ -148,20 +147,36 @@ describe('teamStats', () => {
   });
 });
 
-describe('hint totals', () => {
-  it('adds up what each player showed, skipping games from before it was kept', () => {
-    const shown: GameSummary['shown'] = {
-      1: { best: 1, rightSpot: 3, inWord: 1, allIn: 1 },
-      2: { best: 0, rightSpot: 2, inWord: 2, allIn: 0 },
-    };
+describe('hints', () => {
+  const best = (date: string, seat: Seat, steps: number): GameSummary => ({
+    ...game(date, 6),
+    best: { seat, steps },
+  });
+
+  it('counts each player’s best hints, skipping games from before they were kept', () => {
     const games = [
-      game('2026-12-18', 6),
-      { ...game('2026-12-19', 6), shown },
-      { ...game('2026-12-20', 6, 'revealed'), shown },
+      game('2026-12-17', 6),
+      best('2026-12-18', 1, 4),
+      best('2026-12-19', 2, 7),
+      best('2026-12-20', 1, 7),
+      { ...game('2026-12-21', 6), best: null },
+    ];
+    const { players, bestHintOn } = teamStats(games, '2026-12-21');
+    expect(players[1].bestHints).toBe(2);
+    expect(players[2].bestHints).toBe(1);
+    // The 20th's told as much, but the 19th's was first.
+    expect(bestHintOn).toBe('2026-12-19');
+  });
+
+  it('counts a one-hint solve for whoever gave the hint, if their partner solved', () => {
+    const games: GameSummary[] = [
+      { ...game('2026-12-18', 6), hints: { 1: 1, 2: 2 } },
+      { ...game('2026-12-19', 6), hints: { 1: 1, 2: 1 }, solvedOn: { 1: null, 2: 4 } },
+      { ...game('2026-12-20', 6), hints: { 1: 0, 2: 3 } },
     ];
     const { players } = teamStats(games, '2026-12-20');
-    expect(players[1].hints).toEqual({ best: 2, rightSpot: 6, inWord: 2, allIn: 2 });
-    expect(players[2].hints).toEqual({ best: 0, rightSpot: 4, inWord: 4, allIn: 0 });
+    expect(players[1].oneHintSolves).toBe(2);
+    expect(players[2].oneHintSolves).toBe(0);
   });
 });
 

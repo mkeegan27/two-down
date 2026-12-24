@@ -1,4 +1,4 @@
-import type { GameSummary } from '@two-down/game';
+import type { BestHint, GameSummary } from '@two-down/game';
 import { expect, test, vi } from 'vitest';
 import { createTeam } from './teams';
 
@@ -13,9 +13,11 @@ vi.mock('cloudflare:workers', () => ({
 
 const { Team } = await import('./objects');
 
-const HINTS = {
-  1: { best: 1, rightSpot: 3, inWord: 1, allIn: 1 },
-  2: { best: 0, rightSpot: 2, inWord: 2, allIn: 1 },
+const BEST: BestHint = {
+  hint: { kind: 'hint', seat: 1, word: 'hare', colors: ['green', 'green', 'green', 'yellow'] },
+  placed: 3,
+  found: 1,
+  steps: 7,
 };
 
 /** A finished game, as its room sums it up today. */
@@ -26,12 +28,12 @@ const played = (date: string): GameSummary => ({
   solvedOn: { 1: 5, 2: 4 },
   misses: { 1: 1, 2: 0 },
   hints: { 1: 1, 2: 1 },
-  shown: HINTS,
+  best: { seat: 1, steps: 7 },
 });
 
-test('fills in what the hints showed for games finished before it was kept, once', async () => {
-  const { shown, ...before } = played('2026-12-18');
-  expect(shown).toBeDefined();
+test('fills in whose hint was best in games finished before it was kept, once', async () => {
+  const { best, ...before } = played('2026-12-18');
+  expect(best).toBeDefined();
   const team = createTeam({
     id: 'team-id-16-chars',
     name: 'Sam',
@@ -40,7 +42,7 @@ test('fills in what the hints showed for games finished before it was kept, once
     inviteSecret: 'secret',
     now: Date.parse('2026-12-18T08:00:00Z'),
   });
-  // As left by the release before: stats already opened, and no word on the hints.
+  // As left by the release before: stats already opened, and no word on the best hint.
   const data = new Map<string, unknown>([
     ['team', team],
     ['backfilled', true],
@@ -57,7 +59,12 @@ test('fills in what the hints showed for games finished before it was kept, once
     Promise.resolve(room.endsWith('2026-12-18') ? played('2026-12-18') : null),
   );
   const env = {
-    ROOMS: { getByName: (room: string) => ({ summary: () => summary(room) }) },
+    ROOMS: {
+      getByName: (room: string) => ({
+        summary: () => summary(room),
+        bestHint: () => Promise.resolve(room.endsWith('2026-12-18') ? BEST : null),
+      }),
+    },
     METRICS: { getByName: () => ({ count: () => Promise.resolve() }) },
   };
   const ctx = {
@@ -69,8 +76,10 @@ test('fills in what the hints showed for games finished before it was kept, once
 
   const stats = await object.stats('2026-12-19');
   expect(stats?.pair).toMatchObject({ played: 1, won: 1 });
-  expect(stats?.players[1].hints).toEqual(HINTS[1]);
-  expect(stats?.players[2].hints).toEqual(HINTS[2]);
+  expect(stats?.players[1].bestHints).toBe(1);
+  expect(stats?.players[2].bestHints).toBe(0);
+  // The hint itself comes from that day's room.
+  expect(stats?.bestHint).toEqual(BEST);
 
   // The rooms are only asked once.
   const asked = summary.mock.calls.length;
