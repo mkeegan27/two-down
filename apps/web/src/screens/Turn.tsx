@@ -182,6 +182,7 @@ function BothWords() {
         intro={`${n[them]}’s word is ${upper(theirs)}. ${n[them]} knows:`}
         ghost={theirs}
         solved={v.solved[them] ? theirs : undefined}
+        ending={done}
         clues={forThem}
         cluesLabel={`Hints you gave ${n[them]}`}
         misses={missesBy(them)}

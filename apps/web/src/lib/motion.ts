@@ -273,7 +273,11 @@ export function shake(): void {
   endFlights();
   unstraighten(row);
   if (reducedMotion()) return;
-  row.animate(
+  shakeNo(row);
+}
+
+function shakeNo(row: Element, delay = 0): Animation {
+  return row.animate(
     [
       { transform: 'none' },
       { transform: 'translateX(-6px)' },
@@ -282,18 +286,23 @@ export function shake(): void {
       { transform: 'translateX(2px)' },
       { transform: 'none' },
     ],
-    { duration: 360, easing: 'ease-out' },
+    { duration: 360, delay, easing: 'ease-out' },
   );
 }
 
-/** Where the turn screen's words were, and the tiles being played, before a move changes them. */
-let board: { tops: Map<HTMLElement, number>; played: Pose[] } | null = null;
+/** Where the turn screen's words were, the tiles being played and the keys' colors, before a move changes them. */
+let board: {
+  tops: Map<HTMLElement, number>;
+  played: Pose[];
+  keys: Map<HTMLElement, Keyframe>;
+} | null = null;
 /** Words on their way to where a move put them. */
 let gliding: Animation[] = [];
 
 /** Before a move shows on the turn screen: notes where everything is. `mine` if this player made it. */
 export function noteBoard(mine: boolean): void {
   board = null;
+  endArrival();
   if (reducedMotion()) return;
   if (mine) endFlights();
   const row = mine ? activeRow() : null;
@@ -303,6 +312,12 @@ export function noteBoard(mine: boolean): void {
     played: Array.from(row?.children ?? [])
       .filter((t): t is HTMLElement => t instanceof HTMLElement && !!t.textContent)
       .map(poseOf),
+    keys: new Map(
+      Array.from(liveKeys()?.querySelectorAll<HTMLElement>('[data-key]') ?? [], (key) => {
+        const { backgroundColor, color, boxShadow } = getComputedStyle(key);
+        return [key, { backgroundColor, color, boxShadow }];
+      }),
+    ),
   };
 }
 
@@ -314,6 +329,7 @@ export function boardChanging(): boolean {
 /** The turn screen is going, so there's no board to settle. */
 export function forgetBoard(): void {
   board = null;
+  endArrival();
 }
 
 /** Whether the move being shown is this player's own, so its tiles come from the row they were in. */
@@ -464,6 +480,11 @@ export function liftUp(panel: HTMLElement, after: number): void {
       ],
       { duration: 480, delay, easing: 'ease-in-out', fill: 'backwards' },
     );
+    // Its spot in the word stays marked until it gets there. Chips have none.
+    if (tile.dataset.col === undefined) {
+      const slot = { ...NO_TILE, color: 'transparent', transform: 'none', visibility: 'visible' };
+      tile.animate([slot, slot], { duration: delay });
+    }
     // The hint tile gives a little as its letter is pulled off it.
     source.animate(
       [
@@ -476,29 +497,156 @@ export function liftUp(panel: HTMLElement, after: number): void {
   });
 }
 
-/** A row arriving while you watch: its tiles drop onto it, left to right. */
-export function setDown(row: Element | null): void {
-  if (!row || reducedMotion()) return;
-  Array.from(row.children).forEach((tile, i) => {
-    tile.animate(
+/** What shows in a tile's place until your partner's block lands there. */
+export type Spot = 'nothing' | 'slot' | 'pinned';
+
+/** A plain block, as every tile is until it's played. */
+const PLAIN = {
+  backgroundColor: 'var(--color-surface)',
+  color: 'var(--color-ink)',
+  boxShadow: '0 var(--tile-depth) 0 var(--tile-edge)',
+  borderColor: 'transparent',
+  // A wrong guess is struck through once it's been shaken.
+  textDecorationColor: 'transparent',
+};
+
+const NO_TILE = {
+  backgroundColor: 'transparent',
+  boxShadow: 'none',
+  outline: 'var(--tile-border) dashed var(--tile-empty)',
+  outlineOffset: 'calc(-1 * var(--tile-border))',
+};
+
+function spotLook(spot: Spot): Keyframe {
+  if (spot === 'nothing') return { opacity: 0 };
+  if (spot === 'pinned') return { ...greenLook(), transform: 'none' };
+  return { ...NO_TILE, color: 'var(--tile-ghost-ink)', transform: 'none' };
+}
+
+/** Your partner's blocks on their way across, and what each does once it's down. */
+let arriving: { flights: Flight[]; settling: Animation[] } | null = null;
+
+function endArrival(): void {
+  const now = arriving;
+  arriving = null;
+  for (const f of now?.flights ?? []) f.end();
+  for (const a of now?.settling ?? []) a.cancel();
+}
+
+/**
+ * Your partner's move, landing while you watch. Their blocks come over the top
+ * of the screen, as if from across the table, and are set down one at a time,
+ * plain and askew. Then they turn straight, left to right, and take on their
+ * colors, as they did on your partner's phone. A guess that's `wrong` is
+ * shaken first. Returns how long until the last one is straight, in ms.
+ *
+ * It's only for show: the move is already played, and nothing waits for this.
+ */
+export function comeAcross(
+  row: Element | null | undefined,
+  { spots = () => 'nothing', wrong = false }: { spots?: (i: number) => Spot; wrong?: boolean } = {},
+): number {
+  if (!row || reducedMotion()) return 0;
+  endArrival();
+  const tiles = Array.from(row.children).filter((t): t is HTMLElement => t instanceof HTMLElement);
+  // A long word takes no longer to set down than a six-letter one.
+  const gap = Math.min(110, 550 / Math.max(1, tiles.length - 1));
+  const flight = 440;
+  const down = (tiles.length - 1) * gap + flight;
+  const turn = down + (wrong ? 380 : 120);
+  const flights: Flight[] = [];
+  const settling: Animation[] = [];
+  tiles.forEach((tile, i) => {
+    // Where it rests, not where another entrance has it.
+    for (const a of tile.getAnimations()) a.cancel();
+    const pose = poseOf(tile);
+    // From the page's corner rather than the screen's, so scrolling carries it along.
+    const x = pose.x + window.scrollX;
+    const y = pose.y + window.scrollY;
+    const top = window.scrollY - parseFloat(pose.look.height);
+    const from = x + (window.scrollX + window.innerWidth / 2 - x) * 0.35;
+    const angle = i % 2 ? 2.5 : -3;
+    const at = (x: number, y: number, rest: string) =>
+      `translate(${x}px, ${y}px) translate(-50%, -50%) ${rest}`;
+    const look = { ...pose.look, ...PLAIN };
+    const lifted = { ...look, boxShadow: `${PLAIN.boxShadow}, 0 14px 12px rgb(0 0 0 / 18%)` };
+    const resting = { ...look, boxShadow: `${PLAIN.boxShadow}, 0 0 0 transparent` };
+    settling.push(
+      tile.animate(
+        [
+          { ...PLAIN, transform: `rotate(${angle}deg)` },
+          { transform: 'translateY(-3px) rotate(0deg)', offset: 0.5 },
+          { transform: 'none' },
+        ],
+        { duration: 240, delay: turn + i * 70, easing: EASE, fill: 'backwards' },
+      ),
+    );
+    const across = fly(
+      tile.textContent,
       [
         {
-          transform: 'translateY(-26px) scale(1.1)',
-          visibility: 'hidden',
-          easing: 'cubic-bezier(0.55, 0, 1, 0.45)',
+          ...lifted,
+          transform: at(from, top, `scale(1.2) rotate(${angle * 3}deg)`),
+          easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)',
         },
-        { visibility: 'visible', offset: 0.01 },
         {
-          transform: 'translateY(2px) scale(1.06, 0.9)',
-          offset: 0.55,
-          easing: 'cubic-bezier(0, 0.55, 0.45, 1)',
+          ...lifted,
+          transform: at(x, y - 12, `scale(1.12) rotate(${angle}deg)`),
+          offset: 0.68,
+          easing: 'ease-in',
         },
-        { transform: 'translateY(-3px) scale(0.98, 1.03)', offset: 0.78 },
-        { transform: 'none' },
+        {
+          ...resting,
+          transform: at(x, y + 2, `scale(1.05, 0.92) rotate(${angle}deg)`),
+          offset: 0.84,
+          easing: 'ease-out',
+        },
+        { ...resting, transform: at(x, y, `rotate(${angle}deg)`) },
       ],
-      { duration: 340, delay: i * 60, fill: 'backwards' },
+      { duration: flight, delay: i * gap },
+      tile,
+      spotLook(spots(i)),
     );
+    across.ghost.classList.add('tile-flying--page');
+    flights.push(across);
   });
+  if (wrong) settling.push(shakeNo(row, down + 60));
+  arriving = { flights, settling };
+  return turn + (tiles.length - 1) * 70 + 240;
+}
+
+/** Your partner solved their word while you watch: it lands, then does a little wave. */
+export function solveAcross(row: Element | null, spots: (i: number) => Spot): void {
+  if (reducedMotion()) return;
+  comeAcross(row, { spots });
+  const now = arriving;
+  void Promise.all(now?.settling.map((a) => a.finished) ?? []).then(
+    () => wave(row),
+    () => undefined,
+  );
+}
+
+/** Keys keep the color they had for `ms`, so they don't give a hint's colors away before it does. */
+export function holdKeys(ms: number): void {
+  for (const [key, was] of board?.keys ?? []) {
+    if (!key.isConnected || !key.classList.contains('key--fresh')) continue;
+    for (const a of key.getAnimations()) a.effect?.updateTiming({ delay: ms });
+    key.animate([was, was], { duration: ms });
+  }
+}
+
+/** A move that came while the screen was off or another app was open plays once it's looked at. */
+export function waitToBeSeen(): void {
+  if (!document.hidden) return;
+  const waiting = document.getAnimations().filter((a) => a.playState === 'running');
+  for (const a of waiting) a.pause();
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      for (const a of waiting) if (a.playState === 'paused') a.play();
+    },
+    { once: true },
+  );
 }
 
 let places: Map<string, DOMRect> | null = null;

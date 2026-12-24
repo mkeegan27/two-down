@@ -161,6 +161,57 @@ async function pair(sam: Page, maya: Page): Promise<string> {
 
 test.skip(!puzzle, `No puzzle scheduled for ${today}`);
 
+test('shows a partner’s move landing tile by tile, without holding anyone up', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  const [first, second] = samFirst ? [s.page, m.page] : [m.page, s.page];
+  const [forFirst, forSecond] = samFirst ? [0, 1] : [1, 0];
+  const hintFor = (n: number) => hintFrom(puzzle?.words[n] ?? { word: '', decoys: '' });
+  await expect(first.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(second.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
+
+  // The second player has another app open. The move waits, still in the air, until they look.
+  const look = (hidden: boolean) =>
+    second.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await look(true);
+  const hint = hintFor(forSecond);
+  await first.keyboard.type(hint);
+  await first.keyboard.press('Enter');
+  const flying = second.locator('.tile-flying');
+  await expect(flying).toHaveCount(hint.length);
+  await second.waitForTimeout(1500);
+  await expect(flying).toHaveCount(hint.length);
+  await look(false);
+
+  // It's their turn already, so they can spell a hint while the tiles land.
+  const answer = hintFor(forFirst);
+  await second.keyboard.type(answer);
+  await expect(second.getByRole('button', { name: `Play ${answer.toUpperCase()}` })).toBeEnabled();
+  await expect(flying).toHaveCount(0);
+  await expect(second.locator('[data-row="0"] .tile').first()).toHaveCSS('opacity', '1');
+
+  // With Reduce Motion on, a move is just there.
+  await first.emulateMedia({ reducedMotion: 'reduce' });
+  await first.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('.tile-flying')) document.title = 'moved';
+    }).observe(document.body, { childList: true });
+  });
+  await second.keyboard.press('Enter');
+  await expect(first.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(first.locator('.word-panel--big [data-row] .tile')).toHaveCount(answer.length);
+  expect(await first.title()).not.toBe('moved');
+
+  await s.close();
+  await m.close();
+});
+
 test('pairs two phones by link and plays a game live, never sending a phone its own word', async ({
   browser,
 }, info) => {

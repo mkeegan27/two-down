@@ -19,6 +19,8 @@ Either way the schedule and the dictionary never ship in the static site.
 
 ## Playing through the day
 
+When you're both looking, you watch your partner's move land (`comeAcross` in `lib/motion.ts`). Their tiles come over the top of your screen one at a time, plain and askew, then turn straight and take on their colors, as they just did on your partner's phone. A wrong guess is shaken first. It takes about two seconds and nothing waits for it, so you can start typing right away. A move that comes while your screen is off plays when you look. The guess that wins the game skips this and goes straight to the celebration.
+
 You don't have to be on at the same time. While you wait, you can try out your next hint or guess; nothing is sent until you play it. If your partner isn't looking, a button texts them a link to the game, and the bell turns on notifications for when they've played. A game left unfinished at midnight can still be finished the next day, above the new puzzle.
 
 "Leave for now" in the ⋯ menu goes back to the start screen partway through a game (`leaveGame` in `store.ts`). It also leaves the room, so the partner sees that nobody is looking and their next move can send a notification. The game, and a hint or guess being tried out, are there on the way back in.

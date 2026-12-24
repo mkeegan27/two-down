@@ -1,6 +1,17 @@
 import type { PlayerView, Seat, TileColor } from '@two-down/game';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { boardChanging, land, liftUp, playedHere, setDown, settleBoard, wave } from '../lib/motion';
+import {
+  boardChanging,
+  comeAcross,
+  holdKeys,
+  land,
+  liftUp,
+  playedHere,
+  settleBoard,
+  solveAcross,
+  waitToBeSeen,
+  wave,
+} from '../lib/motion';
 import { describeKnowledge, describeRow, upper } from '../lib/describe';
 import type { Clue, Knowledge } from '../lib/knowledge';
 import { STATE_OF } from '../lib/tile-state';
@@ -41,6 +52,7 @@ export function useBoardMotion(v: PlayerView | null): void {
     // The last guess of the game goes straight on to the celebration.
     const solved = last?.kind === 'guess' && last.correct;
     settleBoard(row, solved && v?.status !== 'won');
+    waitToBeSeen();
   });
 }
 
@@ -79,6 +91,7 @@ export function WordPanel({
   fresh = 0,
   before,
   onHome = false,
+  ending = false,
 }: {
   id: string;
   title: string;
@@ -110,6 +123,8 @@ export function WordPanel({
   before?: Knowledge | undefined;
   /** Whether the start screen shows this word too, so its letters travel between the two. */
   onHome?: boolean;
+  /** Whether both words are solved, so the celebration is next. */
+  ending?: boolean;
 }) {
   const firstFresh = clues.length - fresh;
   // New hints are set down block by block, a row at a time; then each letter
@@ -132,25 +147,36 @@ export function WordPanel({
   const panelRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (fresh === 0 || !panelRef.current) return;
-    liftUp(panelRef.current, fresh * ROW_MS);
+    let down = fresh * ROW_MS;
+    // Played while you watch (two phones): it comes over from your partner instead.
+    if (boardChanging()) {
+      const rows = panelRef.current.querySelectorAll('[data-row] .word-cells');
+      down = comeAcross(rows[clues.length - 1]);
+      holdKeys(down);
+    }
+    liftUp(panelRef.current, down);
   }, [clues.length, fresh]);
-  // A wrong guess that lands while you watch (two phones) is set down too.
+  // A wrong guess made while you watch comes over too.
   const missesRef = useRef(misses.length);
   useLayoutEffect(() => {
     const was = missesRef.current;
     missesRef.current = misses.length;
     // This player's own goes there from the row it was typed in (`useBoardMotion`).
     if (misses.length <= was || !panelRef.current || playedHere()) return;
-    const rows = panelRef.current.querySelectorAll('.word-row--miss');
-    for (const row of Array.from(rows).slice(was)) setDown(row.querySelector('.word-cells'));
+    const rows = panelRef.current.querySelectorAll('.word-row--miss .word-cells');
+    comeAcross(rows[misses.length - 1], { wrong: true });
   }, [misses.length]);
-  // Solved while you watch (two phones): the word does a little wave.
+  // Solved while you watch (two phones): the guess comes over and fills the word in. The
+  // game's last one only waves, as the celebration is about to start.
   const wordRef = useRef<HTMLSpanElement>(null);
   const solvedRef = useRef(solved);
   useLayoutEffect(() => {
-    if (solved && !solvedRef.current && !playedHere()) void wave(wordRef.current);
+    const was = solvedRef.current;
     solvedRef.current = solved;
-  }, [solved]);
+    if (!solved || was || playedHere()) return;
+    if (ending) void wave(wordRef.current);
+    else solveAcross(wordRef.current, (i) => (facts.known[i] ? 'pinned' : 'slot'));
+  }, [solved, ending, facts.known]);
   const cols = Math.max(length, ...clues.map((c) => c.word.length), input ? inputCells(input) : 0);
   return (
     <section
