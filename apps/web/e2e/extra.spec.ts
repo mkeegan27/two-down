@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { PlayerView, ServerMessage, TeamInfo } from '@two-down/game';
 import { PRACTICE_ADMIN_TOKEN } from '../playwright.config.ts';
-import { opened, playedBefore } from './sample';
+import { opened, playedBefore, WIN } from './sample';
 
 /**
  * Extra games, end to end on the real Worker: a pair starts one from the start
@@ -115,7 +115,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await maya.page.keyboard.press('Enter');
 
   for (const p of [sam.page, maya.page]) {
-    await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
+    await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
     await expect(p.getByText('Extra game', { exact: true })).toBeVisible();
     await expect(p.getByRole('region', { name: 'Share your result' })).toHaveCount(0);
     await expect(p.getByRole('button', { name: 'All stats' })).toHaveCount(0);
@@ -195,7 +195,9 @@ test('an extra game the partner wins is there to see from the start screen', asy
   // Maya wins it while Sam's start screen still says it's going.
   await maya.page.keyboard.type(mayaWord);
   await maya.page.keyboard.press('Enter');
-  await expect(maya.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
+  await expect(maya.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(
+    WIN,
+  );
 
   // Sam's button opens the win, not a new game.
   await sam.page.getByRole('button', { name: 'Continue the extra game' }).click();

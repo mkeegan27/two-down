@@ -18,7 +18,7 @@ import {
   type PuzzleList,
   type PuzzleWord,
 } from '@two-down/game';
-import { opened, playedBefore } from './sample';
+import { opened, playedBefore, WIN } from './sample';
 
 /**
  * Two phones, two browser contexts with their own cookies, one real Worker
@@ -786,7 +786,7 @@ test('finishes last night’s game first when the invite is opened the next morn
   await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await s.page.keyboard.type(words[0].word);
   await s.page.keyboard.press('Enter');
-  await expect(s.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
 
   // It ends on today's puzzle, which is already open.
   await expect(s.page.getByRole('region', { name: 'Today’s puzzle is open' })).toBeVisible();
