@@ -44,7 +44,7 @@ import * as api from './lib/api';
 import * as compose from './lib/compose';
 import * as motion from './lib/motion';
 import { describeError, describeTurn, upper, whatNext, type Names } from './lib/describe';
-import { canShare, sendInvite } from './lib/invite';
+import { canShare, copyInviteLink, sendInvite } from './lib/invite';
 import { closeNotices, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
@@ -917,13 +917,14 @@ export function leaveTeamStart(): void {
 }
 
 /** The join link that was last shared or copied from here. */
-const sentLink = signal<string | null>(null);
-export const inviteSent = computed(
-  () => !!team.value?.invite && team.value.invite === sentLink.value,
+const sentLink = signal<{ invite: string; how: 'shared' | 'copied' } | null>(null);
+/** How this team's open invite last left here, or null if it hasn't yet. */
+export const inviteSent = computed(() =>
+  team.value?.invite && team.value.invite === sentLink.value?.invite ? sentLink.value.how : null,
 );
 
-/** Starts the team with the hint waiting in its game, then opens the share sheet. */
-export async function sendHint(name: string): Promise<void> {
+/** Starts the team with the hint waiting in its game, then sends the invite or copies its link. */
+export async function sendHint(name: string, by: 'invite' | 'link' = 'invite'): Promise<void> {
   const hint = openingHint.value;
   const from = opening.value;
   if (!hint || !from || busy.value) return;
@@ -942,15 +943,30 @@ export async function sendHint(name: string): Promise<void> {
   } finally {
     busy.value = false;
   }
-  await sendAgain();
+  await (by === 'link' ? copyLink() : sendAgain());
 }
 
 /** Shares the open invite, or copies it where there's no share sheet. */
 export async function sendAgain(): Promise<void> {
   const t = team.value;
-  if (!t || !(await sendInvite(t))) return;
-  sentLink.value = t.invite;
+  if (!t?.invite || !(await sendInvite(t))) return;
+  notice.value = null;
+  sentLink.value = { invite: t.invite, how: canShare() ? 'shared' : 'copied' };
   announce(canShare() ? 'Invite sent.' : 'Invite copied.');
+}
+
+/** Copies just the open invite's link, to paste anywhere. */
+export async function copyLink(): Promise<void> {
+  const t = team.value;
+  if (!t?.invite) return;
+  if (!(await copyInviteLink(t))) {
+    // Some browsers only copy straight after a tap, and starting the team came in between.
+    notice.value = 'Couldn’t copy the link. Try again.';
+    return;
+  }
+  notice.value = null;
+  sentLink.value = { invite: t.invite, how: 'copied' };
+  announce('Link copied.');
 }
 
 /** Takes back an invite nobody has used: its link stops working. */

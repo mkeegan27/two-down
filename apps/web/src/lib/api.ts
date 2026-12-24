@@ -289,9 +289,18 @@ export function isJoinLink(path = location.pathname): boolean {
   return /^\/join(\/|$)/.test(path);
 }
 
-/** The join code in this page's address, if it was opened from a join link. */
+/**
+ * The join code in this page's address, if it was opened from a join link.
+ * Copying from a share sheet can take the message along with the link, and
+ * pasting both leaves the message on the end of the address. A browser may
+ * drop the line break between them, so a real code (two 16-character tokens)
+ * is also read by its length.
+ */
 export function joinCodeInPath(path = location.pathname): string | null {
-  return /^\/join\/([\w-]+\.[\w-]+)\/?$/.exec(path)?.[1] ?? null;
+  const match =
+    /^\/join\/([\w-]{16}\.[\w-]{16})/.exec(path) ??
+    /^\/join\/([\w-]+\.[\w-]+)\/?(?:$|%20|%0A|%0D)/i.exec(path);
+  return match?.[1] ?? null;
 }
 
 // Practice games, for phones a practice link has unlocked.
