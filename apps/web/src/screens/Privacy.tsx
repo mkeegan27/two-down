@@ -52,8 +52,8 @@ export function PrivacyScreen() {
       <p>
         Cookies remember which teams your phone is on, for up to 400 days. Your phone also saves
         your settings, whether you’ve played before, the move you’re working on and what your start
-        screen last showed, so it opens right away. None of it follows you to other sites, so Do Not
-        Track settings change nothing here.
+        and stats screens last showed, so it opens right away. None of it follows you to other
+        sites, so Do Not Track settings change nothing here.
       </p>
       <p>
         An iPhone’s Home Screen app has its own cookies. If you get a code to bring your teams

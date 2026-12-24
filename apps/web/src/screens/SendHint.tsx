@@ -2,10 +2,11 @@ import { inviteText, partnerOf } from '@two-down/game';
 import { InAppWarning } from '../components/InAppWarning';
 import { COLOR_NAME } from '../lib/describe';
 import { BackButton } from '@two-down/ui';
+import { GoButton } from '../components/GoButton';
 import { useFocusOnMount } from '../lib/focus';
 import { canShare } from '../lib/invite';
 import { useNameField } from '../lib/name';
-import { backToHint, busy, notice, openingHint, savedTeam, sendHint, slow } from '../store';
+import { backToHint, busy, notice, openingHint, savedTeam, sendHint } from '../store';
 
 /** The hint is spelled: your name, what your friend will get, and Send. */
 export function SendHintScreen() {
@@ -74,9 +75,9 @@ export function SendHintScreen() {
               {notice.value}
             </p>
           )}
-          <button type="submit" class="button button--primary button--big" disabled={busy.value}>
-            {slow.value ? 'Sending…' : canShare() ? 'Send to a friend' : 'Copy the invite'}
-          </button>
+          <GoButton type="submit" class="button button--primary button--big" doing="Sending">
+            {canShare() ? 'Send to a friend' : 'Copy the invite'}
+          </GoButton>
           <button type="submit" value="link" class="button button--big" disabled={busy.value}>
             Copy just the link
           </button>

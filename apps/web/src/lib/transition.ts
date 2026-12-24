@@ -56,7 +56,10 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
         if (!back) return;
         // Its entrance has played, so it doesn't play again.
         window.scrollTo(0, back.y);
-        for (const a of document.getAnimations()) a.finish();
+        // What's still loading goes on moving, and has no end to skip to.
+        for (const a of document.getAnimations()) {
+          if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+        }
       });
     }
   };

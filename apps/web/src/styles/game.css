@@ -1290,6 +1290,33 @@
   font-size: var(--text-xs);
 }
 
+/* Blocks wide enough for any number that could be under them, whatever is. */
+.stats .blank {
+  --blank-width: 1.7rem;
+  --blank-height: 1.3rem;
+}
+
+.stats .stat-value .blank {
+  --blank-width: 3.9rem;
+  --blank-height: 1.7rem;
+}
+
+.stats .stat .blank {
+  --blank-width: min(4.75rem, 20vw);
+  --blank-height: 2.4rem;
+}
+
+/* Level with the heading, so it moves nothing. */
+.stats {
+  position: relative;
+}
+
+.stats-wait {
+  position: absolute;
+  top: 5rem;
+  right: var(--space-4);
+}
+
 /* Two columns of numbers, as wide as each other, with what they count between them. */
 .player-numbers {
   width: 100%;
@@ -1364,6 +1391,70 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: right;
+}
+
+/* Still loading: a blank block at the start of each row. Then the bar slides out from under it. */
+.turn-chart--on .turn-chart-bar {
+  background: none;
+  box-shadow: none;
+  color: transparent;
+}
+
+.turn-chart:is(.turn-chart--on, .turn-chart--off) .turn-chart-bar {
+  --blank-tilt: -2deg;
+  position: relative;
+}
+
+.turn-chart:is(.turn-chart--on, .turn-chart--off) :nth-child(even) .turn-chart-bar {
+  --blank-tilt: 1.5deg;
+}
+
+.turn-chart:is(.turn-chart--on, .turn-chart--off) .turn-chart-bar::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 1px;
+  left: 3px;
+  width: 1.75rem;
+  height: 1.3rem;
+  border-radius: 4px;
+  background: var(--button-face);
+  box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
+  transform: rotate(var(--blank-tilt));
+}
+
+.turn-chart--off .turn-chart-bar::before {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .turn-chart--on .turn-chart-bar::before {
+    animation: blank-lift 3.2s calc(600ms + var(--order) * 110ms) infinite;
+  }
+
+  .turn-chart--off .turn-chart-bar::before {
+    animation: blank-off 620ms calc(var(--order) * 32ms) backwards;
+  }
+
+  .turn-chart--off .turn-chart-bar {
+    animation:
+      blank-under-bar 160ms calc(var(--order) * 32ms + 200ms) backwards,
+      bar-out 460ms calc(var(--order) * 32ms + 330ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+}
+
+@keyframes blank-under-bar {
+  from {
+    background-color: transparent;
+    box-shadow: none;
+    color: transparent;
+  }
+}
+
+@keyframes bar-out {
+  from {
+    width: 1.75rem;
+  }
 }
 
 /* The latest game: filled like a right-spot tile, and its label in bold too. */
@@ -1552,9 +1643,118 @@
   }
 }
 
+/* Blank blocks say it's loading by moving. With Reduce Motion on, or no eyes on the screen, words do. */
+@media (prefers-reduced-motion: no-preference) {
+  .moving-only {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* A page that can't show its shape yet: the logo's letters drop down their column, over and over. */
+.logo-wait {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  min-height: 100dvh;
+}
+
+.logo-wait .mark-square {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .logo-wait .mark-square b {
+    animation: logo-drop 2.8s 600ms infinite both;
+  }
+
+  .logo-wait .mark-square:nth-child(2) b {
+    animation-delay: 830ms;
+  }
+
+  .logo-wait .mark-square:nth-child(3) b {
+    animation-delay: 1060ms;
+  }
+
+  .logo-wait .mark-square:nth-child(4) b {
+    animation-delay: 1290ms;
+  }
+}
+
+@keyframes logo-drop {
+  0% {
+    transform: translateY(-130%);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6);
+  }
+
+  9% {
+    transform: translateY(7%) scale(1.06, 0.9);
+  }
+
+  13% {
+    transform: translateY(-4%);
+  }
+
+  16%,
+  68% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6);
+  }
+
+  78%,
+  100% {
+    transform: translateY(130%);
+  }
+}
+
+/* Three small blocks stepping in place, after what a button is doing. */
+.steps {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: var(--space-1);
+}
+
+.steps i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: currentcolor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .steps i {
+    animation: step 1.2s infinite;
+  }
+
+  .steps i:nth-child(2) {
+    animation-delay: 160ms;
+  }
+
+  .steps i:nth-child(3) {
+    animation-delay: 320ms;
+  }
+}
+
+@keyframes step {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+
+  18% {
+    transform: translateY(-6px);
+  }
+}
+
 /* The start screen's main button, before it's known who it plays with. */
 .button--blank:disabled {
-  box-shadow: 0 var(--tile-depth) 0 var(--color-rule);
+  transform: translateY(var(--tile-depth));
 }
 
 /* Start screen: today's puzzle as one card, one big way in, the rest just below. */
@@ -1667,6 +1867,11 @@
   gap: var(--space-2);
 }
 
+/* The card is as light as the blocks. */
+.today-card .blank {
+  --blank-rim: var(--button-edge);
+}
+
 .word-so-far-row {
   display: flex;
   justify-content: center;
@@ -1760,6 +1965,7 @@
   gap: 0 0.3em;
   /* The link's 44 px tap area already makes room above and below. */
   margin-block: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
+  min-height: 2.75rem;
 }
 
 .link-button {

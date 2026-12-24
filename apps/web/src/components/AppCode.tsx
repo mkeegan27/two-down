@@ -2,8 +2,9 @@ import { useState } from 'preact/hooks';
 import { newAppCode, type ShortCode } from '../lib/api';
 import { inAppleBrowser, inHomeScreenApp } from '../lib/push';
 import { whatNext } from '../lib/describe';
-import { announce, notice, screen } from '../store';
+import { announce, busy, notice, screen } from '../store';
 import { CodeTiles, useLiveCode } from './CodeTiles';
+import { GoButton } from './GoButton';
 
 /**
  * Keeping an iPhone's browser and its Home Screen app on the same teams. The
@@ -18,11 +19,10 @@ export function AppCode() {
 
 function ShowCode() {
   const [code, setCode] = useState<ShortCode | null>(null);
-  const [busy, setBusy] = useState(false);
   const live = useLiveCode(code);
 
   async function show() {
-    setBusy(true);
+    busy.value = true;
     notice.value = null;
     try {
       const made = await newAppCode();
@@ -31,7 +31,7 @@ function ShowCode() {
     } catch (error) {
       notice.value = `Couldn’t make a code. ${whatNext(error)}`;
     }
-    setBusy(false);
+    busy.value = false;
   }
 
   return (
@@ -50,14 +50,9 @@ function ShowCode() {
           <p class="muted small">
             Missing a team in the app? A code adds the teams you have here. You can play in both.
           </p>
-          <button
-            type="button"
-            class="button button--wide"
-            disabled={busy}
-            onClick={() => void show()}
-          >
+          <GoButton class="button button--wide" doing="Getting a code" onClick={() => void show()}>
             Get a code for the app
-          </button>
+          </GoButton>
         </>
       )}
     </section>

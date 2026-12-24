@@ -2,10 +2,12 @@ import { wordLengthOn } from '@two-down/game';
 import { FootLinks } from '../components/FootLinks';
 import { GameMenu } from '../components/GameMenu';
 import { HowToButton } from '../components/HowToButton';
+import { GoButton } from '../components/GoButton';
 import { InAppWarning } from '../components/InAppWarning';
+import { Mark } from '../components/Mark';
 import { useFocusOnMount } from '../lib/focus';
 import { inHomeScreenApp } from '../lib/push';
-import { busy, notice, play, playTogether, screen, startSolo, today } from '../store';
+import { notice, play, playTogether, screen, startSolo, today } from '../store';
 
 /**
  * The start screen for someone new, who has usually tapped a shared result
@@ -37,14 +39,13 @@ export function FirstVisit() {
             {notice.value}
           </p>
         )}
-        <button
-          type="button"
+        <GoButton
           class="button button--primary button--big"
-          disabled={busy.value}
+          doing="Dealing your tiles"
           onClick={() => void playTogether()}
         >
           Start a game with a friend
-        </button>
+        </GoButton>
         <button type="button" class="button button--quiet" onClick={startSolo}>
           Try it on your own
         </button>
@@ -72,18 +73,4 @@ export function FirstVisit() {
 function openCode() {
   notice.value = null;
   screen.value = 'code';
-}
-
-/** The logo: DOWN entered down a crossword column, clue number 2. The h1 says the name. */
-function Mark() {
-  return (
-    <span class="mark" aria-hidden="true">
-      {Array.from('DOWN', (letter, i) => (
-        <span key={letter} class="mark-square">
-          {i === 0 && <span class="mark-number">2</span>}
-          {letter}
-        </span>
-      ))}
-    </span>
-  );
 }

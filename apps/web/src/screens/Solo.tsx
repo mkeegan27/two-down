@@ -1,4 +1,5 @@
 import { colorWord, type Turn } from '@two-down/game';
+import { GoButton } from '../components/GoButton';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Keyboard, ShuffleButton } from '../components/Keys';
 import { TileRow } from '../components/TileRow';
@@ -152,14 +153,14 @@ function Round() {
               Show me
             </button>
           )}
-          <button
-            type="button"
+          <GoButton
             class="button button--primary controls-go"
-            disabled={busy.value}
+            doing="Checking"
+            only
             onClick={submitMode}
           >
             {!hinting ? 'Guess' : hint ? `Play ${upper(hint)}` : 'Play hint'}
-          </button>
+          </GoButton>
         </div>
       </div>
     </main>

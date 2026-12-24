@@ -270,5 +270,5 @@ test('today’s game leads until it’s over, with extra games under it', async 
 
 test('today’s game still leads once the extra games run out', async ({ page }) => {
   await openStart(page, 'won', { open: null, left: 0 });
-  await expect(mainButton(page)).toHaveText('See today’s game with Sam');
+  await expect(mainButton(page)).toHaveText('See today’s game');
 });

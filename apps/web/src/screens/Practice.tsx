@@ -1,17 +1,9 @@
 import { partnerOf, type TeamInfo } from '@two-down/game';
 import { BackButton } from '@two-down/ui';
+import { GoButton } from '../components/GoButton';
 import { useFocusOnMount } from '../lib/focus';
 import { useNameField } from '../lib/name';
-import {
-  busy,
-  goToStart,
-  notice,
-  playPractice,
-  practice,
-  savedTeam,
-  startPracticeGame,
-  slow,
-} from '../store';
+import { goToStart, notice, playPractice, practice, savedTeam, startPracticeGame } from '../store';
 
 /**
  * Practice games: extra games beyond the daily, on puzzles the daily never
@@ -90,9 +82,9 @@ export function PracticeScreen() {
               {notice.value}
             </p>
           )}
-          <button type="submit" class="button button--primary button--wide" disabled={busy.value}>
-            {slow.value ? 'Starting…' : 'Start a practice game'}
-          </button>
+          <GoButton type="submit" class="button button--primary button--wide" doing="Starting">
+            Start a practice game
+          </GoButton>
         </form>
       )}
     </main>

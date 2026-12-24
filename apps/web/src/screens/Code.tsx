@@ -2,9 +2,10 @@ import { useState } from 'preact/hooks';
 import { InAppWarning } from '../components/InAppWarning';
 import { BackButton } from '@two-down/ui';
 import { CodeInput } from '../components/CodeInput';
+import { GoButton } from '../components/GoButton';
 import { useFocusOnMount } from '../lib/focus';
 import { inHomeScreenApp } from '../lib/push';
-import { busy, enterShortCode, goToStart, notice, slow } from '../store';
+import { enterShortCode, goToStart, notice } from '../store';
 
 /**
  * Joining side by side: type the four letters on your partner's screen. In an
@@ -46,9 +47,9 @@ export function CodeScreen() {
             {notice.value}
           </p>
         )}
-        <button type="submit" class="button button--primary button--wide" disabled={busy.value}>
-          {slow.value ? 'Checking…' : 'Next'}
-        </button>
+        <GoButton type="submit" class="button button--primary button--wide" doing="Checking">
+          Next
+        </GoButton>
       </form>
       {inApp && (
         <p class="muted small">

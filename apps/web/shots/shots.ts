@@ -55,6 +55,27 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/');
     await page.getByRole('button', { name: 'Play on one phone' }).waitFor();
   },
+  // Loading, with blank blocks over what's still on its way.
+  startwait: async (page) => {
+    await playedBefore(page);
+    await page.clock.setFixedTime(new Date(`${SAMPLE.date}T08:00:00`));
+    await page.route('**/api/teams', () => undefined);
+    await page.goto('/');
+    await page.locator('.blank--on').first().waitFor();
+  },
+  statswait: async (page) => {
+    await openWithTeam(page);
+    await page.route('**/api/team/stats?*', () => undefined);
+    await page.getByRole('button', { name: 'Stats' }).click();
+    await page.locator('.blank--on').first().waitFor();
+  },
+  linkwait: async (page) => {
+    await page.route('**/api/join/*', () => undefined);
+    await page.goto('/join/sample.invite');
+    await page.getByText('Opening your invite').waitFor();
+    // Long enough for all four letters to have dropped.
+    await page.waitForTimeout(1500);
+  },
   startteam: async (page) => {
     await openWithTeam(page);
   },

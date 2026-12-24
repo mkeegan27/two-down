@@ -5,7 +5,8 @@ import {
   type PlayerView,
   type TeamInfo,
 } from '@two-down/game';
-import { busy, playExtra } from '../store';
+import { playExtra } from '../store';
+import { GoButton } from './GoButton';
 import { UpdatesSignUp } from './UpdatesSignUp';
 
 /**
@@ -48,15 +49,13 @@ export function ExtraGame({
         <p class="muted small">{line}</p>
       </div>
       {playable ? (
-        <button
-          type="button"
+        <GoButton
           class={main ? 'button button--primary button--big' : 'button'}
-          aria-label={action}
-          disabled={busy.value}
+          {...(main ? { doing: 'Opening the extra game' } : { label: action })}
           onClick={() => void playExtra(t.id)}
         >
           {main ? action : open !== null ? 'Continue' : 'Play'}
-        </button>
+        </GoButton>
       ) : (
         <UpdatesSignUp />
       )}
