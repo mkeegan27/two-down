@@ -8,7 +8,7 @@ import { finishWin, names, partner, playMode, view } from '../store';
 /** The loose letters are seen for a moment before they go. */
 const LOOSE_MS = 320;
 /** Then both words, and who solved them, before the results come up by themselves. */
-const READ_MS = 1300;
+const READ_MS = 1050;
 
 /**
  * The win, between the last guess and the results: the letters you've been

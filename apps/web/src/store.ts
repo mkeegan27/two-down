@@ -1490,10 +1490,10 @@ function onRoomMessage(message: ServerMessage): void {
   const latest = newTurns.at(-1);
   if (latest) {
     if (over.value && status.value === 'won' && screen.value === 'turn') {
-      // Won while you watch: a beat to see the last word go in, then the celebration.
+      // Won while you watch: the last word glides in, then the celebration.
       setTimeout(() => {
         if (screen.value === 'turn' && status.value === 'won') celebrate();
-      }, 600);
+      }, 450);
     } else if (over.value) screen.value = 'results';
     else announce(`${describeTurn(latest, names.value)} ${turnLine()}`);
   }
