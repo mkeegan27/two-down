@@ -1,6 +1,6 @@
 import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
-import { goToStart } from '../store';
+import { closePage } from '../store';
 
 const CONTACT = '2down@mikekeegan.com';
 
@@ -13,7 +13,7 @@ export function PrivacyScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen setup privacy">
-      <BackButton onClick={goToStart} />
+      <BackButton onClick={closePage} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Privacy
       </h1>

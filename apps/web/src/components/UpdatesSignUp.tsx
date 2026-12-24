@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { fetchUpdatesOpen, signUpForUpdates } from '../lib/api';
 import { closeSheet, Sheet } from './Sheet';
+import { PageLink } from './PageLink';
 
 /** Whether the site takes sign-ups, asked once per visit. */
 let asked: Promise<boolean> | undefined;
@@ -134,7 +135,7 @@ export function UpdatesSignUp() {
               </button>
               <p id="updates-terms" class="muted small">
                 We’ll only email you about what’s new in 2 Down, and you can unsubscribe any time.{' '}
-                <a href="/privacy">Privacy</a>
+                <PageLink page="privacy">Privacy</PageLink>
               </p>
             </form>
             <button type="button" class="button button--text" onClick={close}>

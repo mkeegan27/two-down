@@ -407,8 +407,7 @@ export function init(): void {
   const key = api.practiceKeyInPath();
   const playFor = api.playLinkTeam();
   if (api.isJoinLink()) screen.value = 'join';
-  else if (/^\/about\/?$/.test(location.pathname)) screen.value = 'about';
-  else if (/^\/privacy\/?$/.test(location.pathname)) screen.value = 'privacy';
+  else if (pageInPath()) screen.value = pageInPath() ?? 'start';
   else if (key === null && playFor === null && location.pathname !== '/')
     screen.value = 'not-found';
   if (key !== null) {
@@ -455,6 +454,52 @@ export function init(): void {
   });
   void closeNotices();
   atEachMidnight(() => void rollOver());
+  // The app says where the page is scrolled to, so the browser doesn't move it first.
+  history.scrollRestoration = 'manual';
+  // The browser's own back and forward, to and from About and Privacy.
+  window.addEventListener('popstate', () => {
+    const page = pageInPath();
+    if (page) showPage(page);
+    else if (screen.value !== shownUnderPage()) {
+      if (pageFrom === 'start') goToStart();
+      else screen.value = pageFrom;
+    }
+  });
+}
+
+// About and Privacy. They have their own addresses, but moving to one inside the app doesn't
+// load a new page.
+
+export type Page = 'about' | 'privacy';
+
+/** The screen Back returns to from one of those pages. */
+let pageFrom: Screen = 'start';
+
+function pageInPath(): Page | null {
+  const found = /^\/(about|privacy)\/?$/.exec(location.pathname);
+  return found ? (found[1] as Page) : null;
+}
+
+/** The screen that's showing, or the one waiting under About or Privacy. */
+function shownUnderPage(): Screen {
+  return screen.value === 'about' || screen.value === 'privacy' ? pageFrom : screen.value;
+}
+
+function showPage(page: Page): void {
+  pageFrom = shownUnderPage();
+  notice.value = null;
+  screen.value = page;
+}
+
+export function openPage(page: Page): void {
+  history.pushState({ inApp: true }, '', `/${page}`);
+  showPage(page);
+}
+
+export function closePage(): void {
+  // Opened from a link, there's nothing of the app's behind it.
+  if ((history.state as { inApp?: boolean } | null)?.inApp) history.back();
+  else goToStart();
 }
 
 export function goToStart(): void {
@@ -511,7 +556,7 @@ export async function rollOver(): Promise<void> {
       yesterdayGames.value = new Map();
     });
   }
-  if (GAME_SCREENS.has(screen.value)) return;
+  if (GAME_SCREENS.has(shownUnderPage())) return;
 
   if (localDate.value !== today.value) {
     localDate.value = today.value;
@@ -526,7 +571,7 @@ export async function rollOver(): Promise<void> {
   if (
     !t ||
     (extraNumber.value === null && t.today === roomDate.value) ||
-    GAME_SCREENS.has(screen.value)
+    GAME_SCREENS.has(shownUnderPage())
   )
     return;
   const waiting = screen.value === 'invite';
@@ -1301,6 +1346,8 @@ export function finishWin(): void {
 }
 
 function showRoom(): void {
+  // A reconnect doesn't pull someone off a page they're reading.
+  if (screen.value !== shownUnderPage()) return;
   if (over.value) {
     // Won while this phone was away: it gets to celebrate too, the first time it looks.
     const seen = team.value && loadSeen(team.value.id);
