@@ -1742,6 +1742,8 @@
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--color-bg);
   color: var(--color-ink);
+  /* A sheet can open from a centered screen, but its steps read from the left. */
+  text-align: left;
   overscroll-behavior: contain;
 }
 
@@ -1986,6 +1988,11 @@
   justify-content: center;
   gap: 0 var(--space-5);
   font-size: var(--text-sm);
+}
+
+/* About and Privacy keep a row of their own, so neither is left alone on the last line. */
+.first-more .foot-links {
+  flex-basis: 100%;
 }
 
 /* The mark's clue number, 2, in the corner of its square. */

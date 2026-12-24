@@ -19,9 +19,9 @@ Play it live on two phones, take turns through the day, or pass one phone back a
 
 ## What's interesting in the code
 
-**A phone never receives its own secret word.** On two phones the server is the referee. It checks each move with the same rules code the app uses, then sends each player only what they're allowed to see, so there's no answer to find in the browser's dev tools. An end-to-end test plays a full game and checks every message each phone received. See [`referee.ts`](apps/server/src/referee.ts) and [`view.ts`](packages/game/src/view.ts).
+**A phone never receives its own secret word.** On two phones the server is the referee. It checks each move with the same rules code the app uses, then sends each player only what they're allowed to see, so your own word isn't in anything your phone receives until you've solved it. An end-to-end test plays a full game and checks every message each phone received. See [`referee.ts`](apps/server/src/referee.ts) and [`view.ts`](packages/game/src/view.ts).
 
-**Decoys are chosen by a scoring algorithm.** Four extra letters decide whether a hand is fun or hopeless. For every secret word, a script tries every set of four, rejects any that would give the word away (HARVEST plus a D spells HARDEST), and scores the rest by the useful hints they can spell. The same word always gets the same decoys. See [`decoys.ts`](tools/wordbank/src/decoys.ts).
+**Decoys are chosen by a scoring algorithm.** Four extra letters decide whether a hand is fun or hopeless. For every secret word, a script tries every set of four, rejects any that let a common word give it away (HARVEST plus a D spells HARDEST), and scores the rest by the useful hints they can spell. The same word always gets the same decoys. See [`decoys.ts`](tools/wordbank/src/decoys.ts).
 
 **The answers are in this repo, encrypted.** The puzzles and the private seed that ordered them are locked with AES-256-GCM, and only the live site's deploy can open them. Tests and previews play sample puzzles that can never be real ones. See [`vault.ts`](tools/wordbank/src/vault.ts).
 
@@ -30,6 +30,13 @@ Play it live on two phones, take turns through the day, or pass one phone back a
 **"Your turn" notifications use no library or outside service.** The Worker does web push's encryption and signing itself with Web Crypto, and is tested against the worked example in the standard. See [`push.ts`](packages/pair/src/server/push.ts).
 
 **The tiles move like blocks.** They fly from the keyboard into the row, land slightly crooked and straighten when played. It's all the browser's own animations, and all of it is off under Reduce Motion. See [`motion.ts`](apps/web/src/lib/motion.ts).
+
+## Decisions and trade-offs
+
+- **A wrong guess gets no colors.** Wordle-style feedback on your own word would let you solve it alone. Without it, you need your partner's next hint.
+- **A pass is free.** It used to cost a turn, so it was never better than a wild guess. In simulated 7-letter games, making it free took typical pairs from 12.1 turns to 10.3 ([#52](https://github.com/mkeegan27/two-down/pull/52)).
+- **Tiles differ in brightness, not only color.** The first version marked them with a corner dot and ring, which were too small to tell apart on a phone. Lighter orange with dark letters replaced them ([#20](https://github.com/mkeegan27/two-down/pull/20)).
+- **Sharing one phone trades secrecy for simplicity.** That phone has to hold both words, so the app fetches them from an open API, and anyone determined to look up the day's words can. It only answers for dates that are today somewhere in the world. Two-phone games don't use it.
 
 ## How it fits together
 
@@ -68,7 +75,11 @@ docs/              How each part behaves, and how the live site is run
 - **Small.** Preact and its signals package are the only runtime dependencies. The app's HTML, CSS and JavaScript come to about 50 kB gzipped, with hand-written CSS on [design tokens](packages/ui/src/tokens.css).
 - **Private.** No ads, no tracking, and fonts come from the phone. Leaving a team deletes your name and seat.
 - **Predictable content.** No AI picks the words, decoys or puzzles. The same input always builds the same puzzle, and a test fails if the committed files drift from the scripts.
-- **Tested before it ships.** About 270 unit tests, and nearly 100 end-to-end tests that run against the real Worker on iPhone (WebKit) and Android (Chromium) screens. Every pull request gets its own preview site, and only a build that passes everything goes live.
+- **Tested before it ships.** About 300 unit tests, and more than 100 end-to-end tests that run against the real Worker on iPhone (WebKit) and Android (Chromium) screens. Every pull request gets its own preview site, and only a build that passes everything goes live.
+
+## How it was built
+
+I use AI tools to help with the code. The design and decisions are mine.
 
 ## Run it
 
