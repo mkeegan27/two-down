@@ -8,6 +8,9 @@ import { ApiError } from './api';
 import { MAX_TURNS, MIN_HINT_LENGTH } from '@two-down/game';
 import type { BestHint, PlayerView, RefusalReason, Seat, TileColor, Turn } from '@two-down/game';
 
+/** Why a move went nowhere, until the connection is back. */
+export const NOT_CONNECTED = 'Not connected. Trying again…';
+
 export type Names = Readonly<Record<Seat, string>>;
 
 export const COLOR_NAME: Record<TileColor, string> = {
@@ -145,7 +148,7 @@ export function describeError(
     case 'network':
       return 'Couldn’t reach the word list. Check your connection and try again.';
     case 'offline':
-      return 'Not connected. Trying again…';
+      return NOT_CONNECTED;
     case 'stale':
       return 'That turn was already played.';
     case 'already-asked':

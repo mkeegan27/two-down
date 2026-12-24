@@ -12,8 +12,10 @@ import { useEffect } from 'preact/hooks';
 import { ExtraGame, hasExtra } from '../components/ExtraGame';
 import { FootLinks } from '../components/FootLinks';
 import { GameMenu } from '../components/GameMenu';
+import { GoButton } from '../components/GoButton';
 import { HowToButton } from '../components/HowToButton';
 import { longDate } from '../lib/daily';
+import { WaitingPage, WaitingWords } from '../components/Waiting';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import { isOver } from '../lib/describe';
@@ -35,16 +37,18 @@ import {
   play,
   playTogether,
   playWithSomeoneNew,
+  retryTeams,
   screen,
   teams,
   teamsLoading,
+  teamsUnknown,
   today,
   todayLoading,
+  todayUnknown,
   todayViews,
   yesterdayGames,
-  slow,
 } from '../store';
-import { Tile } from '@two-down/ui';
+import { Blank, Tile, useCover } from '@two-down/ui';
 import { FirstVisit } from './FirstVisit';
 
 /** The start screen, or on a first visit, what the game is and how to begin. */
@@ -55,13 +59,7 @@ export function StartScreen() {
 
 /** A link goes straight into a game: a quiet page until it's there. */
 function Opening() {
-  return (
-    <main class="screen handoff">
-      <div class="handoff-body">
-        <h1 class="screen-title late">Opening your game…</h1>
-      </div>
-    </main>
-  );
+  return <WaitingPage>Opening your game</WaitingPage>;
 }
 
 /**
@@ -119,12 +117,22 @@ function Today() {
 
         {label && (
           <>
-            <WordSoFar team={t} length={wordLengthOn(todayIso)} view={view ?? null} />
+            <WordSoFar
+              team={t}
+              length={wordLengthOn(todayIso)}
+              view={view ?? null}
+              waiting={teamsLoading.value || todayLoading.value}
+            />
 
-            {all.length > 0 && (
+            {(all.length > 0 || teamsLoading.value) && (
               <fieldset class="who">
                 <legend class="section-label">Playing with</legend>
                 <div class="who-chips">
+                  {teamsLoading.value && (
+                    <Blank waiting order={wordLengthOn(todayIso)}>
+                      <span class="who-option">Partner</span>
+                    </Blank>
+                  )}
                   {all.map((team) => (
                     <label key={team.id} class="who-option">
                       <input
@@ -138,7 +146,12 @@ function Today() {
                       <span>{partnerName(team) ?? 'New partner'}</span>
                     </label>
                   ))}
-                  <button type="button" class="who-new" onClick={() => void playWithSomeoneNew()}>
+                  <button
+                    type="button"
+                    class="who-new"
+                    disabled={teamsLoading.value}
+                    onClick={() => void playWithSomeoneNew()}
+                  >
                     <svg
                       aria-hidden="true"
                       width="14"
@@ -158,25 +171,44 @@ function Today() {
             )}
 
             {teamsLoading.value ? (
-              <button type="button" class="button button--big button--blank" disabled>
-                <span class="late">Loading…</span>
-              </button>
-            ) : (
-              !extraLeads && (
+              <>
+                <button type="button" class="button button--big button--blank" disabled>
+                  <span class="visually-hidden">Loading…</span>
+                </button>
+                <p class="today-status muted small">
+                  <WaitingWords first="Loading…" />
+                </p>
+              </>
+            ) : teamsUnknown.value ? (
+              <>
                 <button
                   type="button"
                   class="button button--primary button--big"
-                  disabled={busy.value}
+                  onClick={retryTeams}
+                >
+                  Try again
+                </button>
+                <p class="today-status muted small">
+                  Couldn’t reach 2 Down. Check your connection.
+                </p>
+              </>
+            ) : (
+              !extraLeads && (
+                <GoButton
+                  class="button button--primary button--big"
+                  doing={partnerJoined(t) ? 'Opening today’s game' : undefined}
                   onClick={() => void playTogether(t?.id)}
                 >
-                  {slow.value ? 'Opening today’s game…' : playLabel(t, view ?? null)}
-                </button>
+                  {playLabel(t, view ?? null)}
+                </GoButton>
               )
             )}
             {t && partnerJoined(t) && (
               <p class="today-status muted small">
                 {todayLoading.value ? (
-                  <span class="late">Checking today’s game…</span>
+                  <WaitingWords first="Checking today’s game…" shown />
+                ) : todayUnknown.value ? (
+                  'Couldn’t check today’s game.'
                 ) : (
                   statusLine(t, view ?? null)
                 )}
@@ -252,15 +284,13 @@ function Yesterday({ t, view, day }: { t: TeamInfo; view: PlayerView; day: strin
         </h2>
         <p class="muted small">{statusLine(t, view)}</p>
       </div>
-      <button
-        type="button"
+      <GoButton
         class="button"
-        aria-label="Finish yesterday’s game"
-        disabled={busy.value}
+        label="Finish yesterday’s game"
         onClick={() => void playTogether(t.id, day)}
       >
         Finish
-      </button>
+      </GoButton>
     </section>
   );
 }
@@ -307,11 +337,15 @@ function WordSoFar({
   team,
   length,
   view,
+  waiting,
 }: {
   team: TeamInfo | null;
   length: number;
   view: PlayerView | null;
+  /** Whether it's still being fetched: blank blocks cover it until then. */
+  waiting: boolean;
 }) {
+  const cover = useCover(waiting);
   const me = view?.seat;
   const solved = view && me ? view.words[me] : null;
   const hints = view
@@ -336,9 +370,21 @@ function WordSoFar({
       <p class="section-label muted" aria-hidden="true">
         Your word so far
       </p>
-      <p class="visually-hidden">{spoken}</p>
+      {!waiting && <p class="visually-hidden">{spoken}</p>}
       <div class="word-so-far-row" aria-hidden="true">
         {letters.map((l, i) => {
+          if (cover) {
+            // The letters are under the blocks already, so they aren't dropped in as well.
+            return (
+              <Blank key={i} waiting={waiting} order={i}>
+                {l ? (
+                  <Tile letter={l} state="right" pending={!!isNew[i] && !busy.value} />
+                ) : (
+                  <Tile letter="" variant="open" />
+                )}
+              </Blank>
+            );
+          }
           if (!l) return <Tile key={i} letter="" variant="open" />;
           if (!isNew[i]) {
             const spot = `mine-${i}`;

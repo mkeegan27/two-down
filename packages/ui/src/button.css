@@ -34,6 +34,20 @@
   cursor: default;
 }
 
+/* Down until there's an answer (a game says when), and still itself, not switched off. */
+.button--going,
+.button--going:disabled {
+  background: var(--button-face);
+  box-shadow: none;
+  color: var(--color-ink);
+  transform: translateY(var(--tile-depth));
+}
+
+.button--primary.button--going {
+  background: var(--button-main-face);
+  color: var(--color-bg);
+}
+
 /* Pressed: the block goes down until its side is gone. */
 @media (prefers-reduced-motion: no-preference) {
   .button:active:not(:disabled, .button--text, .button--bare),
@@ -42,8 +56,20 @@
     transform: translateY(var(--tile-depth));
   }
 
+  /* Let go: it comes back up. */
+  .button {
+    transition:
+      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1),
+      box-shadow 160ms;
+  }
+
+  .button:active,
+  .button--going:disabled {
+    transition: none;
+  }
+
   /* A button that's only off for a moment doesn't blink. */
-  .button:disabled {
+  .button:disabled:not(.button--going) {
     transition:
       background-color 120ms 120ms,
       box-shadow 120ms 120ms,

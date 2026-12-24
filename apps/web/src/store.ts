@@ -43,7 +43,14 @@ import {
 import * as api from './lib/api';
 import * as compose from './lib/compose';
 import * as motion from './lib/motion';
-import { describeError, describeTurn, upper, whatNext, type Names } from './lib/describe';
+import {
+  describeError,
+  NOT_CONNECTED,
+  describeTurn,
+  upper,
+  whatNext,
+  type Names,
+} from './lib/describe';
 import { canShare, copyInviteLink, sendInvite } from './lib/invite';
 import { closeNotices, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
@@ -52,7 +59,9 @@ import {
   clearGame,
   forgetTeam,
   loadHome,
+  loadSavedStats,
   saveHome,
+  saveStats,
   loadSeen,
   saveSeen,
   loadDraft,
@@ -182,9 +191,15 @@ const teamsFailed = signal(false);
 const todayFailed = signal(false);
 /** The start screen doesn't know yet who this phone plays with. */
 export const teamsLoading = computed(() => teams.value === undefined && !teamsFailed.value);
+/** It couldn't find out who. */
+export const teamsUnknown = computed(() => teams.value === undefined && teamsFailed.value);
 /** It knows who, but not yet where their game stands: true while asking, false if that failed. */
 export const todayLoading = computed(
   () => !!homeTeam.value && !todayViews.value.has(homeTeam.value.id) && !todayFailed.value,
+);
+/** It couldn't find that out either. */
+export const todayUnknown = computed(
+  () => !!homeTeam.value && !todayViews.value.has(homeTeam.value.id) && todayFailed.value,
 );
 effect(() => {
   if (!teams.value) return;
@@ -285,6 +300,27 @@ effect(() => {
     return;
   }
   const timer = setTimeout(() => (slow.value = true), 300);
+  return () => {
+    clearTimeout(timer);
+  };
+});
+// A word that's taking a while to check or send: its tiles are tapped along the row.
+effect(() => (slow.value ? motion.tapAlong() : undefined));
+
+/** True once a two-phone game has been without its connection long enough to say so. */
+export const reconnecting = signal(false);
+const lostTouch = computed(
+  () => playMode.value === 'live' && !!liveView.value && connection.value !== 'open',
+);
+effect(() => {
+  if (!lostTouch.value) {
+    reconnecting.value = false;
+    return;
+  }
+  const timer = setTimeout(() => {
+    reconnecting.value = true;
+    announce('Connection lost. Trying again…');
+  }, 600);
   return () => {
     clearTimeout(timer);
   };
@@ -660,10 +696,13 @@ export async function loadStats(): Promise<void> {
   const t = team.value;
   // Practice games are kept out of stats.
   if (!t || t.practice) return;
+  if (stats.value === null) stats.value = undefined;
   try {
-    stats.value = await api.fetchStats(t.id);
+    const fresh = await api.fetchStats(t.id);
+    saveStats(t.id, fresh);
+    if (team.value?.id === t.id) stats.value = fresh;
   } catch {
-    stats.value ??= null;
+    if (team.value?.id === t.id) stats.value ??= null;
   }
 }
 
@@ -696,6 +735,8 @@ export function openStats(teamId?: string): void {
     selectTeam(teamId);
     stats.value = undefined;
   }
+  // Last time's numbers, if there are any, until the new ones land.
+  if (team.value) stats.value ??= loadSavedStats(team.value.id);
   statsFrom = screen.value;
   notice.value = null;
   screen.value = 'stats';
@@ -728,6 +769,12 @@ export async function checkTeam(): Promise<TeamInfo | null | undefined> {
     if (!teamsChecked) return undefined;
   }
   return team.value;
+}
+
+/** The start screen's Try again, when it couldn't find out who this phone plays with. */
+export function retryTeams(): void {
+  teamsFailed.value = false;
+  void checkTeam();
 }
 
 /** Makes one of this phone's teams the current one. */
@@ -989,13 +1036,20 @@ export async function playTogether(teamId?: string, day: string | null = null): 
   // Ask afresh: the team's day may have turned over since the page opened.
   busy.value = true;
   const t = await checkTeam();
-  busy.value = false;
+  // Together, so what comes next picks up the wait without the button coming back up.
+  batch(() => {
+    busy.value = false;
+    openTeam(t, day);
+  });
+}
+
+function openTeam(t: TeamInfo | null | undefined, day: string | null): void {
   if (t === undefined) {
     notice.value = 'Couldn’t reach 2 Down. Check your connection and try again.';
     return;
   }
   if (!t) {
-    await startWithHint();
+    void startWithHint();
     return;
   }
   if (day !== null && day === addDays(t.today, -1) && partnerJoined(t)) {
@@ -1364,6 +1418,7 @@ effect(() => {
 
 function onSocketStatus(next: SocketStatus): void {
   connection.value = next;
+  if (next === 'open' && notice.value === NOT_CONNECTED) notice.value = null;
   if (next !== 'closed') return;
   if (!liveView.value && busy.value) {
     // Never got in. It keeps trying, and opens the game if it gets through.
