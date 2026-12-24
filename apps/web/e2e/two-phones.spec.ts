@@ -666,7 +666,7 @@ test('finishes last night’s game first when the invite is opened the next morn
 
   // Sam finds it from the start screen, and it ends as any game does.
   await s.page.goto('/');
-  await s.page.getByRole('button', { name: 'Finish yesterday’s game with Maya' }).click();
+  await s.page.getByRole('button', { name: 'Finish yesterday’s game' }).click();
   await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await s.page.keyboard.type(words[0].word);
   await s.page.keyboard.press('Enter');

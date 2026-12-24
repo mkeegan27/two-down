@@ -307,9 +307,11 @@ function playLabel(t: TeamInfo | null, view: PlayerView | null): string {
   const name = partnerName(t);
   if (t.hint) return 'See your invite';
   if (!partnerJoined(t) || !name) return 'Invite your partner';
-  if (isOver(view)) return `See today’s game with ${name}`;
+  // One line on the narrowest phone, so it's the height of the block it replaces.
+  // Who it's with is just above, under "Playing with".
+  if (isOver(view)) return 'See today’s game';
   // They opened last night's invite this morning: that game comes first.
-  if (t.late) return `Finish yesterday’s game with ${name}`;
+  if (t.late) return 'Finish yesterday’s game';
   return `Play with ${name}`;
 }
 

@@ -85,7 +85,7 @@ test('leads with the extra games at once when today’s is over', async ({ page 
   await page.reload();
   await expect(page.getByRole('button', { name: 'See game' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play an extra game' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^(Play|See today’s game) with Sam/ })).toHaveCount(
+  await expect(page.getByRole('button', { name: /^(Play with Sam|See today’s game)/ })).toHaveCount(
     0,
   );
 });
@@ -122,6 +122,8 @@ function answerLater() {
 }
 
 test('covers what it’s waiting for, then shows it without moving the page', async ({ page }) => {
+  // The narrowest phone, where a long button or line would wrap and push the rest down.
+  await page.setViewportSize({ width: 320, height: 568 });
   const { answer, answered } = answerLater();
   await serve(page, FINISHED);
   await page.route('**/api/teams', async (route) => {
