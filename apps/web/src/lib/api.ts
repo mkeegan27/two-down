@@ -264,9 +264,13 @@ export async function joinTeam(code: string, name: string): Promise<TeamInfo | n
   }
 }
 
-/** The link a partner opens to join, for a code from `TeamInfo.invite`. */
-export function joinLink(code: string): string {
-  return `${location.origin}/join/${code}`;
+/**
+ * The link a partner opens to join, for a code from `TeamInfo.invite`. Both
+ * addresses open the same screen. One with a hint in it is at /hint, so chats
+ * preview it with a card that says so (`hintPage` in vite.config.ts).
+ */
+export function joinLink(code: string, hint: boolean): string {
+  return `${location.origin}/${hint ? 'hint' : 'join'}/${code}`;
 }
 
 /** The link that opens a team's game on a partner's phone that's already on it: today's, `day`'s, or an extra one. */
@@ -286,7 +290,7 @@ export function playLinkTeam(path = location.pathname): string | null {
 
 /** Whether this page was opened from a join link, even a garbled one. */
 export function isJoinLink(path = location.pathname): boolean {
-  return /^\/join(\/|$)/.test(path);
+  return /^\/(join|hint)(\/|$)/.test(path);
 }
 
 /**
@@ -298,8 +302,8 @@ export function isJoinLink(path = location.pathname): boolean {
  */
 export function joinCodeInPath(path = location.pathname): string | null {
   const match =
-    /^\/join\/([\w-]{16}\.[\w-]{16})/.exec(path) ??
-    /^\/join\/([\w-]+\.[\w-]+)\/?(?:$|%20|%0A|%0D)/i.exec(path);
+    /^\/(?:join|hint)\/([\w-]{16}\.[\w-]{16})/.exec(path) ??
+    /^\/(?:join|hint)\/([\w-]+\.[\w-]+)\/?(?:$|%20|%0A|%0D)/i.exec(path);
   return match?.[1] ?? null;
 }
 

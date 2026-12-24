@@ -65,7 +65,7 @@ export function SendHintScreen() {
                 {hint.colors.map((c) => COLOR_NAME[c]).join(', ')}.
               </span>
             </p>
-            <p class="muted small">{location.host}/join/…</p>
+            <p class="muted small">{location.host}/hint/…</p>
           </div>
         </section>
         <div class="send-actions">
