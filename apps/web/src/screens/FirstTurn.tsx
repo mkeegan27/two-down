@@ -16,7 +16,7 @@ import {
   busy,
   connection,
   draft,
-  goToStart,
+  leaveGame,
   myTurn,
   names,
   notice,
@@ -53,7 +53,7 @@ export function FirstTurn() {
 
   return (
     <main class="screen turn solo">
-      <BackButton onClick={joining ? backToInvite : goToStart} />
+      <BackButton onClick={joining ? backToInvite : leaveGame} />
       {given && (
         <div class="given-hint">
           <p class={`word-panel-title seat-mark seat-mark--${them}`} aria-hidden="true">
