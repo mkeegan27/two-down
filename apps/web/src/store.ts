@@ -35,6 +35,7 @@ import {
   type RefusalReason,
   type Seat,
   type ServerMessage,
+  type Spelling,
   type TeamInfo,
   type LifetimeStats,
   type TeamView,
@@ -52,7 +53,7 @@ import {
   type Names,
 } from './lib/describe';
 import { canShare, copyInviteLink, sendInvite } from './lib/invite';
-import { closeNotices, syncPush } from './lib/push';
+import { closeNotices, inHomeScreenApp, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
@@ -383,6 +384,8 @@ export const localOver = computed(() => {
 });
 /** Whether the partner has today's game open, on two phones. */
 export const partnerOnline = computed(() => liveTeam.value?.online[partner.value] ?? false);
+/** What the partner has down so far on their turn: how many letters, never which. */
+export const partnerSpelling = signal<Pick<Spelling, 'kind' | 'count'> | null>(null);
 
 /** Which screen the player sees: `screen`, or the step on one that has several. */
 export const place = computed(() => {
@@ -799,14 +802,7 @@ export function closeStats(): void {
 export async function checkTeam(): Promise<TeamInfo | null | undefined> {
   try {
     const all = await api.fetchTeams();
-    teamsChecked = true;
-    teams.value = all;
-    if (all.length > 0) markPlayed();
-    // A practice game being played isn't among the teams; it stays the current one.
-    const current = team.value;
-    team.value = current?.practice
-      ? current
-      : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
+    keepTeams(all);
   } catch {
     // Offline: the start screen still offers two phones, and asks again when tapped.
     teamsFailed.value = true;
@@ -814,6 +810,18 @@ export async function checkTeam(): Promise<TeamInfo | null | undefined> {
     if (!teamsChecked) return undefined;
   }
   return team.value;
+}
+
+/** Takes the server's list of teams, keeping the current one if it's still there. */
+function keepTeams(all: readonly TeamInfo[]): void {
+  teamsChecked = true;
+  teams.value = all;
+  if (all.length > 0) markPlayed();
+  // A practice game being played isn't among the teams; it stays the current one.
+  const current = team.value;
+  team.value = current?.practice
+    ? current
+    : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
 }
 
 /** The start screen's Try again, when it couldn't find out who this phone plays with. */
@@ -919,6 +927,7 @@ export function backToInvite(): void {
   screen.value = 'join';
 }
 
+const TOO_MANY_TRIES = 'Too many tries. Wait a few minutes, then try again.';
 const LINK_GONE = 'This link has expired or was already used. Ask for a new one.';
 const linkGone = (error: unknown) =>
   error instanceof api.ApiError && (error.status === 404 || error.status === 410);
@@ -1153,15 +1162,49 @@ export async function makeShortCode(): Promise<void> {
   }
 }
 
-/** Opens the join screen for the link a typed four-letter code stands for. */
+/** Brings the teams in the browser into the Home Screen app, and shows the first new one. */
+async function bringTeams(code: string): Promise<void> {
+  busy.value = true;
+  notice.value = null;
+  try {
+    const brought = await api.bringTeams(code);
+    if (brought === 'wait') {
+      notice.value = TOO_MANY_TRIES;
+    } else if (brought === 'unknown') {
+      notice.value = 'That code doesn’t match. Check it in your browser, or get a new one there.';
+    } else if (brought === 'full') {
+      notice.value = 'That’s more teams than the app can hold. Leave one, then try again.';
+    } else if (brought.added.length === 0) {
+      notice.value = 'All your teams are here already.';
+    } else {
+      keepTeams(brought.teams);
+      goToStart();
+      pickHomeTeam(brought.added[0] ?? '');
+      announce(brought.added.length === 1 ? 'Your team is here.' : 'Your teams are here.');
+    }
+  } catch (error) {
+    notice.value = `Couldn’t bring your teams. ${whatNext(error)}`;
+  } finally {
+    busy.value = false;
+  }
+}
+
+/**
+ * Opens the join screen for the link a typed four-letter code stands for. In
+ * the Home Screen app, a longer code is one from the browser, for its teams.
+ */
 export async function enterShortCode(raw: string): Promise<void> {
   const code = raw.trim().toUpperCase();
+  if (inHomeScreenApp() && code.length > 4) {
+    await bringTeams(code);
+    return;
+  }
   busy.value = true;
   notice.value = null;
   try {
     const found = /^[A-Z]{4}$/.test(code) ? await api.lookUpShortCode(code) : 'unknown';
     if (found === 'wait') {
-      notice.value = 'Too many tries. Wait a few minutes, then try again.';
+      notice.value = TOO_MANY_TRIES;
     } else if (found === 'unknown') {
       notice.value = 'That code doesn’t match. Check it on your partner’s phone.';
     } else {
@@ -1386,6 +1429,7 @@ function leaveRoom(): void {
   liveTeam.value = null;
   revealAsk.value = null;
   partnerNotified.value = false;
+  partnerSpelling.value = null;
   moveInFlight = false;
 }
 
@@ -1463,6 +1507,47 @@ effect(() => {
     yesterdayGames.value = new Map(yesterdayGames.peek()).set(t.id, null);
 });
 
+// While it's your turn and your partner is looking, they see how many letters you have down.
+// It's told again whenever they come back, since nothing keeps it.
+const spelling = computed(() => {
+  const v = liveView.value;
+  if (playMode.value !== 'live' || connection.value !== 'open' || !partnerOnline.value) return null;
+  if (!v || over.value || !myTurn.value) return null;
+  const count = mode.value === 'hint' ? draft.value.length : guessDraft.value.length;
+  return `${moveNumber(v)} ${mode.value} ${count}`;
+});
+effect(() => {
+  if (spelling.value === null) return;
+  // Opening a game clears the letters and puts them back. Only where that ends up matters.
+  queueMicrotask(tellSpelling);
+});
+
+let toldSpelling: string | null = null;
+effect(() => {
+  if (spelling.value === null) toldSpelling = null;
+});
+
+function tellSpelling(): void {
+  const now = spelling.peek();
+  if (now === null || now === toldSpelling) return;
+  const [turn, kind, count] = now.split(' ');
+  const sent = socket?.send({
+    type: 'spelling',
+    turn: Number(turn),
+    kind: kind === 'hint' ? 'hint' : 'guess',
+    count: Number(count),
+  });
+  if (sent) toldSpelling = now;
+}
+
+/** The partner put a letter down or took one back: a block comes or goes. */
+function onSpelling({ turn, kind, count }: Spelling): void {
+  const v = liveView.value;
+  if (!v || myTurn.value || turn !== moveNumber(v)) return;
+  if (screen.value === 'turn' && !guiding.value) motion.noteBoard(false);
+  partnerSpelling.value = count > 0 ? { kind, count } : null;
+}
+
 function onSocketStatus(next: SocketStatus): void {
   connection.value = next;
   if (next === 'open' && notice.value === NOT_CONNECTED) notice.value = null;
@@ -1522,6 +1607,11 @@ function onRoomMessage(message: ServerMessage): void {
     return;
   }
 
+  if (message.type === 'spelling') {
+    onSpelling(message);
+    return;
+  }
+
   // A view from another day's room (the server moved us on) starts afresh.
   const sameDay = extraNumber.value !== null || message.date === roomDate.value;
   const before = sameDay ? liveView.value : null;
@@ -1537,6 +1627,8 @@ function onRoomMessage(message: ServerMessage): void {
     liveView.value = message.view;
     liveTeam.value = message.team;
     roomDate.value = message.date;
+    // Played, so what they had down is on the board now.
+    if (!before || moves.length > 0) partnerSpelling.value = null;
   });
   if (!sameDay && screen.value === 'turn') resetTurn();
   if (team.value) keepTeam({ ...team.value, names: message.team.names });

@@ -17,6 +17,8 @@ import { practiceSeatsFromRequest } from './practice-seats.ts';
 
 export interface LimitEnv extends LiveLimitEnv {
   START_LIMIT: RateLimit;
+  /** Letters going down and coming back up, passed to a partner who's watching. */
+  TYPING_LIMIT: RateLimit;
 }
 
 /** Routes that never touch a Durable Object. */
@@ -36,6 +38,7 @@ export async function mayProceed(request: Request, env: LimitEnv): Promise<boole
   // These look up every seat in the cookie, so they cost as many as it holds.
   const everySeat =
     pathname === '/api/teams' ||
+    pathname.startsWith('/api/teams/') ||
     (pathname === '/api/room' && searchParams.has('extra')) ||
     (request.method === 'POST' &&
       (pathname.startsWith('/api/push') ||

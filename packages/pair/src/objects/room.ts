@@ -82,7 +82,13 @@ export abstract class PairRoom<
   protected abstract viewMessage(game: Game, seat: Seat, team: TeamView): Reply;
 
   /** Counts a message against its sender's address. False once they've sent too many. */
-  protected abstract mayMessage(address: string): Promise<boolean>;
+  protected abstract mayMessage(address: string, message: Message | null): Promise<boolean>;
+
+  /**
+   * Whether a message only matters in the moment, like a letter being typed.
+   * If it can't be acted on it's dropped, and the phone isn't told.
+   */
+  protected abstract passing(message: Message): boolean;
 
   override async fetch(request: Request): Promise<Response> {
     const raw = request.headers.get(ARRIVAL_HEADER);
@@ -157,11 +163,13 @@ export abstract class PairRoom<
 
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
     const { seat, address } = attachment(ws);
-    if (!(await this.mayMessage(address))) {
-      this.send(ws, { type: 'refused', reason: 'too-fast' });
+    const message = typeof data === 'string' ? this.read(data) : null;
+    const looks = message && isLooking(message);
+    const passing = message !== null && !looks && this.passing(message);
+    if (!(await this.mayMessage(address, looks ? null : message))) {
+      if (!passing) this.send(ws, { type: 'refused', reason: 'too-fast' });
       return;
     }
-    const message = typeof data === 'string' ? this.read(data) : null;
     if (message && isLooking(message)) {
       const seen = attachment(ws);
       if ((seen.away ?? false) === !message.here) return;
@@ -176,7 +184,7 @@ export abstract class PairRoom<
       return;
     }
     if (this.names[1] === null || this.names[2] === null) {
-      this.send(ws, { type: 'refused', reason: 'waiting-for-partner' });
+      if (!passing) this.send(ws, { type: 'refused', reason: 'waiting-for-partner' });
       return;
     }
     await this.play(game, seat, message, ws);
@@ -220,6 +228,11 @@ export abstract class PairRoom<
     }
     const team: TeamView = { names: this.names, online };
     for (const ws of sockets) this.send(ws, this.viewMessage(game, attachment(ws).seat, team));
+  }
+
+  /** Sends something to every phone open in `seat`. */
+  protected sendTo(seat: Seat, message: Reply): void {
+    for (const ws of this.socketsOf(seat)) this.send(ws, message);
   }
 
   protected send(ws: WebSocket, message: Reply | RoomMessage): void {

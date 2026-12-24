@@ -21,11 +21,21 @@ Either way the schedule and the dictionary never ship in the static site.
 
 ## Playing through the day
 
+When you're both looking, you watch your partner's turn as it happens. Each letter they put down shows as a blank block where their word will go: a hint under your own word, a guess under theirs. Taking a letter back sends its block away. You see how many letters they have, never which, because a hint costs a turn and its letters shouldn't come free. Phones send only the count (`Spelling` in `protocol.ts`), and the room passes it on without keeping it.
+
+When they play, the blocks turn straight and pop off the letters (`comeAcross` in `lib/motion.ts`). A wrong guess is then shaken and struck through. A move that comes while your screen is off plays when you look, with its letters brought over the top of the screen. Nothing waits for any of this, so you can start typing right away.
+
 You don't have to be on at the same time. While you wait, you can try out your next hint or guess; nothing is sent until you play it. If your partner isn't looking, a button texts them a link to the game, and the bell turns on notifications for when they've played. A game left unfinished at midnight can still be finished the next day, above the new puzzle.
 
 "Leave for now" in the ⋯ menu goes back to the start screen partway through a game (`leaveGame` in `store.ts`). It also leaves the room, so the partner sees that nobody is looking and their next move can send a notification. The game, and a hint or guess being tried out, are there on the way back in.
 
 Notifications are standard web push (`packages/pair/src/server/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
+
+## The Home Screen app on an iPhone
+
+An iPhone gives a site's Home Screen app its own cookies. It copies the browser's when the icon is added (from iOS 17.2) and never again, so a team joined later in Safari is missing from the app. "Your team" in the browser's ⋯ menu gives a six-letter code, and typing it under "Join with a code" in the app adds those teams, along with their games and stats (`bringTeams` in `apps/server/src/live.ts`).
+
+The app gets a token of its own for each seat, so both places keep working (`alsoHeldBy` in `packages/pair/src/server/team.ts`). Moving the seat to a new phone, or leaving the team, signs out both. The code works once, for 10 minutes. The server keeps the hashes of the seats' tokens with it, never the tokens, and wrong tries count toward the same limit as join codes. Android's Home Screen app shares the browser's cookies, so none of this shows there.
 
 ## Passing
 

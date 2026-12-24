@@ -17,7 +17,7 @@ export function PrivacyScreen() {
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Privacy
       </h1>
-      <p class="muted small">In effect from December 22, 2026</p>
+      <p class="muted small">In effect from December 24, 2026</p>
       <p>
         2 Down is made by Mike Keegan. It keeps what it needs to run your games and nothing more. It
         has no ads, no tracking and no recordings of your screen, and we don’t sell your data.
@@ -27,7 +27,8 @@ export function PrivacyScreen() {
       <ul>
         <li>
           <strong>On two phones:</strong> the name you type, your time zone, and your team’s games
-          and results. Your partner sees your name and your turns.
+          and results. Your partner sees your name and your turns. While you spell a word, they also
+          see how many letters you have down, but not which ones. We don’t keep that.
         </li>
         <li>
           <strong>On one phone or on your own:</strong> your names and game stay on your phone.
@@ -54,6 +55,10 @@ export function PrivacyScreen() {
         your settings, whether you’ve played before, the move you’re working on and what your start
         and stats screens last showed, so it opens right away. None of it follows you to other
         sites, so Do Not Track settings change nothing here.
+      </p>
+      <p>
+        An iPhone’s Home Screen app has its own cookies. If you get a code to bring your teams
+        there, we keep which teams it’s for until you use it, or for up to half an hour.
       </p>
       <p>
         The site runs on <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which

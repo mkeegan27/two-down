@@ -303,29 +303,39 @@ export function shake(): void {
   endFlights();
   for (const row of rows) {
     unstraighten(row);
-    if (reducedMotion()) continue;
-    row.animate(
-      [
-        { transform: 'none' },
-        { transform: 'translateX(-6px)' },
-        { transform: 'translateX(5px)' },
-        { transform: 'translateX(-3px)' },
-        { transform: 'translateX(2px)' },
-        { transform: 'none' },
-      ],
-      { duration: 360, easing: 'ease-out' },
-    );
+    if (!reducedMotion()) shakeNo(row);
   }
 }
 
-/** Where the turn screen's words were, and the tiles being played, before a move changes them. */
-let board: { tops: Map<HTMLElement, number>; played: Pose[] } | null = null;
+function shakeNo(row: Element, delay = 0): Animation {
+  return row.animate(
+    [
+      { transform: 'none' },
+      { transform: 'translateX(-6px)' },
+      { transform: 'translateX(5px)' },
+      { transform: 'translateX(-3px)' },
+      { transform: 'translateX(2px)' },
+      { transform: 'none' },
+    ],
+    { duration: 360, delay, easing: 'ease-out' },
+  );
+}
+
+/** Where the turn screen's words were, the tiles being played and the keys' colors, before a move changes them. */
+let board: {
+  tops: Map<HTMLElement, number>;
+  played: Pose[];
+  /** The partner's blocks that were down, letters unseen. */
+  blocks: { tile: HTMLElement; pose: Pose }[];
+  keys: Map<HTMLElement, Keyframe>;
+} | null = null;
 /** Words on their way to where a move put them. */
 let gliding: Animation[] = [];
 
 /** Before a move shows on the turn screen: notes where everything is. `mine` if this player made it. */
 export function noteBoard(mine: boolean): void {
   board = null;
+  endArrival();
   if (reducedMotion()) return;
   if (mine) endFlights();
   const row = mine ? activeRow() : null;
@@ -335,6 +345,17 @@ export function noteBoard(mine: boolean): void {
     played: Array.from(row?.children ?? [])
       .filter((t): t is HTMLElement => t instanceof HTMLElement && !!t.textContent)
       .map(poseOf),
+    blocks: comingBlocks().map((tile) => ({
+      tile,
+      // One still on its way turns around where it is.
+      pose: poseOf(incoming.get(tile)?.ghost ?? tile),
+    })),
+    keys: new Map(
+      Array.from(liveKeys()?.querySelectorAll<HTMLElement>('[data-key]') ?? [], (key) => {
+        const { backgroundColor, color, boxShadow } = getComputedStyle(key);
+        return [key, { backgroundColor, color, boxShadow }];
+      }),
+    ),
   };
 }
 
@@ -346,6 +367,9 @@ export function boardChanging(): boolean {
 /** The turn screen is going, so there's no board to settle. */
 export function forgetBoard(): void {
   board = null;
+  endArrival();
+  for (const f of incoming.values()) f.end();
+  incoming.clear();
 }
 
 /** Whether the move being shown is this player's own, so its tiles come from the row they were in. */
@@ -364,6 +388,7 @@ export function settleBoard(landed: HTMLElement | null, hop = false): void {
   const from = board;
   board = null;
   if (!from) return;
+  settleBlocks(from.blocks);
   for (const a of gliding) a.cancel();
   gliding = [];
   const moved = new Map<Element, number>();
@@ -496,6 +521,11 @@ export function liftUp(panel: HTMLElement, after: number): void {
       ],
       { duration: 480, delay, easing: 'ease-in-out', fill: 'backwards' },
     );
+    // Its spot in the word stays marked until it gets there. Chips have none.
+    if (tile.dataset.col === undefined) {
+      const slot = { ...NO_TILE, color: 'transparent', transform: 'none', visibility: 'visible' };
+      tile.animate([slot, slot], { duration: delay });
+    }
     // The hint tile gives a little as its letter is pulled off it.
     source.animate(
       [
@@ -508,29 +538,340 @@ export function liftUp(panel: HTMLElement, after: number): void {
   });
 }
 
-/** A row arriving while you watch: its tiles drop onto it, left to right. */
-export function setDown(row: Element | null): void {
-  if (!row || reducedMotion()) return;
-  Array.from(row.children).forEach((tile, i) => {
-    tile.animate(
-      [
-        {
-          transform: 'translateY(-26px) scale(1.1)',
-          visibility: 'hidden',
-          easing: 'cubic-bezier(0.55, 0, 1, 0.45)',
-        },
-        { visibility: 'visible', offset: 0.01 },
-        {
-          transform: 'translateY(2px) scale(1.06, 0.9)',
-          offset: 0.55,
-          easing: 'cubic-bezier(0, 0.55, 0.45, 1)',
-        },
-        { transform: 'translateY(-3px) scale(0.98, 1.03)', offset: 0.78 },
-        { transform: 'none' },
-      ],
-      { duration: 340, delay: i * 60, fill: 'backwards' },
+/** What shows in a tile's place until your partner's block lands there. */
+export type Spot = 'nothing' | 'slot' | 'pinned';
+
+/** A plain block, as every tile is until it's played. */
+const PLAIN = {
+  backgroundColor: 'var(--color-surface)',
+  color: 'var(--color-ink)',
+  boxShadow: '0 var(--tile-depth) 0 var(--tile-edge)',
+  borderColor: 'transparent',
+  // A wrong guess is struck through once it's been shaken.
+  textDecorationColor: 'transparent',
+};
+
+const NO_TILE = {
+  backgroundColor: 'transparent',
+  boxShadow: 'none',
+  outline: 'var(--tile-border) dashed var(--tile-empty)',
+  outlineOffset: 'calc(-1 * var(--tile-border))',
+};
+
+function spotLook(spot: Spot): Keyframe {
+  if (spot === 'nothing') return { opacity: 0 };
+  if (spot === 'pinned') return { ...greenLook(), transform: 'none' };
+  return { ...NO_TILE, color: 'var(--tile-ghost-ink)', transform: 'none' };
+}
+
+/** Your partner's blocks on their way across, and what each does once it's down. */
+let arriving: { flights: Flight[]; settling: Animation[] } | null = null;
+/** Blocks coming over while your partner is still spelling, by the tile each will be. */
+const incoming = new Map<HTMLElement, Flight>();
+
+function endArrival(): void {
+  const now = arriving;
+  arriving = null;
+  for (const f of now?.flights ?? []) f.end();
+  for (const a of now?.settling ?? []) a.cancel();
+}
+
+const FLIGHT_MS = 440;
+
+/** A spot on the page, rather than the screen, so scrolling carries what's there along. */
+const onPage = (x: number, y: number, rest: string) =>
+  `translate(${x + window.scrollX}px, ${y + window.scrollY}px) translate(-50%, -50%) ${rest}`;
+
+/** Where a block for `pose` comes over the top of the screen, a little nearer the middle. */
+const overTheTop = ({ x, look }: Pose, angle: number) =>
+  onPage(
+    x + (window.innerWidth / 2 - x) * 0.35,
+    -parseFloat(look.height),
+    `scale(1.2) rotate(${angle * 3}deg)`,
+  );
+
+const LIFTED = { ...PLAIN, boxShadow: `${PLAIN.boxShadow}, 0 14px 12px rgb(0 0 0 / 18%)` };
+const RESTING = { ...PLAIN, boxShadow: `${PLAIN.boxShadow}, 0 0 0 transparent` };
+
+function flyOverPage(...[letter, frames, timing, hidden, look]: Parameters<typeof fly>): Flight {
+  const flight = fly(letter, frames, timing, hidden, look);
+  flight.ghost.classList.add('tile-flying--page');
+  return flight;
+}
+
+/** One plain block comes over the top of the screen and is set down, askew, where `tile` is. */
+function bringOver(tile: HTMLElement, to: Pose, angle: number, delay: number, spot: Spot): Flight {
+  const { x, y, look } = to;
+  return flyOverPage(
+    tile.textContent,
+    [
+      {
+        ...look,
+        ...LIFTED,
+        transform: overTheTop(to, angle),
+        easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)',
+      },
+      {
+        ...look,
+        ...LIFTED,
+        transform: onPage(x, y - 12, `scale(1.12) rotate(${angle}deg)`),
+        offset: 0.68,
+        easing: 'ease-in',
+      },
+      {
+        ...look,
+        ...RESTING,
+        transform: onPage(x, y + 2, `scale(1.05, 0.92) rotate(${angle}deg)`),
+        offset: 0.84,
+        easing: 'ease-out',
+      },
+      { ...look, ...RESTING, transform: onPage(x, y, `rotate(${angle}deg)`) },
+    ],
+    { duration: FLIGHT_MS, delay },
+    tile,
+    spotLook(spot),
+  );
+}
+
+/** The blocks your partner has down so far. */
+function comingBlocks(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('.word-row--coming .tile'));
+}
+
+/** After your partner puts a letter down or takes one back: its block comes over, or goes back. */
+function settleBlocks(was: { tile: HTMLElement; pose: Pose }[]): void {
+  const now = comingBlocks();
+  const had = new Set(was.map((b) => b.tile));
+  now
+    .filter((tile) => !had.has(tile))
+    .forEach((tile, i) => {
+      const to = poseOf(tile);
+      const flight = bringOver(tile, to, to.angle, i * 60, 'nothing');
+      incoming.set(tile, flight);
+      void flight.done.then(() => {
+        if (incoming.get(tile) === flight) incoming.delete(tile);
+      });
+    });
+  was
+    .filter(({ tile }) => !tile.isConnected)
+    .reverse()
+    .forEach(({ tile, pose }, i) => {
+      incoming.get(tile)?.end();
+      incoming.delete(tile);
+      const { x, y, angle, look } = pose;
+      flyOverPage(
+        '',
+        [
+          { ...look, ...RESTING, transform: onPage(x, y, `rotate(${angle}deg)`) },
+          {
+            ...look,
+            ...LIFTED,
+            transform: onPage(x, y - 10, `scale(1.1) rotate(${angle}deg)`),
+            offset: 0.25,
+            easing: 'cubic-bezier(0.5, 0, 0.8, 0.5)',
+          },
+          { ...look, ...LIFTED, transform: overTheTop(pose, angle) },
+        ],
+        { duration: 340, delay: i * 35 },
+        null,
+        {},
+      );
+    });
+}
+
+/** What a move does as it lands. */
+interface Landing {
+  /** What shows in each spot until then. */
+  spots?: (i: number) => Spot;
+  /** A guess that isn't it: it's shaken before it's struck through. */
+  wrong?: boolean;
+  /** The game's last guess, with the celebration close behind. */
+  quick?: boolean;
+}
+
+/**
+ * Your partner's move, landing while you watch. If you saw them spell it, their
+ * blank blocks are already down: each turns straight and pops off its letter.
+ * Otherwise the letters come over the top of the screen, as if from across the
+ * table, plain and askew, then turn straight and take on their colors.
+ * Returns how long until the last one is down, in ms.
+ *
+ * It's only for show: the move is already played, and nothing waits for this.
+ */
+export function comeAcross(row: Element | null | undefined, landing: Landing = {}): number {
+  if (!row || reducedMotion()) return 0;
+  endArrival();
+  const tiles = Array.from(row.children).filter((t): t is HTMLElement => t instanceof HTMLElement);
+  // Where each rests, not where another entrance has it.
+  for (const a of tiles.flatMap((t) => t.getAnimations())) a.cancel();
+  const down = board?.blocks ?? [];
+  if (board && down.length === tiles.length) {
+    board.blocks = [];
+    return uncover(row, tiles, down, landing);
+  }
+  return setAcross(row, tiles, landing);
+}
+
+/** Takes the blank blocks off the letters under them. */
+function uncover(
+  row: Element,
+  tiles: HTMLElement[],
+  blocks: { tile: HTMLElement; pose: Pose }[],
+  { spots = () => 'nothing', wrong = false, quick = false }: Landing,
+): number {
+  const flights: Flight[] = [];
+  const settling: Animation[] = [];
+  const gap = quick ? 10 : Math.min(60, 360 / tiles.length);
+  const turn = quick ? 40 : 200;
+  const pop = quick ? 150 : 300;
+  let last = 0;
+  tiles.forEach((tile, i) => {
+    const block = blocks[i];
+    if (!block) return;
+    incoming.get(block.tile)?.end();
+    incoming.delete(block.tile);
+    const to = poseOf(tile);
+    const { pose } = block;
+    const { angle } = pose;
+    // A right guess first moves up into the word.
+    const far = Math.hypot(to.x - pose.x, to.y - pose.y) > 2;
+    const glide = far ? (quick ? 160 : 280) : 0;
+    const wait = glide + i * gap;
+    const open = wait + turn;
+    last = open;
+    const whole = open + pop;
+    const { width, height, borderRadius } = to.look;
+    const there = { ...pose.look, ...RESTING, width, height, borderRadius };
+    flights.push(
+      flyOverPage(
+        '',
+        [
+          {
+            ...pose.look,
+            ...RESTING,
+            transform: onPage(pose.x, pose.y, `rotate(${angle}deg)`),
+            easing: EASE,
+          },
+          {
+            ...there,
+            transform: onPage(to.x, to.y, `rotate(${angle}deg)`),
+            offset: glide / whole,
+          },
+          {
+            ...there,
+            transform: onPage(to.x, to.y, `rotate(${angle}deg)`),
+            offset: wait / whole,
+            easing: EASE,
+          },
+          {
+            ...there,
+            transform: onPage(to.x, to.y, 'rotate(0deg)'),
+            offset: (wait + turn * 0.75) / whole,
+            easing: 'ease-in',
+          },
+          {
+            ...there,
+            transform: onPage(to.x, to.y + 2, 'scale(1.04, 0.93) rotate(0deg)'),
+            offset: open / whole,
+            easing: 'cubic-bezier(0.15, 0.7, 0.4, 1)',
+          },
+          { opacity: 1, offset: (open + pop / 2) / whole },
+          {
+            ...there,
+            opacity: 0,
+            transform: onPage(to.x, to.y - 30, `scale(0.9) rotate(${angle * -2.5}deg)`),
+          },
+        ],
+        { duration: whole },
+        null,
+        {},
+      ),
     );
+    if (wrong) {
+      const shaken = tiles.length * gap + turn + 420;
+      settling.push(
+        tile.animate([PLAIN, {}], { duration: 240, delay: shaken + i * 40, fill: 'backwards' }),
+      );
+    }
+    // Out of sight until its block lets go: askew, the block doesn't hide the corners.
+    const under = spotLook(spots(i));
+    settling.push(tile.animate([under, under], { duration: open }));
   });
+  if (wrong) settling.push(shakeNo(row, last + 60));
+  arriving = { flights, settling };
+  return last + (wrong ? 700 : 180);
+}
+
+/** Brings the whole word over at once, letters showing. */
+function setAcross(
+  row: Element,
+  tiles: HTMLElement[],
+  { spots = () => 'nothing', wrong = false }: Landing,
+): number {
+  // A long word takes no longer to set down than a six-letter one.
+  const gap = Math.min(110, 550 / Math.max(1, tiles.length - 1));
+  const down = (tiles.length - 1) * gap + FLIGHT_MS;
+  const turn = down + (wrong ? 380 : 120);
+  const flights: Flight[] = [];
+  const settling: Animation[] = [];
+  tiles.forEach((tile, i) => {
+    const to = poseOf(tile);
+    const angle = i % 2 ? 2.5 : -3;
+    settling.push(
+      tile.animate(
+        [
+          { ...PLAIN, transform: `rotate(${angle}deg)` },
+          { transform: 'translateY(-3px) rotate(0deg)', offset: 0.5 },
+          { transform: 'none' },
+        ],
+        { duration: 240, delay: turn + i * 70, easing: EASE, fill: 'backwards' },
+      ),
+    );
+    flights.push(bringOver(tile, to, angle, i * gap, spots(i)));
+  });
+  if (wrong) settling.push(shakeNo(row, down + 60));
+  arriving = { flights, settling };
+  return turn + (tiles.length - 1) * 70 + 240;
+}
+
+/** Your partner solved their word while you watch: it lands, then does a little wave. */
+export function solveAcross(row: Element | null, spots: (i: number) => Spot, quick: boolean): void {
+  if (reducedMotion()) return;
+  // With no blocks down to uncover, there isn't time to bring the game's last word over.
+  if (quick && board?.blocks.length !== row?.children.length) {
+    void wave(row);
+    return;
+  }
+  comeAcross(row, { spots, quick });
+  if (quick) return;
+  const now = arriving;
+  void Promise.all(now?.settling.map((a) => a.finished) ?? []).then(
+    () => wave(row),
+    () => undefined,
+  );
+}
+
+/** Keys keep the color they had for `ms`, so they don't give a hint's colors away before it does. */
+export function holdKeys(ms: number): void {
+  for (const [key, was] of board?.keys ?? []) {
+    if (!key.isConnected || !key.classList.contains('key--fresh')) continue;
+    for (const a of key.getAnimations()) a.effect?.updateTiming({ delay: ms });
+    key.animate([was, was], { duration: ms });
+  }
+}
+
+/** A move that came while the screen was off or another app was open plays once it's looked at. */
+export function waitToBeSeen(): void {
+  if (!document.hidden) return;
+  const waiting = document.getAnimations().filter((a) => a.playState === 'running');
+  for (const a of waiting) a.pause();
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      for (const a of waiting) if (a.playState === 'paused') a.play();
+    },
+    { once: true },
+  );
 }
 
 let places: Map<string, DOMRect> | null = null;

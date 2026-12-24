@@ -1,5 +1,6 @@
 import { partnerOf, type Seat, type TeamInfo } from '@two-down/game';
 import { useState } from 'preact/hooks';
+import { AppCode } from '../components/AppCode';
 import { InviteLink } from '../components/InviteLink';
 import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
@@ -25,6 +26,7 @@ export function TeamSettingsScreen() {
         <TeamSection key={t.id} t={t} heading={several ? sectionTitle(t, i === 0) : null} />
       ))}
       {all.length === 0 && <p class="lede">This phone isn’t on a team.</p>}
+      {all.length > 0 && <AppCode />}
       {notice.value && (
         <p class="status status--error" role="alert">
           {notice.value}

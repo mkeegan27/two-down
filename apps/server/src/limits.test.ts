@@ -19,7 +19,7 @@ function limiter(limit: number) {
 const setup = () => {
   const live = limiter(10);
   const start = limiter(2);
-  const env: LimitEnv = { LIVE_LIMIT: live, START_LIMIT: start };
+  const env: LimitEnv = { LIVE_LIMIT: live, START_LIMIT: start, TYPING_LIMIT: limiter(10) };
   return { env, live, start };
 };
 
