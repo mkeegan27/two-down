@@ -194,6 +194,9 @@ export async function leaveTeam(teamId: string): Promise<void> {
   await call(`/api/team/leave${forTeam(teamId)}`, { method: 'POST' });
 }
 
+/** A code to type on another screen, and when it stops working. */
+export type ShortCode = NonNullable<TeamInfo['shortCode']>;
+
 /** A fresh four-letter code for the open join link, making a new link if there isn't one. */
 export async function newShortCode(teamId: string): Promise<TeamInfo> {
   return (await call(`/api/team/code${forTeam(teamId)}`, { method: 'POST' })) as TeamInfo;
@@ -211,6 +214,31 @@ export async function lookUpShortCode(
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return 'unknown';
     if (error instanceof ApiError && error.status === 429) return 'wait';
+    throw error;
+  }
+}
+
+/** A code that puts this browser's teams in the Home Screen app too. */
+export async function newAppCode(): Promise<ShortCode> {
+  return (await call('/api/teams/code', { method: 'POST' })) as ShortCode;
+}
+
+/**
+ * Adds the teams a code from the browser stands for, and says which are new
+ * here. Or why it can't: no such code, too many wrong tries, or too many teams.
+ */
+export async function bringTeams(
+  code: string,
+): Promise<{ teams: TeamInfo[]; added: string[] } | 'unknown' | 'wait' | 'full'> {
+  try {
+    return (await call('/api/teams/bring', { method: 'POST', body: { code } })) as {
+      teams: TeamInfo[];
+      added: string[];
+    };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return 'unknown';
+    if (error instanceof ApiError && error.status === 429) return 'wait';
+    if (error instanceof ApiError && error.status === 409) return 'full';
     throw error;
   }
 }

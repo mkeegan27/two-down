@@ -27,6 +27,12 @@ You don't have to be on at the same time. While you wait, you can try out your n
 
 Notifications are standard web push (`packages/pair/src/server/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
 
+## The Home Screen app on an iPhone
+
+An iPhone gives a site's Home Screen app its own cookies. It copies the browser's when the icon is added (from iOS 17.2) and never again, so a team joined later in Safari is missing from the app. "Your team" in the browser's ⋯ menu gives a six-letter code, and typing it under "Join with a code" in the app adds those teams, along with their games and stats (`bringTeams` in `apps/server/src/live.ts`).
+
+The app gets a token of its own for each seat, so both places keep working (`alsoHeldBy` in `packages/pair/src/server/team.ts`). Moving the seat to a new phone, or leaving the team, signs out both. The code works once, for 10 minutes. The server keeps the hashes of the seats' tokens with it, never the tokens, and wrong tries count toward the same limit as join codes. Android's Home Screen app shares the browser's cookies, so none of this shows there.
+
 ## Passing
 
 Once one of you has solved, either of you can pass (`canPass` in `packages/game/src/game.ts`). A pass hands the move over without using up a turn, so the player still solving can wait for another hint instead of guessing. Every place that counts turns uses `turnsTaken`, which leaves passes out. The game still keeps each pass as a move, because whose move it is and whether a phone's screen is out of date both depend on it.

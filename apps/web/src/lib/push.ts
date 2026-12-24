@@ -33,9 +33,15 @@ export function isAppleTouch({
   );
 }
 
+/** Whether this is an iPhone or iPad's Home Screen app, whose cookies are its own. */
+export const inHomeScreenApp = () =>
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+/** Whether this is an iPhone or iPad's browser, which a Home Screen app doesn't share teams with. */
+export const inAppleBrowser = () => isAppleTouch(navigator) && !inHomeScreenApp();
+
 export function pushSupport(): Support {
-  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  if (isAppleTouch(navigator) && !standalone) return 'install-first';
+  if (inAppleBrowser()) return 'install-first';
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
     ? 'yes'
     : 'no';

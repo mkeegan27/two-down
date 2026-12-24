@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { inAppBrowser } from '../lib/inapp';
+import { inHomeScreenApp } from '../lib/push';
 
 /**
  * Shown before you take a seat or start a game in an app's built-in browser:
@@ -7,12 +8,7 @@ import { inAppBrowser } from '../lib/inapp';
  * you playing here.
  */
 export function InAppWarning() {
-  const [found] = useState(() =>
-    inAppBrowser(
-      navigator.userAgent,
-      (navigator as Navigator & { standalone?: boolean }).standalone === true,
-    ),
-  );
+  const [found] = useState(() => inAppBrowser(navigator.userAgent, inHomeScreenApp()));
   const [copied, setCopied] = useState<boolean>();
   if (!found) return null;
   const link = location.href;
