@@ -27,7 +27,7 @@ export class ApiError extends Error {
 }
 
 /** How long to wait to be told something before saying it can't be reached. */
-const GIVE_UP_MS = 10_000;
+export const GIVE_UP_MS = 10_000;
 
 async function call(path: string, init?: { method: 'POST'; body?: unknown }): Promise<unknown> {
   const res = await fetch(path, {
