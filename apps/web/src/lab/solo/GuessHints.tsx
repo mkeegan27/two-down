@@ -2,35 +2,28 @@ import { useState } from 'preact/hooks';
 import { GuessKeys } from '../../components/Keys';
 import { TileRow } from '../../components/TileRow';
 import { WordPanel } from '../../components/WordPanel';
-import * as api from '../../lib/api';
 import { describeError, upper } from '../../lib/describe';
 import { useFocusOnMount } from '../../lib/focus';
 import { knowledge } from '../../lib/knowledge';
-import { shake, straighten, wave } from '../../lib/motion';
+import { straighten, wave } from '../../lib/motion';
 import { useTyping } from '../../lib/typing';
 import { announce, busy, guessDraft, notice } from '../../store';
 import { go } from '../path';
-import { attempt, holeAddress, isIn, nextHole, type Hole } from './rules';
-import { clearTyping, useTable } from './table';
+import { clearTyping, isRealWord, refuse, useLetters } from '../table';
+import { countdown, targetAddress, TARGETS, type Target } from './rules';
 
-/** A friend's hint, and the word to guess from it alone. */
-export function GuessHint({ hole, hint }: { hole: Hole; hint: string }) {
-  useTable(hole, 'guess');
+/** A friend's hints, and the word to guess from them. */
+export function GuessHints({ target, hints }: { target: Target; hints: readonly string[] }) {
+  const length = target.word.length;
+  useLetters(length);
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const [misses, setMisses] = useState<readonly string[]>([]);
   const [end, setEnd] = useState<'solved' | 'shown' | null>(null);
-  const played = attempt(hole, hint);
-  const { colors } = played;
-  const clues = [{ word: hint, colors }];
-  const length = hole.word.length;
+  const steps = countdown(target.word, hints);
+  const clues = steps.map(({ hint, colors }) => ({ word: hint, colors }));
+  const left = steps.at(-1)?.left.length ?? 0;
   const facts = knowledge(length, clues);
   const typed = guessDraft.value;
-
-  function refuse(why: string) {
-    notice.value = why;
-    announce(why);
-    shake();
-  }
 
   async function guess() {
     if (busy.value) return;
@@ -45,13 +38,9 @@ export function GuessHint({ hole, hint }: { hole: Hole; hint: string }) {
       return;
     }
     busy.value = true;
-    try {
-      const right = word === hole.word;
-      // Asking about the right word would hint at it.
-      if (!right && !(await api.checkWords([word])).isWord(word)) {
-        refuse(describeError('not-a-word', word, about));
-        return;
-      }
+    const right = word === target.word;
+    // Asking about the right word would hint at it.
+    if (right || (await isRealWord(word))) {
       await straighten(right);
       if (right) {
         await wave();
@@ -61,28 +50,25 @@ export function GuessHint({ hole, hint }: { hole: Hole; hint: string }) {
         announce(`${upper(word)} isn’t it.`);
       }
       clearTyping();
-    } catch {
-      refuse(describeError('network', undefined, about));
-    } finally {
-      busy.value = false;
     }
+    busy.value = false;
   }
   useTyping(() => {
     if (!end) void guess();
   });
 
-  if (end) return <Answer hole={hole} solved={end === 'solved'} guesses={misses.length + 1} />;
+  if (end) return <Answer target={target} solved={end === 'solved'} guesses={misses.length + 1} />;
   return (
     <main class="screen turn solo">
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        One hint. What’s the word?
+        {hints.length === 1 ? 'One hint' : `${hints.length} hints`}. What’s the word?
       </h1>
       <p class="muted">
-        A friend picked it for you. Teal is the right spot, orange is in the word.
-        {isIn(played) && ' Only one everyday word fits.'}
+        From a friend. Teal is the right spot, orange is in the word.
+        {left === 1 && ' Only one everyday word fits.'}
       </p>
       <WordPanel
-        id="golf"
+        id="guess"
         title="The word"
         owner={2}
         giver={1}
@@ -90,7 +76,7 @@ export function GuessHint({ hole, hint }: { hole: Hole; hint: string }) {
         length={length}
         facts={facts}
         clues={clues}
-        cluesLabel="Your friend’s hint"
+        cluesLabel="Your friend’s hints"
         misses={misses}
         input={{
           word: typed,
@@ -139,20 +125,20 @@ export function GuessHint({ hole, hint }: { hole: Hole; hint: string }) {
   );
 }
 
-function Answer({ hole, solved, guesses }: { hole: Hole; solved: boolean; guesses: number }) {
+function Answer({ target, solved, guesses }: { target: Target; solved: boolean; guesses: number }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   // Not the word they've just seen.
-  const next = nextHole(hole) ?? hole;
+  const next = TARGETS[target.number] ?? target;
   return (
     <main class="home first">
       <div class="first-intro solo-done">
-        <TileRow word={hole.word} label="The word" />
+        <TileRow word={target.word} label="The word" />
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
           {solved ? 'You got it' : 'That was the word'}
         </h1>
         <p class="first-lede muted">
-          {solved && `From one hint, in ${guesses} ${guesses === 1 ? 'guess' : 'guesses'}. `}
-          Now find a hint of your own to send back.
+          {solved && `In ${guesses} ${guesses === 1 ? 'guess' : 'guesses'}. `}
+          Now give hints of your own to send back.
         </p>
       </div>
       <div class="first-actions">
@@ -160,10 +146,10 @@ function Answer({ hole, solved, guesses }: { hole: Hole; solved: boolean; guesse
           type="button"
           class="button button--primary button--big"
           onClick={() => {
-            go(holeAddress(next));
+            go(targetAddress(next.number));
           }}
         >
-          Find a hint
+          Give some hints
         </button>
       </div>
     </main>

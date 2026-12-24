@@ -1,569 +1,4 @@
 {
- "holes": [
-  {
-   "word": "dolphin",
-   "decoys": "ears",
-   "par": 4,
-   "best": [
-    "deal",
-    "held",
-    "hold",
-    "hole",
-    "pole",
-    "dale",
-    "dope",
-    "halo"
-   ]
-  },
-  {
-   "word": "harvest",
-   "decoys": "ounc",
-   "par": 4,
-   "best": [
-    "have"
-   ]
-  },
-  {
-   "word": "healthy",
-   "decoys": "cins",
-   "par": 4,
-   "best": [
-    "halt"
-   ]
-  },
-  {
-   "word": "counter",
-   "decoys": "aghv",
-   "par": 5,
-   "best": [
-    "crane"
-   ]
-  },
-  {
-   "word": "wealthy",
-   "decoys": "irsv",
-   "par": 3,
-   "best": [
-    "why"
-   ]
-  },
-  {
-   "word": "smaller",
-   "decoys": "inpt",
-   "par": 4,
-   "best": [
-    "meal",
-    "mall",
-    "slam"
-   ]
-  },
-  {
-   "word": "adviser",
-   "decoys": "lmnp",
-   "par": 4,
-   "best": [
-    "rave"
-   ]
-  },
-  {
-   "word": "amongst",
-   "decoys": "deir",
-   "par": 4,
-   "best": [
-    "amen"
-   ]
-  },
-  {
-   "word": "operate",
-   "decoys": "cilm",
-   "par": 3,
-   "best": [
-    "opt"
-   ]
-  },
-  {
-   "word": "unclear",
-   "decoys": "iopt",
-   "par": 4,
-   "best": [
-    "curl"
-   ]
-  },
-  {
-   "word": "musical",
-   "decoys": "efnr",
-   "par": 5,
-   "best": [
-    "music",
-    "smile",
-    "clues",
-    "mails"
-   ]
-  },
-  {
-   "word": "village",
-   "decoys": "dfor",
-   "par": 4,
-   "best": [
-    "vile"
-   ]
-  },
-  {
-   "word": "brought",
-   "decoys": "aens",
-   "par": 4,
-   "best": [
-    "beth",
-    "herb",
-    "beau"
-   ]
-  },
-  {
-   "word": "terrace",
-   "decoys": "dips",
-   "par": 4,
-   "best": [
-    "carr"
-   ]
-  },
-  {
-   "word": "perfect",
-   "decoys": "alos",
-   "par": 4,
-   "best": [
-    "fart"
-   ]
-  },
-  {
-   "word": "browser",
-   "decoys": "actu",
-   "par": 5,
-   "best": [
-    "wears",
-    "crews",
-    "swore"
-   ]
-  },
-  {
-   "word": "jewelry",
-   "decoys": "adin",
-   "par": 3,
-   "best": [
-    "jaw",
-    "jew"
-   ]
-  },
-  {
-   "word": "renewal",
-   "decoys": "cstv",
-   "par": 5,
-   "best": [
-    "rates",
-    "wales",
-    "races",
-    "wears",
-    "raven",
-    "weave"
-   ]
-  },
-  {
-   "word": "charter",
-   "decoys": "inou",
-   "par": 5,
-   "best": [
-    "court",
-    "heart",
-    "chart"
-   ]
-  },
-  {
-   "word": "classic",
-   "decoys": "ehmr",
-   "par": 5,
-   "best": [
-    "clear",
-    "sales",
-    "miles",
-    "chess",
-    "seals",
-    "isles",
-    "sails"
-   ]
-  },
-  {
-   "word": "improve",
-   "decoys": "acds",
-   "par": 5,
-   "best": [
-    "movie",
-    "micro",
-    "sperm",
-    "paved",
-    "vapor"
-   ]
-  },
-  {
-   "word": "hostile",
-   "decoys": "acmr",
-   "par": 4,
-   "best": [
-    "lost",
-    "holt"
-   ]
-  },
-  {
-   "word": "visitor",
-   "decoys": "aenp",
-   "par": 4,
-   "best": [
-    "vest"
-   ]
-  },
-  {
-   "word": "genesis",
-   "decoys": "dprt",
-   "par": 4,
-   "best": [
-    "sins"
-   ]
-  },
-  {
-   "word": "loyalty",
-   "decoys": "dems",
-   "par": 3,
-   "best": [
-    "lay"
-   ]
-  },
-  {
-   "word": "lengthy",
-   "decoys": "acir",
-   "par": 4,
-   "best": [
-    "yeah",
-    "yang"
-   ]
-  },
-  {
-   "word": "quicker",
-   "decoys": "anot",
-   "par": 5,
-   "best": [
-    "truck",
-    "trunk"
-   ]
-  },
-  {
-   "word": "digital",
-   "decoys": "cenr",
-   "par": 4,
-   "best": [
-    "ding"
-   ]
-  },
-  {
-   "word": "medical",
-   "decoys": "hort",
-   "par": 4,
-   "best": [
-    "meal"
-   ]
-  },
-  {
-   "word": "habitat",
-   "decoys": "elnr",
-   "par": 5,
-   "best": [
-    "heart",
-    "habit",
-    "brent",
-    "trait"
-   ]
-  },
-  {
-   "word": "promote",
-   "decoys": "acdn",
-   "par": 4,
-   "best": [
-    "room",
-    "doom"
-   ]
-  },
-  {
-   "word": "heather",
-   "decoys": "dmps",
-   "par": 5,
-   "best": [
-    "harsh"
-   ]
-  },
-  {
-   "word": "violent",
-   "decoys": "adrs",
-   "par": 4,
-   "best": [
-    "lion",
-    "oval",
-    "vent"
-   ]
-  },
-  {
-   "word": "breathe",
-   "decoys": "dimn",
-   "par": 4,
-   "best": [
-    "thee"
-   ]
-  },
-  {
-   "word": "context",
-   "decoys": "adip",
-   "par": 5,
-   "best": [
-    "toxic",
-    "oxide"
-   ]
-  },
-  {
-   "word": "graphic",
-   "decoys": "elno",
-   "par": 4,
-   "best": [
-    "crap",
-    "crop",
-    "chop",
-    "chap",
-    "clap",
-    "reap"
-   ]
-  },
-  {
-   "word": "lighter",
-   "decoys": "acpw",
-   "par": 5,
-   "best": [
-    "large"
-   ]
-  },
-  {
-   "word": "consult",
-   "decoys": "eirv",
-   "par": 4,
-   "best": [
-    "nuts",
-    "lens",
-    "outs",
-    "lent"
-   ]
-  },
-  {
-   "word": "fulfill",
-   "decoys": "aert",
-   "par": 4,
-   "best": [
-    "full",
-    "fall",
-    "fell",
-    "fuel",
-    "fill"
-   ]
-  },
-  {
-   "word": "royalty",
-   "decoys": "enpv",
-   "par": 3,
-   "best": [
-    "ray"
-   ]
-  },
-  {
-   "word": "startup",
-   "decoys": "celn",
-   "par": 4,
-   "best": [
-    "step"
-   ]
-  },
-  {
-   "word": "teacher",
-   "decoys": "imnp",
-   "par": 4,
-   "best": [
-    "tear"
-   ]
-  },
-  {
-   "word": "coastal",
-   "decoys": "ehip",
-   "par": 4,
-   "best": [
-    "coal",
-    "alas",
-    "casa"
-   ]
-  },
-  {
-   "word": "romance",
-   "decoys": "dhip",
-   "par": 3,
-   "best": [
-    "rom"
-   ]
-  },
-  {
-   "word": "magical",
-   "decoys": "enst",
-   "par": 4,
-   "best": [
-    "calm",
-    "cage"
-   ]
-  },
-  {
-   "word": "robbery",
-   "decoys": "ahpt",
-   "par": 4,
-   "best": [
-    "baby",
-    "toby"
-   ]
-  },
-  {
-   "word": "cartoon",
-   "decoys": "deis",
-   "par": 4,
-   "best": [
-    "root",
-    "torn"
-   ]
-  },
-  {
-   "word": "surgeon",
-   "decoys": "aipt",
-   "par": 5,
-   "best": [
-    "route",
-    "rogue",
-    "rouge",
-    "suing"
-   ]
-  },
-  {
-   "word": "slavery",
-   "decoys": "dopu",
-   "par": 5,
-   "best": [
-    "plays",
-    "solve",
-    "slave",
-    "slope"
-   ]
-  },
-  {
-   "word": "seventh",
-   "decoys": "abdr",
-   "par": 4,
-   "best": [
-    "have"
-   ]
-  },
-  {
-   "word": "country",
-   "decoys": "afil",
-   "par": 5,
-   "best": [
-    "truly"
-   ]
-  },
-  {
-   "word": "sincere",
-   "decoys": "alot",
-   "par": 5,
-   "best": [
-    "since",
-    "scene",
-    "slice",
-    "tense",
-    "sonic",
-    "niece",
-    "canoe"
-   ]
-  },
-  {
-   "word": "thought",
-   "decoys": "ains",
-   "par": 3,
-   "best": [
-    "tho"
-   ]
-  },
-  {
-   "word": "deliver",
-   "decoys": "ahnt",
-   "par": 5,
-   "best": [
-    "lived",
-    "valid",
-    "devil",
-    "rival"
-   ]
-  },
-  {
-   "word": "greater",
-   "decoys": "imnp",
-   "par": 5,
-   "best": [
-    "green",
-    "greet"
-   ]
-  },
-  {
-   "word": "shooter",
-   "decoys": "ablm",
-   "par": 5,
-   "best": [
-    "short",
-    "shoot",
-    "booth"
-   ]
-  },
-  {
-   "word": "provide",
-   "decoys": "acst",
-   "par": 5,
-   "best": [
-    "drive",
-    "avoid",
-    "drove",
-    "paved"
-   ]
-  },
-  {
-   "word": "reserve",
-   "decoys": "abil",
-   "par": 4,
-   "best": [
-    "rise"
-   ]
-  },
-  {
-   "word": "gateway",
-   "decoys": "dhlr",
-   "par": 3,
-   "best": [
-    "wet"
-   ]
-  },
-  {
-   "word": "officer",
-   "decoys": "anpt",
-   "par": 5,
-   "best": [
-    "after",
-    "offer"
-   ]
-  }
- ],
  "everyday": [
   "because",
   "through",
@@ -4203,5 +3638,1703 @@
   "stances",
   "weavers",
   "whatnot"
+ ],
+ "downToOne": [
+  {
+   "word": "dolphin",
+   "best": [
+    "deal",
+    "held",
+    "hold",
+    "holy",
+    "hole",
+    "poll",
+    "pole",
+    "doll",
+    "dale",
+    "dope",
+    "polo",
+    "halo",
+    "dell",
+    "holt",
+    "poly"
+   ]
+  },
+  {
+   "word": "harvest",
+   "best": [
+    "have"
+   ]
+  },
+  {
+   "word": "promote",
+   "best": [
+    "room",
+    "boom",
+    "zoom",
+    "doom"
+   ]
+  },
+  {
+   "word": "grandma",
+   "best": [
+    "gram"
+   ]
+  },
+  {
+   "word": "unclear",
+   "best": [
+    "curl"
+   ]
+  },
+  {
+   "word": "extract",
+   "best": [
+    "eats"
+   ]
+  },
+  {
+   "word": "healthy",
+   "best": [
+    "hill",
+    "halt"
+   ]
+  },
+  {
+   "word": "blanket",
+   "best": [
+    "bank",
+    "barn"
+   ]
+  },
+  {
+   "word": "rivalry",
+   "best": [
+    "navy",
+    "visa",
+    "rev",
+    "rave",
+    "vita"
+   ]
+  },
+  {
+   "word": "reactor",
+   "best": [
+    "roar"
+   ]
+  },
+  {
+   "word": "eastern",
+   "best": [
+    "east",
+    "earn",
+    "ears",
+    "earl"
+   ]
+  },
+  {
+   "word": "villain",
+   "best": [
+    "evil",
+    "veil",
+    "vile"
+   ]
+  },
+  {
+   "word": "interim",
+   "best": [
+    "mate"
+   ]
+  },
+  {
+   "word": "teacher",
+   "best": [
+    "tear"
+   ]
+  },
+  {
+   "word": "general",
+   "best": [
+    "game",
+    "gave",
+    "gate",
+    "glue",
+    "gaze",
+    "gale",
+    "ling"
+   ]
+  },
+  {
+   "word": "digital",
+   "best": [
+    "ding"
+   ]
+  },
+  {
+   "word": "logical",
+   "best": [
+    "long",
+    "lock",
+    "yoga",
+    "gill",
+    "ling"
+   ]
+  },
+  {
+   "word": "improve",
+   "best": [
+    "into"
+   ]
+  },
+  {
+   "word": "nuclear",
+   "best": [
+    "nail",
+    "curl"
+   ]
+  },
+  {
+   "word": "imagery",
+   "best": [
+    "gray",
+    "gym"
+   ]
+  },
+  {
+   "word": "habitat",
+   "best": [
+    "baba"
+   ]
+  },
+  {
+   "word": "sincere",
+   "best": [
+    "sync"
+   ]
+  },
+  {
+   "word": "whereas",
+   "best": [
+    "what",
+    "wear",
+    "wash",
+    "shaw"
+   ]
+  },
+  {
+   "word": "nursery",
+   "best": [
+    "news",
+    "buys",
+    "nets",
+    "ness"
+   ]
+  },
+  {
+   "word": "genesis",
+   "best": [
+    "sins"
+   ]
+  },
+  {
+   "word": "cartoon",
+   "best": [
+    "cool",
+    "cook",
+    "root",
+    "torn"
+   ]
+  },
+  {
+   "word": "jewelry",
+   "best": [
+    "low",
+    "joke",
+    "jail",
+    "jury",
+    "jews",
+    "jake",
+    "jerk",
+    "jaw",
+    "jew",
+    "rows",
+    "jaws",
+    "lowe",
+    "howe"
+   ]
+  },
+  {
+   "word": "thought",
+   "best": [
+    "shot",
+    "tho",
+    "thou",
+    "thru"
+   ]
+  },
+  {
+   "word": "operate",
+   "best": [
+    "over",
+    "open",
+    "poet",
+    "peer",
+    "opt"
+   ]
+  },
+  {
+   "word": "medical",
+   "best": [
+    "meal"
+   ]
+  },
+  {
+   "word": "gallery",
+   "best": [
+    "girl",
+    "grey",
+    "gray"
+   ]
+  },
+  {
+   "word": "penalty",
+   "best": [
+    "pony"
+   ]
+  },
+  {
+   "word": "seventh",
+   "best": [
+    "have",
+    "hive"
+   ]
+  },
+  {
+   "word": "honesty",
+   "best": [
+    "done",
+    "gone",
+    "none",
+    "holy",
+    "zone",
+    "tone",
+    "bone",
+    "hype",
+    "lone",
+    "cone",
+    "hose"
+   ]
+  },
+  {
+   "word": "gateway",
+   "best": [
+    "gets",
+    "wake",
+    "wave",
+    "wet",
+    "gate",
+    "wage",
+    "gene",
+    "wade",
+    "gaze",
+    "ware"
+   ]
+  },
+  {
+   "word": "wealthy",
+   "best": [
+    "what",
+    "why",
+    "hell",
+    "heal",
+    "heel"
+   ]
+  },
+  {
+   "word": "painter",
+   "best": [
+    "pair",
+    "rain"
+   ]
+  },
+  {
+   "word": "marshal",
+   "best": [
+    "mesh",
+    "alas"
+   ]
+  },
+  {
+   "word": "loyalty",
+   "best": [
+    "lay",
+    "toll",
+    "lays"
+   ]
+  },
+  {
+   "word": "spencer",
+   "best": [
+    "open",
+    "epic",
+    "scan",
+    "spec"
+   ]
+  },
+  {
+   "word": "refugee",
+   "best": [
+    "gift"
+   ]
+  },
+  {
+   "word": "speaker",
+   "best": [
+    "keep",
+    "peek"
+   ]
+  },
+  {
+   "word": "royalty",
+   "best": [
+    "rate",
+    "ray",
+    "rays",
+    "lays"
+   ]
+  },
+  {
+   "word": "closure",
+   "best": [
+    "plus"
+   ]
+  },
+  {
+   "word": "amongst",
+   "best": [
+    "moon",
+    "amen"
+   ]
+  },
+  {
+   "word": "village",
+   "best": [
+    "vile"
+   ]
+  },
+  {
+   "word": "diverse",
+   "best": [
+    "give",
+    "live",
+    "five",
+    "vice",
+    "deer",
+    "dive",
+    "vibe",
+    "vine",
+    "dove",
+    "dire",
+    "vile",
+    "hive"
+   ]
+  },
+  {
+   "word": "magical",
+   "best": [
+    "calm",
+    "cage"
+   ]
+  },
+  {
+   "word": "romance",
+   "best": [
+    "come",
+    "room",
+    "rom"
+   ]
+  },
+  {
+   "word": "against",
+   "best": [
+    "ages",
+    "eggs"
+   ]
+  },
+  {
+   "word": "manager",
+   "best": [
+    "rang"
+   ]
+  },
+  {
+   "word": "coastal",
+   "best": [
+    "goal",
+    "loan",
+    "load",
+    "coal",
+    "alas",
+    "casa"
+   ]
+  },
+  {
+   "word": "thereby",
+   "best": [
+    "toby"
+   ]
+  },
+  {
+   "word": "victory",
+   "best": [
+    "very",
+    "city"
+   ]
+  },
+  {
+   "word": "robbery",
+   "best": [
+    "baby",
+    "rely",
+    "ruby",
+    "toby"
+   ]
+  },
+  {
+   "word": "drought",
+   "best": [
+    "dong"
+   ]
+  },
+  {
+   "word": "chicken",
+   "best": [
+    "nick",
+    "chic"
+   ]
+  },
+  {
+   "word": "formula",
+   "best": [
+    "film",
+    "foul"
+   ]
+  },
+  {
+   "word": "colonel",
+   "best": [
+    "call",
+    "cell"
+   ]
+  },
+  {
+   "word": "harbour",
+   "best": [
+    "hour",
+    "burn",
+    "bury",
+    "curb"
+   ]
+  },
+  {
+   "word": "maximum",
+   "best": [
+    "mama",
+    "faux",
+    "lax"
+   ]
+  },
+  {
+   "word": "terrace",
+   "best": [
+    "carr"
+   ]
+  },
+  {
+   "word": "primary",
+   "best": [
+    "army",
+    "poem"
+   ]
+  },
+  {
+   "word": "smaller",
+   "best": [
+    "meal",
+    "mall",
+    "slam"
+   ]
+  },
+  {
+   "word": "breathe",
+   "best": [
+    "thee"
+   ]
+  },
+  {
+   "word": "massage",
+   "best": [
+    "gems"
+   ]
+  },
+  {
+   "word": "younger",
+   "best": [
+    "you",
+    "your",
+    "year",
+    "yoga",
+    "yell",
+    "yen",
+    "yuan",
+    "yarn"
+   ]
+  },
+  {
+   "word": "simpler",
+   "best": [
+    "semi",
+    "slip",
+    "sip"
+   ]
+  },
+  {
+   "word": "violent",
+   "best": [
+    "lion",
+    "oval",
+    "vent"
+   ]
+  },
+  {
+   "word": "builder",
+   "best": [
+    "curl"
+   ]
+  },
+  {
+   "word": "graphic",
+   "best": [
+    "camp",
+    "crap",
+    "crop",
+    "gosh",
+    "chop",
+    "chap",
+    "clap",
+    "reap"
+   ]
+  },
+  {
+   "word": "several",
+   "best": [
+    "save",
+    "sale"
+   ]
+  },
+  {
+   "word": "brought",
+   "best": [
+    "beth",
+    "herb",
+    "beau"
+   ]
+  },
+  {
+   "word": "consult",
+   "best": [
+    "nuts",
+    "lens",
+    "outs",
+    "lent"
+   ]
+  },
+  {
+   "word": "mineral",
+   "best": [
+    "more",
+    "line",
+    "mine",
+    "male",
+    "mile",
+    "mere",
+    "mole",
+    "mare"
+   ]
+  },
+  {
+   "word": "hostile",
+   "best": [
+    "lost",
+    "holt"
+   ]
+  },
+  {
+   "word": "organic",
+   "best": [
+    "once",
+    "coca"
+   ]
+  },
+  {
+   "word": "startup",
+   "best": [
+    "step"
+   ]
+  },
+  {
+   "word": "perfect",
+   "best": [
+    "fart"
+   ]
+  },
+  {
+   "word": "undergo",
+   "best": [
+    "done",
+    "huge",
+    "edge",
+    "rude",
+    "urge",
+    "nude",
+    "node",
+    "gore",
+    "undo"
+   ]
+  },
+  {
+   "word": "freedom",
+   "best": [
+    "from",
+    "form",
+    "farm",
+    "mode",
+    "prof",
+    "dome",
+    "frog",
+    "foam",
+    "fore",
+    "foe"
+   ]
+  },
+  {
+   "word": "cabinet",
+   "best": [
+    "cant"
+   ]
+  },
+  {
+   "word": "fighter",
+   "best": [
+    "fish",
+    "fist"
+   ]
+  },
+  {
+   "word": "surgery",
+   "best": [
+    "guys"
+   ]
+  },
+  {
+   "word": "lengthy",
+   "best": [
+    "yeah",
+    "yang"
+   ]
+  },
+  {
+   "word": "adviser",
+   "best": [
+    "rave"
+   ]
+  },
+  {
+   "word": "contest",
+   "best": [
+    "cost"
+   ]
+  },
+  {
+   "word": "martial",
+   "best": [
+    "mint"
+   ]
+  },
+  {
+   "word": "shallow",
+   "best": [
+    "hell",
+    "hall"
+   ]
+  },
+  {
+   "word": "fulfill",
+   "best": [
+    "full",
+    "fall",
+    "fell",
+    "pull",
+    "fuel",
+    "fill",
+    "bull",
+    "hull",
+    "dull",
+    "null",
+    "buff",
+    "puff",
+    "cuff"
+   ]
+  },
+  {
+   "word": "visitor",
+   "best": [
+    "vest"
+   ]
+  },
+  {
+   "word": "psychic",
+   "best": [
+    "pays",
+    "shy",
+    "sync"
+   ]
+  },
+  {
+   "word": "battery",
+   "best": [
+    "bars"
+   ]
+  },
+  {
+   "word": "optical",
+   "best": [
+    "epic",
+    "spec"
+   ]
+  },
+  {
+   "word": "transit",
+   "best": [
+    "than"
+   ]
+  },
+  {
+   "word": "reserve",
+   "best": [
+    "rose",
+    "rise"
+   ]
+  }
+ ],
+ "whatFits": [
+  {
+   "hint": "burden",
+   "colors": [
+    "yellow",
+    "yellow",
+    "green",
+    "grey",
+    "grey",
+    "grey"
+   ],
+   "fits": [
+    "harbour"
+   ]
+  },
+  {
+   "hint": "shift",
+   "colors": [
+    "yellow",
+    "yellow",
+    "green",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "heights",
+    "knights",
+    "weights"
+   ]
+  },
+  {
+   "hint": "range",
+   "colors": [
+    "yellow",
+    "yellow",
+    "yellow",
+    "grey",
+    "green"
+   ],
+   "fits": [
+    "nuclear",
+    "answers",
+    "nearest",
+    "unclear"
+   ]
+  },
+  {
+   "hint": "merger",
+   "colors": [
+    "yellow",
+    "green",
+    "yellow",
+    "grey",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "remarks",
+    "reforms"
+   ]
+  },
+  {
+   "hint": "wages",
+   "colors": [
+    "yellow",
+    "green",
+    "yellow",
+    "green",
+    "grey"
+   ],
+   "fits": [
+    "gateway"
+   ]
+  },
+  {
+   "hint": "permit",
+   "colors": [
+    "yellow",
+    "yellow",
+    "yellow",
+    "grey",
+    "grey",
+    "green"
+   ],
+   "fits": [
+    "experts",
+    "operate",
+    "exports"
+   ]
+  },
+  {
+   "hint": "header",
+   "colors": [
+    "green",
+    "green",
+    "green",
+    "grey",
+    "grey",
+    "grey"
+   ],
+   "fits": [
+    "healthy",
+    "heavily",
+    "healing",
+    "heating"
+   ]
+  },
+  {
+   "hint": "dates",
+   "colors": [
+    "grey",
+    "yellow",
+    "yellow",
+    "grey",
+    "green"
+   ],
+   "fits": [
+    "transit",
+    "assists"
+   ]
+  },
+  {
+   "hint": "buried",
+   "colors": [
+    "green",
+    "grey",
+    "grey",
+    "green",
+    "yellow",
+    "yellow"
+   ],
+   "fits": [
+    "besides"
+   ]
+  },
+  {
+   "hint": "nearby",
+   "colors": [
+    "yellow",
+    "yellow",
+    "green",
+    "grey",
+    "yellow",
+    "grey"
+   ],
+   "fits": [
+    "enabled",
+    "blanket",
+    "enables"
+   ]
+  },
+  {
+   "hint": "grants",
+   "colors": [
+    "yellow",
+    "yellow",
+    "yellow",
+    "yellow",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "raising",
+    "rangers",
+    "dangers",
+    "margins"
+   ]
+  },
+  {
+   "hint": "drills",
+   "colors": [
+    "yellow",
+    "green",
+    "green",
+    "grey",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "friends",
+    "bridges"
+   ]
+  },
+  {
+   "hint": "things",
+   "colors": [
+    "green",
+    "green",
+    "grey",
+    "grey",
+    "green",
+    "grey"
+   ],
+   "fits": [
+    "thought"
+   ]
+  },
+  {
+   "hint": "stage",
+   "colors": [
+    "green",
+    "grey",
+    "grey",
+    "green",
+    "green"
+   ],
+   "fits": [
+    "surgery",
+    "surgeon",
+    "singers"
+   ]
+  },
+  {
+   "hint": "throne",
+   "colors": [
+    "grey",
+    "green",
+    "grey",
+    "grey",
+    "yellow",
+    "green"
+   ],
+   "fits": [
+    "changes",
+    "changed",
+    "chicken",
+    "chances"
+   ]
+  },
+  {
+   "hint": "drank",
+   "colors": [
+    "yellow",
+    "green",
+    "green",
+    "grey",
+    "green"
+   ],
+   "fits": [
+    "cracked",
+    "tracked"
+   ]
+  },
+  {
+   "hint": "induce",
+   "colors": [
+    "grey",
+    "grey",
+    "grey",
+    "yellow",
+    "green",
+    "green"
+   ],
+   "fits": [
+    "sources"
+   ]
+  },
+  {
+   "hint": "stocks",
+   "colors": [
+    "yellow",
+    "grey",
+    "green",
+    "yellow",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "crossed",
+    "crosses",
+    "chooses"
+   ]
+  },
+  {
+   "hint": "advice",
+   "colors": [
+    "grey",
+    "grey",
+    "grey",
+    "green",
+    "green",
+    "green"
+   ],
+   "fits": [
+    "officer",
+    "offices",
+    "choices",
+    "notices"
+   ]
+  },
+  {
+   "hint": "riding",
+   "colors": [
+    "grey",
+    "green",
+    "green",
+    "yellow",
+    "yellow",
+    "yellow"
+   ],
+   "fits": [
+    "kidding",
+    "bidding"
+   ]
+  },
+  {
+   "hint": "haired",
+   "colors": [
+    "green",
+    "grey",
+    "grey",
+    "yellow",
+    "green",
+    "yellow"
+   ],
+   "fits": [
+    "holders"
+   ]
+  },
+  {
+   "hint": "horses",
+   "colors": [
+    "yellow",
+    "yellow",
+    "grey",
+    "yellow",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "schools",
+    "shadows",
+    "bishops"
+   ]
+  },
+  {
+   "hint": "bridge",
+   "colors": [
+    "grey",
+    "green",
+    "grey",
+    "yellow",
+    "yellow",
+    "grey"
+   ],
+   "fits": [
+    "grounds",
+    "grandma",
+    "dragons",
+    "grandpa"
+   ]
+  },
+  {
+   "hint": "beetle",
+   "colors": [
+    "grey",
+    "green",
+    "grey",
+    "yellow",
+    "yellow",
+    "green"
+   ],
+   "fits": [
+    "related",
+    "relates"
+   ]
+  },
+  {
+   "hint": "clear",
+   "colors": [
+    "green",
+    "grey",
+    "yellow",
+    "green",
+    "grey"
+   ],
+   "fits": [
+    "cocaine"
+   ]
+  },
+  {
+   "hint": "rugged",
+   "colors": [
+    "green",
+    "grey",
+    "grey",
+    "grey",
+    "yellow",
+    "green"
+   ],
+   "fits": [
+    "records",
+    "reminds",
+    "rewards"
+   ]
+  },
+  {
+   "hint": "guests",
+   "colors": [
+    "yellow",
+    "grey",
+    "yellow",
+    "grey",
+    "yellow",
+    "green"
+   ],
+   "fits": [
+    "biggest",
+    "largest",
+    "highest",
+    "longest"
+   ]
+  },
+  {
+   "hint": "free",
+   "colors": [
+    "yellow",
+    "yellow",
+    "yellow",
+    "green"
+   ],
+   "fits": [
+    "offered",
+    "referee"
+   ]
+  },
+  {
+   "hint": "deluxe",
+   "colors": [
+    "yellow",
+    "green",
+    "grey",
+    "yellow",
+    "grey",
+    "green"
+   ],
+   "fits": [
+    "rescued"
+   ]
+  },
+  {
+   "hint": "strand",
+   "colors": [
+    "yellow",
+    "yellow",
+    "grey",
+    "green",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "details",
+    "updates",
+    "debates"
+   ]
+  },
+  {
+   "hint": "stereo",
+   "colors": [
+    "green",
+    "grey",
+    "yellow",
+    "yellow",
+    "green",
+    "grey"
+   ],
+   "fits": [
+    "servers",
+    "screens",
+    "sellers",
+    "sincere"
+   ]
+  },
+  {
+   "hint": "whole",
+   "colors": [
+    "green",
+    "grey",
+    "yellow",
+    "grey",
+    "green"
+   ],
+   "fits": [
+    "workers",
+    "wonders"
+   ]
+  },
+  {
+   "hint": "drip",
+   "colors": [
+    "yellow",
+    "green",
+    "green",
+    "yellow"
+   ],
+   "fits": [
+    "printed"
+   ]
+  },
+  {
+   "hint": "remark",
+   "colors": [
+    "grey",
+    "yellow",
+    "green",
+    "green",
+    "grey",
+    "grey"
+   ],
+   "fits": [
+    "damaged",
+    "damages",
+    "inmates"
+   ]
+  },
+  {
+   "hint": "burial",
+   "colors": [
+    "grey",
+    "green",
+    "grey",
+    "yellow",
+    "grey",
+    "green"
+   ],
+   "fits": [
+    "quickly",
+    "quietly",
+    "luckily",
+    "fulfill"
+   ]
+  },
+  {
+   "hint": "lunar",
+   "colors": [
+    "yellow",
+    "grey",
+    "green",
+    "green",
+    "grey"
+   ],
+   "fits": [
+    "finally",
+    "penalty"
+   ]
+  },
+  {
+   "hint": "always",
+   "colors": [
+    "grey",
+    "green",
+    "grey",
+    "grey",
+    "yellow",
+    "yellow"
+   ],
+   "fits": [
+    "closely"
+   ]
+  },
+  {
+   "hint": "scares",
+   "colors": [
+    "yellow",
+    "yellow",
+    "grey",
+    "grey",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "physics",
+    "customs",
+    "cousins"
+   ]
+  },
+  {
+   "hint": "divine",
+   "colors": [
+    "green",
+    "grey",
+    "grey",
+    "green",
+    "grey",
+    "green"
+   ],
+   "fits": [
+    "decided",
+    "decides",
+    "desired",
+    "desires"
+   ]
+  },
+  {
+   "hint": "closed",
+   "colors": [
+    "green",
+    "yellow",
+    "yellow",
+    "grey",
+    "yellow",
+    "yellow"
+   ],
+   "fits": [
+    "colored",
+    "coupled"
+   ]
+  },
+  {
+   "hint": "gather",
+   "colors": [
+    "green",
+    "yellow",
+    "grey",
+    "yellow",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "graphic"
+   ]
+  },
+  {
+   "hint": "earns",
+   "colors": [
+    "yellow",
+    "green",
+    "green",
+    "yellow",
+    "yellow"
+   ],
+   "fits": [
+    "parents",
+    "gardens",
+    "marines"
+   ]
+  },
+  {
+   "hint": "event",
+   "colors": [
+    "green",
+    "grey",
+    "yellow",
+    "yellow",
+    "yellow"
+   ],
+   "fits": [
+    "eastern",
+    "entered",
+    "entries",
+    "extends"
+   ]
+  },
+  {
+   "hint": "print",
+   "colors": [
+    "grey",
+    "yellow",
+    "grey",
+    "green",
+    "green"
+   ],
+   "fits": [
+    "country",
+    "counter"
+   ]
+  },
+  {
+   "hint": "gender",
+   "colors": [
+    "yellow",
+    "yellow",
+    "green",
+    "yellow",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "ignored"
+   ]
+  },
+  {
+   "hint": "were",
+   "colors": [
+    "yellow",
+    "green",
+    "yellow",
+    "green"
+   ],
+   "fits": [
+    "jewelry",
+    "renewed",
+    "renewal"
+   ]
+  },
+  {
+   "hint": "aside",
+   "colors": [
+    "yellow",
+    "grey",
+    "yellow",
+    "green",
+    "yellow"
+   ],
+   "fits": [
+    "reading",
+    "leading",
+    "heading",
+    "readily"
+   ]
+  },
+  {
+   "hint": "chairs",
+   "colors": [
+    "grey",
+    "yellow",
+    "green",
+    "yellow",
+    "yellow",
+    "grey"
+   ],
+   "fits": [
+    "hearing",
+    "heavier"
+   ]
+  },
+  {
+   "hint": "gloves",
+   "colors": [
+    "yellow",
+    "grey",
+    "grey",
+    "green",
+    "yellow",
+    "yellow"
+   ],
+   "fits": [
+    "serving"
+   ]
+  },
+  {
+   "hint": "medals",
+   "colors": [
+    "yellow",
+    "yellow",
+    "yellow",
+    "grey",
+    "yellow",
+    "grey"
+   ],
+   "fits": [
+    "limited",
+    "implied",
+    "climbed"
+   ]
+  },
+  {
+   "hint": "widely",
+   "colors": [
+    "grey",
+    "grey",
+    "yellow",
+    "green",
+    "yellow",
+    "grey"
+   ],
+   "fits": [
+    "alleged",
+    "deleted",
+    "legends",
+    "altered"
+   ]
+  },
+  {
+   "hint": "ghetto",
+   "colors": [
+    "grey",
+    "grey",
+    "green",
+    "yellow",
+    "green",
+    "grey"
+   ],
+   "fits": [
+    "treated",
+    "tweeted"
+   ]
+  },
+  {
+   "hint": "denied",
+   "colors": [
+    "green",
+    "green",
+    "yellow",
+    "green",
+    "yellow",
+    "yellow"
+   ],
+   "fits": [
+    "defined"
+   ]
+  },
+  {
+   "hint": "legal",
+   "colors": [
+    "yellow",
+    "green",
+    "yellow",
+    "grey",
+    "yellow"
+   ],
+   "fits": [
+    "telling",
+    "selling",
+    "yelling"
+   ]
+  },
+  {
+   "hint": "earth",
+   "colors": [
+    "yellow",
+    "yellow",
+    "yellow",
+    "grey",
+    "green"
+   ],
+   "fits": [
+    "reached",
+    "reaches",
+    "crashed",
+    "crashes"
+   ]
+  },
+  {
+   "hint": "rocked",
+   "colors": [
+    "yellow",
+    "yellow",
+    "grey",
+    "grey",
+    "yellow",
+    "green"
+   ],
+   "fits": [
+    "provide",
+    "periods"
+   ]
+  },
+  {
+   "hint": "please",
+   "colors": [
+    "yellow",
+    "yellow",
+    "yellow",
+    "grey",
+    "grey",
+    "green"
+   ],
+   "fits": [
+    "replied"
+   ]
+  },
+  {
+   "hint": "favour",
+   "colors": [
+    "green",
+    "grey",
+    "grey",
+    "yellow",
+    "yellow",
+    "grey"
+   ],
+   "fits": [
+    "focused",
+    "founded",
+    "focuses"
+   ]
+  },
+  {
+   "hint": "sense",
+   "colors": [
+    "yellow",
+    "green",
+    "yellow",
+    "green",
+    "grey"
+   ],
+   "fits": [
+    "reasons",
+    "persons",
+    "lessons",
+    "messing"
+   ]
+  },
+  {
+   "hint": "grease",
+   "colors": [
+    "yellow",
+    "yellow",
+    "yellow",
+    "green",
+    "yellow",
+    "grey"
+   ],
+   "fits": [
+    "strange",
+    "regards"
+   ]
+  }
  ]
 }

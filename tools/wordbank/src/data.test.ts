@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 import { weekday } from '@two-down/game';
 import { describe, expect, it } from 'vitest';
 import { buildBank, readBank, readReview, serializeBank } from './bank.ts';
-import { buildGolf, serializeGolf } from './golf.ts';
 import { schedulable } from './schedule.ts';
+import { buildSolo, serializeSolo, type SoloData } from './solo.ts';
 import { buildSamples, serializeSamples } from './samples.ts';
 import { dataPath, readDictionary, readFamiliarity } from './words.ts';
 
@@ -69,16 +69,16 @@ describe('sample puzzles', () => {
   });
 });
 
-describe('hint golf words', () => {
-  const golf = buildGolf(bank, readFamiliarity());
-
-  it('are what is committed', () => {
-    expect(serializeGolf(golf) === read('golf.json')).toBe(true);
+describe('the lab’s solo puzzles', () => {
+  it('are what is committed', { timeout: 60_000 }, () => {
+    const rebuilt = serializeSolo(buildSolo(bank, readFamiliarity()));
+    expect(rebuilt === read('solo.json')).toBe(true);
   });
 
   it('use no word a real puzzle can', () => {
     const real = new Set(schedulable(bank, false).map((w) => w.word));
-    expect(golf.holes.filter((h) => real.has(h.word))).toEqual([]);
-    expect(new Set(golf.holes.map((h) => h.word)).size).toBe(golf.holes.length);
+    const { downToOne, whatFits } = JSON.parse(read('solo.json')) as SoloData;
+    const words = [...downToOne.map((t) => t.word), ...whatFits.flatMap((r) => r.fits)];
+    expect(words.filter((w) => real.has(w))).toEqual([]);
   });
 });

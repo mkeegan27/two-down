@@ -325,21 +325,29 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'This is your own invite' }).waitFor();
   },
-  golf: async (page) => {
-    await page.goto('/lab/golf');
-    await tryGolfHints(page, ['send', 'hose']);
-    await page.keyboard.type('hol');
-    await page.getByRole('button', { name: 'Try HOL' }).waitFor();
+  downtoone: async (page) => {
+    await page.goto('/lab/down-to-one');
+    await page.getByRole('heading', { level: 1 }).waitFor();
   },
-  golfdone: async (page) => {
-    await page.goto('/lab/golf');
-    await tryGolfHints(page, ['send', 'hose', 'hold']);
-    await page.getByRole('heading', { name: 'Par' }).waitFor();
+  countdown: async (page) => {
+    await countDown(page, ['send', 'nor']);
+    await page.keyboard.type('no');
   },
-  golffriend: async (page) => {
-    await page.goto('/lab/golf/1/hold');
-    await page.getByRole('heading', { name: 'One hint. What’s the word?' }).waitFor();
+  countdowndone: async (page) => {
+    await countDown(page, ['send', 'nor', 'hose', 'lid']);
+    await page.getByRole('heading', { name: /^Down to one/ }).waitFor();
+  },
+  countdownfriend: async (page) => {
+    await page.goto('/lab/down-to-one/1/hose-lid');
+    await page.getByRole('heading', { name: '2 hints. What’s the word?' }).waitFor();
     await page.keyboard.type('dolp');
+  },
+  whatfits: async (page) => {
+    await page.goto('/lab/what-fits/2');
+    await page.getByRole('heading', { name: '3 words are possible' }).waitFor();
+    await page.keyboard.type('knights');
+    await page.keyboard.press('Enter');
+    await page.getByText('1 of 3 so far.').waitFor();
   },
   guess: async (page) => {
     await playThreeHints(page);
@@ -552,12 +560,18 @@ async function openFirstHint(page: Page) {
   await page.keyboard.type(HINT);
 }
 
-async function tryGolfHints(page: Page, words: string[]) {
-  await page.getByRole('heading', { level: 1 }).waitFor();
-  for (const [i, word] of words.entries()) {
-    await page.keyboard.type(word);
+/** Gives hints for DOLPHIN in the lab's Down to one, until they're played or it's over. */
+async function countDown(page: Page, hints: string[]) {
+  await page.goto('/lab/down-to-one');
+  const title = page.getByRole('heading', { level: 1 });
+  await title.waitFor();
+  for (const [i, hint] of hints.entries()) {
+    if (/^(1 word|Down to one)/.test((await title.textContent()) ?? '')) return;
+    await page.keyboard.type(hint);
     await page.keyboard.press('Enter');
-    if (i < words.length - 1 || words.length < 3) await page.locator('.golf-try').nth(i).waitFor();
+    await page.locator('.step').nth(i).waitFor();
+    // The count falls to its new value.
+    await page.waitForTimeout(800);
   }
 }
 

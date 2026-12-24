@@ -9,7 +9,7 @@ Outputs of [`tools/wordbank`](../tools/wordbank/), committed so the site always 
 | `review.json`      | Hand review: words approved for launch, and words vetoed as secrets.                        | `pnpm bank:review`, or by hand |
 | `bank.json`        | Secret-word candidates with their decoys, green counts and any built-in giveaways.          | `pnpm bank:build`              |
 | `puzzles.enc.json` | The real puzzles, encrypted: every daily puzzle, past and coming, practice and extra games. | `pnpm puzzles:build`           |
-| `golf.json`        | Words for hint golf, an experiment in the lab. Never real answers.                          | `pnpm puzzles:golf`            |
+| `solo.json`        | Puzzles for the lab's solo games. Never real answers.                                       | `pnpm puzzles:solo`            |
 | `puzzles.json`     | Sample puzzles for tests, PR previews and local servers. Never real answers.                | `pnpm puzzles:samples`         |
 
 The live site's deploy unlocks the real puzzles and bundles them into the Worker, never the static site. See [the word bank's README](../tools/wordbank/README.md#the-real-puzzles).
