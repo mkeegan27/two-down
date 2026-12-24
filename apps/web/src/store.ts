@@ -313,7 +313,11 @@ export const finishingYesterday = computed(
 export const status = computed(() => view.value?.status ?? null);
 export const over = computed(() => status.value === 'won' || (view.value?.gaveUp ?? false));
 /** Whose screen this is: on one phone, whoever's turn it is. */
-export const seat = computed<Seat>(() => view.value?.seat ?? 1);
+export const seat = computed<Seat>(() => {
+  if (view.value) return view.value.seat;
+  // Two phones, before the game connects: the team already says which seat is this one.
+  return (playMode.value === 'live' ? team.value?.seat : undefined) ?? 1;
+});
 export const partner = computed<Seat>(() => partnerOf(seat.value));
 /** Whether this player may move now. Always, on one phone. */
 export const myTurn = computed(() => {
@@ -1049,7 +1053,8 @@ export async function join(
     keepTeam(joined);
     joinCode.value = null;
     history.replaceState(null, '', '/');
-    announce(`You joined ${names.value[partnerOf(joined.seat)]}.`);
+    // Read from the team joined: `names` doesn't have it until the game opens.
+    announce(`You joined ${joined.names[partnerOf(joined.seat)] ?? 'your partner'}.`);
     // Stays busy until the game opens.
     enterRoom(joined);
     return true;
