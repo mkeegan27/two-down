@@ -102,7 +102,7 @@ function BothWords() {
     <main class="screen turn">
       <TopBar
         turns={v.turns}
-        menu={<GameMenu reveal={live} />}
+        menu={<GameMenu leave reveal={live} />}
         tag={
           practicing.value
             ? 'Practice'

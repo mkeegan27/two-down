@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { applyMove, currentSeat, newGame, setLexicon, type GameState } from '@two-down/game';
-import { SAMPLE, startSample, startTurn } from './sample';
+import { opened, press, SAMPLE, startSample, startTurn } from './sample';
 
 /** One phone, on a bad day: no signal, no storage, midnight, and a game that runs long. */
 
@@ -153,4 +153,17 @@ test('fits the longest hint a hand can spell on a 320 px screen', async ({ page 
   expect(overflow).toBe(0);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toHaveText('HARVESTOUNC isn’t in the word list.');
+});
+
+test('leaves a game partway, and picks it up again at the hand-off', async ({ page }) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  await press(page, 'Menu');
+  await press(page, 'Leave for now');
+  await opened(page, '2 Down');
+  await press(page, 'Continue on one phone');
+  await opened(page, 'Pass the phone to Sam');
+  await press(page, 'Menu');
+  await press(page, 'Leave for now');
+  await opened(page, '2 Down');
 });

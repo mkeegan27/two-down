@@ -425,6 +425,16 @@ export function goToStart(): void {
   void rollOver();
 }
 
+/**
+ * Leaves a game partway for the start screen. The game keeps, and so does a
+ * hint or guess being tried out on two phones. This phone also leaves the room,
+ * so the partner isn't told it's still looking and can be the one to notify it.
+ */
+export function leaveGame(): void {
+  leaveRoom();
+  goToStart();
+}
+
 /** Calls `run` just after each local midnight while the page is open. */
 function atEachMidnight(run: () => void): void {
   const now = new Date();

@@ -22,7 +22,7 @@ export function HandoffScreen() {
 
   return (
     <main class="screen handoff">
-      <TopBar turns={v.turns} menu={<GameMenu />} />
+      <TopBar turns={v.turns} menu={<GameMenu leave />} />
       <div class="handoff-body">
         {last && <LastMove turn={last} />}
         <h1
