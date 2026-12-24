@@ -2265,3 +2265,130 @@
   display: flex;
   gap: 3px;
 }
+
+/* Hint party. */
+
+.party-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: 1.25rem;
+}
+
+.party-code {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-rule);
+}
+
+.party-scores {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.party-players,
+.party-hints {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+}
+
+.party-player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.party-player-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.party-player--away {
+  color: var(--color-ink-muted);
+}
+
+.party-score {
+  min-width: 1.5rem;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-align: right;
+}
+
+.party-sent {
+  font-weight: 600;
+}
+
+.party-remove {
+  min-height: 2.75rem;
+  padding-inline: var(--space-2);
+}
+
+.party-hints {
+  gap: var(--space-3);
+}
+
+/* The tiles, then whose they were. A long hint pushes the name below. */
+.party-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  --tile-size: 1.75rem;
+}
+
+.party-hint .tile {
+  font-size: var(--text-base);
+}
+
+.party-hint--unseen .tile-row {
+  opacity: 0.6;
+}
+
+.party-clash {
+  color: var(--color-ink-muted);
+  font-weight: 700;
+}
+
+.party-watch {
+  padding-bottom: var(--space-6);
+}
+
+.party-yours {
+  margin-top: var(--space-4);
+  font-size: var(--text-md);
+}
+
+.party-go {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: auto;
+}
+
+/* Always in reach, however many hints and players are above it. */
+.party-go--stuck {
+  position: sticky;
+  bottom: 0;
+  padding-block: var(--space-2) max(var(--space-3), env(safe-area-inset-bottom));
+  background: var(--color-bg);
+}
+
+.screen:has(> .party-go--stuck) {
+  padding-bottom: 0;
+}
+
+.party-dropped {
+  position: fixed;
+  z-index: 5;
+  inset: 0 0 auto;
+  padding: var(--space-2) var(--space-4);
+  background: var(--button-main-face);
+  color: var(--color-bg);
+  font-size: var(--text-sm);
+  text-align: center;
+}

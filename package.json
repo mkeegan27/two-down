@@ -25,6 +25,7 @@
     "puzzles:unlock": "pnpm --filter @two-down/wordbank unlock",
     "puzzles:samples": "pnpm --filter @two-down/wordbank samples",
     "puzzles:golf": "pnpm --filter @two-down/wordbank golf",
+    "party:words": "pnpm --filter @two-down/wordbank party",
     "puzzles:preview": "pnpm --filter @two-down/wordbank preview",
     "metrics:link": "pnpm --silent --filter @two-down/admin metrics-link",
     "practice:key": "pnpm --silent --filter @two-down/admin practice-key"

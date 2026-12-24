@@ -64,6 +64,7 @@ import {
   isDaily,
   isOver,
 } from './referee.ts';
+import type { Party } from './party-object.ts';
 import type { LimitEnv } from './limits.ts';
 import type { ExtraRow, GameRow, PairRow } from './metrics.ts';
 import type { UpdatesEnv } from './updates.ts';
@@ -98,6 +99,7 @@ export interface Env extends LimitEnv, UpdatesEnv {
   PRACTICE: DurableObjectNamespace<Practice>;
   METRICS: DurableObjectNamespace<Metrics>;
   PUSH: DurableObjectNamespace<Push>;
+  PARTY: DurableObjectNamespace<Party>;
   /**
    * Lets `pnpm practice:key` make, list and revoke practice keys, and
    * `pnpm metrics:link` open the metrics page. Unset: those routes don't exist.

@@ -8,6 +8,7 @@ import type { ComponentType } from 'preact';
 import { useFocusOnMount } from '../lib/focus';
 import { announcement } from '../store';
 import { Golf } from './golf/Golf';
+import { Party } from './party/Party';
 import { path } from './path';
 
 interface Experiment {
@@ -25,6 +26,12 @@ const EXPERIMENTS: readonly Experiment[] = [
     name: 'Hint golf',
     about: 'On your own. Find the shortest hint that could only mean one word.',
     Page: Golf,
+  },
+  {
+    slug: 'party',
+    name: 'Hint party',
+    about: '3 to 8 phones. Everyone hints in secret, and one player guesses.',
+    Page: Party,
   },
 ];
 

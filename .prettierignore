@@ -4,6 +4,7 @@ dist/
 playwright-report/
 test-results/
 data/bank.json
+data/party.json
 data/puzzles.json
 data/golf.json
 data/puzzles.enc.json

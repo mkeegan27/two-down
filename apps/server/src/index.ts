@@ -8,6 +8,7 @@
  * - `push-live.ts`: turning "your turn" notifications on and off.
  * - `updates-live.ts`: the email sign-up for updates.
  * - `practice-live.ts`: practice mode, hidden until a practice link unlocks a phone.
+ * - `party-live.ts`: the hint party, a prototype that nothing in the app links to.
  * - `metrics-live.ts`: the private metrics page.
  * - `limits.ts`: rate limits, checked before any of them.
  * - `objects.ts`: the Durable Objects those routes reach.
@@ -18,11 +19,13 @@ import { error, handleLive } from './live.ts';
 import { handleMetrics } from './metrics-live.ts';
 import { handleUpdates } from './updates-live.ts';
 import { handlePractice } from './practice-live.ts';
+import { handleParty } from './party-live.ts';
 import { handleOpening } from './opening.ts';
 import { handlePush } from './push-live.ts';
 import type { Env } from './objects.ts';
 
 export { GameRoom, JoinCodes, Metrics, Practice, Push, Team } from './objects.ts';
+export { Party } from './party-object.ts';
 
 export default {
   async fetch(request, env) {
@@ -46,6 +49,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     (await handlePractice(request, env)) ??
     (await handleMetrics(request, env)) ??
     (await handlePush(request, env)) ??
+    (await handleParty(request, env)) ??
     (await handleUpdates(request, env)) ??
     (await handleLive(request, env)) ??
     handleOpening(request) ??

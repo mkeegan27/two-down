@@ -9,7 +9,10 @@ import type { Hole } from './rules';
  * solo game, so the hole's word sits on both sides of it: the one you hint at,
  * and, for a friend, the one you guess. It stays in memory and is never saved.
  */
-export function useTable({ word, decoys }: Hole, typing: 'hint' | 'guess'): void {
+export function useTable(
+  { word, decoys }: Pick<Hole, 'word' | 'decoys'>,
+  typing: 'hint' | 'guess',
+): void {
   useLayoutEffect(() => {
     const side = { word, decoys };
     playMode.value = 'solo';

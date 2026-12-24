@@ -13,6 +13,7 @@
     "unlock": "node src/cli/unlock.ts",
     "samples": "node src/cli/samples.ts",
     "golf": "node src/cli/golf.ts",
+    "party": "node src/cli/party.ts",
     "preview": "node src/cli/preview.ts",
     "typecheck": "tsc -p ."
   },

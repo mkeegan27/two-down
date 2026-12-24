@@ -50,3 +50,11 @@ Every pair gets the same daily, but not the same extra games: the server keeps t
 ## Leaving and deleting
 
 Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. `/privacy` says all this to players.
+
+## The hint party (prototype)
+
+A game for 3 to 8 phones at `/lab/party`, which nothing in the app links to. One player can't see the word, and everyone else secretly spells a hint from the same tiles. Matching hints cancel out, the rest show one at a time, shortest first, and the guesser gets one guess at each. The guesser scores for getting it, and so does whoever's hint was showing.
+
+The rules are in `packages/game/src/party.ts`. A `Party` Durable Object per party (`apps/server/src/party-object.ts`) holds the game and sends each phone its own view, so the guesser's phone never receives the word. It also plays for the robots, which fill empty places so one person can try it. A party is deleted once everyone leaves, or a day after its last move.
+
+Its words (`data/party.json`, rebuilt with `pnpm party:words`) are ones the daily scheduler always refuses, so a round can't spoil a real answer.
