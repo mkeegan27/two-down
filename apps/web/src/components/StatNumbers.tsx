@@ -1,4 +1,10 @@
-import { MAX_TURNS, type PairStats, type PlayerStats } from '@two-down/game';
+import {
+  MAX_TURNS,
+  type HintTally,
+  type PairStats,
+  type PlayerStats,
+  type Seat,
+} from '@two-down/game';
 
 /** One decimal place, or a dash before there's anything to average. */
 export function average(value: number | null): string {
@@ -26,6 +32,58 @@ export function PlayerNumbers({ player }: { player: PlayerStats }) {
       <Stat value={average(player.averageSolvedOn)} label="Avg. turn solved" />
       <Stat value={player.firstTry} label="First guess" />
     </dl>
+  );
+}
+
+const HINT_ROWS: readonly { key: keyof HintTally; label: string; swatch?: string }[] = [
+  { key: 'best', label: 'Best of the day' },
+  { key: 'rightSpot', label: 'Right spot', swatch: 'green' },
+  { key: 'inWord', label: 'In the word', swatch: 'yellow' },
+  { key: 'allIn', label: 'No grey letters' },
+];
+
+/** What each player's hints have shown, side by side, with what's counted between them. */
+export function HintNumbers({
+  players,
+  seats,
+  names,
+  labelledBy,
+}: {
+  players: Record<Seat, PlayerStats>;
+  /** Whose numbers go on the left, then on the right. */
+  seats: readonly [Seat, Seat];
+  names: Record<Seat, string>;
+  /** The id of the table's heading. */
+  labelledBy: string;
+}) {
+  const [left, right] = seats;
+  const name = (seat: Seat) => (
+    <th scope="col" class={`hint-numbers-name seat-mark seat-mark--${seat}`}>
+      {names[seat]}
+    </th>
+  );
+  return (
+    <table class="hint-numbers" aria-labelledby={labelledBy}>
+      <thead>
+        <tr>
+          {name(left)}
+          <td />
+          {name(right)}
+        </tr>
+      </thead>
+      <tbody>
+        {HINT_ROWS.map(({ key, label, swatch }) => (
+          <tr key={key}>
+            <td class="stat-value">{players[left].hints[key]}</td>
+            <th scope="row" class="hint-numbers-label">
+              {swatch && <span class={`share-square share-square--${swatch}`} aria-hidden="true" />}
+              {label}
+            </th>
+            <td class="stat-value">{players[right].hints[key]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

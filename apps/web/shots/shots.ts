@@ -89,6 +89,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Stats' }).click();
     await page.getByRole('heading', { name: 'Sam & Maya' }).waitFor();
   },
+  hintstats: async (page) => {
+    await openWithTeam(page);
+    await page.getByRole('button', { name: 'Stats' }).click();
+    await page.getByRole('table', { name: 'Hints you’ve given' }).scrollIntoViewIfNeeded();
+    await page.evaluate(() => {
+      scrollTo(0, document.body.scrollHeight);
+    });
+  },
   teams: async (page) => {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'Menu' }).click();
@@ -473,6 +481,10 @@ const wins = (days: number[]): GameSummary[] =>
     solvedOn: { 1: turns, 2: turns - 1 },
     misses: { 1: i % 3, 2: 0 },
     hints: { 1: 2, 2: 2 },
+    shown: {
+      1: { best: i % 5 < 2 ? 1 : 0, rightSpot: 2 + (i % 2), inWord: 3, allIn: i % 3 === 0 ? 1 : 0 },
+      2: { best: i % 5 < 2 ? 0 : 1, rightSpot: 3, inWord: 2 + (i % 3), allIn: i % 4 === 0 ? 1 : 0 },
+    },
   }));
 
 /** The start screen on a phone that's on a team, one hint into today's sample game. */

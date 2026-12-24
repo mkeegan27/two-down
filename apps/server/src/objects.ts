@@ -226,18 +226,19 @@ export class Team extends PairTeam<Env, TeamRecord> {
 
   /**
    * The team's lifetime stats, as of `today` in its time zone. The first time,
-   * it gathers any games finished before stats were kept from their rooms.
+   * it gathers earlier games from their rooms: ones finished before stats
+   * were kept, or before a summary said what the hints showed.
    */
   async stats(today: IsoDate): Promise<TeamStats | null> {
     const team = await this.load();
     if (!team) return null;
-    if (!(await this.ctx.storage.get<boolean>('backfilled'))) {
+    if (!(await this.ctx.storage.get<boolean>('backfilledHints'))) {
       const startedOn = todayIn(team.timeZone, new Date(team.createdAt));
       for (const date of backfillDays(startedOn, today)) {
         const summary = await this.env.ROOMS.getByName(roomName(team.id, date)).summary();
         if (summary) await this.record(summary);
       }
-      await this.ctx.storage.put('backfilled', true);
+      await this.ctx.storage.put('backfilledHints', true);
     }
     const games = await this.ctx.storage.list<GameSummary>({ prefix: 'game:' });
     return teamStats([...games.values()], today);

@@ -1219,7 +1219,7 @@
   text-align: left;
 }
 
-/* Stats: big numbers in a row, the pair's chart of turns to solve, then each player. */
+/* Stats: big numbers in a row, the pair's chart of turns to solve, then each player, then their hints. */
 
 .stats-section {
   display: flex;
@@ -1275,6 +1275,49 @@
 
 .stat-numbers--small .stat-value {
   font-size: var(--text-xl);
+}
+
+/* Two columns of numbers, as wide as each other, with what they count between them. */
+.hint-numbers {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+}
+
+.hint-numbers :is(th, td) {
+  padding: var(--space-2) 0;
+}
+
+.hint-numbers thead :is(th, td) {
+  padding-top: 0;
+}
+
+/* The first row sets the widths: the middle fits its longest label on one line. */
+.hint-numbers thead td {
+  width: 46%;
+}
+
+.hint-numbers-name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hint-numbers .stat-value {
+  font-size: var(--text-xl);
+}
+
+.hint-numbers-label {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.hint-numbers-label .share-square {
+  display: inline-block;
+  margin-right: var(--space-2);
+  vertical-align: -0.15em;
 }
 
 .turn-chart {

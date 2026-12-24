@@ -47,7 +47,20 @@ describe('summarize', () => {
       solvedOn: { 1: 5, 2: 4 },
       misses: { 1: 1, 2: 0 },
       hints: { 1: 1, 2: 1 },
+      shown: {
+        1: { best: 1, rightSpot: 3, inWord: 1, allIn: 1 },
+        2: { best: 0, rightSpot: 2, inWord: 2, allIn: 1 },
+      },
     });
+  });
+
+  it('gives nobody the best hint when no hint told anything', () => {
+    const turns: Turn[] = [
+      { kind: 'hint', seat: 1, word: 'coo', colors: ['grey', 'grey', 'grey'] },
+      ...WON.slice(3),
+    ];
+    const none = { best: 0, rightSpot: 0, inWord: 0, allIn: 0 };
+    expect(summarize('2026-12-18', progress(turns), false)?.shown).toEqual({ 1: none, 2: none });
   });
 
   it('leaves passes out of the turns, and out of the turn each word was solved on', () => {
@@ -79,7 +92,13 @@ describe('teamStats', () => {
   it('starts empty', () => {
     const stats = teamStats([], '2026-12-20');
     expect(stats.pair).toMatchObject({ played: 0, won: 0, streak: 0, averageTurns: null });
-    expect(stats.players[1]).toEqual({ played: 0, solved: 0, averageSolvedOn: null, firstTry: 0 });
+    expect(stats.players[1]).toEqual({
+      played: 0,
+      solved: 0,
+      averageSolvedOn: null,
+      firstTry: 0,
+      hints: { best: 0, rightSpot: 0, inWord: 0, allIn: 0 },
+    });
     expect(stats.latest).toBeNull();
   });
 
@@ -123,9 +142,26 @@ describe('teamStats', () => {
   it('gives each player their own solves', () => {
     const games = [game('2026-12-18', 6), game('2026-12-19', 8, 'revealed')];
     const { players, latest } = teamStats(games, '2026-12-19');
-    expect(players[1]).toEqual({ played: 2, solved: 1, averageSolvedOn: 6, firstTry: 1 });
-    expect(players[2]).toEqual({ played: 2, solved: 2, averageSolvedOn: 6.5, firstTry: 0 });
+    expect(players[1]).toMatchObject({ played: 2, solved: 1, averageSolvedOn: 6, firstTry: 1 });
+    expect(players[2]).toMatchObject({ played: 2, solved: 2, averageSolvedOn: 6.5, firstTry: 0 });
     expect(latest?.date).toBe('2026-12-19');
+  });
+});
+
+describe('hint totals', () => {
+  it('adds up what each player showed, skipping games from before it was kept', () => {
+    const shown: GameSummary['shown'] = {
+      1: { best: 1, rightSpot: 3, inWord: 1, allIn: 1 },
+      2: { best: 0, rightSpot: 2, inWord: 2, allIn: 0 },
+    };
+    const games = [
+      game('2026-12-18', 6),
+      { ...game('2026-12-19', 6), shown },
+      { ...game('2026-12-20', 6, 'revealed'), shown },
+    ];
+    const { players } = teamStats(games, '2026-12-20');
+    expect(players[1].hints).toEqual({ best: 2, rightSpot: 6, inWord: 2, allIn: 2 });
+    expect(players[2].hints).toEqual({ best: 0, rightSpot: 4, inWord: 4, allIn: 0 });
   });
 });
 

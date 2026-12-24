@@ -1,12 +1,19 @@
 import { type Seat } from '@two-down/game';
-import { PairNumbers, PlayerNumbers, TurnChart, average } from '../components/StatNumbers';
+import {
+  HintNumbers,
+  PairNumbers,
+  PlayerNumbers,
+  TurnChart,
+  average,
+} from '../components/StatNumbers';
 import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { closeStats, loadStats, stats, team } from '../store';
 
 /**
  * Lifetime stats for a two-phone team: the pair's played, solved and
- * streaks with a chart of turns to solve, then each player's own word.
+ * streaks with a chart of turns to solve, then each player's own word, then
+ * what their hints showed, side by side.
  */
 export function StatsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -15,7 +22,7 @@ export function StatsScreen() {
   const names = t?.names ?? { 1: null, 2: null };
   const me = t?.seat ?? 1;
   // This phone's player first.
-  const seats: Seat[] = me === 1 ? [1, 2] : [2, 1];
+  const seats: [Seat, Seat] = me === 1 ? [1, 2] : [2, 1];
   const latestWin = s?.latest?.result === 'won' ? s.latest.turns : null;
 
   return (
@@ -74,6 +81,20 @@ export function StatsScreen() {
                   <PlayerNumbers player={s.players[seat]} />
                 </div>
               ))}
+            </section>
+          )}
+
+          {s.pair.played > 0 && (
+            <section class="stats-section" aria-labelledby="hints-title">
+              <h2 id="hints-title" class="section-label">
+                Hints you’ve given
+              </h2>
+              <HintNumbers
+                players={s.players}
+                seats={seats}
+                names={{ 1: names[1] ?? 'Player 1', 2: names[2] ?? 'Player 2' }}
+                labelledBy="hints-title"
+              />
             </section>
           )}
         </>

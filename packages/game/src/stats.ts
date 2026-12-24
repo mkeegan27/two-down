@@ -5,12 +5,26 @@
  *
  * The pair wins or loses together, so streaks and the turn chart are the
  * pair's. Each player solves their own word, so "solved", "solved on turn"
- * and "first try" are each player's.
+ * and "first try" are each player's. Hints are each player's too, and count
+ * for whoever gave them.
  */
 
 import { type IsoDate, addDays } from '@two-down/pair';
+import { bestHint } from './best-hint.ts';
 import { countsAsTurn, gameStatus, type Progress } from './game.ts';
 import { MAX_TURNS, type Seat } from './index.ts';
+
+/** What one player's hints showed, in one game or over many. */
+export interface HintTally {
+  /** Games where they gave the best hint: 0 or 1 in a single game. */
+  best: number;
+  /** Letters shown in the right spot. A letter shown again in a later hint counts again. */
+  rightSpot: number;
+  /** Letters shown to be in the word, but in another spot. */
+  inWord: number;
+  /** Hints with every letter in the word. */
+  allIn: number;
+}
 
 export interface GameSummary {
   date: IsoDate;
@@ -24,6 +38,25 @@ export interface GameSummary {
   misses: Record<Seat, number>;
   /** Hints each seat gave. */
   hints: Record<Seat, number>;
+  /** What each seat's hints showed. Missing from games summed up before this was kept. */
+  shown?: Record<Seat, HintTally>;
+}
+
+const noHints = (): HintTally => ({ best: 0, rightSpot: 0, inWord: 0, allIn: 0 });
+
+/** What each seat's hints showed over one game. */
+function tallyHints(turns: Progress['turns']): Record<Seat, HintTally> {
+  const shown: Record<Seat, HintTally> = { 1: noHints(), 2: noHints() };
+  for (const turn of turns) {
+    if (turn.kind !== 'hint') continue;
+    const tally = shown[turn.seat];
+    tally.rightSpot += turn.colors.filter((c) => c === 'green').length;
+    tally.inWord += turn.colors.filter((c) => c === 'yellow').length;
+    if (turn.colors.every((c) => c !== 'grey')) tally.allIn++;
+  }
+  const best = bestHint(turns);
+  if (best) shown[best.hint.seat].best = 1;
+  return shown;
 }
 
 /** A finished game's summary, or null while it's still being played. */
@@ -46,6 +79,7 @@ export function summarize(date: IsoDate, game: Progress, gaveUp: boolean): GameS
     solvedOn,
     misses,
     hints,
+    shown: tallyHints(game.turns),
   };
 }
 
@@ -75,6 +109,8 @@ export interface PlayerStats {
   averageSolvedOn: number | null;
   /** Words solved without a wrong guess. */
   firstTry: number;
+  /** What the hints they gave showed their partner. */
+  hints: HintTally;
 }
 
 export interface TeamStats {
@@ -121,6 +157,15 @@ export function teamStats(games: readonly GameSummary[], today: IsoDate): TeamSt
       solved: solved.length,
       averageSolvedOn: mean(solved.map((g) => g.solvedOn[seat] ?? 0)),
       firstTry: solved.filter((g) => g.misses[seat] === 0).length,
+      hints: sorted.reduce((sum, { shown }) => {
+        const one = shown?.[seat] ?? noHints();
+        return {
+          best: sum.best + one.best,
+          rightSpot: sum.rightSpot + one.rightSpot,
+          inWord: sum.inWord + one.inWord,
+          allIn: sum.allIn + one.allIn,
+        };
+      }, noHints()),
     };
   };
 
