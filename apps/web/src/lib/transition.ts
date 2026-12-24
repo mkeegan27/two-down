@@ -33,6 +33,16 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
   let shown = place();
   let behind: { place: string; y: number } | null = null;
 
+  // A swipe back that the browser has already animated isn't dissolved as well.
+  let swiped = false;
+  window.addEventListener(
+    'popstate',
+    (event) => {
+      swiped = event.hasUAVisualTransition;
+    },
+    { capture: true },
+  );
+
   options.debounceRendering = (draw) => {
     // A move sets several signals in a row. By the microtask they're all in.
     queueMicrotask(() => {
@@ -51,7 +61,9 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
       if (ASIDES.has(next) && !ASIDES.has(shown)) behind = { place: shown, y: window.scrollY };
       shown = next;
       forgetBoard();
-      change(() => {
+      const still = swiped;
+      swiped = false;
+      change(still, () => {
         draw();
         if (!back) return;
         // Its entrance has played, so it doesn't play again.
@@ -65,9 +77,9 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
   };
 }
 
-function change(draw: () => void): void {
+function change(still: boolean, draw: () => void): void {
   // Older browsers don't have it, whatever the types say.
-  if (!('startViewTransition' in document) || reducedMotion()) {
+  if (!('startViewTransition' in document) || reducedMotion() || still) {
     draw();
     return;
   }
