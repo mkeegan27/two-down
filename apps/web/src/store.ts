@@ -1133,8 +1133,18 @@ export function playPractice(teamId: string): void {
 /** Starts an extra game with a team, or goes back to the one that's going. */
 export async function playExtra(teamId = team.value?.id): Promise<void> {
   if (!teamId || busy.value) return;
-  busy.value = true;
   notice.value = null;
+  // The one this phone knows is going opens by its number. The partner may have just finished it,
+  // and asking the server for the one that's going would then start another, with the win unseen.
+  const known = teams.value?.find((t) => t.id === teamId);
+  const going = known?.extra?.open;
+  const onItsResults =
+    screen.value === 'results' && team.value?.id === teamId && extraNumber.value === going;
+  if (known && going && !onItsResults) {
+    openExtra(known, going);
+    return;
+  }
+  busy.value = true;
   try {
     const t = await api.startExtra(teamId);
     busy.value = false;
