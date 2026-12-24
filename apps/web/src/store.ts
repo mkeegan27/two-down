@@ -1682,7 +1682,9 @@ async function submit(move: Move, words: string[]): Promise<void> {
     }
     // Let the move land before the phone is passed on.
     await motion.straighten(result.turn.kind === 'guess' && result.turn.correct);
-    if (result.turn.kind === 'guess' && result.turn.correct) await motion.wave();
+    // The last guess of the game goes straight on to the celebration.
+    if (result.turn.kind === 'guess' && result.turn.correct && gameStatus(result.state) !== 'won')
+      await motion.wave();
     if (solo) {
       motion.noteBoard(true);
       soloMoved(result.state);
