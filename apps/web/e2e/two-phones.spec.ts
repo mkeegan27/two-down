@@ -176,10 +176,13 @@ test('shows a partner’s move landing tile by tile, without holding anyone up',
   // The second player has another app open. The move waits, still in the air, until they look.
   const look = (hidden: boolean) =>
     second.evaluate((hidden) => {
-      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+      const now = { hidden, visibilityState: hidden ? 'hidden' : 'visible' };
+      for (const [key, value] of Object.entries(now))
+        Object.defineProperty(document, key, { value, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     }, hidden);
   await look(true);
+  await expect(first.getByRole('button', { name: /^Play hint/ })).toBeVisible();
   const hint = hintFor(forSecond);
   await first.keyboard.type(hint);
   await first.keyboard.press('Enter');
@@ -207,6 +210,68 @@ test('shows a partner’s move landing tile by tile, without holding anyone up',
   await expect(first.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(first.locator('.word-panel--big [data-row] .tile')).toHaveCount(answer.length);
   expect(await first.title()).not.toBe('moved');
+
+  await s.close();
+  await m.close();
+});
+
+test('shows how many letters a partner has down as they type, never which', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  const [first, second] = samFirst ? [s, m] : [m, s];
+  const hint = hintFrom(puzzle?.words[samFirst ? 1 : 0] ?? { word: '', decoys: '' });
+  await expect(first.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(second.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
+  const blocks = second.page.locator('.word-row--coming .tile');
+
+  // A hint shows as blank blocks under your own word, one a letter, and backspace takes one away.
+  await first.page.keyboard.type(hint.slice(0, 2));
+  await expect(blocks).toHaveCount(2);
+  await expect(blocks).toHaveText(['', '']);
+  await expectNoAxeViolations(second.page);
+  await first.page.keyboard.press('Backspace');
+  await expect(blocks).toHaveCount(1);
+  const told = second.received.filter((message) => message.includes('"spelling"'));
+  expect(told.length).toBeGreaterThan(0);
+  for (const message of told) {
+    expect(Object.keys(JSON.parse(message) as object).sort()).toEqual([
+      'count',
+      'kind',
+      'turn',
+      'type',
+    ]);
+  }
+
+  // Someone who opens the game partway through sees what's down already.
+  await second.page.reload();
+  await second.page.getByRole('button', { name: /^Play with / }).click();
+  await expect(blocks).toHaveCount(1);
+
+  // A guess shows under the partner's word instead, since that's the word it's for.
+  await first.page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await expect(blocks).toHaveCount(0);
+  await first.page.keyboard.type('abc');
+  await expect(second.page.locator('.word-panel--small .word-row--coming .tile')).toHaveCount(3);
+
+  // Played, the letters take the blocks' place.
+  await first.page
+    .getByRole('button', { name: /^Hint for/ })
+    .first()
+    .focus();
+  await first.page.keyboard.type(hint.slice(1));
+  await expect(second.page.locator('.word-panel--big .word-row--coming .tile')).toHaveCount(
+    hint.length,
+  );
+  await first.page.keyboard.press('Enter');
+  await expect(second.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(blocks).toHaveCount(0);
+  await expect(second.page.locator('.word-panel--big [data-row="0"] .tile')).toHaveText(
+    Array.from(hint.toUpperCase()),
+  );
+  await expect(second.page.locator('.tile-flying')).toHaveCount(0);
 
   await s.close();
   await m.close();

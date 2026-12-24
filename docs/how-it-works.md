@@ -21,7 +21,9 @@ Either way the schedule and the dictionary never ship in the static site.
 
 ## Playing through the day
 
-When you're both looking, you watch your partner's move land (`comeAcross` in `lib/motion.ts`). Their tiles come over the top of your screen one at a time, plain and askew, then turn straight and take on their colors, as they just did on your partner's phone. A wrong guess is shaken first. It takes about two seconds and nothing waits for it, so you can start typing right away. A move that comes while your screen is off plays when you look. The guess that wins the game skips this and goes straight to the celebration.
+When you're both looking, you watch your partner's turn as it happens. Each letter they put down shows as a blank block where their word will go: a hint under your own word, a guess under theirs. Taking a letter back sends its block away. You see how many letters they have, never which, because a hint costs a turn and its letters shouldn't come free. Phones send only the count (`Spelling` in `protocol.ts`), and the room passes it on without keeping it.
+
+When they play, the blocks turn straight and pop off the letters (`comeAcross` in `lib/motion.ts`). A wrong guess is then shaken and struck through. A move that comes while your screen is off plays when you look, with its letters brought over the top of the screen. Nothing waits for any of this, so you can start typing right away.
 
 You don't have to be on at the same time. While you wait, you can try out your next hint or guess; nothing is sent until you play it. If your partner isn't looking, a button texts them a link to the game, and the bell turns on notifications for when they've played. A game left unfinished at midnight can still be finished the next day, above the new puzzle.
 

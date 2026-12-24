@@ -29,8 +29,19 @@ describe('parseClientMessage', () => {
     expect(parse({ type: 'looking' })).toBeNull();
   });
 
+  it('reads how many letters are down, and nothing about which', () => {
+    const spelling = { type: 'spelling', turn: 2, kind: 'hint', count: 3 };
+    expect(parse({ ...spelling, word: 'har' })).toEqual(spelling);
+    expect(parse({ ...spelling, count: 0 })).toEqual({ ...spelling, count: 0 });
+  });
+
   it('refuses anything else', () => {
     for (const bad of [
+      JSON.stringify({ type: 'spelling', turn: 1, kind: 'hint', count: 16 }),
+      JSON.stringify({ type: 'spelling', turn: 1, kind: 'hint', count: -1 }),
+      JSON.stringify({ type: 'spelling', turn: 1, kind: 'hint', count: 1.5 }),
+      JSON.stringify({ type: 'spelling', turn: 1, kind: 'pass', count: 1 }),
+      JSON.stringify({ type: 'spelling', kind: 'hint', count: 1 }),
       'not json',
       '[]',
       'null',

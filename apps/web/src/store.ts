@@ -35,6 +35,7 @@ import {
   type RefusalReason,
   type Seat,
   type ServerMessage,
+  type Spelling,
   type TeamInfo,
   type LifetimeStats,
   type TeamView,
@@ -383,6 +384,8 @@ export const localOver = computed(() => {
 });
 /** Whether the partner has today's game open, on two phones. */
 export const partnerOnline = computed(() => liveTeam.value?.online[partner.value] ?? false);
+/** What the partner has down so far on their turn: how many letters, never which. */
+export const partnerSpelling = signal<Pick<Spelling, 'kind' | 'count'> | null>(null);
 
 /** Which screen the player sees: `screen`, or the step on one that has several. */
 export const place = computed(() => {
@@ -1386,6 +1389,7 @@ function leaveRoom(): void {
   liveTeam.value = null;
   revealAsk.value = null;
   partnerNotified.value = false;
+  partnerSpelling.value = null;
   moveInFlight = false;
 }
 
@@ -1463,6 +1467,47 @@ effect(() => {
     yesterdayGames.value = new Map(yesterdayGames.peek()).set(t.id, null);
 });
 
+// While it's your turn and your partner is looking, they see how many letters you have down.
+// It's told again whenever they come back, since nothing keeps it.
+const spelling = computed(() => {
+  const v = liveView.value;
+  if (playMode.value !== 'live' || connection.value !== 'open' || !partnerOnline.value) return null;
+  if (!v || over.value || !myTurn.value) return null;
+  const count = mode.value === 'hint' ? draft.value.length : guessDraft.value.length;
+  return `${moveNumber(v)} ${mode.value} ${count}`;
+});
+effect(() => {
+  if (spelling.value === null) return;
+  // Opening a game clears the letters and puts them back. Only where that ends up matters.
+  queueMicrotask(tellSpelling);
+});
+
+let toldSpelling: string | null = null;
+effect(() => {
+  if (spelling.value === null) toldSpelling = null;
+});
+
+function tellSpelling(): void {
+  const now = spelling.peek();
+  if (now === null || now === toldSpelling) return;
+  const [turn, kind, count] = now.split(' ');
+  const sent = socket?.send({
+    type: 'spelling',
+    turn: Number(turn),
+    kind: kind === 'hint' ? 'hint' : 'guess',
+    count: Number(count),
+  });
+  if (sent) toldSpelling = now;
+}
+
+/** The partner put a letter down or took one back: a block comes or goes. */
+function onSpelling({ turn, kind, count }: Spelling): void {
+  const v = liveView.value;
+  if (!v || myTurn.value || turn !== moveNumber(v)) return;
+  if (screen.value === 'turn' && !guiding.value) motion.noteBoard(false);
+  partnerSpelling.value = count > 0 ? { kind, count } : null;
+}
+
 function onSocketStatus(next: SocketStatus): void {
   connection.value = next;
   if (next === 'open' && notice.value === NOT_CONNECTED) notice.value = null;
@@ -1522,6 +1567,11 @@ function onRoomMessage(message: ServerMessage): void {
     return;
   }
 
+  if (message.type === 'spelling') {
+    onSpelling(message);
+    return;
+  }
+
   // A view from another day's room (the server moved us on) starts afresh.
   const sameDay = extraNumber.value !== null || message.date === roomDate.value;
   const before = sameDay ? liveView.value : null;
@@ -1537,6 +1587,8 @@ function onRoomMessage(message: ServerMessage): void {
     liveView.value = message.view;
     liveTeam.value = message.team;
     roomDate.value = message.date;
+    // Played, so what they had down is on the board now.
+    if (!before || moves.length > 0) partnerSpelling.value = null;
   });
   if (!sameDay && screen.value === 'turn') resetTurn();
   if (team.value) keepTeam({ ...team.value, names: message.team.names });

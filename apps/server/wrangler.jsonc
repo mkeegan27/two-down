@@ -36,6 +36,8 @@
   "ratelimits": [
     { "name": "LIVE_LIMIT", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } },
     { "name": "START_LIMIT", "namespace_id": "2002", "simple": { "limit": 5, "period": 60 } },
+    // One message a letter. Twenty of them count as one Durable Object request.
+    { "name": "TYPING_LIMIT", "namespace_id": "2005", "simple": { "limit": 400, "period": 60 } },
   ],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Team", "GameRoom"] },
@@ -50,6 +52,7 @@
     "ratelimits": [
       { "name": "LIVE_LIMIT", "namespace_id": "2003", "simple": { "limit": 60, "period": 60 } },
       { "name": "START_LIMIT", "namespace_id": "2004", "simple": { "limit": 5, "period": 60 } },
+      { "name": "TYPING_LIMIT", "namespace_id": "2006", "simple": { "limit": 400, "period": 60 } },
     ],
     "durable_objects": {
       "bindings": [
