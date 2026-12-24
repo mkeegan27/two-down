@@ -12,7 +12,7 @@ import {
   type RefusalReason,
   type Puzzle,
   type TeamInfo,
-  type TeamStats,
+  type LifetimeStats,
 } from '@two-down/game';
 
 export class ApiError extends Error {
@@ -81,8 +81,8 @@ export async function holdsSeat(teamId: string): Promise<boolean> {
 }
 
 /** Lifetime stats for one of this phone's teams: the pair, and each player. */
-export async function fetchStats(teamId: string): Promise<TeamStats> {
-  return (await call(`/api/team/stats${forTeam(teamId)}`)) as TeamStats;
+export async function fetchStats(teamId: string): Promise<LifetimeStats> {
+  return (await call(`/api/team/stats${forTeam(teamId)}`)) as LifetimeStats;
 }
 
 /** This phone's view of a team's game today, for the start screen. Null until one of you opens it. */

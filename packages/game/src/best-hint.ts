@@ -1,5 +1,6 @@
 /**
- * The hint that told the partner the most, for a nod on the results screen.
+ * The hint that told the partner the most, for a nod on the results screen
+ * and the stats.
  *
  * Every letter of a word goes from unknown, to found (in the word, spot not
  * known yet), to placed (right spot). A hint scores a point for each step it
@@ -18,6 +19,8 @@ export interface BestHint {
   placed: number;
   /** Letters it was the first to show are in the word, still without a spot. */
   found: number;
+  /** Its score, to compare it with the best hints of other games. */
+  steps: number;
 }
 
 /** What one player has been told about their word so far. */
@@ -73,7 +76,7 @@ export function bestHint(turns: readonly Turn[]): BestHint | null {
     const { placed, found, steps } = told[turn.seat].add(turn);
     if (steps > most) {
       most = steps;
-      best = { hint: turn, placed, found };
+      best = { hint: turn, placed, found, steps };
     }
   }
   return best;

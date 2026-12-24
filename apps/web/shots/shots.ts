@@ -4,6 +4,7 @@ import {
   applyMove,
   colorWord,
   newGame,
+  bestHint,
   teamStats,
   viewFor,
   type GameSummary,
@@ -88,6 +89,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'Stats' }).click();
     await page.getByRole('heading', { name: 'Sam & Maya' }).waitFor();
+  },
+  hintstats: async (page) => {
+    await openWithTeam(page);
+    await page.getByRole('button', { name: 'Stats' }).click();
+    await page.getByRole('table', { name: 'Each of you' }).scrollIntoViewIfNeeded();
+    await page.evaluate(() => {
+      scrollTo(0, document.body.scrollHeight);
+    });
   },
   teams: async (page) => {
     await openWithTeam(page);
@@ -472,7 +481,8 @@ const wins = (days: number[]): GameSummary[] =>
     turns,
     solvedOn: { 1: turns, 2: turns - 1 },
     misses: { 1: i % 3, 2: 0 },
-    hints: { 1: 2, 2: 2 },
+    hints: { 1: i % 4 === 0 ? 1 : 2, 2: i % 6 === 0 ? 1 : 2 },
+    best: { seat: i % 5 < 2 ? 1 : 2, steps: i === 9 ? 7 : 5 },
   }));
 
 /** The start screen on a phone that's on a team, one hint into today's sample game. */
@@ -500,7 +510,10 @@ async function openWithTeam(
   );
   await page.route('**/api/team/stats?*', (route) =>
     route.fulfill({
-      json: teamStats(wins([7, 6, 8, 5, 6, 7, 6, 9, 6, 5, 7, 6, 4, 6]), SAMPLE.date),
+      json: {
+        ...teamStats(wins([7, 6, 8, 5, 6, 7, 6, 9, 6, 5, 7, 6, 4, 6]), SAMPLE.date),
+        bestHint: { ...bestHint(played.ok ? played.state.turns : []), answer: 'harvest' },
+      },
     }),
   );
   await page.goto('/');

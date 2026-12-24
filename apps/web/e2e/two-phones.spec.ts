@@ -293,7 +293,21 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
       .getByRole('listitem')
       .nth(2),
   ).toContainText('3 turns: 1 game, including your last game');
-  await expect(stat(first.page, 'Words solved').first()).toHaveText('1/1');
+  // This phone's player is on the left. Their one hint was the only one, and it was all it took.
+  const players = first.page.getByRole('table', { name: 'Each of you' });
+  for (const [row, mine, theirs] of [
+    ['Words solved', '1/1', '1/1'],
+    ['One-hint solves', '0', '1'],
+    ['Best hint of the day', '1', '0'],
+  ] as const) {
+    await expect(players.getByRole('row', { name: row }).getByRole('cell')).toHaveText([
+      mine,
+      theirs,
+    ]);
+  }
+  await expect(first.page.getByRole('region', { name: 'Best hint ever' })).toContainText(
+    new RegExp(`Your [A-Z]+ for ${secondWord.toUpperCase()} `),
+  );
   await expectNoAxeViolations(first.page);
   await first.page.getByRole('button', { name: 'Back' }).click();
   await expect(
