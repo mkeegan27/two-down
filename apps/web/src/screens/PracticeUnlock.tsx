@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { WaitingPage } from '../components/Waiting';
 import { useFocusOnMount } from '../lib/focus';
 import { goToStart, notice, openPractice, unlockPractice } from '../store';
 
@@ -13,13 +14,7 @@ export function PracticeUnlockScreen() {
   }, [attempt]);
 
   if (result === undefined) {
-    return (
-      <main class="screen setup" aria-busy="true">
-        <p class="muted" role="status">
-          Opening your link…
-        </p>
-      </main>
-    );
+    return <WaitingPage>Opening your link</WaitingPage>;
   }
   if (result === 'offline') {
     return (

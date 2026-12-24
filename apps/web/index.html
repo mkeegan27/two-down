@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="A daily word puzzle for two." />
-    <!-- How a shared link looks in a chat. Join links get the same card. Redraw the picture with shots/link-preview.html. -->
+    <!-- How a shared link looks in a chat. An invite with a hint in it gets its own card, from vite.config.ts. Redraw the pictures with shots/link-preview.html and shots/hint-preview.html. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="2 Down" />
     <meta property="og:title" content="2 Down" />
@@ -28,6 +28,15 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Shows on a slow connection until the app is here. The same as WaitingPage draws. -->
+    <div id="boot" class="logo-wait late">
+      <span class="mark" role="img" aria-label="2 Down is loading">
+        <span class="mark-square"><span class="mark-number">2</span><b>D</b></span>
+        <span class="mark-square"><b>O</b></span>
+        <span class="mark-square"><b>W</b></span>
+        <span class="mark-square"><b>N</b></span>
+      </span>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

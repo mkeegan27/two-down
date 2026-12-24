@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { peekInvite, type InvitePreview } from '../lib/api';
 import { Tile } from '@two-down/ui';
+import { GoButton } from '../components/GoButton';
 import { InAppWarning } from '../components/InAppWarning';
+import { WaitingPage } from '../components/Waiting';
 import { describeKnowledge, describeRow, whatNext } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
@@ -10,14 +12,12 @@ import { partnerOf } from '@two-down/game';
 import { STATE_OF } from '../lib/tile-state';
 import {
   answerInvite,
-  busy,
   goToStart,
   join,
   joinCode,
   newHere,
   notice,
   savedTeam,
-  slow,
   startSolo,
 } from '../store';
 
@@ -49,13 +49,7 @@ export function JoinScreen() {
   if (!code) return <BadLink />;
   if (failure) return <CouldntOpen why={failure} />;
   if (preview === undefined) {
-    return (
-      <main class="screen setup" aria-busy="true">
-        <p class="muted late" role="status">
-          Opening your invite…
-        </p>
-      </main>
-    );
+    return <WaitingPage>Opening your invite</WaitingPage>;
   }
   if ('gone' in preview) return preview.from ? <ExpiredLink from={preview.from} /> : <BadLink />;
   if (preview.own) return <OwnInvite />;
@@ -126,13 +120,13 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
             {notice.value}
           </p>
         )}
-        <button
+        <GoButton
           type="submit"
           class={`button button--primary ${hint ? 'button--big' : 'button--wide'}`}
-          disabled={busy.value}
+          doing={playFirst ? 'Dealing your tiles' : 'Joining'}
         >
-          {slow.value && !playFirst ? 'Joining…' : hint ? `Play with ${from}` : `Join ${from}`}
-        </button>
+          {hint ? `Play with ${from}` : `Join ${from}`}
+        </GoButton>
       </form>
     </main>
   );

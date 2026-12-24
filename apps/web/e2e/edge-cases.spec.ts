@@ -172,7 +172,9 @@ test('keeps a hint that could not be sent, and sends it once the connection is b
   await first.page.keyboard.type(hint);
   await play.click();
   await expect(first.page.getByRole('alert')).toHaveText('Not connected. Trying again…');
-  await expect(play).toBeEnabled();
+  // Play is the one thing that can't be done. The word stays, and so do the keys.
+  await expect(first.page.getByRole('button', { name: 'Reconnecting' })).toBeDisabled();
+  await expect(first.page.getByRole('button', { name: 'Shuffle tiles' })).toBeEnabled();
 
   link.up = true;
   await expect(async () => {

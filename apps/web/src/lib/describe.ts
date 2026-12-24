@@ -8,6 +8,9 @@ import { ApiError } from './api';
 import { MAX_TURNS, MIN_HINT_LENGTH } from '@two-down/game';
 import type { BestHint, PlayerView, RefusalReason, Seat, TileColor, Turn } from '@two-down/game';
 
+/** Why a move went nowhere, until the connection is back. */
+export const NOT_CONNECTED = 'Not connected. Trying again…';
+
 export type Names = Readonly<Record<Seat, string>>;
 
 export const COLOR_NAME: Record<TileColor, string> = {
@@ -95,14 +98,19 @@ export function whatNext(error: unknown): string {
   return 'Check your connection and try again.';
 }
 
-/** "Sam’s HARE placed 3 letters and found 1 more." `whose` is "Sam’s" or "Your". */
-export function describeBestHint({ hint, placed, found }: BestHint, whose: string): string {
+/** "Sam’s HARE placed 3 letters and found 1 more." `whose` is "Sam’s" or "Your"; with `answer`, "Sam’s HARE for HARVEST placed…". */
+export function describeBestHint(
+  { hint, placed, found }: Omit<BestHint, 'steps'>,
+  whose: string,
+  answer?: string,
+): string {
   const letters = (n: number) => `${n} ${n === 1 ? 'letter' : 'letters'}`;
   const did =
     placed === 0
       ? `found ${letters(found)}`
       : `placed ${letters(placed)}${found > 0 ? ` and found ${found} more` : ''}`;
-  return `${whose} ${upper(hint.word)} ${did}.`;
+  const about = answer ? ` for ${upper(answer)}` : '';
+  return `${whose} ${upper(hint.word)}${about} ${did}.`;
 }
 
 /** A plain sentence for a move the rules refused. */
@@ -140,7 +148,7 @@ export function describeError(
     case 'network':
       return 'Couldn’t reach the word list. Check your connection and try again.';
     case 'offline':
-      return 'Not connected. Trying again…';
+      return NOT_CONNECTED;
     case 'stale':
       return 'That turn was already played.';
     case 'already-asked':

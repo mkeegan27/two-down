@@ -1,5 +1,7 @@
 # The app's own addresses get the app. Any other address gets 404.html, with a real 404.
 /join/* / 200
+# The app too, with a link preview that says a hint is waiting (hintPage in vite.config.ts).
+/hint/* /hint 200
 /play / 200
 /play/* / 200
 /privacy / 200

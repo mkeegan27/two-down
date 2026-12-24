@@ -155,14 +155,11 @@ test('one person can play with robots', async ({ page }) => {
   const heading = page.getByRole('heading', { level: 1 });
   await expect(heading).toHaveText(/What’s the word\?|Every hint matched/);
   while ((await heading.textContent()) === 'What’s the word?') {
-    const before = await page.locator('.clue-rows').textContent();
+    // The next hint, or the end of the round: either way, the whole screen is read at once.
+    const main = page.getByRole('main');
+    const before = (await main.textContent()) ?? '';
     await page.getByRole('button', { name: /Next hint|Give up/ }).click();
-    await expect
-      .poll(async () => {
-        if ((await heading.textContent()) !== 'What’s the word?') return true;
-        return (await page.locator('.clue-rows').textContent()) !== before;
-      })
-      .toBe(true);
+    await expect(main).not.toHaveText(before);
   }
 
   // Then a robot guesses, on its own.

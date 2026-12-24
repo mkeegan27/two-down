@@ -8,6 +8,7 @@ import { canShare } from '../lib/invite';
 import {
   busy,
   cancelInvite,
+  copyLink,
   goToStart,
   inviteSent,
   makeInvite,
@@ -57,7 +58,7 @@ export function HintWaiting({ t, hint }: { t: TeamInfo; hint: NonNullable<TeamIn
             ? 'Your link has expired'
             : !sent
               ? 'Your hint is ready to send'
-              : canShare()
+              : sent === 'shared'
                 ? 'Your hint is on its way'
                 : 'Copied. Now send it'}
         </h1>
@@ -99,6 +100,11 @@ export function HintWaiting({ t, hint }: { t: TeamInfo; hint: NonNullable<TeamIn
         ) : (
           <>
             {sent ? [solo, send] : [send, solo]}
+            {t.invite && (
+              <button type="button" class="button button--big" onClick={() => void copyLink()}>
+                Copy just the link
+              </button>
+            )}
             {sent && <NotifyLink />}
             <button
               type="button"

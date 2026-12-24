@@ -99,3 +99,14 @@ test('doesn’t offer it on a site that isn’t taking sign-ups', async ({ page 
   await expect(page.getByText('You’ve played them all.')).toBeVisible();
   await expect(wantMore(page)).toHaveCount(0);
 });
+
+test('opens privacy from the sign-up, and comes back', async ({ page }) => {
+  await takeSignUps(page);
+  await openStart(page);
+  await wantMore(page).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Privacy' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeFocused();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(wantMore(page)).toBeVisible();
+});

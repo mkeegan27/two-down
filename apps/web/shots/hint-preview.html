@@ -1,0 +1,53 @@
+<!doctype html>
+<!--
+  The picture an invite with a hint in it shows in a chat, 1200 by 630. Screenshot it into
+  public/hint-preview.png. It's the logo in link-preview.html with its letters missing: four tiles
+  on the rack, the first still numbered 2. They're never teal or orange, so they can't be read as a
+  real hint. The rack fits the middle 630 px, since some chats crop the picture to a square.
+-->
+<html lang="en">
+  <title>2 Down hint preview</title>
+  <link rel="stylesheet" href="../../../packages/ui/src/styles.css" />
+  <style>
+    body {
+      --tile-size: 128px;
+      --tile-depth: 10px;
+      --tile-radius: 21px;
+      display: grid;
+      place-items: center;
+      width: 1200px;
+      height: 630px;
+      min-height: 0;
+    }
+    .rack {
+      position: relative;
+      display: flex;
+      gap: 14px;
+    }
+    /* The ledge the tiles stand on, as in the game. */
+    .rack::before {
+      content: '';
+      position: absolute;
+      inset: 84px -28px -36px;
+      border-radius: 20px;
+      background: var(--tile-empty);
+    }
+    .tile--pending {
+      --edge: var(--color-ink);
+      border: 5px solid;
+    }
+    .tile b {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      font-size: 34px;
+      font-weight: 600;
+    }
+  </style>
+  <div class="rack">
+    <span class="tile tile--plain tile--pending" style="--tilt: -4deg"><b>2</b></span>
+    <span class="tile tile--plain tile--pending" style="--tilt: 3deg"></span>
+    <span class="tile tile--plain tile--pending" style="--tilt: -2deg"></span>
+    <span class="tile tile--plain tile--pending" style="--tilt: 5deg"></span>
+  </div>
+</html>

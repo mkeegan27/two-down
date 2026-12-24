@@ -4,6 +4,7 @@ import {
   applyMove,
   colorWord,
   newGame,
+  bestHint,
   teamStats,
   viewFor,
   type GameSummary,
@@ -65,6 +66,27 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/');
     await page.getByRole('button', { name: 'Play on one phone' }).waitFor();
   },
+  // Loading, with blank blocks over what's still on its way.
+  startwait: async (page) => {
+    await playedBefore(page);
+    await page.clock.setFixedTime(new Date(`${SAMPLE.date}T08:00:00`));
+    await page.route('**/api/teams', () => undefined);
+    await page.goto('/');
+    await page.locator('.blank--on').first().waitFor();
+  },
+  statswait: async (page) => {
+    await openWithTeam(page);
+    await page.route('**/api/team/stats?*', () => undefined);
+    await page.getByRole('button', { name: 'Stats' }).click();
+    await page.locator('.blank--on').first().waitFor();
+  },
+  linkwait: async (page) => {
+    await page.route('**/api/join/*', () => undefined);
+    await page.goto('/join/sample.invite');
+    await page.getByText('Opening your invite').waitFor();
+    // Long enough for all four letters to have dropped.
+    await page.waitForTimeout(1500);
+  },
   startteam: async (page) => {
     await openWithTeam(page);
   },
@@ -99,6 +121,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'Stats' }).click();
     await page.getByRole('heading', { name: 'Sam & Maya' }).waitFor();
+  },
+  hintstats: async (page) => {
+    await openWithTeam(page);
+    await page.getByRole('button', { name: 'Stats' }).click();
+    await page.getByRole('table', { name: 'Each of you' }).scrollIntoViewIfNeeded();
+    await page.evaluate(() => {
+      scrollTo(0, document.body.scrollHeight);
+    });
   },
   teams: async (page) => {
     await openWithTeam(page);
@@ -341,16 +371,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('heading', { level: 1 }).waitFor();
   },
   countdown: async (page) => {
-    await countDown(page, ['send', 'nor']);
-    await page.keyboard.type('no');
+    await countDown(page, ['thread']);
+    await page.keyboard.type('phon');
   },
   countdowndone: async (page) => {
-    await countDown(page, ['send', 'nor', 'hose', 'lid']);
-    await page.getByRole('heading', { name: /^Down to one/ }).waitFor();
+    await countDown(page, ['thread', 'phone']);
+    await page.getByRole('heading', { name: /^Two down/ }).waitFor();
   },
   countdownfriend: async (page) => {
-    await page.goto('/lab/down-to-one/1/hose-lid');
-    await page.getByRole('heading', { name: '2 hints. What’s the word?' }).waitFor();
+    await page.goto('/lab/down-to-one/1/thread-phone');
+    await page.getByRole('heading', { name: 'Guess both from a friend’s 2 hints' }).waitFor();
     await page.keyboard.type('dolp');
   },
   whatfits: async (page) => {
@@ -550,7 +580,8 @@ const wins = (days: number[]): GameSummary[] =>
     turns,
     solvedOn: { 1: turns, 2: turns - 1 },
     misses: { 1: i % 3, 2: 0 },
-    hints: { 1: 2, 2: 2 },
+    hints: { 1: i % 4 === 0 ? 1 : 2, 2: i % 6 === 0 ? 1 : 2 },
+    best: { seat: i % 5 < 2 ? 1 : 2, steps: i === 9 ? 7 : 5 },
   }));
 
 /** The start screen on a phone that's on a team, one hint into today's sample game. */
@@ -578,7 +609,10 @@ async function openWithTeam(
   );
   await page.route('**/api/team/stats?*', (route) =>
     route.fulfill({
-      json: teamStats(wins([7, 6, 8, 5, 6, 7, 6, 9, 6, 5, 7, 6, 4, 6]), SAMPLE.date),
+      json: {
+        ...teamStats(wins([7, 6, 8, 5, 6, 7, 6, 9, 6, 5, 7, 6, 4, 6]), SAMPLE.date),
+        bestHint: { ...bestHint(played.ok ? played.state.turns : []), answer: 'harvest' },
+      },
     }),
   );
   await page.goto('/');
@@ -614,18 +648,15 @@ async function openFirstHint(page: Page) {
   await page.keyboard.type(HINT);
 }
 
-/** Gives hints for DOLPHIN in the lab's Down to one, until they're played or it's over. */
+/** Gives hints for DOLPHIN and HARVEST in the lab's Down to one. */
 async function countDown(page: Page, hints: string[]) {
   await page.goto('/lab/down-to-one');
-  const title = page.getByRole('heading', { level: 1 });
-  await title.waitFor();
-  for (const [i, hint] of hints.entries()) {
-    if (/^(1 word|Down to one)/.test((await title.textContent()) ?? '')) return;
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  for (const hint of hints) {
     await page.keyboard.type(hint);
     await page.keyboard.press('Enter');
-    await page.locator('.step').nth(i).waitFor();
-    // The count falls to its new value.
-    await page.waitForTimeout(800);
+    // The counts fall to their new values.
+    await page.waitForTimeout(1500);
   }
 }
 

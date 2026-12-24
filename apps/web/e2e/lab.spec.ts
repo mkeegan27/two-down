@@ -47,56 +47,70 @@ test('down to one: count down with hints, then a friend guesses from them', asyn
     });
   });
   await page.goto('/lab/down-to-one');
-  await expect(title(page, /^[\d,]+ words are possible$/)).toBeFocused();
+  await expect(title(page, 'Get both words down to one')).toBeFocused();
   await expectNoAxeViolations(page);
 
   // Too short, and not a word: neither counts.
-  await enter(page, 'no');
-  await expect(page.getByRole('alert')).toHaveText('A hint needs 3 or 4 letters.');
+  await enter(page, 'nx');
+  await expect(page.getByRole('alert')).toHaveText('A hint needs at least 3 letters.');
   await enter(page, 'xz');
-  await expect(page.getByRole('alert')).toHaveText('NOXZ isn’t in the word list.');
+  await expect(page.getByRole('alert')).toHaveText('NXXZ isn’t in the word list.');
   for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
 
-  await enter(page, 'send');
-  const hints = page.getByRole('list', { name: 'Your hints' }).getByRole('listitem');
-  await expect(hints).toHaveCount(1);
-  await expect(hints.first()).toContainText(/From [\d,]+ words to \d+\./);
-  await expect(page.getByText(/^Like [A-Z]+, [A-Z]+, [A-Z]+…$/)).toBeVisible();
+  await enter(page, 'thread');
+  for (const word of ['DOLPHIN', 'HARVEST']) {
+    const hints = page.getByRole('list', { name: `Your hints for ${word}` }).getByRole('listitem');
+    await expect(hints).toHaveCount(1);
+    await expect(hints).toContainText(/From [\d,]+ words to 3\./);
+  }
+  await expect(page.getByText(/^Still to rule out: [A-Z]+, [A-Z]+$/)).toHaveCount(2);
   await expectNoAxeViolations(page);
 
-  await enter(page, 'hold');
-  await expect(title(page, 'Down to one in 2 hints')).toBeFocused();
+  await enter(page, 'phone');
+  await expect(title(page, 'Two down in 2 hints')).toBeFocused();
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Send your hints to a friend' }).click();
-  await expect(page).toHaveTitle(/\/lab\/down-to-one\/1\/send-hold$/);
+  await expect(page).toHaveTitle(/\/lab\/down-to-one\/1\/thread-phone$/);
 
   const friend = await (await browser.newContext()).newPage();
   await friend.goto(await page.title());
-  await expect(title(friend, '2 hints. What’s the word?')).toBeFocused();
+  await expect(title(friend, 'Guess both from a friend’s 2 hints')).toBeFocused();
   await expect(friend.getByText('DOLPHIN')).toHaveCount(0);
   await expectNoAxeViolations(friend);
   await enter(friend, 'harness');
   await expect(friend.getByText('Guessed HARNESS. Not it.')).toBeAttached();
   await enter(friend, 'dolphin');
-  await expect(title(friend, 'You got it')).toBeFocused();
+  await expect(friend.getByText('Solved: DOLPHIN.')).toBeAttached();
+  await expect(friend.getByRole('button', { name: /^Guess the second word/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await enter(friend, 'harvest');
+  await expect(title(friend, 'You got them both')).toBeFocused();
   await friend.getByRole('button', { name: 'Give some hints' }).click();
-  await expect(friend.getByText(/^Give hints for HARVEST/)).toBeVisible();
+  await expect(title(friend, 'Get both words down to one')).toBeFocused();
   await friend.context().close();
 });
 
-test('down to one: hard mode, and the way out when stuck, at 320 px', async ({ page }) => {
+test('down to one: one word done first, and the way out when stuck, at 320 px', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/lab/down-to-one');
-  await page.getByRole('button', { name: 'Try hard mode' }).click();
-  await enter(page, 'hold');
-  await expect(page.getByRole('alert')).toHaveText('No letters in the right spot, in hard mode.');
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+  await expect(title(page, 'Get both words down to one')).toBeFocused();
+  await enter(page, 'dolphins');
+  await expect(page.getByRole('alert')).toHaveText('A hint can’t have DOLPHIN in it.');
+  for (let i = 0; i < 8; i++) await page.keyboard.press('Backspace');
 
-  const hints = page.getByRole('list', { name: 'Your hints' }).getByRole('listitem');
-  for (const [i, word] of ['send', 'sea', 'tea', 'eat'].entries()) {
+  const hints = (word: string) =>
+    page.getByRole('list', { name: `Your hints for ${word}` }).getByRole('listitem');
+  for (const [i, word] of ['holiday', 'nod', 'pink', 'moo'].entries()) {
     await enter(page, word);
-    await expect(hints).toHaveCount(i + 1);
+    await expect(hints('HARVEST')).toHaveCount(i + 1);
   }
+  // HOLIDAY was enough for DOLPHIN, so the rest are for HARVEST.
+  await expect(hints('DOLPHIN')).toHaveCount(1);
+  await expect(page.getByText('Solved: DOLPHIN.')).toBeAttached();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -104,7 +118,7 @@ test('down to one: hard mode, and the way out when stuck, at 320 px', async ({ p
   await page.getByRole('button', { name: 'Show me' }).click();
   await expect(title(page, 'One hint would do it')).toBeFocused();
 
-  await page.goto('/lab/down-to-one/1/zebra');
+  await page.goto('/lab/down-to-one/1/dolphins');
   await expect(title(page, 'This link doesn’t work')).toBeFocused();
 });
 

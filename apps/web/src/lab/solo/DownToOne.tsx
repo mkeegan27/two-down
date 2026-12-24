@@ -5,8 +5,8 @@ import { GuessHints } from './GuessHints';
 import { readTarget } from './rules';
 
 /**
- * /lab/down-to-one/3 is a word to give hints for, and /lab/down-to-one/3/hose-nor
- * is those hints, sent to a friend to guess the word from.
+ * /lab/down-to-one/3 is two words to give hints for, and /lab/down-to-one/3/hose-nor
+ * is those hints, sent to a friend to guess the words from.
  */
 export function DownToOne() {
   const asked = readTarget(path.value);

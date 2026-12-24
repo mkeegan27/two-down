@@ -110,10 +110,14 @@ async function headings(page: Page) {
   return () => page.evaluate(() => (window as unknown as { said: string[] }).said);
 }
 
-/** From the next page load, a browser with no share sheet, whose clipboard lands in `window.copied`. */
-async function copyInsteadOfShare(page: Page) {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'share', { value: undefined });
+/**
+ * From the next page load, a browser whose clipboard lands in `window.copied`,
+ * with no share sheet unless `shareSheet` is set.
+ */
+async function copyInsteadOfShare(page: Page, { shareSheet = false } = {}) {
+  await page.addInitScript((shareSheet) => {
+    const share = shareSheet ? () => Promise.resolve() : undefined;
+    Object.defineProperty(navigator, 'share', { value: share });
     Object.defineProperty(navigator, 'clipboard', {
       value: {
         writeText: (text: string) => {
@@ -122,7 +126,7 @@ async function copyInsteadOfShare(page: Page) {
         },
       },
     });
-  });
+  }, shareSheet);
 }
 
 /**
@@ -293,7 +297,21 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
       .getByRole('listitem')
       .nth(2),
   ).toContainText('3 turns: 1 game, including your last game');
-  await expect(stat(first.page, 'Words solved').first()).toHaveText('1/1');
+  // This phone's player is on the left. Their one hint was the only one, and it was all it took.
+  const players = first.page.getByRole('table', { name: 'Each of you' });
+  for (const [row, mine, theirs] of [
+    ['Words solved', '1/1', '1/1'],
+    ['One-hint solves', '0', '1'],
+    ['Best hint of the day', '1', '0'],
+  ] as const) {
+    await expect(players.getByRole('row', { name: row }).getByRole('cell')).toHaveText([
+      mine,
+      theirs,
+    ]);
+  }
+  await expect(first.page.getByRole('region', { name: 'Best hint ever' })).toContainText(
+    new RegExp(`Your [A-Z]+ for ${secondWord.toUpperCase()} `),
+  );
   await expectNoAxeViolations(first.page);
   await first.page.getByRole('button', { name: 'Back' }).click();
   await expect(
@@ -341,6 +359,12 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   expect(line).toBe('I left you a hint in 2 Down. Your turn.');
   expect(Array.from(squares ?? '')).toHaveLength(hint.length);
 
+  // Or just the link, for pasting into a browser.
+  await s.page.getByRole('button', { name: 'Copy just the link' }).click();
+  await expect
+    .poll(() => s.page.evaluate(() => (window as unknown as { copied: string }).copied))
+    .toBe(link);
+
   // Coming back later finds it still waiting.
   await s.page.reload();
   await s.page.getByRole('button', { name: 'See your invite' }).click();
@@ -348,7 +372,8 @@ test('sends the first hint with the invite, and the friend opens it on their tur
     s.page.getByRole('heading', { level: 1, name: 'Your hint is ready to send' }),
   ).toBeVisible();
 
-  await m.page.goto(new URL(link).pathname);
+  // Pasted with its message on the end, the link still opens.
+  await m.page.goto(encodeURI(`${new URL(link).pathname} ${line ?? ''} ${squares ?? ''}`));
   await expect(
     m.page.getByRole('heading', { level: 1, name: 'Sam left you a hint' }),
   ).toBeFocused();
@@ -490,7 +515,7 @@ test('keeps the sender’s name on a new friend’s first hint while the game co
   await m.page.getByRole('button', { name: 'Send to Sam' }).click();
 
   await expect.poll(() => held.length).toBeGreaterThan(0);
-  await expect(m.page.getByRole('button', { name: 'Sending…' })).toBeVisible();
+  await expect(m.page.getByRole('button', { name: 'Sending' })).toBeVisible();
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText('Send it to Sam');
   await expect(m.page.getByText('So Sam knows who’s playing.')).toBeVisible();
   await expect(m.page.getByText('You joined Sam.')).toBeAttached();
@@ -641,7 +666,7 @@ test('finishes last night’s game first when the invite is opened the next morn
 
   // Sam finds it from the start screen, and it ends as any game does.
   await s.page.goto('/');
-  await s.page.getByRole('button', { name: 'Finish yesterday’s game with Maya' }).click();
+  await s.page.getByRole('button', { name: 'Finish yesterday’s game' }).click();
   await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await s.page.keyboard.type(words[0].word);
   await s.page.keyboard.press('Enter');
@@ -990,11 +1015,31 @@ test('keeps the invite on screen while the game opens, never saying the link is 
     ws.connectToServer();
   });
   await pair(s.page, m.page);
-  await expect(m.page.getByRole('button', { name: 'Joining…' })).toBeDisabled();
+  await expect(m.page.getByRole('button', { name: 'Joining' })).toBeDisabled();
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText('Sam invited you');
   connect();
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await Promise.all([s.close(), m.close()]);
+});
+
+test('copies just the link of a first invite, even where there’s a share sheet', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  await copyInsteadOfShare(s.page, { shareSheet: true });
+  await s.page.goto('/');
+  await s.page.getByRole('button', { name: 'Start a game with a friend' }).click();
+  await opened(s.page, 'Start with a hint');
+  await s.page.keyboard.type(hintFrom(puzzle?.words[1] ?? { word: '', decoys: '' }));
+  await s.page.keyboard.press('Enter');
+  await opened(s.page, 'Now send it');
+  await s.page.getByLabel('Your name').fill('Sam');
+  await expect(s.page.getByRole('button', { name: 'Send to a friend' })).toBeVisible();
+  await s.page.getByRole('button', { name: 'Copy just the link' }).click();
+  await opened(s.page, 'Copied. Now send it');
+  const copied = await s.page.evaluate(() => (window as unknown as { copied: string }).copied);
+  expect(copied).toMatch(/^http\S+\/hint\/[\w-]+\.[\w-]+$/);
+  await s.close();
 });
 
 test('refuses a join link the second time', async ({ browser }, info) => {
