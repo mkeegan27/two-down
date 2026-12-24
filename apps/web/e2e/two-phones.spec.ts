@@ -91,6 +91,25 @@ async function expectNoAxeViolations(page: Page) {
   expect(violations).toEqual([]);
 }
 
+/** Keeps every screen heading from now on, in order. Call what it returns to read them. */
+async function headings(page: Page) {
+  await page.evaluate(() => {
+    const said: string[] = [];
+    const listen = () => {
+      const text = document.querySelector('h1')?.textContent;
+      if (text && text !== said.at(-1)) said.push(text);
+    };
+    listen();
+    new MutationObserver(listen).observe(document.body, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    (window as unknown as { said: string[] }).said = said;
+  });
+  return () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+}
+
 /** From the next page load, a browser with no share sheet, whose clipboard lands in `window.copied`. */
 async function copyInsteadOfShare(page: Page) {
   await page.addInitScript(() => {
@@ -208,6 +227,7 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   // Turn 3: hints can't help a solved partner, so the keys are on the first player's own word.
   await expect(first.page.getByRole('group', { name: 'Letters' })).toBeVisible();
   await first.page.keyboard.type(firstWord);
+  const said = await headings(first.page);
   await first.page.keyboard.press('Enter');
 
   // Both phones celebrate, and move on to the results by themselves.
@@ -221,6 +241,8 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
     await expect(p.getByText('3 of 9 turns.')).toBeVisible();
     await expect(p.getByRole('button', { name: 'Play it again' })).toHaveCount(0);
   }
+  // The game's over, so the winning phone never says it's anyone's turn on the way there.
+  expect(await said()).toEqual(['Your turn', 'Solved!', 'You solved it!', 'Solved together']);
   // Each phone's share card marks its own player as the sender.
   await expect(s.page.locator('.share-player')).toHaveText(['Me', 'Maya']);
   await expect(m.page.locator('.share-player')).toHaveText(['Me', 'Sam']);
@@ -259,6 +281,8 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
 
   await first.page.getByRole('button', { name: 'All stats' }).click();
   await expect(first.page.getByRole('heading', { level: 1, name: 'Stats' })).toBeFocused();
+  expect(await first.page.evaluate(() => scrollY)).toBe(0);
+  await expect(first.page.getByRole('heading', { level: 1, name: 'Stats' })).toBeFocused();
   // The game is already in the team's lifetime stats.
   await expect(stat(first.page, 'Played')).toHaveText('1');
   await expect(stat(first.page, 'Solved')).toHaveText('100%');
@@ -275,6 +299,8 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await expect(
     first.page.getByRole('heading', { level: 1, name: 'Solved together' }),
   ).toBeVisible();
+  // Back where they left it, partway down.
+  await expect(first.page.getByRole('button', { name: 'All stats' })).toBeInViewport();
   await s.close();
   await m.close();
 });

@@ -5,6 +5,8 @@
 }
 
 html {
+  /* Blocks go down when pressed (button.css), instead of the phone's own flash over them. */
+  -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }

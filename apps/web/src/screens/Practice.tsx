@@ -10,6 +10,7 @@ import {
   practice,
   savedTeam,
   startPracticeGame,
+  slow,
 } from '../store';
 
 /**
@@ -90,7 +91,7 @@ export function PracticeScreen() {
             </p>
           )}
           <button type="submit" class="button button--primary button--wide" disabled={busy.value}>
-            {busy.value ? 'Starting…' : 'Start a practice game'}
+            {slow.value ? 'Starting…' : 'Start a practice game'}
           </button>
         </form>
       )}

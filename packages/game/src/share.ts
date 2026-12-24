@@ -66,7 +66,7 @@ export function shareRows(turns: readonly Turn[]): ShareRow[] {
 
 /**
  * The score: turns used out of the cap, like `6/9`. A game past the cap
- * (allowed while playtesting) reads `12/9`; one not solved reads `X/9`.
+ * reads `12/9`; one not solved reads `X/9`.
  */
 export function shareScore(turns: number, won: boolean, maxTurns: number): string {
   return `${won ? turns : 'X'}/${maxTurns}`;

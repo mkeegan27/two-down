@@ -11,7 +11,7 @@ import { knowledge } from '../../lib/knowledge';
 import { straighten } from '../../lib/motion';
 import { useTyping } from '../../lib/typing';
 import { announce, busy, draft, guessDraft, notice, view as table } from '../../store';
-import { clearTyping, useTable } from '../golf/table';
+import { clearTyping, useTable } from '../table';
 import { refuse, send } from './connection';
 import { Scores } from './Scores';
 import { capital, describeEnd, describeRefusal, list, nameIn } from './words';

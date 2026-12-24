@@ -2,7 +2,8 @@ import { render } from 'preact';
 import '@two-down/ui/styles.css';
 import { App } from './App';
 import { watchTheme } from './lib/theme';
-import { init } from './store';
+import { smoothScreens } from './lib/transition';
+import { gameOpened, init, place } from './store';
 import './styles/game.css';
 
 const root = document.getElementById('app');
@@ -15,5 +16,6 @@ if (/^\/lab(\/|$)/.test(location.pathname)) {
   render(<Lab />, root);
 } else {
   init();
+  smoothScreens(() => place.value, gameOpened);
   render(<App />, root);
 }

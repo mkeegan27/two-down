@@ -286,6 +286,100 @@ export function shake(): void {
   );
 }
 
+/** Where the turn screen's words were, and the tiles being played, before a move changes them. */
+let board: { tops: Map<HTMLElement, number>; played: Pose[] } | null = null;
+/** Words on their way to where a move put them. */
+let gliding: Animation[] = [];
+
+/** Before a move shows on the turn screen: notes where everything is. `mine` if this player made it. */
+export function noteBoard(mine: boolean): void {
+  board = null;
+  if (reducedMotion()) return;
+  if (mine) endFlights();
+  const row = mine ? activeRow() : null;
+  const parts = document.querySelectorAll<HTMLElement>('.word-panel, .word-panel .word-input');
+  board = {
+    tops: new Map(Array.from(parts, (el) => [el, el.getBoundingClientRect().top])),
+    played: Array.from(row?.children ?? [])
+      .filter((t): t is HTMLElement => t instanceof HTMLElement && !!t.textContent)
+      .map(poseOf),
+  };
+}
+
+/** Whether a move has been noted and not shown yet. */
+export function boardChanging(): boolean {
+  return board !== null;
+}
+
+/** The turn screen is going, so there's no board to settle. */
+export function forgetBoard(): void {
+  board = null;
+}
+
+/** Whether the move being shown is this player's own, so its tiles come from the row they were in. */
+export function playedHere(): boolean {
+  return !!board?.played.length;
+}
+
+const GLIDE = { duration: 320, easing: EASE };
+
+/**
+ * After a move shows: the words glide to where it leaves them, and the tiles
+ * this player just played go from the row they were typed in to `landed`,
+ * the row they are now. With `hop`, they do a little wave once they're there.
+ */
+export function settleBoard(landed: HTMLElement | null, hop = false): void {
+  const from = board;
+  board = null;
+  if (!from) return;
+  for (const a of gliding) a.cancel();
+  gliding = [];
+  const moved = new Map<Element, number>();
+  for (const [el, top] of from.tops) {
+    if (!el.isConnected) continue;
+    // A row moves with its panel, so it only makes up its own difference.
+    const carried = moved.get(el.parentElement ?? el) ?? 0;
+    const dy = top - el.getBoundingClientRect().top;
+    moved.set(el, dy);
+    if (Math.abs(dy - carried) >= 1) gliding.push(glideFrom(el, dy - carried));
+  }
+  if (!landed) return;
+  const trips = Array.from(landed.children).flatMap((tile, i) => {
+    const start = from.played[i];
+    if (!start || !(tile instanceof HTMLElement)) return [];
+    const css = getComputedStyle(tile);
+    const width = parseFloat(css.width);
+    const height = parseFloat(css.height);
+    const b = tile.getBoundingClientRect();
+    // Its panel is gliding by now, from where it was, and takes the tile along.
+    const dx = start.x - (b.left + b.width / 2);
+    const dy = start.y - (b.top + b.height / 2);
+    const { backgroundColor, color } = start.look;
+    return tile.animate(
+      [
+        {
+          transform: `translate(${dx}px, ${dy}px) scale(${parseFloat(start.look.width) / width}, ${parseFloat(start.look.height) / height})`,
+          backgroundColor,
+          color,
+          zIndex: 1,
+        },
+        { transform: 'none', zIndex: 1 },
+      ],
+      { ...GLIDE, delay: i * 12, fill: 'backwards' },
+    );
+  });
+  if (hop) {
+    void Promise.all(trips.map((t) => t.finished)).then(
+      () => wave(landed),
+      () => undefined,
+    );
+  }
+}
+
+function glideFrom(el: HTMLElement, dy: number): Animation {
+  return el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], GLIDE);
+}
+
 /** A solved word: its tiles hop in a wave. */
 export async function wave(row: Element | null = activeRow()): Promise<void> {
   if (!row || reducedMotion()) return;

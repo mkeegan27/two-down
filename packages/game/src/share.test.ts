@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Turn } from './game';
 import { sharePlayers, shareRows, shareScore, shareText, inviteText } from './share';
 
-/** The ruleset's sample: Sam (seat 1) solves DOLPHIN, Maya (seat 2) solves HARVEST. */
+/** The sample game: Sam (seat 1) solves DOLPHIN, Maya (seat 2) solves HARVEST. */
 const SAMPLE: Turn[] = [
   { kind: 'hint', seat: 1, word: 'hare', colors: ['green', 'green', 'green', 'yellow'] },
   { kind: 'hint', seat: 2, word: 'hold', colors: ['yellow', 'green', 'green', 'yellow'] },
@@ -87,7 +87,7 @@ describe('shareText', () => {
 });
 
 describe('shareScore', () => {
-  it('counts turns out of the cap, past it while playtesting, X when unsolved', () => {
+  it('counts turns out of the cap, past it when a pair played on, X when unsolved', () => {
     expect(shareScore(6, true, 9)).toBe('6/9');
     expect(shareScore(12, true, 9)).toBe('12/9');
     expect(shareScore(9, false, 9)).toBe('X/9');

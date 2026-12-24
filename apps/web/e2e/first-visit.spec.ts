@@ -16,6 +16,23 @@ const themes = [
   { name: 'high contrast', colorScheme: 'light', contrast: 'more' },
 ] as const;
 
+test('counts a tap that lands while one screen is still turning into the next', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try it on your own' }).click();
+  await page.locator('.turn').waitFor();
+  const key = await page
+    .getByRole('group', { name: 'Letters' })
+    .getByRole('button', { name: /^Q/ })
+    .boundingBox();
+  if (!key) throw new Error('No Q key');
+  await page.mouse.click(key.x + key.width / 2, key.y + key.height / 2);
+  await expect(
+    page.getByRole('button', { name: 'Guess your word: Q, 1 of 7 letters' }),
+  ).toBeVisible();
+});
+
 for (const { name, colorScheme, contrast } of themes) {
   test(`says what the game is on a first visit, in the ${name} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, contrast });

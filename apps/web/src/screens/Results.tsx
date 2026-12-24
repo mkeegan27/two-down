@@ -69,6 +69,9 @@ export function ResultsScreen() {
   const todays = live && team.value ? todayViews.value.get(team.value.id) : null;
   const doneToday = viewDate.value < now && isOver(todays);
 
+  // In the order the win leaves them, so neither passes over the other: yours is the lower one.
+  const order: Seat[] = live ? [partnerOf(v.seat), v.seat] : [1, 2];
+
   const best = bestHint(v.turns);
 
   let score: string;
@@ -86,8 +89,8 @@ export function ResultsScreen() {
       <p class="results-score">{score}</p>
 
       <ul class="results-words">
-        {([1, 2] as Seat[]).map((s) => (
-          <li key={s} style={{ '--row': s - 1 }}>
+        {order.map((s, row) => (
+          <li key={s} style={{ '--row': row }}>
             <p class={`results-word-label seat-mark seat-mark--${s}`}>
               {n[s]}’s word
               <span class="visually-hidden">: {upper(v.words[s] ?? '')}</span>
@@ -107,6 +110,7 @@ export function ResultsScreen() {
                   state={v.solved[s] ? 'right' : undefined}
                   variant={v.solved[s] ? undefined : 'plain'}
                   delay={`calc(300ms + var(--row) * 200ms + ${i * 45}ms)`}
+                  data-arrives={`won-${s === 1 ? i : i + (v.words[1]?.length ?? 0)}`}
                 />
               ))}
             </span>
@@ -131,9 +135,13 @@ export function ResultsScreen() {
         />
       )}
 
-      {live && daily && stats.value && (
-        <p class="results-stats muted small">
-          {won && stats.value.pair.streak > 1 && `${stats.value.pair.streak} days in a row · `}
+      {live && daily && (
+        // Its line is there from the start, so nothing moves when the numbers come.
+        <p class={`results-stats muted small${stats.value ? '' : ' results-stats--loading'}`}>
+          {won &&
+            stats.value &&
+            stats.value.pair.streak > 1 &&
+            `${stats.value.pair.streak} days in a row · `}
           <button
             type="button"
             class="link-button"

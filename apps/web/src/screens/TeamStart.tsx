@@ -3,7 +3,7 @@ import { InAppWarning } from '../components/InAppWarning';
 import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { useNameField } from '../lib/name';
-import { busy, createTeam, leaveTeamStart, notice, savedTeam } from '../store';
+import { busy, createTeam, leaveTeamStart, notice, savedTeam, slow } from '../store';
 
 /**
  * Two phones, first time: your name, then a team and a link for your partner.
@@ -56,7 +56,7 @@ export function TeamStartScreen() {
           </p>
         )}
         <button type="submit" class="button button--primary button--wide" disabled={busy.value}>
-          {busy.value ? 'Starting…' : 'Start a team'}
+          {slow.value ? 'Starting…' : 'Start a team'}
         </button>
       </form>
     </main>

@@ -45,7 +45,12 @@ Every pair gets the same daily, but not the same extra games: the server keeps t
 
 `/lab` holds experiments that aren't part of the game. Nothing in the app links to it, and `main.tsx` loads it as a separate file, so players never download it. Each experiment is one entry in `apps/web/src/lab/Lab.tsx`, with its pages under `/lab/<name>`.
 
-**Hint golf** (`/lab/golf`) is for one player. You see a word and the tiles a partner would hold, and look for the shortest hint that could only mean that word: its colors have to rule out every other everyday word of that length. Par is the shortest well-known word that does it. A hint that works can be sent to a friend, whose link shows only the hint and asks for the word. The words are ones the daily refuses (`tools/wordbank/src/golf.ts`), and nothing is saved.
+Two of them are for one player, and share the colors of a hint:
+
+- **Down to one** (`/lab/down-to-one`): you see a word, and thousands of everyday words are possible. Each hint you give for it, in 3 or 4 letters, rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles: the 4-letter limit is what keeps it a puzzle, since longer hints often pin the word down at once. Every word has at least one hint that does it alone. Hard mode refuses hints with a letter in the right spot. The hints can be sent to a friend, who guesses the word from them.
+- **What fits?** (`/lab/what-fits`): you get a hint and its colors, and find the 1 to 4 words they fit.
+
+Their words are ones the daily never uses (`tools/wordbank/src/solo.ts`), and nothing is saved.
 
 ## Leaving and deleting
 

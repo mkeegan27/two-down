@@ -1,7 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import solo from '../../../data/solo.json' with { type: 'json' };
 import { settle } from './sample';
 
+const RIDDLE = solo.whatFits[1] ?? { fits: [] };
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function expectNoAxeViolations(page: Page) {
@@ -10,10 +12,13 @@ async function expectNoAxeViolations(page: Page) {
   expect(violations).toEqual([]);
 }
 
-async function tryHint(page: Page, word: string) {
+async function enter(page: Page, word: string) {
   await page.keyboard.type(word);
   await page.keyboard.press('Enter');
 }
+
+const title = (page: Page, name: string | RegExp) =>
+  page.getByRole('heading', { level: 1, name, exact: true });
 
 test('the app never links to the lab, or downloads it', async ({ page }) => {
   const files: string[] = [];
@@ -29,7 +34,10 @@ test('the app never links to the lab, or downloads it', async ({ page }) => {
   expect(files.filter((f) => /\/Lab-.*\.js/.test(f))).toHaveLength(1);
 });
 
-test('hint golf: find a hint, beat it, and send it to a friend', async ({ page, browser }) => {
+test('down to one: count down with hints, then a friend guesses from them', async ({
+  page,
+  browser,
+}) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', {
       value: (data: ShareData) => {
@@ -38,61 +46,84 @@ test('hint golf: find a hint, beat it, and send it to a friend', async ({ page, 
       },
     });
   });
-  await page.goto('/lab/golf');
-  const title = 'Find a short hint that could only mean DOLPHIN';
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeFocused();
-
-  await tryHint(page, 'send');
-  const tries = page.getByRole('list', { name: 'Hints you’ve tried, newest first' });
-  await expect(tries.getByText(/^Also fits [A-Z]+, [A-Z]+ and \d+ more\.$/)).toBeVisible();
+  await page.goto('/lab/down-to-one');
+  await expect(title(page, /^[\d,]+ words are possible$/)).toBeFocused();
   await expectNoAxeViolations(page);
 
-  await tryHint(page, 'dlop');
-  await expect(page.getByRole('alert')).toBeVisible();
+  // Too short, and not a word: neither counts.
+  await enter(page, 'no');
+  await expect(page.getByRole('alert')).toHaveText('A hint needs 3 or 4 letters.');
+  await enter(page, 'xz');
+  await expect(page.getByRole('alert')).toHaveText('NOXZ isn’t in the word list.');
   for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
 
-  await tryHint(page, 'polish');
-  await expect(page.getByRole('heading', { level: 1, name: /over par$/ })).toBeFocused();
+  await enter(page, 'send');
+  const hints = page.getByRole('list', { name: 'Your hints' }).getByRole('listitem');
+  await expect(hints).toHaveCount(1);
+  await expect(hints.first()).toContainText(/From [\d,]+ words to \d+\./);
+  await expect(page.getByText(/^Like [A-Z]+, [A-Z]+, [A-Z]+…$/)).toBeVisible();
   await expectNoAxeViolations(page);
-  await page.getByRole('button', { name: 'Look for a shorter one' }).click();
 
-  await tryHint(page, 'hold');
-  await expect(page.getByText(/^HOLD could only mean DOLPHIN\./)).toBeVisible();
-  await page.getByRole('button', { name: 'Send your hint to a friend' }).click();
-  await expect(page).toHaveTitle(/\/lab\/golf\/1\/hold$/);
+  await enter(page, 'hold');
+  await expect(title(page, 'Down to one in 2 hints')).toBeFocused();
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Send your hints to a friend' }).click();
+  await expect(page).toHaveTitle(/\/lab\/down-to-one\/1\/send-hold$/);
 
   const friend = await (await browser.newContext()).newPage();
   await friend.goto(await page.title());
-  await expect(
-    friend.getByRole('heading', { level: 1, name: 'One hint. What’s the word?' }),
-  ).toBeFocused();
+  await expect(title(friend, '2 hints. What’s the word?')).toBeFocused();
   await expect(friend.getByText('DOLPHIN')).toHaveCount(0);
   await expectNoAxeViolations(friend);
-  await tryHint(friend, 'harness');
+  await enter(friend, 'harness');
   await expect(friend.getByText('Guessed HARNESS. Not it.')).toBeAttached();
-  await tryHint(friend, 'dolphin');
-  await expect(friend.getByRole('heading', { level: 1, name: 'You got it' })).toBeFocused();
-  await expect(friend.getByText('in 2 guesses')).toBeVisible();
-  await friend.getByRole('button', { name: 'Find a hint' }).click();
-  await expect(friend.getByRole('heading', { level: 1, name: /HARVEST$/ })).toBeFocused();
+  await enter(friend, 'dolphin');
+  await expect(title(friend, 'You got it')).toBeFocused();
+  await friend.getByRole('button', { name: 'Give some hints' }).click();
+  await expect(friend.getByText(/^Give hints for HARVEST/)).toBeVisible();
   await friend.context().close();
 });
 
-test('hint golf: fits 320 px, and says when a link is broken', async ({ page }) => {
+test('down to one: hard mode, and the way out when stuck, at 320 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto('/lab/golf');
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  for (const word of ['send', 'hose', 'shoe', 'nor', 'lane']) {
-    await tryHint(page, word);
-    await expect(page.getByText(`${word.toUpperCase()}.`, { exact: true })).toBeAttached();
+  await page.goto('/lab/down-to-one');
+  await page.getByRole('button', { name: 'Try hard mode' }).click();
+  await enter(page, 'hold');
+  await expect(page.getByRole('alert')).toHaveText('No letters in the right spot, in hard mode.');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+
+  const hints = page.getByRole('list', { name: 'Your hints' }).getByRole('listitem');
+  for (const [i, word] of ['send', 'sea', 'tea', 'eat'].entries()) {
+    await enter(page, word);
+    await expect(hints).toHaveCount(i + 1);
   }
-  await expect(page.getByRole('button', { name: 'Show me' })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBe(0);
-  await page.goto('/lab/golf/1/zebra');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'This link doesn’t work' }),
-  ).toBeFocused();
+  await page.getByRole('button', { name: 'Show me' }).click();
+  await expect(title(page, 'One hint would do it')).toBeFocused();
+
+  await page.goto('/lab/down-to-one/1/zebra');
+  await expect(title(page, 'This link doesn’t work')).toBeFocused();
+});
+
+test('what fits: find every word a hint could mean', async ({ page }) => {
+  await page.goto('/lab/what-fits/2');
+  await expect(title(page, '3 words are possible')).toBeFocused();
+  await expectNoAxeViolations(page);
+  const [first = '', ...rest] = RIDDLE.fits;
+  await enter(page, 'dolphin');
+  await expect(page.getByRole('alert')).toHaveText('DOLPHIN doesn’t fit the colors.');
+  for (let i = 0; i < 7; i++) await page.keyboard.press('Backspace');
+  await enter(page, first);
+  await expect(page.getByText('1 of 3 so far.')).toBeVisible();
+  for (const [i, word] of rest.entries()) {
+    await enter(page, word);
+    if (i === 0) await expect(page.getByText('2 of 3 so far.')).toBeVisible();
+  }
+  await expect(title(page, 'You got all 3')).toBeFocused();
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Next hint' }).click();
+  await expect(title(page, '4 words are possible')).toBeFocused();
 });

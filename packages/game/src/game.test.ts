@@ -11,7 +11,7 @@ const words = new Set(
 const lexicon: Lexicon = { isWord: (w) => words.has(w) };
 
 /**
- * The sample game from the ruleset. Maya (seat 1) solves HARVEST and holds
+ * The sample game. Maya (seat 1) solves HARVEST and holds
  * DOLPHIN + EARS; her partner (seat 2) solves DOLPHIN and holds HARVEST + OUNC.
  */
 const sample: Puzzle = {
@@ -47,7 +47,7 @@ function emoji(state: GameState): string[] {
 }
 
 describe('the HARVEST / DOLPHIN sample game', () => {
-  it('replays to a 5-turn win with the colors from the ruleset', () => {
+  it('replays to a 5-turn win with the right colors', () => {
     let s = newGame(sample, { firstSeat: 2 });
     expect(s.hands[1].join('')).toBe('adehilnoprs');
     expect(s.hands[2].join('')).toBe('acehnorstuv');
@@ -62,7 +62,7 @@ describe('the HARVEST / DOLPHIN sample game', () => {
 
     expect(gameStatus(s)).toBe('won');
     expect(s.turns).toHaveLength(5);
-    // The ruleset's colors, now with every letter of each hint colored.
+    // The hint colors, with every letter of each hint colored.
     expect(emoji(s)).toEqual(['🟣 🟩🟩🟩🟨', '🔵 🟨🟩🟩🟨', '🟣 🟨🟨⬜🟩🟩', '🔵 ✅', '🟣 ✅']);
   });
 
@@ -237,7 +237,7 @@ describe('the turn cap', () => {
     expect(gameStatus(play(s, 2, { kind: 'guess', word: 'dormant' }))).toBe('lost');
   });
 
-  it('plays on past the cap when there is none, for playtesting', () => {
+  it('plays on past the cap when there is none', () => {
     const s = missUntil(newGame(sample, { maxTurns: null }), MAX_TURNS + 1);
     expect(gameStatus(s)).toBe('playing');
   });

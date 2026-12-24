@@ -11,7 +11,7 @@ async function expectNoAxeViolations(page: Page) {
   expect(violations).toEqual([]);
 }
 
-test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) => {
+test('plays the sample game to 5 of 9 by keyboard alone', async ({ page }) => {
   await startSample(page);
   await expectNoAxeViolations(page);
 

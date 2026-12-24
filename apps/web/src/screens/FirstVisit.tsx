@@ -61,7 +61,9 @@ export function FirstVisit() {
           >
             Join with a code
           </button>
-          <FootLinks />
+          <div class="foot-links">
+            <FootLinks />
+          </div>
         </div>
       </div>
     </main>

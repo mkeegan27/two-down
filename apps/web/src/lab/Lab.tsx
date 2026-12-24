@@ -7,9 +7,10 @@
 import type { ComponentType } from 'preact';
 import { useFocusOnMount } from '../lib/focus';
 import { announcement } from '../store';
-import { Golf } from './golf/Golf';
 import { Party } from './party/Party';
 import { path } from './path';
+import { DownToOne } from './solo/DownToOne';
+import { WhatFits } from './solo/WhatFits';
 
 interface Experiment {
   /** Its address: /lab/<slug>, and anything under that. */
@@ -22,10 +23,16 @@ interface Experiment {
 
 const EXPERIMENTS: readonly Experiment[] = [
   {
-    slug: 'golf',
-    name: 'Hint golf',
-    about: 'On your own. Find the shortest hint that could only mean one word.',
-    Page: Golf,
+    slug: 'down-to-one',
+    name: 'Down to one',
+    about: 'On your own. Give hints until only one word is possible.',
+    Page: DownToOne,
+  },
+  {
+    slug: 'what-fits',
+    name: 'What fits?',
+    about: 'On your own. Get a hint, and find every word it could mean.',
+    Page: WhatFits,
   },
   {
     slug: 'party',
