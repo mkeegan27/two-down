@@ -95,14 +95,19 @@ export function whatNext(error: unknown): string {
   return 'Check your connection and try again.';
 }
 
-/** "Sam’s HARE placed 3 letters and found 1 more." `whose` is "Sam’s" or "Your". */
-export function describeBestHint({ hint, placed, found }: BestHint, whose: string): string {
+/** "Sam’s HARE placed 3 letters and found 1 more." `whose` is "Sam’s" or "Your"; with `answer`, "Sam’s HARE for HARVEST placed…". */
+export function describeBestHint(
+  { hint, placed, found }: Omit<BestHint, 'steps'>,
+  whose: string,
+  answer?: string,
+): string {
   const letters = (n: number) => `${n} ${n === 1 ? 'letter' : 'letters'}`;
   const did =
     placed === 0
       ? `found ${letters(found)}`
       : `placed ${letters(placed)}${found > 0 ? ` and found ${found} more` : ''}`;
-  return `${whose} ${upper(hint.word)} ${did}.`;
+  const about = answer ? ` for ${upper(answer)}` : '';
+  return `${whose} ${upper(hint.word)}${about} ${did}.`;
 }
 
 /** A plain sentence for a move the rules refused. */

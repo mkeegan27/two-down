@@ -1,4 +1,4 @@
-import { MAX_TURNS, type PairStats, type PlayerStats } from '@two-down/game';
+import { MAX_TURNS, type PairStats, type PlayerStats, type Seat } from '@two-down/game';
 
 /** One decimal place, or a dash before there's anything to average. */
 export function average(value: number | null): string {
@@ -18,14 +18,55 @@ export function PairNumbers({ pair }: { pair: PairStats }) {
   );
 }
 
-/** One player's numbers, about the word they solve. */
-export function PlayerNumbers({ player }: { player: PlayerStats }) {
+const PLAYER_ROWS: readonly { label: string; value: (p: PlayerStats) => number | string }[] = [
+  { label: 'Words solved', value: (p) => `${p.solved}/${p.played}` },
+  { label: 'Avg. turn solved', value: (p) => average(p.averageSolvedOn) },
+  { label: 'First-guess solves', value: (p) => p.firstTry },
+  { label: 'One-hint solves', value: (p) => p.oneHintSolves },
+  { label: 'Best hint of the day', value: (p) => p.bestHints },
+];
+
+/** Each player's numbers, side by side, with what's counted between them. */
+export function PlayerNumbers({
+  players,
+  seats,
+  names,
+  labelledBy,
+}: {
+  players: Record<Seat, PlayerStats>;
+  /** Whose numbers go on the left, then on the right. This phone's player is first. */
+  seats: readonly [Seat, Seat];
+  names: Record<Seat, string>;
+  /** The id of the table's heading. */
+  labelledBy: string;
+}) {
+  const [me, them] = seats;
   return (
-    <dl class="stat-numbers stat-numbers--small">
-      <Stat value={`${player.solved}/${player.played}`} label="Words solved" />
-      <Stat value={average(player.averageSolvedOn)} label="Avg. turn solved" />
-      <Stat value={player.firstTry} label="First guess" />
-    </dl>
+    <table class="player-numbers" aria-labelledby={labelledBy}>
+      <thead>
+        <tr>
+          <th scope="col" class={`section-label seat-mark seat-mark--${me}`}>
+            {names[me]}
+            <span class="muted"> (you)</span>
+          </th>
+          <td />
+          <th scope="col" class={`section-label seat-mark seat-mark--${them}`}>
+            {names[them]}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {PLAYER_ROWS.map(({ label, value }) => (
+          <tr key={label}>
+            <td class="stat-value">{value(players[me])}</td>
+            <th scope="row" class="stat-label">
+              {label}
+            </th>
+            <td class="stat-value">{value(players[them])}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

@@ -64,6 +64,9 @@ describe('describing the game in words', () => {
     expect(describeBestHint({ hint, placed: 3, found: 1 }, 'Sam’s')).toBe(
       'Sam’s HARE placed 3 letters and found 1 more.',
     );
+    expect(describeBestHint({ hint, placed: 3, found: 1 }, 'Sam’s', 'harvest')).toBe(
+      'Sam’s HARE for HARVEST placed 3 letters and found 1 more.',
+    );
     expect(describeBestHint({ hint, placed: 1, found: 0 }, 'Your')).toBe(
       'Your HARE placed 1 letter.',
     );

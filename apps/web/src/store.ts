@@ -36,7 +36,7 @@ import {
   type Seat,
   type ServerMessage,
   type TeamInfo,
-  type TeamStats,
+  type LifetimeStats,
   type TeamView,
   type Turn,
 } from '@two-down/game';
@@ -239,7 +239,7 @@ export const partnerNotified = signal(false);
 /** On two phones, the seat asking to reveal the words, until the other answers. */
 export const revealAsk = signal<Seat | null>(null);
 /** The team's lifetime stats: undefined until loaded, null if they couldn't be. */
-export const stats = signal<TeamStats | null | undefined>(undefined);
+export const stats = signal<LifetimeStats | null | undefined>(undefined);
 /** The screen the stats screen goes back to. */
 let statsFrom: Screen = 'start';
 let socket: RoomSocket | null = null;
