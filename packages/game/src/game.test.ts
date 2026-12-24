@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GameState, Lexicon, Move, Puzzle } from './game';
-import { applyMove, currentSeat, gameStatus, newGame } from './game';
+import { applyMove, currentSeat, gameStatus, newGame, turnsTaken } from './game';
 import type { Seat } from './index';
 import { MAX_TURNS } from './index';
 
@@ -225,6 +225,18 @@ describe('the turn cap', () => {
     expect(gameStatus(s)).toBe('won');
   });
 
+  it('never counts a pass, so waiting for a hint can’t lose the game', () => {
+    let s = missUntil(newGame(sample), MAX_TURNS - 3);
+    s = play(s, 1, { kind: 'guess', word: 'harvest' });
+    s = play(s, 2, { kind: 'pass' });
+    s = play(s, 1, hint('hold'));
+    for (let i = 0; i < 4; i++) s = play(s, currentSeat(s), { kind: 'pass' });
+    expect(turnsTaken(s.turns)).toBe(MAX_TURNS - 1);
+    expect(gameStatus(s)).toBe('playing');
+    expect(gameStatus(play(s, 2, { kind: 'guess', word: 'dolphin' }))).toBe('won');
+    expect(gameStatus(play(s, 2, { kind: 'guess', word: 'dormant' }))).toBe('lost');
+  });
+
   it('plays on past the cap when there is none, for playtesting', () => {
     const s = missUntil(newGame(sample, { maxTurns: null }), MAX_TURNS + 1);
     expect(gameStatus(s)).toBe('playing');
@@ -263,7 +275,9 @@ describe('odd but legal games', () => {
     let s = play(newGame(sample, { maxTurns: null }), 1, { kind: 'guess', word: 'harvest' });
     for (let i = 0; i < 12; i++) s = play(s, currentSeat(s), { kind: 'pass' });
     expect(gameStatus(s)).toBe('playing');
-    expect(play(s, 2, { kind: 'guess', word: 'dolphin' }).turns).toHaveLength(14);
+    const won = play(s, 2, { kind: 'guess', word: 'dolphin' });
+    expect(won.turns).toHaveLength(14);
+    expect(turnsTaken(won.turns)).toBe(2);
   });
 
   it('leaves the game as it was after a refused move', () => {

@@ -14,6 +14,8 @@
  *                           and of yesterday's if it can still be finished
  *   GET  /api/code/:code    the join link a four-letter code stands for
  *   GET  /api/join/:code    who a join link is from
+ *   GET  /api/join/:code/turn            the friend's tiles, before they join
+ *   GET  /api/join/:code/turn?hint=hold  the same with their hint played, or why not
  *   POST /api/join          take the seat: { code, name }
  *   POST /api/team/extra    start an extra game, or find the one that's going
  *   GET  /api/room          WebSocket to today's game room (?date= to resume last night's)
@@ -24,7 +26,7 @@
  * changes something also checks the request came from this site.
  */
 
-import { addDays, type Seat, type TeamInfo } from '@two-down/game';
+import { addDays, viewFor, type Seat, type TeamInfo } from '@two-down/game';
 import {
   cleanName,
   cleanTimeZone,
@@ -51,13 +53,14 @@ import {
 import { practiceSeatCookie, practiceSeatsFromRequest, seatFromRequest } from './practice-seats.ts';
 import { EXTRA_COUNT, json, notFound, puzzleOn } from './api.ts';
 import { arrivalRequest, type Env } from './objects.ts';
-import { mayOpen, openingOf, openWithHint } from './opening.ts';
+import { answerHint, mayOpen, openingOf, openWithHint } from './opening.ts';
 import { extraRoomName, roomDateFor, roomName, unfinished, type RoomRecord } from './referee.ts';
 import { extrasLeft, openExtra, roomDay, waitingHint, type TeamRecord } from './teams.ts';
 
 /** No team route answer should ever be cached: they're about one phone. */
 const PRIVATE = { 'cache-control': 'private, no-store' };
 const MAX_BODY_BYTES = 1024;
+const LINK_GONE = 'This link has expired or was already used';
 
 export const answer = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   json(body, { status, headers: { ...PRIVATE, ...headers } });
@@ -121,6 +124,8 @@ export async function handleLive(
   }
   const code = /^\/api\/join\/([^/]+)$/.exec(pathname)?.[1];
   if (code !== undefined && method === 'GET') return peek(request, code, env, now);
+  const trying = /^\/api\/join\/([^/]+)\/turn$/.exec(pathname)?.[1];
+  if (trying !== undefined && method === 'GET') return tryTurn(request, trying, env, now);
   if (pathname === '/api/join' && method === 'POST') return join(request, env, now);
   if (pathname === '/api/room' && method === 'GET') return room(request, env, now);
 
@@ -425,8 +430,12 @@ async function isOwnInvite(
 async function peek(request: Request, code: string, env: Env, now: Date): Promise<Response> {
   const parsed = parseInvite(decodePart(code));
   if (!parsed) return error(404, 'No such link');
-  const found = await env.TEAMS.getByName(parsed.teamId).peek(parsed.secret, now.getTime());
-  if (!found) return error(410, 'This link has expired or was already used');
+  const stub = env.TEAMS.getByName(parsed.teamId);
+  const found = await stub.peek(parsed.secret, now.getTime());
+  if (!found) {
+    const from = await stub.expiredFrom(parsed.secret, now.getTime());
+    return answer({ error: LINK_GONE, ...(from && { from }) }, 410);
+  }
   const { team, seat } = found;
   const other = seat === 1 ? 2 : 1;
   const opening = waitingHint(team, todayIn(team.timeZone, now));
@@ -440,6 +449,29 @@ async function peek(request: Request, code: string, env: Env, now: Date): Promis
   });
 }
 
+/**
+ * An invited friend's first turn, before they take the seat: their view of the
+ * game the hint opened, and whether a hint of their own can be played. Nothing
+ * is stored. Like the game room, it never sends them their own word.
+ */
+async function tryTurn(request: Request, code: string, env: Env, now: Date): Promise<Response> {
+  const parsed = parseInvite(decodePart(code));
+  if (!parsed) return error(404, 'No such link');
+  const found = await env.TEAMS.getByName(parsed.teamId).peek(parsed.secret, now.getTime());
+  if (!found) return error(410, LINK_GONE);
+  // Their partner's word is in this view, so whoever sent the link can't look.
+  if (await isOwnInvite(request, env, found)) return error(403, 'This is your own invite');
+  const opening = waitingHint(found.team, todayIn(found.team.timeZone, now));
+  if (!opening) return error(404, 'No hint in this link');
+  const outcome = answerHint(opening, new URL(request.url).searchParams.get('hint'));
+  if (!outcome) return error(400, 'Send a word');
+  if (outcome.kind === 'refused') {
+    const { reason, detail } = outcome.reply;
+    return answer({ refused: reason, detail });
+  }
+  return answer({ date: opening.date, view: viewFor(outcome.room.state, found.seat) });
+}
+
 async function join(request: Request, env: Env, now: Date): Promise<Response> {
   const body = await readBody(request);
   const parsed = parseInvite(typeof body?.code === 'string' ? body.code : undefined);
@@ -448,7 +480,7 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
   // Joining adds a team to the phone; it never takes it off another.
   const stub = env.TEAMS.getByName(parsed.teamId);
   const invited = await stub.peek(parsed.secret, now.getTime());
-  if (!invited) return error(410, 'This link has expired or was already used');
+  if (!invited) return error(410, LINK_GONE);
   if (await isOwnInvite(request, env, invited)) return error(403, 'This is your own invite');
   const practice = invited.team.practice !== undefined;
   const seats = practice ? practiceSeatsFromRequest(request) : seatsFromRequest(request);
@@ -466,7 +498,7 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
     now: now.getTime(),
     today: todayIn(invited.team.timeZone, now),
   });
-  if (!claimed) return error(410, 'This link has expired or was already used');
+  if (!claimed) return error(410, LINK_GONE);
 
   const { team, seat } = claimed;
   if (invited.team.seats[seat]) await signOutOldPhone(env, team, seat, now);

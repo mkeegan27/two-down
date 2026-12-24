@@ -77,7 +77,9 @@ test('plays with storage blocked, as in some private windows', async ({ page }) 
   await expect(page.getByRole('list', { name: 'Hints from Sam' })).toBeVisible();
 });
 
-test('plays past 9 turns, passes after a solve, and scores the real total', async ({ page }) => {
+test('plays past 9 turns, passes for free after a solve, and scores the real total', async ({
+  page,
+}) => {
   await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
   await page.goto('/');
   await page.evaluate((state) => {
@@ -97,8 +99,11 @@ test('plays past 9 turns, passes after a solve, and scores the real total', asyn
   await page.keyboard.type('dolphin');
   await page.keyboard.press('Enter');
   await startTurn(page, 'Maya');
+  await expect(page.getByRole('img', { name: 'Turn 12, past 9' })).toBeVisible();
   await page.getByRole('button', { name: 'Pass', exact: true }).click();
   await startTurn(page, 'Sam');
+  // The pass used up no turn.
+  await expect(page.getByRole('img', { name: 'Turn 12, past 9' })).toBeVisible();
   await page.getByRole('button', { name: 'Pass', exact: true }).click();
   await startTurn(page, 'Maya');
   await page.getByRole('button', { name: /^Guess your word/ }).focus();
@@ -106,8 +111,8 @@ test('plays past 9 turns, passes after a solve, and scores the real total', asyn
   await page.keyboard.press('Enter');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
-  await expect(page.getByText('14 turns, 5 past the 9-turn cap.')).toBeVisible();
-  await expect(page.locator('.share-card-score')).toHaveText('14/9');
+  await expect(page.getByText('12 turns, 3 past the 9-turn cap.')).toBeVisible();
+  await expect(page.locator('.share-card-score')).toHaveText('12/9');
 });
 
 test('leaves a game on screen at midnight alone, then moves on', async ({ page }) => {

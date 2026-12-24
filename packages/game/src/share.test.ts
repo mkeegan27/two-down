@@ -42,27 +42,26 @@ describe('shareText', () => {
       [
         '2 Down · Test puzzle 1',
         '4/9',
-        '🟣 Me · 🔵 Maya',
+        '🟣 Me · 🔷 Maya',
         '',
         '🟣 🟩🟩🟩🟧',
-        '🔵 🟧🟩🟩🟧',
+        '🔷 🟧🟩🟩🟧',
         '🟣 ✅',
-        '🔵 ✅',
+        '🔷 ✅',
       ].join('\n'),
     );
     expect(text).not.toMatch(/hare|hold|dolphin|harvest/i);
   });
 
-  it('marks a missed guess and a pass', () => {
+  it('marks a missed guess, and leaves out a pass so the rows match the score', () => {
     const turns: Turn[] = [
       { kind: 'guess', seat: 2, guess: 'harvest', correct: true },
       { kind: 'guess', seat: 1, guess: 'dolphon', correct: false },
       { kind: 'pass', seat: 2 },
+      { kind: 'guess', seat: 1, guess: 'dolphin', correct: true },
     ];
-    expect(
-      shareText({ date: '2026-12-19', turns, won: false, maxTurns: 9, players: PLAYERS }),
-    ).toBe(
-      ['2 Down · Test puzzle 2', 'X/9', '🟣 Me · 🔵 Maya', '', '🔵 ✅', '🟣 ❌', '🔵 ➖'].join(
+    expect(shareText({ date: '2026-12-19', turns, won: true, maxTurns: 9, players: PLAYERS })).toBe(
+      ['2 Down · Test puzzle 2', '3/9', '🟣 Me · 🔷 Maya', '', '🔷 ✅', '🟣 ❌', '🟣 ✅'].join(
         '\n',
       ),
     );
@@ -112,12 +111,14 @@ describe('a game revealed before anyone moved', () => {
       maxTurns: 9,
       players: PLAYERS,
     });
-    expect(text.trimEnd()).toBe('2 Down · Test puzzle 1\nX/9\n🟣 Me · 🔵 Maya');
+    expect(text.trimEnd()).toBe('2 Down · Test puzzle 1\nX/9\n🟣 Me · 🔷 Maya');
   });
 });
 
 describe('inviteText', () => {
-  it('shows the hint’s colors', () => {
-    expect(inviteText(['yellow', 'green', 'grey']).split('\n')[1]).toBe('🟧🟩⬜');
+  it('says whose turn it is and shows the hint’s colors', () => {
+    expect(inviteText(['yellow', 'green', 'grey'])).toBe(
+      'I left you a hint in 2 Down. Your turn.\n🟧🟩⬜',
+    );
   });
 });

@@ -107,6 +107,11 @@ export interface ScheduleOptions {
   /** The first puzzle ever, not the first new one. */
   start: IsoDate;
   days: number;
+  /**
+   * How many days are enough if the words run out. The schedule then ends
+   * early instead of failing. Leave out to need every day.
+   */
+  enough?: number;
   /** After launch, only hand-approved words are scheduled. */
   launched: boolean;
   /** The schedule being replaced, whose puzzles up to `frozenThrough` must not change. */
@@ -121,7 +126,7 @@ export interface ScheduleOptions {
 }
 
 export function buildSchedule(options: ScheduleOptions): Schedule {
-  const { bank, seed, start, days, launched, previous, frozenThrough } = options;
+  const { bank, seed, start, days, enough = days, launched, previous, frozenThrough } = options;
   const reserved = options.reserved ?? new Set<string>();
   const pool = schedulable(bank, launched);
   const ranks = rankDifficulty(pool);
@@ -147,7 +152,7 @@ export function buildSchedule(options: ScheduleOptions): Schedule {
 
     const length = wordLengthOn(date);
     const random = randomFor(seed, date);
-    const pick = (fits: (w: BankWord) => boolean): BankWord => {
+    const pick = (fits: (w: BankWord) => boolean): BankWord | null => {
       const [lo, hi] = BANDS[weekday(date)] ?? [0, 1];
       // Widen the band step by step if it runs dry, rather than fail the year.
       for (let widen = 0; widen <= 1; widen += 0.1) {
@@ -167,15 +172,21 @@ export function buildSchedule(options: ScheduleOptions): Schedule {
           if (choice && !reserved.has(choice.word)) return choice;
         }
       }
-      throw new Error(`Ran out of ${length}-letter words on ${date}. Approve more words.`);
+      return null;
     };
 
     const first = pick(() => true);
-    used.add(first.word);
-    const second = pick(
-      (w) =>
-        Math.abs(difficulty(w) - difficulty(first)) <= PAIR_SPREAD && !clash(w.word, first.word),
-    );
+    if (first) used.add(first.word);
+    const second =
+      first &&
+      pick(
+        (w) =>
+          Math.abs(difficulty(w) - difficulty(first)) <= PAIR_SPREAD && !clash(w.word, first.word),
+      );
+    if (!second) {
+      if (i >= enough) break;
+      throw new Error(`Ran out of ${length}-letter words on ${date}. Approve more words.`);
+    }
     used.add(second.word);
 
     puzzles.push({ date, words: [toPuzzleWord(first), toPuzzleWord(second)] });

@@ -104,8 +104,13 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
     'Sam’s HARE placed 3 letters and found 1 more.',
   );
 
-  // Which dot is whose, for reading the card.
-  await expect(page.getByText('Sam is the purple dot, Maya is blue.')).toBeAttached();
+  // It ends on tomorrow. Nobody is "you" on a shared phone, so there's nobody to notify.
+  const next = page.getByRole('region', { name: 'Maya goes first tomorrow' });
+  await expect(next).toContainText('Test puzzle 2 opens in');
+  await expect(next.getByRole('button')).toHaveCount(0);
+
+  // Which mark is whose, for reading the card.
+  await expect(page.getByText('Sam is the purple dot, Maya is the blue diamond.')).toBeAttached();
 
   // Sharing copies the game's shape, with no letters, where the phone has no share sheet.
   await page.evaluate(() => {
@@ -126,12 +131,12 @@ test('plays the ruleset sample to 5 of 9 by keyboard alone', async ({ page }) =>
     [
       '2 Down · Test puzzle 1',
       '5/9',
-      '🟣 Sam · 🔵 Maya',
+      '🟣 Sam · 🔷 Maya',
       '',
       '🟣 🟩🟩🟩🟧',
-      '🔵 🟧🟩🟩🟧',
+      '🔷 🟧🟩🟩🟧',
       '🟣 🟧🟧⬜🟩🟩',
-      '🔵 ✅',
+      '🔷 ✅',
       '🟣 ✅',
       '',
       new URL(page.url()).origin,

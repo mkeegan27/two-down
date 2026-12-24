@@ -53,6 +53,68 @@ test('explains how to play in a sheet, and names every tile state in words', asy
   await expect(open).toBeFocused();
 });
 
+test('slides the sheet away before it closes, unless motion is off', async ({ page }) => {
+  await page.goto('/');
+  const sheet = page.getByRole('dialog', { name: 'How to play' });
+  /** Presses Got it, and says whether the sheet was still open right after. */
+  const lingers = async () => {
+    await page.getByRole('button', { name: 'How to play' }).click();
+    return sheet.getByRole('button', { name: 'Got it' }).evaluate((button: HTMLElement) => {
+      button.click();
+      return button.closest('dialog')?.open;
+    });
+  };
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  expect(await lingers()).toBe(true);
+  await expect(sheet).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await lingers()).toBe(false);
+});
+
+test('keeps the page still behind the sheet', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be sent a swipe.');
+  await page.setViewportSize({ width: 360, height: 480 });
+  await page.goto('/');
+  const cdp = await page.context().newCDPSession(page);
+  /** Drags a finger up (or down) the middle of the screen, and lets the page settle. */
+  const swipe = async (from: number, to: number) => {
+    const at = (y: number) => [{ x: 180, y }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
+    for (let i = 1; i <= 10; i++) {
+      const y = from + ((to - from) * i) / 10;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(y) });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(150);
+  };
+  const pageTop = () => page.evaluate(() => window.scrollY);
+
+  await swipe(300, 240);
+  expect(await pageTop()).toBeGreaterThan(0);
+
+  await page.getByRole('button', { name: 'How to play' }).click();
+  const sheet = page.getByRole('dialog', { name: 'How to play' });
+  await expect(sheet).toBeVisible();
+  const opened = await pageTop();
+  const sheetTop = () => sheet.evaluate((el) => el.scrollTop);
+  // On to the end of the sheet and past it, back to its start and past that,
+  // then on the dimmed page above it.
+  for (let i = 0; i < 4; i++) await swipe(450, 60);
+  expect(await sheetTop()).toBeGreaterThan(0);
+  expect(await pageTop()).toBe(opened);
+  for (let i = 0; i < 4; i++) await swipe(60, 450);
+  expect(await sheetTop()).toBe(0);
+  expect(await pageTop()).toBe(opened);
+  await swipe(25, 1);
+  expect(await pageTop()).toBe(opened);
+
+  // Closed, the page scrolls again.
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+  await swipe(60, 450);
+  expect(await pageTop()).toBeLessThan(opened);
+});
+
 test('reflows at 320 px without sideways scrolling', async ({ page }) => {
   await playedBefore(page);
   await page.setViewportSize({ width: 320, height: 640 });

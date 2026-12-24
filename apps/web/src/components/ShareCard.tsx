@@ -3,12 +3,12 @@ import {
   shareRows,
   shareScore,
   shareText,
+  turnsTaken,
   type IsoDate,
   type SharePlayers,
   type Turn,
 } from '@two-down/game';
-import { useEffect, useState } from 'preact/hooks';
-import { msUntilMidnight, untilSpoken, untilText } from '../lib/daily';
+import { useState } from 'preact/hooks';
 import { announce } from '../store';
 
 /**
@@ -57,7 +57,7 @@ export function ShareCard({
       <div class="share-card" aria-hidden="true">
         <p class="share-card-head">
           <span>{label ? `2 Down · ${label}` : '2 Down'}</span>
-          <span class="share-card-score">{shareScore(turns.length, won, maxTurns)}</span>
+          <span class="share-card-score">{shareScore(turnsTaken(turns), won, maxTurns)}</span>
         </p>
         <p class="share-players">
           {players.map((p) => (
@@ -73,9 +73,7 @@ export function ShareCard({
               {row.kind === 'hint' ? (
                 row.colors.map((c, n) => <span key={n} class={`share-square share-square--${c}`} />)
               ) : (
-                <span class="share-mark">
-                  {row.kind === 'guess' ? (row.correct ? '✅' : '❌') : '➖'}
-                </span>
+                <span class="share-mark">{row.correct ? '✅' : '❌'}</span>
               )}
             </li>
           ))}
@@ -88,26 +86,6 @@ export function ShareCard({
       >
         {copied ? 'Copied' : 'Share'}
       </button>
-      <NextPuzzle />
     </section>
-  );
-}
-
-/** "Next puzzle in 7h 12m", kept up to date while the screen is open. */
-function NextPuzzle() {
-  const [ms, setMs] = useState(() => msUntilMidnight());
-  useEffect(() => {
-    const id = setInterval(() => {
-      setMs(msUntilMidnight());
-    }, 30_000);
-    return () => {
-      clearInterval(id);
-    };
-  }, []);
-  return (
-    <p class="next-puzzle muted">
-      <span aria-hidden="true">Next puzzle in {untilText(ms)}</span>
-      <span class="visually-hidden">Next puzzle in {untilSpoken(ms)}</span>
-    </p>
   );
 }

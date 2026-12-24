@@ -13,6 +13,8 @@ One Worker serves the built web app as static files and handles `/api/*` itself,
 
 **An invited friend's first turn**, on a phone that has never played, asks for one thing: a hint for their partner (`apps/web/src/screens/FirstTurn.tsx`). The hint they were given stays in view, but they can't guess yet, since one hint is rarely enough. Once they've played it, the screen with both words takes over.
 
+When the invite has a hint in it, they play that turn before joining. `GET /api/join/:code/turn` sends their view of the game and checks the hint they spell, without storing anything. They give their name when they send it (`screens/SignHint.tsx`), which takes the seat and then plays the hint. If something goes wrong in between, their turn opens with the letters still on the rack.
+
 Either way the schedule and the dictionary never ship in the static site.
 
 ## Playing through the day
@@ -21,9 +23,15 @@ You don't have to be on at the same time. While you wait, you can try out your n
 
 Notifications are standard web push (`packages/pair/src/server/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
 
+## Passing
+
+Once one of you has solved, either of you can pass (`canPass` in `packages/game/src/game.ts`). A pass hands the move over without using up a turn, so the player still solving can wait for another hint instead of guessing. Every place that counts turns uses `turnsTaken`, which leaves passes out. The game still keeps each pass as a move, because whose move it is and whether a phone's screen is out of date both depend on it.
+
 ## The win
 
-When the last word goes in, the letters each player has been holding burst into the words they've solved (`screens/Win.tsx`), then the results come up. It plays by itself, takes about three seconds, and a tap skips it. On two phones each word flies from the phone that held it to the phone that solved it. Both work the flights out from the words alone (`lib/burst.ts`), so nothing extra is sent. A partner who was away sees it the first time they open the game. With Reduce Motion on, the results come up right away.
+When the last word goes in, the letters each player has been holding burst into the words they've solved, and the two words meet with a bump (`screens/Win.tsx`). Then the results come up. It plays by itself, takes about three seconds, and a tap skips it. On two phones, the letters you held leap off the top of your screen and your own word drops in from the top, so it reads the same wherever the two of you sit. Then your partner's word comes in to meet yours, and both phones end on both words. Each phone works the flights out from the words alone (`lib/burst.ts`), so nothing extra is sent. A partner who was away sees it the first time they open the game. With Reduce Motion on, the results come up right away.
+
+The results end on tomorrow: who goes first, and when the puzzle opens. If that's your partner, a button turns on notifications for when they've played (`components/NextPuzzle.tsx`). A game finished after midnight points to today's puzzle instead.
 
 ## Extra games
 

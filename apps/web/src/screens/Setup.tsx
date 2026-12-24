@@ -1,14 +1,15 @@
+import { firstSeatOn } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
-import { busy, firstSeatToday, goToStart, localNames, notice, startGame } from '../store';
+import { busy, goToStart, localNames, notice, startGame, today } from '../store';
 
 /** Who's playing. Names label the tiles and turns, so each knows whose is whose. */
 export function SetupScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const [one, setOne] = useState(localNames.value[1]);
   const [two, setTwo] = useState(localNames.value[2]);
-  const first = firstSeatToday();
+  const first = firstSeatOn(today.value);
 
   return (
     <main class="screen setup">

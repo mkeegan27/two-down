@@ -19,6 +19,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** What the server said about it, if it was JSON. */
+    readonly body: unknown = null,
   ) {
     super(message);
   }
@@ -33,7 +35,10 @@ async function call(path: string, init?: { method: 'POST'; body?: unknown }): Pr
     },
     ...(init?.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
-  if (!res.ok) throw new ApiError(`${path} answered ${res.status}`, res.status);
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() => null);
+    throw new ApiError(`${path} answered ${res.status}`, res.status, body);
+  }
   return res.status === 204 ? null : res.json();
 }
 
@@ -219,14 +224,34 @@ export interface InvitePreview {
   length?: number;
 }
 
-/** Who a join link is from, or null if it has expired or been used. */
-export async function peekInvite(code: string): Promise<InvitePreview | null> {
+/** Who a join link is from. One that no longer works says so, and who sent it if it only got too old. */
+export async function peekInvite(
+  code: string,
+): Promise<InvitePreview | { gone: true; from?: string | undefined }> {
   try {
     return (await call(`/api/join/${encodeURIComponent(code)}`)) as InvitePreview;
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 410)) return null;
+    if (error instanceof ApiError && (error.status === 404 || error.status === 410)) {
+      return { gone: true, from: (error.body as { from?: string } | null)?.from };
+    }
     throw error;
   }
+}
+
+/** The tiles for a friend's first hint, before they join: the game waiting behind the link. */
+export async function fetchInvitedTurn(code: string): Promise<Opening> {
+  return (await call(`/api/join/${encodeURIComponent(code)}/turn`)) as Opening;
+}
+
+/** The same with `word` played as their hint, or why it can't be. */
+export async function tryInvitedTurn(
+  code: string,
+  word: string,
+): Promise<Opening | { refused: RefusalReason; detail?: string }> {
+  const query = new URLSearchParams({ hint: word });
+  return (await call(`/api/join/${encodeURIComponent(code)}/turn?${query}`)) as Awaited<
+    ReturnType<typeof tryInvitedTurn>
+  >;
 }
 
 /** Takes the seat a join link offers. Null if the link no longer works. */

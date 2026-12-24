@@ -52,8 +52,15 @@ describe('scheduler', () => {
   });
 
   it('only schedules approved words after launch', () => {
+    const unreviewed = bank.map((w) => ({ ...w, approved: false }));
     expect(() =>
-      buildSchedule({ bank, seed: 'test', start: '2027-01-04', days: 1, launched: true }),
+      buildSchedule({
+        bank: unreviewed,
+        seed: 'test',
+        start: '2027-01-04',
+        days: 1,
+        launched: true,
+      }),
     ).toThrow(/Approve more words/);
   });
 

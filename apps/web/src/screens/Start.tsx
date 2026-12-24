@@ -2,6 +2,7 @@ import {
   currentSeat,
   partnerOf,
   puzzleLabel,
+  turnsTaken,
   wordLengthOn,
   type PlayerView,
   type TeamInfo,
@@ -15,6 +16,7 @@ import { HowToButton } from '../components/HowToButton';
 import { longDate } from '../lib/daily';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
+import { isOver } from '../lib/describe';
 import { knowledge } from '../lib/knowledge';
 import { loadSeen } from '../lib/storage';
 import {
@@ -268,11 +270,6 @@ function partnerName(t: TeamInfo): string | null {
   return t.names[partnerOf(t.seat)];
 }
 
-/** Whether the game is finished: solved, or the words revealed. */
-function isOver(view: PlayerView | null | undefined): boolean {
-  return !!view && (view.status === 'won' || view.gaveUp);
-}
-
 /** "Play with Sam", or what fits before anyone has joined, or once it's over. */
 function playLabel(t: TeamInfo | null, view: PlayerView | null): string {
   if (!t) return 'Play on two phones';
@@ -292,7 +289,7 @@ function statusLine(t: TeamInfo, view: PlayerView | null): string {
     if (!view) return 'Not started yet.';
     return currentSeat(view) === view.seat ? 'You go first.' : `${name} goes first.`;
   }
-  if (view.status === 'won') return `Solved together in ${view.turns.length} turns.`;
+  if (view.status === 'won') return `Solved together in ${turnsTaken(view.turns)} turns.`;
   if (view.gaveUp) return 'The words were revealed.';
   if (currentSeat(view) !== view.seat) return `${name}’s turn.`;
   const last = view.turns.at(-1);

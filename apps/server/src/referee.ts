@@ -5,13 +5,13 @@
  */
 
 import {
+  firstSeatOn,
   addDays,
   daysBetween,
   applyMove,
   gameStatus,
+  moveNumber,
   newGame,
-  puzzleNumber,
-  turnNumber,
   viewFor,
   type ClientMessage,
   type GameState,
@@ -47,11 +47,6 @@ export interface RoomRecord {
 
 // Playtesting, as on one phone: play on past the 9-turn cap and count the real total.
 const MAX_TURNS: number | null = null;
-
-/** Seat 1 goes first on odd-numbered puzzles and seat 2 on even ones, so it alternates daily. */
-export function firstSeatOn(date: IsoDate): Seat {
-  return (puzzleNumber(date)?.number ?? 1) % 2 === 1 ? 1 : 2;
-}
 
 export function newRoom(
   teamId: string,
@@ -132,7 +127,7 @@ export function judge(
   }
 
   // A move for a turn already played is a double tap or a stale screen.
-  if (message.turn !== turnNumber(room.state)) return refuse('stale');
+  if (message.turn !== moveNumber(room.state)) return refuse('stale');
 
   const result = applyMove(room.state, seat, message.move, lexicon);
   if (!result.ok) return refuse(result.error, result.detail);

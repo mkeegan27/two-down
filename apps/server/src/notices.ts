@@ -1,6 +1,12 @@
 /** What 2 Down's notifications say, when they're sent, and the page they open. */
 
-import type { ClientMessage, GameState, Seat, TeamView } from '@two-down/game';
+import {
+  turnsTaken,
+  type ClientMessage,
+  type GameState,
+  type Seat,
+  type TeamView,
+} from '@two-down/game';
 import type { NoticeText } from '@two-down/pair/server';
 import type { RoomRecord } from './referee.ts';
 
@@ -25,7 +31,7 @@ export function turnNotice(
     case 'guess':
       if (!turn.correct) return { title: `${them} guessed and missed`, body: 'Your turn.' };
       return state.turns.some((t) => t.seat === seat && t.kind === 'guess' && t.correct)
-        ? { title: 'You solved it!', body: `You and ${them}, in ${state.turns.length} turns.` }
+        ? { title: 'You solved it!', body: `You and ${them}, in ${turnsTaken(state.turns)} turns.` }
         : { title: `${them} got their word`, body: 'Your turn.' };
   }
 }

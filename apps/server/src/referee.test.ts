@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { viewFor, type ClientMessage, type Move, type Seat, type TeamView } from '@two-down/game';
+import {
+  firstSeatOn,
+  viewFor,
+  type ClientMessage,
+  type Move,
+  type Seat,
+  type TeamView,
+} from '@two-down/game';
 import { lexicon } from './api';
 import {
   backfillDays,
-  firstSeatOn,
   judge,
   newRoom,
   roomDateFor,
@@ -95,6 +101,21 @@ describe('referee', () => {
       kind: 'refused',
       reply: { type: 'refused', reason: 'stale' },
     });
+  });
+
+  it('refuses a move from a screen that missed a pass, though a pass is free', () => {
+    let room = play(
+      newRoom('team', '2026-12-18', SAMPLE),
+      1,
+      move(1, { kind: 'guess', word: 'dolphin' }),
+    );
+    room = play(room, 2, move(2, { kind: 'pass' }));
+    expect(judge(room, 1, move(2, { kind: 'pass' }), lexicon)).toEqual({
+      kind: 'refused',
+      reply: { type: 'refused', reason: 'stale' },
+    });
+    room = play(room, 1, move(3, { kind: 'pass' }));
+    expect(room.state.turns).toHaveLength(3);
   });
 
   it('passes on rule refusals with their detail', () => {
