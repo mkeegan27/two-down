@@ -8,7 +8,7 @@ import { finishWin, names, partner, playMode, view } from '../store';
 /** The loose letters are seen for a moment before they go. */
 const LOOSE_MS = 320;
 /** Then both words, and who solved them, before the results come up by themselves. */
-const READ_MS = 1300;
+const READ_MS = 1050;
 
 /**
  * The win, between the last guess and the results: the letters you've been
@@ -84,7 +84,12 @@ export function WinScreen() {
       >
         {tiles.map(({ letter }, i) => (
           <span key={i} class="win-tile">
-            <Tile letter={letter} state="right" delay={`${(i % 7) * 25}ms`} />
+            <Tile
+              letter={letter}
+              state="right"
+              delay={`${(i % 7) * 25}ms`}
+              data-leaves={`won-${i}`}
+            />
           </span>
         ))}
       </div>

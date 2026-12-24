@@ -31,7 +31,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Turn screen:** `screens/Turn.tsx`, `components/WordPanel.tsx`, `components/Keys.tsx`
 - **The look every game shares** (tiles, block buttons, Back, colors and type): `packages/ui/`. It never imports a game, and changing it changes every game
 - **Game layout and keys:** `styles/game.css`
-- **Motion:** `apps/web/src/lib/motion.ts`
+- **Motion:** on a screen, `apps/web/src/lib/motion.ts`. Between screens, `transition.ts`: they dissolve on their own, and a tile marked `data-leaves` travels to the one marked `data-arrives` with the same name
 - **Pair play that any game could use** (seats, join links, codes, sending notifications, and the live room and team storage in `src/objects/`): `packages/pair/`. It never imports a game
 - **2 Down's two-phone play**, on top of that: `apps/server/src/objects.ts`, `live.ts`
 - **Notifications:** `apps/server/src/notices.ts` (what they say), `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`

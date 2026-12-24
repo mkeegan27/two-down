@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 /**
- * The ruleset's sample game. Sam (seat 1, who goes first on puzzle 1) solves
+ * The sample game. Sam (seat 1, who goes first on puzzle 1) solves
  * DOLPHIN and holds HARVEST + OUNC; Maya (seat 2) solves HARVEST and holds
  * DOLPHIN + EARS. The real API checks the words; only the puzzle is swapped in.
  */

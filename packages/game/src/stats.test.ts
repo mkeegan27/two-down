@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Progress, Turn } from './game';
 import { summarize, teamStats, type GameSummary } from './stats';
 
-/** Seat 1 solves DOLPHIN, seat 2 solves HARVEST, as in the ruleset's sample. */
+/** Seat 1 solves DOLPHIN, seat 2 solves HARVEST, as in the sample game. */
 const WON: Turn[] = [
   { kind: 'hint', seat: 1, word: 'hare', colors: ['green', 'green', 'green', 'yellow'] },
   { kind: 'hint', seat: 2, word: 'hold', colors: ['yellow', 'green', 'green', 'yellow'] },

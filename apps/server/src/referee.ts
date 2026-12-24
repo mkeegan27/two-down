@@ -45,7 +45,7 @@ export interface RoomRecord {
   notified?: boolean;
 }
 
-// Playtesting, as on one phone: play on past the 9-turn cap and count the real total.
+// As on one phone: a pair can play on past the 9-turn cap, and the real total counts.
 const MAX_TURNS: number | null = null;
 
 export function newRoom(

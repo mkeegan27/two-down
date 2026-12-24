@@ -17,6 +17,7 @@ import {
   newHere,
   notice,
   savedTeam,
+  slow,
   startSolo,
 } from '../store';
 
@@ -50,7 +51,7 @@ export function JoinScreen() {
   if (preview === undefined) {
     return (
       <main class="screen setup" aria-busy="true">
-        <p class="muted" role="status">
+        <p class="muted late" role="status">
           Opening your invite…
         </p>
       </main>
@@ -130,7 +131,7 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
           class={`button button--primary ${hint ? 'button--big' : 'button--wide'}`}
           disabled={busy.value}
         >
-          {busy.value && !playFirst ? 'Joining…' : hint ? `Play with ${from}` : `Join ${from}`}
+          {slow.value && !playFirst ? 'Joining…' : hint ? `Play with ${from}` : `Join ${from}`}
         </button>
       </form>
     </main>
@@ -167,7 +168,13 @@ function HintForYou({
       <p class="hint-for-you-row">
         <span class="visually-hidden">{describeRow(hint.word, hint.colors)}</span>
         {Array.from(hint.word, (letter, i) => (
-          <Tile key={i} letter={letter} state={STATE_OF[hint.colors[i] ?? 'grey']} />
+          <Tile
+            key={i}
+            letter={letter}
+            state={STATE_OF[hint.colors[i] ?? 'grey']}
+            data-leaves={`given-${i}`}
+            data-arrives={`given-${i}`}
+          />
         ))}
       </p>
     </div>

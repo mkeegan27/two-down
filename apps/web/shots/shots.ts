@@ -14,7 +14,7 @@ import { playedBefore, SAMPLE, settle, startSample, startTurn } from '../e2e/sam
 
 /**
  * Screenshots of the main screens, light and dark, saved to `shots/out/`.
- * They always show the ruleset's sample game, never a daily puzzle.
+ * They always show the sample game, never a daily puzzle.
  *
  *   pnpm shots                  every screen
  *   pnpm shots -g guess         one screen, light and dark

@@ -54,7 +54,7 @@ export interface GameState {
   puzzle: Puzzle;
   /** Who moved first. Turns alternate from there. */
   firstSeat: Seat;
-  /** Turns allowed before the game is lost, or null to play on (for playtesting). */
+  /** Turns allowed before the game is lost, or null to play on past the cap. */
   maxTurns: number | null;
   /** The tiles each seat holds, alphabetical so they give nothing away. Never used up. */
   hands: Record<Seat, string[]>;

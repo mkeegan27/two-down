@@ -1345,16 +1345,46 @@
 }
 
 /*
- * Moving between screens. A new screen settles down into place (from above,
- * so it never pokes out past an edge you could scroll to); the results
- * rise into place piece by piece, share card included. A guess key whose
+ * Moving between screens. Each one dissolves into the next, and tiles on both
+ * travel between their places (lib/transition.ts). The results rise into place
+ * piece by piece, share card included. A guess key whose
  * color is news this turn is stamped in when the A to Z board shows.
  * Nothing moves with Reduce Motion on.
  */
+.results-stats--loading {
+  visibility: hidden;
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .handoff,
-  .turn {
-    animation: screen-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  /* Only where the browser can't dissolve one screen into the next. */
+  @supports not (view-transition-name: none) {
+    .handoff,
+    .turn {
+      animation: screen-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    }
+  }
+
+  .turn-title-text {
+    display: inline-block;
+    animation: turn-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .controls--done {
+    opacity: 0;
+    transition: opacity 240ms ease-out;
+  }
+
+  .results-stats {
+    transition: opacity 200ms ease-out;
+  }
+
+  .notice {
+    animation: turn-in 200ms ease-out;
+  }
+
+  .notice.late {
+    animation: late 1ms 600ms backwards;
   }
 
   .results > * {
@@ -1396,6 +1426,39 @@
 
   .keyboard-layer--idle .key--fresh {
     animation: none;
+  }
+}
+
+::view-transition {
+  background: var(--color-bg);
+}
+
+::view-transition-group(*) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* A tile that's another shape on the next screen changes as one, not as two laid over each other. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  height: 100%;
+}
+
+/* The old screen is mostly gone before the new one is readable, so words never pile up. */
+::view-transition-old(root) {
+  animation-duration: 130ms;
+  animation-timing-function: ease-out;
+}
+
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: ease-out;
+  animation-delay: 50ms;
+}
+
+@keyframes turn-in {
+  from {
+    transform: translateY(6px);
   }
 }
 
@@ -1742,6 +1805,8 @@
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--color-bg);
   color: var(--color-ink);
+  /* A sheet can open from a centered screen, but its steps read from the left. */
+  text-align: left;
   overscroll-behavior: contain;
 }
 
@@ -1986,6 +2051,11 @@
   justify-content: center;
   gap: 0 var(--space-5);
   font-size: var(--text-sm);
+}
+
+/* About and Privacy keep a row of their own, so neither is left alone on the last line. */
+.first-more .foot-links {
+  flex-basis: 100%;
 }
 
 /* The mark's clue number, 2, in the corner of its square. */

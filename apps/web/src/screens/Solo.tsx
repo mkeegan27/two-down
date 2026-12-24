@@ -1,8 +1,8 @@
 import { colorWord, type Turn } from '@two-down/game';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Keyboard, ShuffleButton } from '../components/Keys';
 import { TileRow } from '../components/TileRow';
-import { WordPanel } from '../components/WordPanel';
+import { useBoardMotion, WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
 import { BackButton } from '@two-down/ui';
@@ -41,9 +41,10 @@ function Round() {
   useTyping();
   const v = view.value;
   const hinting = v !== null && soloStep(v) === 'hint';
+  useBoardMotion(v);
   // Each step opens on its own heading, as a new screen would.
   const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     headingRef.current?.focus();
     window.scrollTo(0, 0);
   }, [hinting]);

@@ -57,6 +57,7 @@ function LastMove({ turn }: { turn: Turn }) {
               letter={letter}
               state={STATE_OF[turn.colors[i] ?? 'grey']}
               delay={`${200 + i * 60}ms`}
+              data-arrives={`played-${i}`}
             />
           ))}
         </span>

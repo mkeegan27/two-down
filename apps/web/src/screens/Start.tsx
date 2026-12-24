@@ -42,6 +42,7 @@ import {
   todayLoading,
   todayViews,
   yesterdayGames,
+  slow,
 } from '../store';
 import { Tile } from '@two-down/ui';
 import { FirstVisit } from './FirstVisit';
@@ -168,7 +169,7 @@ function Today() {
                   disabled={busy.value}
                   onClick={() => void playTogether(t?.id)}
                 >
-                  {busy.value ? 'Opening today’s game…' : playLabel(t, view ?? null)}
+                  {slow.value ? 'Opening today’s game…' : playLabel(t, view ?? null)}
                 </button>
               )
             )}
@@ -339,7 +340,10 @@ function WordSoFar({
       <div class="word-so-far-row" aria-hidden="true">
         {letters.map((l, i) => {
           if (!l) return <Tile key={i} letter="" variant="open" />;
-          if (!isNew[i]) return <Tile key={i} letter={l} state="right" />;
+          if (!isNew[i]) {
+            const spot = `mine-${i}`;
+            return <Tile key={i} letter={l} state="right" data-leaves={spot} data-arrives={spot} />;
+          }
           const delay = `${200 + isNew.slice(0, i).filter(Boolean).length * 90}ms`;
           return (
             <span key={i} class="tile-slot" style={{ '--delay': delay }}>

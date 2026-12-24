@@ -5,7 +5,7 @@ import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { canShare } from '../lib/invite';
 import { useNameField } from '../lib/name';
-import { backToHint, busy, notice, openingHint, savedTeam, sendHint } from '../store';
+import { backToHint, busy, notice, openingHint, savedTeam, sendHint, slow } from '../store';
 
 /** The hint is spelled: your name, what your friend will get, and Send. */
 export function SendHintScreen() {
@@ -74,7 +74,7 @@ export function SendHintScreen() {
             </p>
           )}
           <button type="submit" class="button button--primary button--big" disabled={busy.value}>
-            {busy.value ? 'Sending…' : canShare() ? 'Send to a friend' : 'Copy the invite'}
+            {slow.value ? 'Sending…' : canShare() ? 'Send to a friend' : 'Copy the invite'}
           </button>
           <p class="muted small">The link works once, for one person.</p>
         </div>
