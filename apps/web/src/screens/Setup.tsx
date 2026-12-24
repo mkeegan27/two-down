@@ -1,8 +1,9 @@
 import { firstSeatOn } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { BackButton } from '@two-down/ui';
+import { GoButton } from '../components/GoButton';
 import { useFocusOnMount } from '../lib/focus';
-import { busy, goToStart, localNames, notice, startGame, today, slow } from '../store';
+import { goToStart, localNames, notice, startGame, today } from '../store';
 
 /** Who's playing. Names label the tiles and turns, so each knows whose is whose. */
 export function SetupScreen() {
@@ -65,9 +66,13 @@ export function SetupScreen() {
             {notice.value}
           </p>
         )}
-        <button type="submit" class="button button--primary button--wide" disabled={busy.value}>
-          {slow.value ? 'Loading today’s puzzle…' : 'Start'}
-        </button>
+        <GoButton
+          type="submit"
+          class="button button--primary button--wide"
+          doing="Loading today’s puzzle"
+        >
+          Start
+        </GoButton>
       </form>
     </main>
   );

@@ -1,9 +1,10 @@
 import { partnerOf } from '@two-down/game';
 import { InAppWarning } from '../components/InAppWarning';
 import { BackButton } from '@two-down/ui';
+import { GoButton } from '../components/GoButton';
 import { useFocusOnMount } from '../lib/focus';
 import { useNameField } from '../lib/name';
-import { busy, createTeam, leaveTeamStart, notice, savedTeam, slow } from '../store';
+import { createTeam, leaveTeamStart, notice, savedTeam } from '../store';
 
 /**
  * Two phones, first time: your name, then a team and a link for your partner.
@@ -55,9 +56,9 @@ export function TeamStartScreen() {
             {notice.value}
           </p>
         )}
-        <button type="submit" class="button button--primary button--wide" disabled={busy.value}>
-          {slow.value ? 'Starting…' : 'Start a team'}
-        </button>
+        <GoButton type="submit" class="button button--primary button--wide" doing="Starting">
+          Start a team
+        </GoButton>
       </form>
     </main>
   );

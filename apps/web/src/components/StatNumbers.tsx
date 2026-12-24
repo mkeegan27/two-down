@@ -1,3 +1,4 @@
+import { Blank, useCover } from '@two-down/ui';
 import { MAX_TURNS, type PairStats, type PlayerStats, type Seat } from '@two-down/game';
 
 /** One decimal place, or a dash before there's anything to average. */
@@ -6,14 +7,14 @@ export function average(value: number | null): string {
 }
 
 /** The pair's headline numbers: games played, how many solved, and streaks. */
-export function PairNumbers({ pair }: { pair: PairStats }) {
+export function PairNumbers({ pair, waiting }: { pair: PairStats; waiting: boolean }) {
   const rate = pair.played === 0 ? 0 : Math.round((pair.won / pair.played) * 100);
   return (
     <dl class="stat-numbers">
-      <Stat value={pair.played} label="Played" />
-      <Stat value={`${rate}%`} label="Solved" />
-      <Stat value={pair.streak} label="Streak" />
-      <Stat value={pair.longestStreak} label="Best streak" />
+      <Stat value={pair.played} label="Played" waiting={waiting} order={0} />
+      <Stat value={`${rate}%`} label="Solved" waiting={waiting} order={1} />
+      <Stat value={pair.streak} label="Streak" waiting={waiting} order={2} />
+      <Stat value={pair.longestStreak} label="Best streak" waiting={waiting} order={3} />
     </dl>
   );
 }
@@ -26,12 +27,17 @@ const PLAYER_ROWS: readonly { label: string; value: (p: PlayerStats) => number |
   { label: 'Best hint of the day', value: (p) => p.bestHints },
 ];
 
+/** The chart's place in the line of blocks that lift in turn: after the pair's numbers and average. */
+const CHART = 5;
+const AFTER_CHART = CHART + MAX_TURNS + 1;
+
 /** Each player's numbers, side by side, with what's counted between them. */
 export function PlayerNumbers({
   players,
   seats,
   names,
   labelledBy,
+  waiting,
 }: {
   players: Record<Seat, PlayerStats>;
   /** Whose numbers go on the left, then on the right. This phone's player is first. */
@@ -39,6 +45,7 @@ export function PlayerNumbers({
   names: Record<Seat, string>;
   /** The id of the table's heading. */
   labelledBy: string;
+  waiting: boolean;
 }) {
   const [me, them] = seats;
   return (
@@ -56,13 +63,21 @@ export function PlayerNumbers({
         </tr>
       </thead>
       <tbody>
-        {PLAYER_ROWS.map(({ label, value }) => (
+        {PLAYER_ROWS.map(({ label, value }, i) => (
           <tr key={label}>
-            <td class="stat-value">{value(players[me])}</td>
+            <td class="stat-value">
+              <Blank waiting={waiting} order={AFTER_CHART + i * 2}>
+                {value(players[me])}
+              </Blank>
+            </td>
             <th scope="row" class="stat-label">
               {label}
             </th>
-            <td class="stat-value">{value(players[them])}</td>
+            <td class="stat-value">
+              <Blank waiting={waiting} order={AFTER_CHART + i * 2 + 1}>
+                {value(players[them])}
+              </Blank>
+            </td>
           </tr>
         ))}
       </tbody>
@@ -70,12 +85,26 @@ export function PlayerNumbers({
   );
 }
 
-function Stat({ value, label }: { value: number | string; label: string }) {
+function Stat({
+  value,
+  label,
+  waiting,
+  order,
+}: {
+  value: number | string;
+  label: string;
+  waiting: boolean;
+  order: number;
+}) {
   // The label comes second on screen but first to a screen reader, as a dt must.
   return (
     <div class="stat">
       <dt class="stat-label">{label}</dt>
-      <dd class="stat-value">{value}</dd>
+      <dd class="stat-value">
+        <Blank waiting={waiting} order={order}>
+          {value}
+        </Blank>
+      </dd>
     </div>
   );
 }
@@ -89,17 +118,23 @@ export function TurnChart({
   pair,
   latest,
   labelledBy,
+  waiting,
 }: {
   pair: PairStats;
   /** Turns the latest game took, if it was won. */
   latest: number | null;
   /** The id of the chart's heading. */
   labelledBy: string;
+  waiting: boolean;
 }) {
+  const cover = useCover(waiting);
   const most = Math.max(1, ...pair.distribution);
   const last = pair.distribution.length - 1;
   return (
-    <ol class="turn-chart" aria-labelledby={labelledBy}>
+    <ol
+      class={cover ? `turn-chart turn-chart--${cover}` : 'turn-chart'}
+      aria-labelledby={labelledBy}
+    >
       {pair.distribution.map((count, i) => {
         const turns = i + 1;
         const label = i === last ? `${MAX_TURNS + 1}+` : String(turns);
@@ -116,7 +151,10 @@ export function TurnChart({
               {label}
             </span>
             <span class="turn-chart-track" aria-hidden="true">
-              <span class="turn-chart-bar" style={{ '--share': count / most }}>
+              <span
+                class="turn-chart-bar"
+                style={{ '--share': count / most, '--order': CHART + i }}
+              >
                 {count}
               </span>
             </span>

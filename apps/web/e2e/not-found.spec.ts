@@ -52,6 +52,31 @@ test('opens the about page from the start screen, with how to play', async ({ pa
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('moves to those pages and back without loading a new page', async ({ page }) => {
+  await page.goto('/');
+  // Gone if the page is loaded again.
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+  const stayed = () => page.evaluate(() => 'stayed' in window);
+  const heading = (name: string) => page.getByRole('heading', { level: 1, name });
+
+  await page.getByRole('link', { name: 'About' }).click();
+  await expect(heading('About 2 Down')).toBeFocused();
+  await page.goBack();
+  await expect(heading('2 Down')).toBeVisible();
+  await page.goForward();
+  await expect(heading('About 2 Down')).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(heading('2 Down')).toBeVisible();
+  expect(await stayed()).toBe(true);
+});
+
+test('goes back to the start from a page opened by its link', async ({ page }) => {
+  await page.goto('/about');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('says a garbled join link doesn’t work', async ({ page }) => {
   await page.goto('/join/%E0%A4%A');
   await expect(
@@ -73,10 +98,29 @@ test('still opens the app at its own addresses', async ({ request }) => {
     '/about',
     '/privacy',
     '/join/some.code',
+    '/hint/some.code',
     '/play',
     '/play/some-team',
     '/practice?key=x',
   ]) {
     expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   }
+});
+
+test('previews an invite with a hint in it with its own card', async ({ request }) => {
+  const card = async (path: string) => {
+    const response = await request.get(path);
+    expect(response.headers()['content-security-policy']).toContain("default-src 'self'");
+    const html = await response.text();
+    return (property: string) =>
+      new RegExp(`property="og:${property}"\\s+content="([^"]*)"`).exec(html)?.[1];
+  };
+  const hint = await card('/hint/some.code');
+  expect(hint('title')).toBe('A hint is waiting for you');
+  const picture = new URL(hint('image') ?? '').pathname;
+  expect((await request.get(picture)).headers()['content-type']).toBe('image/png');
+
+  // A plain invite has no hint in it, so it keeps the game's own card.
+  const plain = await card('/join/some.code');
+  expect(plain('title')).toBe('2 Down');
 });

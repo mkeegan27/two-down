@@ -258,6 +258,31 @@ export async function straighten(solved = false): Promise<void> {
   await Promise.allSettled(moves.map((m) => m.finished));
 }
 
+/** Taps along the played row, one tile at a time, until the returned function is called. */
+export function tapAlong(): (() => void) | undefined {
+  const row = activeRow();
+  if (!row || reducedMotion()) return undefined;
+  const tiles = Array.from(row.children).filter((t) => !!t.textContent);
+  const step = 150;
+  // A pause of two tiles before it starts over.
+  const duration = (tiles.length + 2) * step;
+  const up = Math.min(1, (2 * step) / duration);
+  const taps = tiles.map((tile, i) =>
+    tile.animate(
+      [
+        { translate: '0 0', easing: EASE },
+        { translate: '0 -7px', offset: up / 2, easing: 'ease-in' },
+        { translate: '0 0', offset: up },
+        { translate: '0 0' },
+      ],
+      { duration, delay: i * step, iterations: Infinity },
+    ),
+  );
+  return () => {
+    for (const a of taps) a.cancel();
+  };
+}
+
 /** Tips a straightened row back askew, after the move was refused. */
 function unstraighten(row: HTMLElement): void {
   for (const tile of row.children) {

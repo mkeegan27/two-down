@@ -26,9 +26,14 @@ export class ApiError extends Error {
   }
 }
 
+/** How long to wait to be told something before saying it can't be reached. */
+const GIVE_UP_MS = 10_000;
+
 async function call(path: string, init?: { method: 'POST'; body?: unknown }): Promise<unknown> {
   const res = await fetch(path, {
     method: init?.method ?? 'GET',
+    // Only when asking. A change may have been made even if the answer never comes.
+    ...(init ? {} : { signal: AbortSignal.timeout(GIVE_UP_MS) }),
     headers: {
       accept: 'application/json',
       ...(init?.body === undefined ? {} : { 'content-type': 'application/json' }),
@@ -264,9 +269,13 @@ export async function joinTeam(code: string, name: string): Promise<TeamInfo | n
   }
 }
 
-/** The link a partner opens to join, for a code from `TeamInfo.invite`. */
-export function joinLink(code: string): string {
-  return `${location.origin}/join/${code}`;
+/**
+ * The link a partner opens to join, for a code from `TeamInfo.invite`. Both
+ * addresses open the same screen. One with a hint in it is at /hint, so chats
+ * preview it with a card that says so (`hintPage` in vite.config.ts).
+ */
+export function joinLink(code: string, hint: boolean): string {
+  return `${location.origin}/${hint ? 'hint' : 'join'}/${code}`;
 }
 
 /** The link that opens a team's game on a partner's phone that's already on it: today's, `day`'s, or an extra one. */
@@ -286,12 +295,21 @@ export function playLinkTeam(path = location.pathname): string | null {
 
 /** Whether this page was opened from a join link, even a garbled one. */
 export function isJoinLink(path = location.pathname): boolean {
-  return /^\/join(\/|$)/.test(path);
+  return /^\/(join|hint)(\/|$)/.test(path);
 }
 
-/** The join code in this page's address, if it was opened from a join link. */
+/**
+ * The join code in this page's address, if it was opened from a join link.
+ * Copying from a share sheet can take the message along with the link, and
+ * pasting both leaves the message on the end of the address. A browser may
+ * drop the line break between them, so a real code (two 16-character tokens)
+ * is also read by its length.
+ */
 export function joinCodeInPath(path = location.pathname): string | null {
-  return /^\/join\/([\w-]+\.[\w-]+)\/?$/.exec(path)?.[1] ?? null;
+  const match =
+    /^\/(?:join|hint)\/([\w-]{16}\.[\w-]{16})/.exec(path) ??
+    /^\/(?:join|hint)\/([\w-]+\.[\w-]+)\/?(?:$|%20|%0A|%0D)/i.exec(path);
+  return match?.[1] ?? null;
 }
 
 // Practice games, for phones a practice link has unlocked.

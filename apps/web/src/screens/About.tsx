@@ -2,7 +2,7 @@ import { wordLengthOn } from '@two-down/game';
 import { BackButton } from '@two-down/ui';
 import { HowToButton } from '../components/HowToButton';
 import { useFocusOnMount } from '../lib/focus';
-import { goToStart, today } from '../store';
+import { closePage, today } from '../store';
 
 const CONTACT = '2down@mikekeegan.com';
 
@@ -11,7 +11,7 @@ export function AboutScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen setup about">
-      <BackButton onClick={goToStart} />
+      <BackButton onClick={closePage} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         About 2 Down
       </h1>

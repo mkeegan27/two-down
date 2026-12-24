@@ -1,8 +1,9 @@
 import { BackButton } from '@two-down/ui';
 import { TileRow } from '../components/TileRow';
+import { GoButton } from '../components/GoButton';
 import { useFocusOnMount } from '../lib/focus';
 import { useNameField } from '../lib/name';
-import { backToHint, busy, names, notice, openingHint, partner, sendAnswer, slow } from '../store';
+import { backToHint, names, notice, openingHint, partner, sendAnswer } from '../store';
 
 /** An invited friend has spelled their first hint: it joins them to the team, so now they sign it. */
 export function SignHintScreen() {
@@ -53,9 +54,9 @@ export function SignHintScreen() {
               {notice.value}
             </p>
           )}
-          <button type="submit" class="button button--primary button--big" disabled={busy.value}>
-            {slow.value ? 'Sending…' : `Send to ${them}`}
-          </button>
+          <GoButton type="submit" class="button button--primary button--big" doing="Sending">
+            Send to {them}
+          </GoButton>
         </div>
       </form>
     </main>

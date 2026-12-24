@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   applyMove,
+  teamStats,
+  type GameSummary,
   newGame,
   viewFor,
   type GameState,
@@ -83,7 +85,7 @@ test('leads with the extra games at once when today’s is over', async ({ page 
   await page.reload();
   await expect(page.getByRole('button', { name: 'See game' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play an extra game' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^(Play|See today’s game) with Sam/ })).toHaveCount(
+  await expect(page.getByRole('button', { name: /^(Play with Sam|See today’s game)/ })).toHaveCount(
     0,
   );
 });
@@ -98,7 +100,8 @@ test('a new day never opens on yesterday’s words', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
   await expect(page.getByText('Checking today’s game…')).toBeVisible();
-  await expect(page.getByText('0 of 7 letters found')).toBeAttached();
+  await expect(page.locator('.word-so-far-row .blank--on')).toHaveCount(7);
+  await expect(page.locator('.word-so-far-row')).toHaveText('');
 });
 
 test('says it’s loading, not who to play with, until it knows', async ({ page }) => {
@@ -109,10 +112,104 @@ test('says it’s loading, not who to play with, until it knows', async ({ page 
   await expect(page.getByRole('button', { name: 'Play on two phones' })).toHaveCount(0);
 });
 
+/** Something to wait for, and the way to end the wait. */
+function answerLater() {
+  let answer!: () => void;
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  return { answer, answered };
+}
+
+test('covers what it’s waiting for, then shows it without moving the page', async ({ page }) => {
+  // The narrowest phone, where a long button or line would wrap and push the rest down.
+  await page.setViewportSize({ width: 320, height: 568 });
+  const { answer, answered } = answerLater();
+  await serve(page, FINISHED);
+  await page.route('**/api/teams', async (route) => {
+    await answered;
+    await route.fulfill({ json: [TEAM] });
+  });
+  await page.goto('/');
+  const row = page.locator('.word-so-far-row');
+  await expect(row.locator('.blank--on')).toHaveCount(7);
+  const before = await row.boundingBox();
+  const below = page.getByRole('button', { name: 'Play on one phone' });
+  const belowBefore = await below.boundingBox();
+
+  answer();
+  await expect(page.getByText('Solved together in 2 turns.')).toBeVisible();
+  await expect(row.locator('.blank--on')).toHaveCount(0);
+  expect(await row.boundingBox()).toEqual(before);
+  expect(await below.boundingBox()).toEqual(belowBefore);
+});
+
+test('offers to try again when it can’t find out who to play with', async ({ page }) => {
+  await serve(page, null);
+  let offline = true;
+  await page.route('**/api/teams', (route) =>
+    offline ? route.abort() : route.fulfill({ json: [TEAM] }),
+  );
+  await page.goto('/');
+  await expect(page.getByText('Couldn’t reach 2 Down. Check your connection.')).toBeVisible();
+
+  offline = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
+});
+
+test('stats hold every number’s place, and open on the last ones next time', async ({ page }) => {
+  const { answer, answered } = answerLater();
+  await serve(page, FINISHED);
+  const wins: GameSummary[] = [4, 6, 6].map((turns, i) => ({
+    date: `2026-12-${15 + i}`,
+    result: 'won',
+    turns,
+    solvedOn: { 1: turns, 2: turns - 1 },
+    misses: { 1: 0, 2: 0 },
+    hints: { 1: 2, 2: 2 },
+    best: null,
+  }));
+  await page.route('**/api/team/stats?*', async (route) => {
+    await answered;
+    await route.fulfill({ json: { ...teamStats(wins, SAMPLE.date), bestHint: null } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Stats' }).click();
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('.blank--on')).toHaveCount(15);
+  const table = page.locator('.player-numbers');
+  const before = await table.boundingBox();
+
+  answer();
+  await expect(page.getByRole('table', { name: 'Each of you' })).toBeVisible();
+  await expect(page.locator('.blank--on')).toHaveCount(0);
+  expect(await table.boundingBox()).toEqual(before);
+
+  // The next time, even with no answer at all.
+  await page.route('**/api/team/stats?*', () => undefined);
+  await page.reload();
+  await page.getByRole('button', { name: 'Stats' }).click();
+  await expect(page.getByText('average 5.3')).toBeVisible();
+  await expect(page.locator('.blank--on')).toHaveCount(0);
+});
+
+test('a tapped button stays down until there’s an answer', async ({ page }) => {
+  const server = await serve(page, null);
+  await page.goto('/');
+  const play = page.getByRole('button', { name: 'Play with Sam' });
+  await expect(play).toBeVisible();
+  server.hold();
+  await play.click();
+  const going = page.getByRole('button', { name: 'Opening today’s game' });
+  await expect(going).toBeDisabled();
+  await expect(going).toHaveClass(/button--going/);
+});
+
 test('a link into a game doesn’t show the start screen on the way', async ({ page }) => {
   const server = await serve(page, null);
   server.hold();
   await page.goto('/play/sample');
-  await expect(page.getByRole('heading', { name: 'Opening your game…' })).toBeVisible();
+  await expect(page.getByText('Opening your game')).toBeVisible();
   await expect(page.getByText('Your word so far')).toHaveCount(0);
 });

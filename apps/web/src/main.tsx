@@ -10,12 +10,16 @@ const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app root element');
 
 watchTheme();
+// The logo that stood in while this loaded.
+const clearBoot = () => document.getElementById('boot')?.remove();
 if (/^\/lab(\/|$)/.test(location.pathname)) {
   // Experiments, in a file of their own that players never download.
   const { Lab } = await import('./lab/Lab');
+  clearBoot();
   render(<Lab />, root);
 } else {
   init();
   smoothScreens(() => place.value, gameOpened);
+  clearBoot();
   render(<App />, root);
 }
