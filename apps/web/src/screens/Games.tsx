@@ -1,5 +1,5 @@
 import { partnerOf, turnsTaken, type PastGame, type Seat } from '@two-down/game';
-import { BackButton, Blank, Tile } from '@two-down/ui';
+import { BackButton, Blank, Tile, useCover } from '@two-down/ui';
 import { useEffect, useRef } from 'preact/hooks';
 import { GoButton } from '../components/GoButton';
 import { PairNumbers } from '../components/StatNumbers';
@@ -162,6 +162,8 @@ function GameCard({
   order: number;
 }) {
   const waiting = !played;
+  // An eighth letter has no block while it loads, so it gets one to pop off with the rest.
+  const covered = useCover(waiting) !== null;
   const view = played?.view;
   const won = !view || view.status === 'won';
   const turns = view ? turnsTaken(view.turns) : 0;
@@ -199,19 +201,18 @@ function GameCard({
           {([me, partnerOf(me)] as const).map((s, row) => (
             <span key={s} class="game-card-word">
               <span class={`share-dot share-dot--${s}`} />
-              <Blank waiting={waiting} order={order + 1 + row}>
-                <span class="game-card-tiles">
-                  {Array.from(word(s) || NO_WORD, (letter, i) => (
+              <span class="game-card-tiles">
+                {Array.from(word(s) || NO_WORD, (letter, i) => (
+                  <Blank key={i} waiting={waiting} covered={covered} order={order + 1 + row + i}>
                     <Tile
-                      key={i}
                       letter={letter}
                       state={!view || view.solved[s] ? 'right' : undefined}
                       variant={!view || view.solved[s] ? undefined : 'plain'}
                       small
                     />
-                  ))}
-                </span>
-              </Blank>
+                  </Blank>
+                ))}
+              </span>
             </span>
           ))}
         </span>

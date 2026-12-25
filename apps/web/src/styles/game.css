@@ -1440,6 +1440,7 @@
 }
 
 /* A little smaller when an 8-letter word meets a narrow phone. */
+.game-card-tiles > .blank,
 .game-card-tiles .tile {
   flex: 0 1 1.375rem;
   min-width: 0;
@@ -1474,13 +1475,13 @@
   max-width: 100%;
 }
 
-/* A block this wide needs less of a tilt to look askew. */
-.game-card .game-card-word > .blank {
-  --blank-tilt: -1deg;
+/* A block a letter, the shape of a small tile, lying one way and then the other. */
+.game-card-tiles > .blank {
+  --tile-radius: 0.25rem;
 }
 
-.game-card .game-card-word:last-child > .blank {
-  --blank-tilt: 0.8deg;
+.game-card-tiles > .blank:nth-child(odd) {
+  --blank-tilt: -3deg;
 }
 
 .game-card .blank-under {

@@ -10,14 +10,17 @@ import { useState } from 'preact/hooks';
 export function Blank({
   waiting,
   order = 0,
+  covered,
   children,
 }: {
   waiting: boolean;
   /** Its place in line, for lifting and popping off in turn. */
   order?: number;
+  /** It turns up where something was being waited for, so it pops off a block too. */
+  covered?: boolean;
   children: ComponentChildren;
 }) {
-  const cover = useCover(waiting);
+  const cover = useCover(waiting, covered);
   return (
     <span class={cover ? `blank blank--${cover}` : 'blank'} style={{ '--order': order }}>
       <span class="blank-under">{children}</span>
@@ -26,8 +29,8 @@ export function Blank({
 }
 
 /** Whether a blank block is `on` something, on its way `off` it, or was never there. */
-export function useCover(waiting: boolean): 'on' | 'off' | null {
-  const [covered, setCovered] = useState(waiting);
+export function useCover(waiting: boolean, already = false): 'on' | 'off' | null {
+  const [covered, setCovered] = useState(waiting || already);
   if (waiting && !covered) setCovered(true);
   if (waiting) return 'on';
   return covered ? 'off' : null;
