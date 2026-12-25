@@ -245,6 +245,38 @@ test('shows how many letters a partner has down as they type, never which', asyn
     ]);
   }
 
+  // With the menu open, the blocks fly under it.
+  await second.page.getByRole('button', { name: 'Menu' }).click();
+  const onTop = second.page.evaluate(async () => {
+    const panel = document.querySelector('.game-menu-panel');
+    if (!panel) throw new Error('The menu is closed');
+    const seen = new Set<string>();
+    const until = performance.now() + 10_000;
+    let flew = false;
+    while (performance.now() < until) {
+      await new Promise(requestAnimationFrame);
+      const block = document.querySelector<HTMLElement>('.tile-flying');
+      if (!block && flew) break;
+      if (!block) continue;
+      flew = true;
+      // Taps go through a block in the air, and so would asking what's on top.
+      block.style.pointerEvents = 'auto';
+      const b = block.getBoundingClientRect();
+      const p = panel.getBoundingClientRect();
+      const x = b.left + b.width / 2;
+      const y = b.top + b.height / 2;
+      if (x < p.left || x > p.right || y < p.top || y > p.bottom) continue;
+      seen.add(document.elementFromPoint(x, y)?.closest('.tile-flying') ? 'block' : 'menu');
+    }
+    return [...seen];
+  });
+  await first.page.keyboard.type(hint.charAt(1));
+  await expect(blocks).toHaveCount(2);
+  expect(await onTop).toEqual(['menu']);
+  await first.page.keyboard.press('Backspace');
+  await expect(blocks).toHaveCount(1);
+  await second.page.keyboard.press('Escape');
+
   // Someone who opens the game partway through sees what's down already.
   await second.page.reload();
   await second.page.getByRole('button', { name: /^Play with / }).click();
