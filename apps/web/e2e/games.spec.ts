@@ -1,0 +1,172 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { addDays, teamStats, type PastGame, type TeamInfo } from '@two-down/game';
+import { finishedGame, opened, playedBefore, SAMPLE, settle } from './sample';
+
+/** The list of every game a pair has finished, as Maya sees hers with Sam. */
+
+const TEAM: TeamInfo = {
+  id: 'sample',
+  seat: 2,
+  names: { 1: 'Sam', 2: 'Maya' },
+  today: SAMPLE.date,
+  hasPuzzle: true,
+  invite: null,
+  shortCode: null,
+};
+const RECENT = [
+  finishedGame(SAMPLE.date, ['jacket', 'wooden'], 7, { extra: 2 }),
+  finishedGame(SAMPLE.date, ['dolphin', 'harvest'], 3),
+  finishedGame('2026-12-17', ['founder', 'content'], 7, { revealed: true }),
+  // The longest words there are, for the narrowest phone.
+  ...[2, 3, 4, 5, 6].map((n) =>
+    finishedGame(addDays(SAMPLE.date, -n), ['countess', 'relative'], 10),
+  ),
+];
+const LAST = '2026-12-12';
+const OLDER = [finishedGame('2025-12-30', ['trustee', 'freedom'], 5)];
+
+const card = (page: Page, name: RegExp) => page.getByRole('button', { name });
+
+/** The start screen, with a server that answers the list with `games`, or with whatever `answer` does. */
+async function openHome(
+  page: Page,
+  answer: (after: string | null) => Promise<{ games: PastGame[]; more: string | null } | null>,
+) {
+  await playedBefore(page);
+  await page.clock.setFixedTime(new Date(`${SAMPLE.date}T08:00:00`));
+  await page.route('**/api/teams', (route) => route.fulfill({ json: [TEAM] }));
+  await page.route('**/api/team/today?*', (route) =>
+    route.fulfill({
+      json: { date: SAMPLE.date, daily: true, view: null, yesterday: null, extra: null },
+    }),
+  );
+  await page.route('**/api/team/stats?*', (route) =>
+    route.fulfill({ json: { ...teamStats([], SAMPLE.date), bestHint: null } }),
+  );
+  await page.route('**/api/team/games?*', async (route) => {
+    const json = await answer(new URL(route.request().url()).searchParams.get('after'));
+    await (json ? route.fulfill({ json }) : route.abort());
+  });
+  await page.goto('/');
+}
+
+const openList = (page: Page) => page.getByRole('button', { name: 'Stats' }).click();
+
+async function expectNoAxeViolations(page: Page) {
+  await settle(page);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations).toEqual([]);
+}
+
+test('lists every game with its words, and opens one and comes back to the same place', async ({
+  page,
+}) => {
+  await openHome(page, (after) =>
+    Promise.resolve(after === LAST ? { games: OLDER, more: null } : { games: RECENT, more: LAST }),
+  );
+  await openList(page);
+  await opened(page, 'You & Sam');
+  await expect(page.locator('.game-card')).toHaveCount(RECENT.length);
+  await expect(page.locator('.game-card').first()).toHaveAccessibleName(
+    'Today, extra game. Your word: WOODEN. Sam’s word: JACKET. 7 turns.',
+  );
+  await expect(card(page, /^Thu, Dec 17/)).toHaveAccessibleName(
+    'Thu, Dec 17. Your word: CONTENT, not solved. Sam’s word: FOUNDER. Revealed.',
+  );
+  await expectNoAxeViolations(page);
+
+  // Older ones join the end, and focus goes to the first of them.
+  await page.getByRole('button', { name: 'Show older games' }).click();
+  const oldest = card(page, /^Tue, Dec 30, 2025/);
+  await expect(oldest).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Show older games' })).toHaveCount(0);
+
+  await oldest.scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(0);
+  await oldest.click();
+  await opened(page, 'Solved together');
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await expect(page.getByText('5 of 9 turns.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Turn by turn' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await opened(page, 'You & Sam');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+
+  // The full stats are one tap further, and come back here too.
+  await page.getByRole('button', { name: 'All stats' }).click();
+  await opened(page, 'Stats');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await opened(page, 'You & Sam');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '2 Down' })).toBeFocused();
+});
+
+test('an extra game has no share card, and an invite’s game does', async ({ page }) => {
+  const games = [
+    finishedGame(SAMPLE.date, ['jacket', 'wooden'], 7, { extra: 2 }),
+    finishedGame(SAMPLE.date, ['helmet', 'profit'], 4, { extra: 1, invite: true }),
+  ];
+  await openHome(page, () => Promise.resolve({ games, more: null }));
+  await openList(page);
+  await card(page, /^Today, extra game/).click();
+  await opened(page, 'Solved together');
+  await expect(page.getByText('Today · Extra game')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Share your result' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await card(page, /^Today\./).click();
+  await opened(page, 'Solved together');
+  await expect(page.getByRole('region', { name: 'Share your result' })).toBeVisible();
+});
+
+for (const width of [320, 412]) {
+  test(`cards hold their place while they load, ${width} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await openHome(page, async () => {
+      await answered;
+      return { games: RECENT, more: null };
+    });
+    await openList(page);
+    await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true');
+    const third = page.locator('.game-card').nth(2);
+    await expect(third.locator('.blank--on')).toHaveCount(4);
+    await settle(page);
+    const before = await third.boundingBox();
+
+    answer();
+    await expect(third).toBeEnabled();
+    await expect(page.locator('.blank--on')).toHaveCount(0);
+    expect(await third.boundingBox()).toEqual(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    for (const box of await page.locator('.game-card').all()) {
+      expect(await box.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+  });
+}
+
+test('says so when there are no games yet, or they can’t be loaded', async ({ page }) => {
+  let offline = true;
+  await openHome(page, () => Promise.resolve(offline ? null : { games: [], more: null }));
+  await openList(page);
+  await expect(page.getByRole('alert')).toHaveText(
+    'Couldn’t load your games. Check your connection and try again.',
+  );
+  offline = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Finish a game together and it’ll show up here.')).toBeVisible();
+});
+
+test('keeps the list when older games can’t be loaded', async ({ page }) => {
+  await openHome(page, (after) => Promise.resolve(after ? null : { games: RECENT, more: LAST }));
+  await openList(page);
+  await page.getByRole('button', { name: 'Show older games' }).click();
+  await expect(page.getByRole('alert')).toContainText('Couldn’t load older games.');
+  await expect(page.locator('.game-card')).toHaveCount(RECENT.length);
+  await expect(page.getByRole('button', { name: 'Show older games' })).toBeEnabled();
+});

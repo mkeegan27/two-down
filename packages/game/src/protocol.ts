@@ -84,6 +84,26 @@ export interface TeamInfo {
   };
 }
 
+/** One of a pair's finished games, as one of them may see it: all of it, now that it's over. */
+export interface PastGame {
+  /** Tells it from the pair's other games: its date, or `extra-3`. */
+  id: string;
+  /** The day it was for, or for an extra game, the day it started. */
+  date: IsoDate;
+  /** Set on an extra game: which one, counting from 1. */
+  extra?: number;
+  /** Set when that's the game an invite opened with, which counts like a day's. */
+  invite?: true;
+  view: PlayerView;
+}
+
+/** What `/api/team/games` answers: some of a pair's finished games, newest first. */
+export interface PastGames {
+  games: PastGame[];
+  /** Ask for the games after this one next, or null if these are the last. */
+  more: string | null;
+}
+
 export type RefusalReason =
   | MoveError
   /** The move was for a turn that has already been played. */

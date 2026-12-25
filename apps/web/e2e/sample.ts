@@ -1,4 +1,12 @@
 import { expect, type Page } from '@playwright/test';
+import {
+  applyMove,
+  currentSeat,
+  newGame,
+  viewFor,
+  type PastGame,
+  type Puzzle,
+} from '@two-down/game';
 
 /**
  * The sample game. Sam (seat 1, who goes first on puzzle 1) solves
@@ -96,4 +104,41 @@ export async function realWord(page: Page, hand: string[]): Promise<string> {
     if (found) return found;
   }
   throw new Error('No three-letter word in this hand');
+}
+
+/**
+ * A finished game as Maya (seat 2) finds it on the list. Sam's word is first, and
+ * both are solved after `turns` turns, unless it was `revealed` with only Sam's found.
+ * The words are ones the daily never uses: SAMPLE's, or from data/puzzles.json.
+ */
+export function finishedGame(
+  date: string,
+  [sams, mayas]: readonly [string, string],
+  turns: number,
+  { revealed = false, ...which }: { revealed?: boolean } & Pick<PastGame, 'extra' | 'invite'> = {},
+): PastGame {
+  const puzzle = { words: [sams, mayas].map((word) => ({ word, decoys: '' })) };
+  let state = newGame(puzzle as unknown as Puzzle, { firstSeat: 1, maxTurns: null });
+  const taken = () => state.turns.length;
+  while (taken() < turns) {
+    const seat = currentSeat(state);
+    const [own, partners] = seat === 1 ? [sams, mayas] : [mayas, sams];
+    // Hints get longer as they go; the last turns are the guesses.
+    const last = revealed ? seat === 1 && taken() >= turns - 2 : taken() >= turns - 2;
+    const word = last ? own : partners.slice(0, 3 + Math.floor(taken() / 2));
+    const played = applyMove(
+      state,
+      seat,
+      { kind: last ? 'guess' : 'hint', word },
+      { isWord: () => true },
+    );
+    if (!played.ok) throw new Error(played.error);
+    state = played.state;
+  }
+  return {
+    id: which.extra === undefined ? date : `extra-${which.extra}`,
+    date,
+    ...which,
+    view: viewFor(state, 2, revealed),
+  };
 }

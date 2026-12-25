@@ -372,6 +372,30 @@ describe('a partner you have', () => {
     await expect(sam.phone.again(team)).rejects.toThrow('409');
   });
 
+  it('has every game you’ve finished together, with both words, however long ago', async () => {
+    const team = await pairUp(sam, maya);
+    const played = [await playOut(team, sam, maya), await playOut(team, sam, maya)];
+    await sam.phone.again(team);
+    played.push(await playOut(team, sam, maya));
+
+    at('2027-03-01T09:00:00Z');
+    // One that's still going stays out of it, so nobody's word is given away.
+    const [open] = await both(team, sam, maya);
+    await (open.mine ? open.turn() : Promise.resolve());
+
+    for (const person of [sam, maya]) {
+      const { games, more } = await person.phone.past(team);
+      expect(more).toBeNull();
+      expect(games.map((g) => g.id)).toEqual(['extra-2', TODAY, 'extra-1']);
+      expect(games.map((g) => world.puzzleOf(g.view, g.date)).reverse()).toEqual(played);
+      for (const { view } of games) {
+        expect(Object.values(view.words)).not.toContain(null);
+        expect(view.turns.length).toBeGreaterThan(0);
+      }
+    }
+    await expect(alex.phone.past(team)).rejects.toThrow('401');
+  });
+
   it('can finish last night’s game in the morning, then play the new day’s', async () => {
     const team = await regulars(sam, maya);
     const [his, hers] = await both(team, sam, maya);

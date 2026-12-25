@@ -83,6 +83,12 @@ async function inviteFromStart(p: Phone, button: string): Promise<string> {
   return `/hint/${all.find((t) => t.invite)?.invite ?? ''}`;
 }
 
+/** Which words this phone's invite will be on. Once asked, it keeps them until one is sent. */
+async function inviteWords(p: Phone): Promise<string> {
+  const res = await p.page.request.get('/api/opening');
+  return ((await res.json()) as { puzzle: string }).puzzle;
+}
+
 /** Whoever's turn it is guesses their word, then the other does. */
 async function solve(a: Phone, b: Phone) {
   await expect(heading(a.page)).toHaveText(/turn$/);
@@ -192,6 +198,11 @@ test('has a game ready with every partner, and marks who’s waiting', async ({ 
 
 test('makes one partner of two people who invite each other', async ({ browser }, info) => {
   const [sam, maya] = (await phones(browser, info, 'Sam', 'Maya')) as [Phone, Phone];
+  // Both send before either has met the other, so now and then they're given the
+  // same words. A link to words you've had shows no hint (see partners.test.ts),
+  // so here Maya gets a fresh browser until theirs differ.
+  const sams = await inviteWords(sam);
+  while ((await inviteWords(maya)) === sams) await maya.page.context().clearCookies();
   await Promise.all([sam.page.goto('/'), maya.page.goto('/')]);
   const start = 'Start a game with a friend';
   const button = async (p: Phone) =>

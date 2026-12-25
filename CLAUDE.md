@@ -39,6 +39,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Which words a game gets** (one list per player, so nobody meets the same words twice): `apps/server/src/words.ts`, `player.ts`. Every joining order has a test in `partners.test.ts`; run it after any change to invites, teams or puzzle picking
 - **Extra games** (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
 - **Lab** (experiments at `/lab`; players never see or download it, apart from a phone that has cleared a word in Down to one, which gets a row on the start screen): `apps/web/src/lab/`, `components/SoloRow.tsx`, `lib/lab.ts`, and its scores in `apps/server/src/down-to-one.ts`
+- **Games a pair has finished:** `finishedGames` in `apps/server/src/teams.ts`, `screens/Games.tsx`, `screens/PastGame.tsx`. Results share `components/GameResult.tsx`
 - **Email sign-up:** `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
 - **Rate limits:** `apps/server/src/limits.ts`. Only `e2e/limits.spec.ts` plays with them on
 - **Page addresses:** `apps/web/public/_redirects`. Anything not listed is a 404

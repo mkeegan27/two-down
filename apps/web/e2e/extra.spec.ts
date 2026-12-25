@@ -181,6 +181,19 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await maya.page.goto('/');
   await expect(maya.page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
 
+  // The list of games has both of the finished ones, and not the one that's going.
+  await maya.page.getByRole('button', { name: 'Stats' }).click();
+  await opened(maya.page, 'You & Sam');
+  const cards = maya.page.locator('.game-card:enabled');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toHaveAccessibleName(
+    `Today, extra game. Your word: ${mayaWord.toUpperCase()}. Sam’s word: ${samWord.toUpperCase()}. 3 turns.`,
+  );
+  await cards.nth(1).click();
+  await opened(maya.page, 'Solved together');
+  await expect(maya.page.getByRole('region', { name: 'Share your result' })).toBeVisible();
+  await expect(maya.page.getByText('2 of 9 turns.')).toBeVisible();
+
   // Both took a turn, so metrics has them as two people who've tried one.
   const link2 = await maya.page.request.get('/api/metrics/link', {
     headers: { authorization: `Bearer ${PRACTICE_ADMIN_TOKEN}` },
