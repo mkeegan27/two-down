@@ -181,7 +181,7 @@ test('down to one: your best for each word is kept, and there to beat', async ({
   // On to a new word from here, and back out again.
   await page.getByRole('button', { name: 'Next word' }).click();
   await expect(page.getByText(/^Give hints until only HARVEST fits/)).toBeVisible();
-  await page.goBack();
+  await page.getByRole('button', { name: 'Back' }).click();
   await expect(title(page, 'Your words')).toBeFocused();
   await page.getByRole('button', { name: /^DOLPHIN/ }).click();
   await expect(title(page, '1 hint, 7 letters')).toBeFocused();

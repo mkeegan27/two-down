@@ -77,13 +77,15 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
   // Someone with a partner already has a name here, so there's nothing to ask them.
   const known = preview.name === null && !!saved?.names[saved.seat];
   const { hint } = preview;
+  // A new friend who tapped a link has nothing here to go back to. Kept from when the screen
+  // opened, as joining changes the address and the form stays until the game opens.
+  const [canLeave] = useState(() => !(newHere() && isJoinLink()));
   // New to the game, with a hint to answer: they play first, and give their name when they send it.
   const playFirst = !!hint && preview.name === null && newHere();
 
   return (
     <main class={`screen setup${hint ? ' hint-invite' : ''}`}>
-      {/* A new friend who tapped a link has nothing here to go back to. */}
-      {!(newHere() && isJoinLink()) && <BackButton onClick={leaveInvite} />}
+      {canLeave && <BackButton onClick={leaveInvite} />}
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {hint ? `${from} left you a hint` : `${from} invited you`}
       </h1>

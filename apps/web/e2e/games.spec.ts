@@ -191,3 +191,35 @@ test('an invite can be backed out of by someone who already plays, and still wor
   await page.goto('/join/sample.invite');
   await opened(page, 'Alex invited you');
 });
+
+test('a new friend’s invite has no way back, and none appears while they join', async ({
+  page,
+}) => {
+  await page.route('**/api/join/*', (route) =>
+    route.fulfill({ json: { from: 'Sam', name: null } }),
+  );
+  const names = { 1: 'Sam', 2: 'Maya' };
+  await page.route('**/api/join', (route) =>
+    route.fulfill({
+      json: {
+        id: 'sample',
+        seat: 2,
+        names,
+        today: SAMPLE.date,
+        hasPuzzle: true,
+        invite: null,
+        shortCode: null,
+      },
+    }),
+  );
+  // The game never opens, so the form stays up.
+  await page.routeWebSocket(/\/api\/room/, () => undefined);
+  await page.goto('/join/sample.invite');
+  await opened(page, 'Sam invited you');
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+  await page.getByLabel('Your name').fill('Maya');
+  await page.getByRole('button', { name: 'Join Sam' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { name: 'Sam invited you' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+});

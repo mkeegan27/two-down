@@ -651,6 +651,24 @@ test('keeps a hint the server was too busy for', async ({ browser }, info) => {
   await Promise.all([s.close(), m.close()]);
 });
 
+test('leaving right after playing a hint still sends it', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first, second] = await inTurnOrder(s, m);
+  await first.page.keyboard.type(await shortHint(first.page));
+  await first.page.keyboard.press('Enter');
+  await first.page.getByRole('button', { name: 'Back' }).click();
+  await opened(first.page, '2 Down');
+  await expect(heading(second.page)).toHaveText('Your turn');
+  // Nothing on the start screen is left waiting.
+  await first.page.getByRole('button', { name: /^(Play with|See your game)/ }).click();
+  await expect(heading(first.page)).toHaveText(/’s turn$/);
+  await Promise.all([s.close(), m.close()]);
+});
+
 test('leaves a game partway to play with someone else, and comes back to it', async ({
   browser,
 }, info) => {

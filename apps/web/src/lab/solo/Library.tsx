@@ -11,6 +11,11 @@ import { bestOf, cleared, letters, scores, scoreText, shortestKnown } from './sc
 
 export const LIBRARY = '/down-to-one/words';
 
+/** Marks a word as opened from the library, so Back returns there. */
+const FROM_WORDS = { from: 'words' };
+export const openedFromWords = () =>
+  (history.state as Partial<typeof FROM_WORDS> | null)?.from === FROM_WORDS.from;
+
 /** Whether an address is the library, or one word in it. */
 export function readLibrary(pathname: string): { word: SoloWord | undefined } | null {
   const [, , page, id = ''] = pathname.split('/');
@@ -88,7 +93,7 @@ function NextWord({ id, primary = false }: { id: string; primary?: boolean }) {
       type="button"
       class={`button ${primary ? 'button--primary button--big' : 'button--text'}`}
       onClick={() => {
-        go(targetAddress(id));
+        go(targetAddress(id), FROM_WORDS);
       }}
     >
       Next word

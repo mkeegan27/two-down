@@ -588,11 +588,32 @@ export function goToStart(): void {
  * Leaves a game partway for the start screen. The game keeps, and so does a
  * hint or guess being tried out on two phones. This phone also leaves the room,
  * so the partner isn't told it's still looking and can be the one to notify it.
+ * A move on its way lands first, or it could be lost, or bring the game back up
+ * over the start screen. If it wins the game, that's worth staying for.
  */
 export function leaveGame(): void {
+  if (busy.value) {
+    leaving?.();
+    const stop = effect(() => {
+      if (busy.value) return;
+      queueMicrotask(() => {
+        if (leaving !== stop) return;
+        // Two phones: the tiles have straightened, and now it's being sent.
+        if (busy.value) return;
+        stop();
+        leaving = null;
+        if (screen.value === 'turn' || screen.value === 'handoff') leaveGame();
+      });
+    });
+    leaving = stop;
+    return;
+  }
   leaveRoom();
   goToStart();
 }
+
+/** Calls off leaving, while a move is waited for. */
+let leaving: (() => void) | null = null;
 
 /** Calls `run` just after each local midnight while the page is open. */
 function atEachMidnight(run: () => void): void {

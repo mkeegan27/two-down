@@ -165,3 +165,23 @@ test('leaves a game partway, and picks it up again at the hand-off', async ({ pa
   await press(page, 'Back');
   await opened(page, '2 Down');
 });
+
+test('leaving while a move is being checked waits for it, and keeps it', async ({ page }) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/words**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.keyboard.type('hare');
+  const asked = page.waitForRequest('**/api/words**');
+  await page.keyboard.press('Enter');
+  await asked;
+  await press(page, 'Back');
+  answer();
+  await opened(page, '2 Down');
+  await press(page, 'Continue on one phone');
+  await opened(page, 'Pass the phone to Maya');
+});
