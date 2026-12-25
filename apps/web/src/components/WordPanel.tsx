@@ -1,7 +1,16 @@
 import type { PlayerView, Seat, TileColor } from '@two-down/game';
-import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { boardChanging, land, liftUp, playedHere, setDown, settleBoard, wave } from '../lib/motion';
+import {
+  boardChanging,
+  comeAcross,
+  holdKeys,
+  land,
+  liftUp,
+  playedHere,
+  settleBoard,
+  solveAcross,
+  waitToBeSeen,
+} from '../lib/motion';
 import { describeKnowledge, describeRow, upper } from '../lib/describe';
 import type { Clue, Knowledge } from '../lib/knowledge';
 import { STATE_OF } from '../lib/tile-state';
@@ -35,13 +44,14 @@ export function useBoardMotion(v: PlayerView | null): void {
     if (!boardChanging()) return;
     const last = v?.turns.at(-1);
     let row = null;
-    if (last && last.seat === v?.seat && last.kind !== 'pass') {
+    if (playedHere() && last && last.seat === v?.seat && last.kind !== 'pass') {
       if (last.kind === 'hint') row = lastRow('theirs', '.word-row--clue:not(.word-row--miss)');
       else row = lastRow('mine', last.correct ? '.word-row' : '.word-row--miss');
     }
     // The last guess of the game goes straight on to the celebration.
-    const solved = last?.kind === 'guess' && last.correct;
+    const solved = playedHere() && last?.kind === 'guess' && last.correct;
     settleBoard(row, solved && v?.status !== 'won');
+    waitToBeSeen();
   });
 }
 
@@ -73,6 +83,7 @@ export function WordPanel({
   clues,
   cluesLabel,
   misses = [],
+  coming = 0,
   guesser,
   note,
   input,
@@ -80,9 +91,10 @@ export function WordPanel({
   fresh = 0,
   before,
   onHome = false,
+  ending = false,
 }: {
   id: string;
-  title: ComponentChildren;
+  title: string;
   /** Whose word it is, for the seat dot by the title. */
   owner: Seat;
   /** Who plays the hints for it, for the dot by each hint. */
@@ -99,6 +111,11 @@ export function WordPanel({
   /** The hint list's name, e.g. "Hints from Maya". */
   cluesLabel: string;
   misses?: readonly string[];
+  /**
+   * How many blocks the partner has down for this word right now (two phones):
+   * a hint under the hints on this player's own word, a guess under the misses on theirs.
+   */
+  coming?: number;
   /** Who made those misses, when it isn't this player. */
   guesser?: string | undefined;
   /** A short line under the missed guesses. */
@@ -111,6 +128,8 @@ export function WordPanel({
   before?: Knowledge | undefined;
   /** Whether the start screen shows this word too, so its letters travel between the two. */
   onHome?: boolean;
+  /** Whether both words are solved, so the celebration is next. */
+  ending?: boolean;
 }) {
   const firstFresh = clues.length - fresh;
   // New hints are set down block by block, a row at a time; then each letter
@@ -133,26 +152,52 @@ export function WordPanel({
   const panelRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (fresh === 0 || !panelRef.current) return;
-    liftUp(panelRef.current, fresh * ROW_MS);
+    let down = fresh * ROW_MS;
+    // Played while you watch (two phones): it comes over from your partner instead.
+    if (boardChanging()) {
+      const rows = panelRef.current.querySelectorAll('[data-row] .word-cells');
+      down = comeAcross(rows[clues.length - 1]);
+      holdKeys(down);
+    }
+    liftUp(panelRef.current, down);
   }, [clues.length, fresh]);
-  // A wrong guess that lands while you watch (two phones) is set down too.
+  // A wrong guess made while you watch comes over too.
   const missesRef = useRef(misses.length);
   useLayoutEffect(() => {
     const was = missesRef.current;
     missesRef.current = misses.length;
     // This player's own goes there from the row it was typed in (`useBoardMotion`).
     if (misses.length <= was || !panelRef.current || playedHere()) return;
-    const rows = panelRef.current.querySelectorAll('.word-row--miss');
-    for (const row of Array.from(rows).slice(was)) setDown(row.querySelector('.word-cells'));
+    const rows = panelRef.current.querySelectorAll('.word-row--miss .word-cells');
+    comeAcross(rows[misses.length - 1], { wrong: true });
   }, [misses.length]);
-  // Solved while you watch (two phones): the word does a little wave.
+  // Solved while you watch (two phones): the guess comes over and fills the word in. The
+  // game's last one is quicker, as the celebration is about to start.
   const wordRef = useRef<HTMLSpanElement>(null);
   const solvedRef = useRef(solved);
   useLayoutEffect(() => {
-    if (solved && !solvedRef.current && !playedHere()) void wave(wordRef.current);
+    const was = solvedRef.current;
     solvedRef.current = solved;
-  }, [solved]);
-  const cols = Math.max(length, ...clues.map((c) => c.word.length), input ? inputCells(input) : 0);
+    if (!solved || was || playedHere()) return;
+    solveAcross(wordRef.current, (i) => (facts.known[i] ? 'pinned' : 'slot'), ending);
+  }, [solved, ending, facts.known]);
+  const cols = Math.max(
+    length,
+    coming,
+    ...clues.map((c) => c.word.length),
+    input ? inputCells(input) : 0,
+  );
+  // Where the row will be once it's played, so the blocks turn into it on the spot.
+  const comingRow = coming > 0 && (
+    <li key="coming" class="word-row word-row--clue word-row--coming" aria-hidden="true">
+      {id === 'mine' && <span class={`gutter-dot gutter-dot--${giver}`} />}
+      <span class="word-cells">
+        {Array.from({ length: coming }, (_, i) => (
+          <Tile key={i} letter="" variant="input" />
+        ))}
+      </span>
+    </li>
+  );
   return (
     <section
       ref={panelRef}
@@ -223,8 +268,13 @@ export function WordPanel({
         </span>
       </div>
 
-      {!solved && (clues.length > 0 || misses.length > 0) && (
-        <ol class="clue-rows" aria-label={cluesLabel}>
+      {!solved && (clues.length > 0 || misses.length > 0 || coming > 0) && (
+        <ol
+          class="clue-rows"
+          aria-label={cluesLabel}
+          // Blocks with no letters say nothing to a screen reader.
+          aria-hidden={clues.length + misses.length === 0}
+        >
           {clues.map((clue, i) => (
             <li key={i} class="word-row word-row--clue" data-row={i}>
               <span class={`gutter-dot gutter-dot--${giver}`} aria-hidden="true" />
@@ -253,6 +303,7 @@ export function WordPanel({
               <span class="visually-hidden">{describeRow(clue.word, clue.colors)}</span>
             </li>
           ))}
+          {id === 'mine' && comingRow}
           {misses.map((word, i) => (
             <li key={`miss-${i}`} class="word-row word-row--clue word-row--miss">
               <span class="word-cells" aria-hidden="true">
@@ -265,6 +316,7 @@ export function WordPanel({
               </span>
             </li>
           ))}
+          {id === 'theirs' && comingRow}
         </ol>
       )}
 

@@ -11,6 +11,7 @@ import { lexicon } from './api';
 import {
   backfillDays,
   judge,
+  mayShowSpelling,
   newRoom,
   roomDateFor,
   roomNames,
@@ -52,6 +53,18 @@ describe('referee', () => {
     expect(room.practice).toBe(true);
     expect(room.state.firstSeat).toBe(1);
     expect(newRoom('team', '2026-12-19', SAMPLE).practice).toBeUndefined();
+  });
+
+  it('shows a partner how many letters are down only on that player’s own turn', () => {
+    const spelling = (turn: number) =>
+      ({ type: 'spelling', turn, kind: 'hint', count: 2 }) as const;
+    const room = newRoom('team', '2026-12-18', SAMPLE);
+    expect(mayShowSpelling(room, 1, spelling(1))).toBe(true);
+    expect(mayShowSpelling(room, 2, spelling(1))).toBe(false);
+    // One that crossed the move on its way here.
+    const played = play(room, 1, move(1, { kind: 'hint', word: 'haunt' }));
+    expect(mayShowSpelling(played, 1, spelling(1))).toBe(false);
+    expect(mayShowSpelling({ ...room, gaveUp: true }, 1, spelling(1))).toBe(false);
   });
 
   it('referees the sample game to 5 turns, never telling a phone its own word', () => {

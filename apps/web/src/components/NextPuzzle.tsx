@@ -13,31 +13,27 @@ import { NotifyButton } from './Notify';
 
 /**
  * The end of the results: who goes first tomorrow, and when the puzzle opens.
- * If your partner does, a button tells you when they've played. A game
- * finished after midnight points to today's puzzle, which is already open.
+ * If your partner does, a button tells you when they've played. If today's
+ * puzzle is still to play, it points to that instead.
  */
 export function NextPuzzle({
-  date,
   today,
+  open,
   names,
   me,
   onPlay,
 }: {
-  /** The day of the game that just ended. */
-  date: IsoDate;
   /** The day it is now, where the game's played. */
   today: IsoDate;
+  /** Whether today's puzzle is there to play: this was yesterday's, or the game an invite opened with. */
+  open: boolean;
   names: Names;
   /** Your seat, or null on one phone, where nobody is "you". */
   me: Seat | null;
   /** Opens today's game, for when it's already out. */
   onPlay: () => void;
 }) {
-  const next = addDays(date, 1);
-  const label = puzzleLabel(next);
-  if (!label) return null;
-
-  if (next <= today) {
+  if (open) {
     return (
       <section class="next-puzzle" aria-labelledby="next-title">
         <h2 id="next-title" class="next-puzzle-title">
@@ -50,8 +46,11 @@ export function NextPuzzle({
     );
   }
 
+  const next = addDays(today, 1);
+  const label = puzzleLabel(next);
+  if (!label) return null;
   const first = firstSeatOn(next);
-  const long = wordLengthOn(next) > wordLengthOn(date);
+  const long = wordLengthOn(next) > wordLengthOn(today);
   return (
     <section class="next-puzzle" aria-labelledby="next-title">
       <div>

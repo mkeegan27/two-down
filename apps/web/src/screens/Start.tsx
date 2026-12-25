@@ -1,5 +1,6 @@
 import {
   currentSeat,
+  EXTRA_LENGTH,
   partnerOf,
   puzzleLabel,
   turnsTaken,
@@ -14,27 +15,31 @@ import { FootLinks } from '../components/FootLinks';
 import { GameMenu } from '../components/GameMenu';
 import { GoButton } from '../components/GoButton';
 import { HowToButton } from '../components/HowToButton';
-import { longDate } from '../lib/daily';
+import { shortDate } from '../lib/daily';
 import { WaitingPage, WaitingWords } from '../components/Waiting';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
+import type { TodayGames } from '../lib/api';
 import { isOver } from '../lib/describe';
 import { knowledge } from '../lib/knowledge';
-import { loadSeen } from '../lib/storage';
+import { turnsSeen } from '../lib/storage';
 import {
   busy,
   extraViews,
   firstVisit,
   game,
   homeTeam,
+  leadingExtra,
   loadToday,
   localOver,
   notice,
+  onDaysPuzzle,
   openingLink,
   openStats,
   partnerJoined,
   pickHomeTeam,
   play,
+  playExtra,
   playTogether,
   playWithSomeoneNew,
   retryTeams,
@@ -66,8 +71,12 @@ function Opening() {
  * Today's puzzle as one card, with one big button into the
  * game you play most. Chips pick who you're playing with (your saved partner
  * first); one phone and joining with a code sit under the card; how to play
- * is a sheet, a tap away. Once today's is over, the big button moves to the
- * extra games, if there's one to play, and today's becomes a link.
+ * is a sheet, a tap away.
+ *
+ * It's always about the game that's next with the partner picked, so nobody
+ * has to know why their words aren't the day's. That's the one an invite
+ * opened with, then the day's, then as many more as they like. Once they've
+ * played, the big button offers another, and the last one becomes a link.
  */
 function Today() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -75,9 +84,16 @@ function Today() {
   const label = puzzleLabel(todayIso);
   const all = teams.value ?? [];
   const t = homeTeam.value;
-  const view = t ? todayViews.value.get(t.id) : undefined;
-  const extraLeads = isOver(view) && hasExtra(t);
-  const before = t ? yesterdayGames.value.get(t.id) : null;
+  const todays = t ? todayViews.value.get(t.id) : undefined;
+  const extra = t ? extraViews.value.get(t.id) : undefined;
+  const going = t?.extra?.open ?? null;
+  // An extra game comes first if it's from today, or once the day's is over.
+  const n = !isOver(extra) && (isOver(todays) || leadingExtra(t) !== null) ? going : null;
+  const view = n === null ? todays : extra;
+  const again = isOver(view) && hasExtra(t);
+  const length = n === null && onDaysPuzzle(t) ? wordLengthOn(todayIso) : EXTRA_LENGTH;
+  const yesterday = t ? yesterdayGames.value.get(t.id) : null;
+  const before = yesterday?.extra !== undefined && yesterday.extra === n ? null : yesterday;
 
   const teamId = t?.id;
   useEffect(() => {
@@ -103,15 +119,16 @@ function Today() {
       </div>
 
       <InAppWarning />
-      {t && before && <Yesterday t={t} view={before.view} day={before.date} />}
+      {t && before && <Yesterday t={t} game={before} />}
       <section class="today-card" aria-labelledby="today-title">
         <div class="today-head">
-          <p class="muted small">{longDate(todayIso)}</p>
           <h2 id="today-title" class="today-title">
-            {label ?? 'No puzzle yet'}
+            {shortDate(todayIso)}
           </h2>
           <p class="muted">
-            {label ? `${wordLengthOn(todayIso)} letters each` : 'The first puzzle isn’t ready yet.'}
+            {!label
+              ? 'The first puzzle isn’t ready yet.'
+              : `${length === EXTRA_LENGTH ? '' : `${label} · `}${length} letters each`}
           </p>
         </div>
 
@@ -119,7 +136,8 @@ function Today() {
           <>
             <WordSoFar
               team={t}
-              length={wordLengthOn(todayIso)}
+              game={n === null ? todayIso : `extra-${n}`}
+              length={length}
               view={view ?? null}
               waiting={teamsLoading.value || todayLoading.value}
             />
@@ -129,7 +147,7 @@ function Today() {
                 <legend class="section-label">Playing with</legend>
                 <div class="who-chips">
                   {teamsLoading.value && (
-                    <Blank waiting order={wordLengthOn(todayIso)}>
+                    <Blank waiting order={length}>
                       <span class="who-option">Partner</span>
                     </Blank>
                   )}
@@ -144,6 +162,11 @@ function Today() {
                         }}
                       />
                       <span>{partnerName(team) ?? 'New partner'}</span>
+                      {team.waiting && team.id !== t?.id && (
+                        <span class="who-turn">
+                          <span class="visually-hidden">, your turn</span>
+                        </span>
+                      )}
                     </label>
                   ))}
                   <button
@@ -193,33 +216,35 @@ function Today() {
                 </p>
               </>
             ) : (
-              !extraLeads && (
-                <GoButton
-                  class="button button--primary button--big"
-                  doing={partnerJoined(t) ? 'Opening today’s game' : undefined}
-                  onClick={() => void playTogether(t?.id)}
-                >
-                  {playLabel(t, view ?? null)}
-                </GoButton>
-              )
+              <GoButton
+                class="button button--primary button--big"
+                doing={partnerJoined(t) ? 'Opening your game' : undefined}
+                onClick={() =>
+                  void (again || (n !== null && partnerJoined(t))
+                    ? playExtra(t?.id)
+                    : playTogether(t?.id))
+                }
+              >
+                {again ? `Play again with ${(t && partnerName(t)) ?? 'them'}` : playLabel(t, view)}
+              </GoButton>
             )}
             {t && partnerJoined(t) && (
               <p class="today-status muted small">
                 {todayLoading.value ? (
-                  <WaitingWords first="Checking today’s game…" shown />
+                  <WaitingWords first="Checking your game…" shown />
                 ) : todayUnknown.value ? (
-                  'Couldn’t check today’s game.'
+                  'Couldn’t check your game.'
                 ) : (
                   statusLine(t, view ?? null)
                 )}
                 {' · '}
-                {extraLeads && (
+                {again && (
                   <>
                     <button
                       type="button"
                       class="link-button"
                       disabled={busy.value}
-                      onClick={() => void playTogether(t.id)}
+                      onClick={() => void playTogether(t.id, t.today)}
                     >
                       See game
                     </button>
@@ -246,7 +271,7 @@ function Today() {
         )}
       </section>
 
-      <ExtraGame t={t} view={t && extraViews.value.get(t.id)} lead={extraLeads} />
+      {isOver(view) && <ExtraGame t={t} />}
 
       {label && (
         <div class="home-more">
@@ -275,19 +300,19 @@ function Today() {
 }
 
 /** Yesterday's game, left unfinished: one more day to finish it, without hiding today's. */
-function Yesterday({ t, view, day }: { t: TeamInfo; view: PlayerView; day: string }) {
+function Yesterday({ t, game }: { t: TeamInfo; game: NonNullable<TodayGames['yesterday']> }) {
   return (
     <section class="yesterday" aria-labelledby="yesterday-title">
       <div>
         <h2 id="yesterday-title" class="yesterday-title">
           Yesterday’s with {partnerName(t) ?? 'your partner'}
         </h2>
-        <p class="muted small">{statusLine(t, view)}</p>
+        <p class="muted small">{statusLine(t, game.view)}</p>
       </div>
       <GoButton
         class="button"
         label="Finish yesterday’s game"
-        onClick={() => void playTogether(t.id, day)}
+        onClick={() => void (game.extra ? playExtra(t.id) : playTogether(t.id, game.date))}
       >
         Finish
       </GoButton>
@@ -302,7 +327,7 @@ function partnerName(t: TeamInfo): string | null {
 }
 
 /** "Play with Sam", or what fits before anyone has joined, or once it's over. */
-function playLabel(t: TeamInfo | null, view: PlayerView | null): string {
+function playLabel(t: TeamInfo | null, view: PlayerView | null | undefined): string {
   if (!t) return 'Play on two phones';
   const name = partnerName(t);
   if (t.hint) return 'See your invite';
@@ -337,11 +362,14 @@ function statusLine(t: TeamInfo, view: PlayerView | null): string {
  */
 function WordSoFar({
   team,
+  game,
   length,
   view,
   waiting,
 }: {
   team: TeamInfo | null;
+  /** Which of their games it's for: the day, or `extra-3`. */
+  game: string;
   length: number;
   view: PlayerView | null;
   /** Whether it's still being fetched: blank blocks cover it until then. */
@@ -356,8 +384,7 @@ function WordSoFar({
   const size = view && me ? view.lengths[me] : length;
   const { known } = knowledge(size, hints);
   const letters = solved ? Array.from(solved) : known;
-  const seen = team ? loadSeen(team.id) : null;
-  const seenTurns = seen?.date === today.value ? seen.turns : 0;
+  const seenTurns = (team && turnsSeen(team.id, game)) ?? 0;
   const { known: knownBefore } = knowledge(
     size,
     hints.filter((h) => view && view.turns.indexOf(h) < seenTurns),

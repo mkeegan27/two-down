@@ -160,10 +160,10 @@ describe('names and dates from anywhere', () => {
     ]);
   });
 
-  it('reads at most six teams from a cookie, however long it is', () => {
-    const seats = Array.from({ length: 9 }, () =>
+  it('reads at most twenty teams from a cookie, however long it is', () => {
+    const seats = Array.from({ length: 23 }, () =>
       formatSeat({ teamId: newTeamId(), seat: 1, token: newSeatToken() }),
     );
-    expect(parseSeats(seats.join('~')).map(formatSeat)).toEqual(seats.slice(0, 6));
+    expect(parseSeats(seats.join('~')).map(formatSeat)).toEqual(seats.slice(0, 20));
   });
 });

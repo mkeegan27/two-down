@@ -79,7 +79,7 @@ describe('the lab’s solo puzzles', () => {
   it('use no word a real puzzle can', () => {
     const real = new Set(schedulable(bank, false).map((w) => w.word));
     const { downToOne, whatFits } = JSON.parse(read('solo.json')) as SoloData;
-    const words = [...downToOne.flatMap((t) => t.words), ...whatFits.flatMap((r) => r.fits)];
+    const words = [...downToOne.map((t) => t.word), ...whatFits.flatMap((r) => r.fits)];
     expect(words.filter((w) => real.has(w))).toEqual([]);
   });
 });

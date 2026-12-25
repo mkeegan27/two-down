@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { PlayerView, ServerMessage } from '@two-down/game';
 import { PRACTICE_ADMIN_TOKEN } from '../playwright.config';
-import { opened } from './sample';
+import { opened, WIN } from './sample';
 
 /**
  * Practice mode, end to end on the real Worker: a practice link unlocks one
@@ -149,7 +149,7 @@ test('a practice link unlocks one phone, which plays a practice game kept out of
   await maya.page.keyboard.press('Enter');
 
   for (const p of [sam.page, maya.page]) {
-    await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
+    await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
     await expect(p.getByText('Practice game', { exact: true })).toBeVisible();
     // No share card, no stats: practice isn't the daily.
     await expect(p.getByRole('region', { name: 'Share your result' })).toHaveCount(0);

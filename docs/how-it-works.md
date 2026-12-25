@@ -6,8 +6,8 @@ One Worker serves the built web app as static files and handles `/api/*` itself,
 
 ## Two ways to play
 
-- **Two phones.** One of you starts a team and sends the other a join link. From then on each phone opens straight into your team's game for the day. The server is the referee: a `GameRoom` Durable Object per team per day holds the game, checks every move with the same rules code the app uses, and sends each phone only its own view over a WebSocket, so no phone ever receives its own secret word. You can spell the first hint before there's a team at all: it goes out with the join link, and your friend's first screen is that hint. There are no accounts; a phone's seat is a random token in an httpOnly cookie, and the server stores only its hash.
-- **One phone.** Two players pass a single phone, with a hand-off screen between turns so neither sees the other's tiles. The Worker hands out the day's puzzle (`/api/puzzle/:date`, today only) and checks words (`/api/words?w=...`).
+- **Two phones.** One of you starts a team and sends the other a join link. From then on each phone opens straight into your team's game for the day. The server is the referee: a `GameRoom` Durable Object for each game holds it, checks every move with the same rules code the app uses, and sends each phone only its own view over a WebSocket, so no phone ever receives its own secret word. You can spell the first hint before there's a team at all: it goes out with the join link, and your friend's first screen is that hint. There are no accounts; a phone's seat is a random token in an httpOnly cookie, and the server stores only its hash.
+- **One phone.** Two players pass a single phone, with a hand-off screen between turns so neither sees the other's tiles. The Worker hands out the day's puzzle (`/api/puzzle/:date`, today only), or other words if the phone's owner has had it already, and checks words (`/api/words?w=...`).
 
 **On a first visit**, usually from a shared result, the start screen says what the game is and offers two things: a game with a friend, or a short solo round. The round (`apps/web/src/lib/solo.ts`) has fixed words that no daily or practice puzzle can use. Once a phone has been on a team or started a one-phone game, it opens on today's puzzle instead.
 
@@ -21,11 +21,21 @@ Either way the schedule and the dictionary never ship in the static site.
 
 ## Playing through the day
 
+When you're both looking, you watch your partner's turn as it happens. Each letter they put down shows as a blank block where their word will go: a hint under your own word, a guess under theirs. Taking a letter back sends its block away. You see how many letters they have, never which, because a hint costs a turn and its letters shouldn't come free. Phones send only the count (`Spelling` in `protocol.ts`), and the room passes it on without keeping it.
+
+When they play, the blocks turn straight and pop off the letters (`comeAcross` in `lib/motion.ts`). A wrong guess is then shaken and struck through. A move that comes while your screen is off plays when you look, with its letters brought over the top of the screen. Nothing waits for any of this, so you can start typing right away.
+
 You don't have to be on at the same time. While you wait, you can try out your next hint or guess; nothing is sent until you play it. If your partner isn't looking, a button texts them a link to the game, and the bell turns on notifications for when they've played. A game left unfinished at midnight can still be finished the next day, above the new puzzle.
 
 "Leave for now" in the ⋯ menu goes back to the start screen partway through a game (`leaveGame` in `store.ts`). It also leaves the room, so the partner sees that nobody is looking and their next move can send a notification. The game, and a hint or guess being tried out, are there on the way back in.
 
 Notifications are standard web push (`packages/pair/src/server/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
+
+## The Home Screen app on an iPhone
+
+An iPhone gives a site's Home Screen app its own cookies. It copies the browser's when the icon is added (from iOS 17.2) and never again, so a team joined later in Safari is missing from the app. "Your team" in the browser's ⋯ menu gives a six-letter code, and typing it under "Join with a code" in the app adds those teams, along with their games and stats (`bringTeams` in `apps/server/src/live.ts`).
+
+The app gets a token of its own for each seat, so both places keep working (`alsoHeldBy` in `packages/pair/src/server/team.ts`). Moving the seat to a new phone, or leaving the team, signs out both. The code works once, for 10 minutes. The server keeps the hashes of the seats' tokens with it, never the tokens, and wrong tries count toward the same limit as join codes. Android's Home Screen app shares the browser's cookies, so none of this shows there.
 
 ## Passing
 
@@ -37,17 +47,35 @@ When the last word goes in, the letters each player has been holding burst into 
 
 The results end on tomorrow: who goes first, and when the puzzle opens. If that's your partner, a button turns on notifications for when they've played (`components/NextPuzzle.tsx`). A game finished after midnight points to today's puzzle instead.
 
+## Playing with several people
+
+The day's puzzle is the same for everyone, so once you've played it with one person it's spoiled for the next. Seeing it at all is enough, since your partner's word is in front of you from the start. So nobody is ever given a puzzle twice, with anyone, and the app never has to explain why: the button is the same, and the start screen has the date for a title, with the puzzle's number only when it's the day's.
+
+- **Each player has one list** of the puzzles they've been given, in a `Player` Durable Object (`apps/server/src/player.ts`) found by a random token in an httpOnly cookie. Words are held on both players' lists before either sees them (`apps/server/src/words.ts`). A new phone that takes over a seat, or an iPhone's Home Screen app, joins the list its player already has.
+- **An invite never has the day's puzzle in it.** Its hint is for 6-letter words from a third of the pool that's kept for invites, because nobody knows yet who will open it or what they've played. The day's puzzle comes next, if it's still new to both.
+- **Partners you already have** get the day's puzzle if it's new to both of you. Otherwise the game has 6-letter words that are.
+- **If a friend has seen the words in an invite**, it opens without the hint. They go first, on new words.
+- **A link without a hint** has no words until someone joins. Whoever sent it goes first.
+- **Two people are only ever one team.** Inviting each other, or sending a partner a new link, puts the game on the team they have, and phones that were on the other one follow it there.
+- **A used link** says someone got there first and offers to leave its sender a hint. Whoever used it goes straight back to their game.
+- **One game a day with each partner counts** toward stats and streaks, the day's or an invite's. If they play both, the day's stands. Each saved result notes how long the words were, though stats don't split by it.
+- **When someone has had every puzzle there is**, they get the one they had longest ago.
+
+`apps/server/src/partners.test.ts` has a test for each order people can join in, and `partners-orders.test.ts` tries every short order, then random long ones with four people acting at once. `ORDER_STEPS` and `ORDER_RUNS` make it look further.
+
+Three things it can't know without accounts. A partner who opens a link in a browser they've never played in looks new. So does the second person on a shared phone. And if three people all play each other in one day, one of the pairs gets other words, because the day's puzzle can't be new to both twice.
+
 ## Extra games
 
-A pair who want more than the daily can play 5 extra games, on 6-letter words the daily never uses. Either of you starts one from the start screen or the results, and it waits in the same place for the other. They have no deadline, and stay out of stats, streaks and the share card.
+Once a pair's game for the day is over, they can play again: 5 extra games, on 6-letter words the daily never uses. Either of you starts one from the start screen or the results, and it waits in the same place for the other. They have no deadline, and stay out of stats, streaks and the share card.
 
-Every pair gets the same daily, but not the same extra games: the server keeps track of which ones each player has been given, with any partner, and picks one that's new to both.
+The words are always new to both, from the same lists.
 
 ## While something loads
 
 A page takes its final shape at once, with a blank block over each thing that's still on its way. The blocks lie askew and lift one at a time. When the answer comes, each turns straight and pops off, with the number or letter already underneath (`Blank` in `packages/ui`). Where the page's shape depends on the answer, as with an invite, the logo's letters drop down their column instead (`WaitingPage`). `index.html` draws the same thing while the app itself loads.
 
-A button that needs the server goes down and stays down until there's an answer (`GoButton`). A word being checked or sent has its tiles tapped along the row. If a two-phone game loses its connection, only Play goes down, since the rest still works.
+A button that needs the server goes down and stays down until there's an answer (`GoButton`). A word being checked or sent has its tiles tapped along the row. If a two-phone game loses its connection, only Play goes down, since the rest still works. A connection can also die without closing, so a move with no answer after 10 seconds connects again, and the word stays on the rack unless the server already has it.
 
 Quick answers show no words. After 4 seconds a wait says it's still trying, and after 10 a request gives up, so the screen can say what went wrong. The start and stats screens open on what they last showed, kept on the phone. With Reduce Motion on, nothing moves and a short line says it's loading.
 
@@ -57,14 +85,14 @@ Quick answers show no words. After 4 seconds a wait says it's still trying, and 
 
 Two of them are for one player, and share the colors of a hint:
 
-- **Down to one** (`/lab/down-to-one`): you see two words, and thousands of everyday words are possible for each. Every hint counts for both, and rules out the words its colors don't fit. Get both down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Having two words is what keeps it a puzzle: a long hint often pins one word down alone, but seldom both. Every pair has at least one hint that does. The hints can be sent to a friend, who guesses both words from them.
+- **Down to one** (`/lab/down-to-one`): you see a word, and thousands of everyday words are possible. Each hint you give for it rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Every word has at least one hint that does it alone. The hints can be sent to a friend, who guesses the word from them.
 - **What fits?** (`/lab/what-fits`): you get a hint and its colors, and find the 1 to 4 words they fit.
 
 Their words are ones the daily never uses (`tools/wordbank/src/solo.ts`), and nothing is saved.
 
 ## Leaving and deleting
 
-Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. `/privacy` says all this to players.
+Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. So does each player's list of puzzles, until it has gone unused for 400 days. `/privacy` says all this to players.
 
 ## The hint party (prototype)
 

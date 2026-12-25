@@ -17,15 +17,20 @@ import { practiceSeatsFromRequest } from './practice-seats.ts';
 
 export interface LimitEnv extends LiveLimitEnv {
   START_LIMIT: RateLimit;
+  /** Letters going down and coming back up, passed to a partner who's watching. */
+  TYPING_LIMIT: RateLimit;
 }
 
 /** Routes that never touch a Durable Object. */
-const STATELESS = /^\/api\/(health$|words$|opening$|puzzle\/)/;
+const STATELESS = /^\/api\/(health$|words$)/;
+
+/** The most one request counts for, so someone with many partners can still open the app. */
+const MOST_AT_ONCE = 6;
 
 /** Whether a request may go ahead, counting it if so. */
 export async function mayProceed(request: Request, env: LimitEnv): Promise<boolean> {
   if (env.RATE_LIMITS === 'off') return true;
-  const { pathname, searchParams } = new URL(request.url);
+  const { pathname } = new URL(request.url);
   if (STATELESS.test(pathname)) return true;
   const key = requestKey(request);
 
@@ -38,14 +43,12 @@ export async function mayProceed(request: Request, env: LimitEnv): Promise<boole
   // These look up every seat in the cookie, so they cost as many as it holds.
   const everySeat =
     pathname === '/api/teams' ||
-    (pathname === '/api/room' && searchParams.has('extra')) ||
-    (request.method === 'POST' &&
-      (pathname.startsWith('/api/push') ||
-        ['/api/team', '/api/join', '/api/team/extra'].includes(pathname)));
+    pathname.startsWith('/api/teams/') ||
+    (request.method === 'POST' && (pathname.startsWith('/api/push') || pathname === '/api/join'));
   const seats = everySeat
     ? seatsFromRequest(request).length
     : pathname === '/api/practice'
       ? practiceSeatsFromRequest(request).length
       : 1;
-  return spend(env, key, Math.max(1, seats));
+  return spend(env, key, Math.min(MOST_AT_ONCE, Math.max(1, seats)));
 }

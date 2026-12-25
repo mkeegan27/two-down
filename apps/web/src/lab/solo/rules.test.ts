@@ -1,18 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  countdown,
-  fits,
-  isDone,
-  POSSIBLE,
-  readRiddle,
-  readTarget,
-  RIDDLES,
-  TARGETS,
-} from './rules';
+import { countdown, fits, POSSIBLE, readRiddle, readTarget, RIDDLES, TARGETS } from './rules';
 
 describe('down to one', () => {
   it('starts on the sample game’s words', () => {
-    expect(TARGETS[0]?.words).toEqual(['dolphin', 'harvest']);
+    expect(TARGETS.slice(0, 2).map((t) => t.word)).toEqual(['dolphin', 'harvest']);
   });
 
   it('counts down with each hint, and always keeps the word itself', () => {
@@ -23,29 +14,18 @@ describe('down to one', () => {
     expect(steps.every((s) => s.left.includes('dolphin'))).toBe(true);
   });
 
-  it('can be done in one hint for every pair', () => {
-    for (const { words, best } of TARGETS) {
+  it('can be done in one hint for every word', () => {
+    for (const { word, best } of TARGETS) {
       expect(best.length).toBeGreaterThan(0);
-      for (const word of words) {
-        expect(best.every((hint) => isDone(countdown(word, [hint])))).toBe(true);
-      }
+      expect(best.every((hint) => countdown(word, [hint])[0]?.left.length === 1)).toBe(true);
     }
   });
 
   it('reads addresses, and turns down hints that break the rules', () => {
     expect(readTarget('/lab/down-to-one')).toEqual({ target: TARGETS[0], hints: [] });
-    expect(readTarget('/lab/down-to-one/2')?.target).toBe(TARGETS[1]);
+    expect(readTarget('/lab/down-to-one/2')?.target.word).toBe('harvest');
     expect(readTarget('/lab/down-to-one/1/hose-nor')?.hints).toEqual(['hose', 'nor']);
-    for (const bad of [
-      '0',
-      '999',
-      'x',
-      '1/ho',
-      '1/dolphins',
-      '1/harvests',
-      '1/hose-',
-      '1/h%20se',
-    ]) {
+    for (const bad of ['0', '999', 'x', '1/ho', '1/dolphins', '1/hose-', '1/h%20se']) {
       expect(readTarget(`/lab/down-to-one/${bad}`)).toBeNull();
     }
   });

@@ -27,7 +27,7 @@ export class ApiError extends Error {
 }
 
 /** How long to wait to be told something before saying it can't be reached. */
-const GIVE_UP_MS = 10_000;
+export const GIVE_UP_MS = 10_000;
 
 async function call(path: string, init?: { method: 'POST'; body?: unknown }): Promise<unknown> {
   const res = await fetch(path, {
@@ -74,11 +74,11 @@ export async function fetchTeams(): Promise<TeamInfo[]> {
   return (await call('/api/teams')) as TeamInfo[];
 }
 
-/** Whether this phone still holds its seat on a team. */
-export async function holdsSeat(teamId: string): Promise<boolean> {
+/** Whether this phone still holds its seat on a team, or which team has taken that one in. */
+export async function holdsSeat(teamId: string): Promise<boolean | { moved: string }> {
   try {
-    await call(`/api/team${forTeam(teamId)}`);
-    return true;
+    const { moved } = (await call(`/api/team${forTeam(teamId)}`)) as { moved?: string };
+    return moved === undefined ? true : { moved };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return false;
     throw error;
@@ -97,9 +97,11 @@ export async function fetchToday(teamId: string): Promise<TodayGames> {
 
 export interface TodayGames {
   date: IsoDate;
+  /** Whether the pair has the day's puzzle, rather than words of their own because one of them has had it. */
+  daily: boolean;
   view: PlayerView | null;
-  /** Yesterday's game, if it was left unfinished. It closes at the end of today. */
-  yesterday: { date: IsoDate; view: PlayerView } | null;
+  /** Yesterday's game, if it was left unfinished: the day's, or extra game `extra`. */
+  yesterday: { date: IsoDate; view: PlayerView; extra?: number } | null;
   /** The extra game that's going, if there is one and either of you has opened it. */
   extra: PlayerView | null;
 }
@@ -151,22 +153,21 @@ const timeZoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** A game that hasn't been sent to anyone yet, as the one starting it sees it. */
 export interface Opening {
-  date: IsoDate;
+  /** Which words these are, or for an invited friend, which game. */
+  puzzle: string;
   view: PlayerView;
 }
 
 /** The tiles for the first hint of a new team's game, before there's a team. */
 export async function fetchOpening(): Promise<Opening> {
-  return (await call(
-    `/api/opening?${new URLSearchParams({ timeZone: timeZoneHere() })}`,
-  )) as Opening;
+  return (await call('/api/opening')) as Opening;
 }
 
 /** The same with `word` played as the hint, or why it can't be. */
 export async function tryOpening(
   word: string,
 ): Promise<Opening | { refused: RefusalReason; detail?: string }> {
-  const query = new URLSearchParams({ timeZone: timeZoneHere(), hint: word });
+  const query = new URLSearchParams({ hint: word });
   return (await call(`/api/opening?${query}`)) as Awaited<ReturnType<typeof tryOpening>>;
 }
 
@@ -176,7 +177,7 @@ export async function tryOpening(
  */
 export async function startTeam(
   name: string,
-  hint?: { date: IsoDate; word: string },
+  hint?: { puzzle: string; word: string },
 ): Promise<TeamInfo> {
   return (await call('/api/team', {
     method: 'POST',
@@ -193,6 +194,9 @@ export async function newInvite(teamId: string): Promise<TeamInfo> {
 export async function leaveTeam(teamId: string): Promise<void> {
   await call(`/api/team/leave${forTeam(teamId)}`, { method: 'POST' });
 }
+
+/** A code to type on another screen, and when it stops working. */
+export type ShortCode = NonNullable<TeamInfo['shortCode']>;
 
 /** A fresh four-letter code for the open join link, making a new link if there isn't one. */
 export async function newShortCode(teamId: string): Promise<TeamInfo> {
@@ -215,6 +219,31 @@ export async function lookUpShortCode(
   }
 }
 
+/** A code that puts this browser's teams in the Home Screen app too. */
+export async function newAppCode(): Promise<ShortCode> {
+  return (await call('/api/teams/code', { method: 'POST' })) as ShortCode;
+}
+
+/**
+ * Adds the teams a code from the browser stands for, and says which are new
+ * here. Or why it can't: no such code, too many wrong tries, or too many teams.
+ */
+export async function bringTeams(
+  code: string,
+): Promise<{ teams: TeamInfo[]; added: string[] } | 'unknown' | 'wait' | 'full'> {
+  try {
+    return (await call('/api/teams/bring', { method: 'POST', body: { code } })) as {
+      teams: TeamInfo[];
+      added: string[];
+    };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return 'unknown';
+    if (error instanceof ApiError && error.status === 429) return 'wait';
+    if (error instanceof ApiError && error.status === 409) return 'full';
+    throw error;
+  }
+}
+
 export interface InvitePreview {
   /** Who sent the link. */
   from: string | null;
@@ -229,15 +258,24 @@ export interface InvitePreview {
   length?: number;
 }
 
-/** Who a join link is from. One that no longer works says so, and who sent it if it only got too old. */
+/** A link that no longer works, and who sent it, if it only got too old or someone else used it (`taken`). */
+export interface GoneInvite {
+  gone: true;
+  from?: string | undefined;
+  taken?: true | undefined;
+}
+
+/** Who a join link is from. One this phone joined with already says which team that is. */
 export async function peekInvite(
   code: string,
-): Promise<InvitePreview | { gone: true; from?: string | undefined }> {
+): Promise<InvitePreview | GoneInvite | { joined: string }> {
   try {
-    return (await call(`/api/join/${encodeURIComponent(code)}`)) as InvitePreview;
+    return (await call(`/api/join/${encodeURIComponent(code)}`)) as
+      InvitePreview | { joined: string };
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 410)) {
-      return { gone: true, from: (error.body as { from?: string } | null)?.from };
+      const { from, taken } = (error.body ?? {}) as Partial<GoneInvite>;
+      return { gone: true, from, taken };
     }
     throw error;
   }

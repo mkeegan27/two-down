@@ -17,6 +17,12 @@ export interface SeatRecord {
   name: string;
   /** SHA-256 of the seat token. The token itself is only ever in the phone's cookie. */
   tokenHash: string;
+  /**
+   * The same for other places this player has the game, oldest first. An
+   * iPhone's Home Screen app has cookies of its own, so it needs a token of
+   * its own to be on the same teams as the browser.
+   */
+  alsoHeldBy?: string[];
 }
 
 export interface PairRecord {
@@ -33,6 +39,8 @@ export interface PairRecord {
     /** A short code for the same link, while it lasts (see codes.ts). */
     code?: { code: string; expiresAt: number };
   } | null;
+  /** The last link someone joined with, to tell the next person who taps it who got there first. */
+  used?: { seat: Seat; secret: string };
   /** The browsers each seat wants told when it's their turn, oldest first. */
   push?: Partial<Record<Seat, PushSubscriber[]>>;
 }
@@ -57,7 +65,28 @@ export function createPair(options: {
 /** Whether `tokenHash` is the hash on file for `seat`. */
 export function holdsSeat(team: PairRecord, seat: Seat, tokenHash: string): boolean {
   const record = team.seats[seat];
-  return record !== null && sameString(record.tokenHash, tokenHash);
+  if (!record) return false;
+  return [record.tokenHash, ...(record.alsoHeldBy ?? [])].some((h) => sameString(h, tokenHash));
+}
+
+/** How many places besides the first one a seat can be held from. */
+const MAX_ALSO_HELD = 3;
+
+/**
+ * Lets a second token hold `seat` too, for the same player's Home Screen app.
+ * The place that asked, known by `tokenHash`, keeps the seat. Null if it
+ * doesn't hold it any more. Moving the seat to a new phone drops them all.
+ */
+export function alsoHeldBy<T extends PairRecord>(
+  team: T,
+  seat: Seat,
+  tokenHash: string,
+  added: string,
+): T | null {
+  const record = team.seats[seat];
+  if (!record || !holdsSeat(team, seat, tokenHash)) return null;
+  const others = [...(record.alsoHeldBy ?? []), added].slice(-MAX_ALSO_HELD);
+  return { ...team, seats: { ...team.seats, [seat]: { ...record, alsoHeldBy: others } } };
 }
 
 /** The open invite, if `secret` matches it and it hasn't expired. */
@@ -91,8 +120,16 @@ export function claimSeat<T extends PairRecord>(
       // The seat's old phone stops hearing about it.
       ...(team.push && { push: { ...team.push, [invite.seat]: [] } }),
       invite: null,
+      used: { seat: invite.seat, secret: options.secret },
     },
   };
+}
+
+/** Who sent the link `secret` is from, if someone has joined with it. */
+export function usedLinkFrom(team: PairRecord, secret: string): string | null {
+  const { used } = team;
+  if (!used || !sameString(used.secret, secret)) return null;
+  return team.seats[partnerOf(used.seat)]?.name ?? null;
 }
 
 /** A fresh link for the partner's seat, replacing any open one. */

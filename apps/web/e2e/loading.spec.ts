@@ -84,7 +84,7 @@ test('leads with the extra games at once when today’s is over', async ({ page 
   server.hold();
   await page.reload();
   await expect(page.getByRole('button', { name: 'See game' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Play an extra game' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play again with Sam' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^(Play with Sam|See today’s game)/ })).toHaveCount(
     0,
   );
@@ -99,7 +99,7 @@ test('a new day never opens on yesterday’s words', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-19T08:00:00'));
   await page.reload();
   await expect(page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
-  await expect(page.getByText('Checking today’s game…')).toBeVisible();
+  await expect(page.getByText('Checking your game…')).toBeVisible();
   await expect(page.locator('.word-so-far-row .blank--on')).toHaveCount(7);
   await expect(page.locator('.word-so-far-row')).toHaveText('');
 });
@@ -201,7 +201,7 @@ test('a tapped button stays down until there’s an answer', async ({ page }) =>
   await expect(play).toBeVisible();
   server.hold();
   await play.click();
-  const going = page.getByRole('button', { name: 'Opening today’s game' });
+  const going = page.getByRole('button', { name: 'Opening your game' });
   await expect(going).toBeDisabled();
   await expect(going).toHaveClass(/button--going/);
 });

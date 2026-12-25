@@ -19,8 +19,9 @@
   "preview_urls": true,
   // One Team per team, one GameRoom per team per day, one JoinCodes holding every
   // short join code, one Practice holding practice keys and unlocked phones, one
-  // Metrics counting pairs and games, and one Push signing notifications. One Party per
-  // hint party, a prototype nothing in the app links to.
+  // Metrics counting pairs and games, one Push signing notifications, one Player per
+  // person with the puzzles they've been given, and one Party per hint party, a prototype
+  // nothing in the app links to.
   // All SQLite-backed, as the free plan needs.
   "durable_objects": {
     "bindings": [
@@ -30,6 +31,7 @@
       { "name": "PRACTICE", "class_name": "Practice" },
       { "name": "METRICS", "class_name": "Metrics" },
       { "name": "PUSH", "class_name": "Push" },
+      { "name": "PLAYERS", "class_name": "Player" },
       { "name": "PARTY", "class_name": "Party" },
     ],
   },
@@ -38,6 +40,8 @@
   "ratelimits": [
     { "name": "LIVE_LIMIT", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } },
     { "name": "START_LIMIT", "namespace_id": "2002", "simple": { "limit": 5, "period": 60 } },
+    // One message a letter. Twenty of them count as one Durable Object request.
+    { "name": "TYPING_LIMIT", "namespace_id": "2005", "simple": { "limit": 400, "period": 60 } },
   ],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Team", "GameRoom"] },
@@ -45,7 +49,8 @@
     { "tag": "v3", "new_sqlite_classes": ["Practice"] },
     { "tag": "v4", "new_sqlite_classes": ["Metrics"] },
     { "tag": "v5", "new_sqlite_classes": ["Push"] },
-    { "tag": "v6", "new_sqlite_classes": ["Party"] },
+    { "tag": "v6", "new_sqlite_classes": ["Player"] },
+    { "tag": "v7", "new_sqlite_classes": ["Party"] },
   ],
   // Previews don't inherit bindings. Listed again, each PR preview gets its own empty
   // Durable Object namespaces, so testing a preview never touches real teams or games.
@@ -53,6 +58,7 @@
     "ratelimits": [
       { "name": "LIVE_LIMIT", "namespace_id": "2003", "simple": { "limit": 60, "period": 60 } },
       { "name": "START_LIMIT", "namespace_id": "2004", "simple": { "limit": 5, "period": 60 } },
+      { "name": "TYPING_LIMIT", "namespace_id": "2006", "simple": { "limit": 400, "period": 60 } },
     ],
     "durable_objects": {
       "bindings": [
@@ -62,6 +68,7 @@
         { "name": "PRACTICE", "class_name": "Practice" },
         { "name": "METRICS", "class_name": "Metrics" },
         { "name": "PUSH", "class_name": "Push" },
+        { "name": "PLAYERS", "class_name": "Player" },
         { "name": "PARTY", "class_name": "Party" },
       ],
     },

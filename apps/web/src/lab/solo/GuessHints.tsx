@@ -1,4 +1,3 @@
-import { colorWord } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { GuessKeys } from '../../components/Keys';
 import { TileRow } from '../../components/TileRow';
@@ -11,120 +10,102 @@ import { useTyping } from '../../lib/typing';
 import { announce, busy, guessDraft, notice } from '../../store';
 import { go } from '../path';
 import { clearTyping, isRealWord, refuse, useLetters } from '../table';
-import { targetAddress, TARGETS, type Target } from './rules';
+import { countdown, targetAddress, TARGETS, type Target } from './rules';
 
-/** A friend's hints, and the two words to guess from them. */
+/** A friend's hints, and the word to guess from them. */
 export function GuessHints({ target, hints }: { target: Target; hints: readonly string[] }) {
-  const { words } = target;
+  const length = target.word.length;
+  useLetters(length);
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const [turn, setTurn] = useState(0);
-  const [solved, setSolved] = useState<readonly string[]>([]);
-  const [misses, setMisses] = useState<readonly (readonly string[])[]>(words.map(() => []));
-  const [ended, setEnded] = useState(false);
-  const word = words[turn] ?? '';
-  useLetters(word.length);
+  const [misses, setMisses] = useState<readonly string[]>([]);
+  const [end, setEnd] = useState<'solved' | 'shown' | null>(null);
+  const steps = countdown(target.word, hints);
+  const clues = steps.map(({ hint, colors }) => ({ word: hint, colors }));
+  const left = steps.at(-1)?.left.length ?? 0;
+  const facts = knowledge(length, clues);
   const typed = guessDraft.value;
-  const guesses = misses.flat().length + solved.length;
-  const keys = knowledge(word.length, cluesFor(word, hints)).letters;
 
   async function guess() {
     if (busy.value) return;
-    const tried = guessDraft.value;
-    const about = { partner: 'your friend', length: word.length };
-    if (tried.length !== word.length) {
+    const word = guessDraft.value;
+    const about = { partner: 'your friend', length };
+    if (word.length !== length) {
       refuse(describeError('wrong-length', undefined, about));
       return;
     }
-    if (misses[turn]?.includes(tried)) {
-      refuse(describeError('already-guessed', tried, about));
+    if (misses.includes(word)) {
+      refuse(describeError('already-guessed', word, about));
       return;
     }
     busy.value = true;
-    const right = tried === word;
+    const right = word === target.word;
     // Asking about the right word would hint at it.
-    if (right || (await isRealWord(tried))) {
+    if (right || (await isRealWord(word))) {
       await straighten(right);
       if (right) {
         await wave();
-        const other = words.findIndex((w) => w !== word && !solved.includes(w));
-        setSolved([...solved, word]);
-        if (other < 0) setEnded(true);
-        else {
-          announce(`${upper(word)} is right. One to go.`);
-          setTurn(other);
-        }
+        setEnd('solved');
       } else {
-        setMisses(misses.map((m, i) => (i === turn ? [...m, tried] : m)));
-        announce(`${upper(tried)} isn’t it.`);
+        setMisses([...misses, word]);
+        announce(`${upper(word)} isn’t it.`);
       }
       clearTyping();
     }
     busy.value = false;
   }
   useTyping(() => {
-    if (!ended) void guess();
+    if (!end) void guess();
   });
 
-  if (ended) return <Answer target={target} solved={solved} guesses={guesses} />;
+  if (end) return <Answer target={target} solved={end === 'solved'} guesses={misses.length + 1} />;
   return (
     <main class="screen turn solo">
-      <h1 ref={headingRef} tabIndex={-1} class="screen-title count-title">
-        Guess both from a friend’s {hints.length === 1 ? 'hint' : `${hints.length} hints`}
+      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+        {hints.length === 1 ? 'One hint' : `${hints.length} hints`}. What’s the word?
       </h1>
-      {words.map((w, i) => {
-        const clues = cluesFor(w, hints);
-        const facts = knowledge(w.length, clues);
-        const active = i === turn;
-        const guessed = active ? typed : '';
-        const name = `${i === 0 ? 'first' : 'second'} word`;
-        return (
-          <WordPanel
-            key={w}
-            id={`guess-${i}`}
-            title={i === 0 ? 'First word' : 'Second word'}
-            owner={2}
-            giver={1}
-            size="small"
-            length={w.length}
-            facts={facts}
-            solved={solved.includes(w) ? w : undefined}
-            clues={clues}
-            cluesLabel="Your friend’s hints"
-            misses={misses[i] ?? []}
-            input={{
-              word: guessed,
-              colors: Array.from(guessed, (letter, n) =>
-                facts.known[n] === letter ? ('green' as const) : undefined,
-              ),
-              slots: w.length,
-              active,
-              label: guessed
-                ? `Guess the ${name}: ${upper(guessed)}, ${guessed.length} of ${w.length} letters`
-                : `Guess the ${name}, ${w.length} letters`,
-              onActivate: () => {
-                if (active || busy.value) return;
-                clearTyping();
-                setTurn(i);
-              },
-            }}
-          />
-        );
-      })}
+      <p class="muted">
+        From a friend. Teal is the right spot, orange is in the word.
+        {left === 1 && ' Only one everyday word fits.'}
+      </p>
+      <WordPanel
+        id="guess"
+        title="The word"
+        owner={2}
+        giver={1}
+        size="big"
+        length={length}
+        facts={facts}
+        clues={clues}
+        cluesLabel="Your friend’s hints"
+        misses={misses}
+        input={{
+          word: typed,
+          colors: Array.from(typed, (letter, i) =>
+            facts.known[i] === letter ? ('green' as const) : undefined,
+          ),
+          slots: length,
+          active: true,
+          label: typed
+            ? `Guess the word: ${upper(typed)}, ${typed.length} of ${length} letters`
+            : `Guess the word, ${length} letters`,
+          onActivate: () => undefined,
+        }}
+      />
       <div class="controls">
         {notice.value && (
           <p class="notice" role="alert">
             {notice.value}
           </p>
         )}
-        <GuessKeys letters={keys} />
+        <GuessKeys letters={facts.letters} />
         <div class="controls-actions">
-          {misses.flat().length > 0 && (
+          {misses.length > 0 && (
             <button
               type="button"
               class="button button--quiet"
               onClick={() => {
                 clearTyping();
-                setEnded(true);
+                setEnd('shown');
               }}
             >
               Show me
@@ -144,34 +125,19 @@ export function GuessHints({ target, hints }: { target: Target; hints: readonly 
   );
 }
 
-/** The hints, colored for one of the words. */
-const cluesFor = (word: string, hints: readonly string[]) =>
-  hints.map((hint) => ({ word: hint, colors: colorWord(hint, word) }));
-
-function Answer({
-  target,
-  solved,
-  guesses,
-}: {
-  target: Target;
-  solved: readonly string[];
-  guesses: number;
-}) {
+function Answer({ target, solved, guesses }: { target: Target; solved: boolean; guesses: number }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  // Not the words they've just seen.
+  // Not the word they've just seen.
   const next = TARGETS[target.number] ?? target;
-  const both = solved.length === target.words.length;
   return (
     <main class="home first">
       <div class="first-intro solo-done">
-        {target.words.map((word) => (
-          <TileRow key={word} word={word} label="The word" />
-        ))}
+        <TileRow word={target.word} label="The word" />
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-          {both ? 'You got them both' : solved.length > 0 ? 'You got one' : 'Those were the words'}
+          {solved ? 'You got it' : 'That was the word'}
         </h1>
         <p class="first-lede muted">
-          {both && `In ${guesses} guesses. `}
+          {solved && `In ${guesses} ${guesses === 1 ? 'guess' : 'guesses'}. `}
           Now give hints of your own to send back.
         </p>
       </div>

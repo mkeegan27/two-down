@@ -8,7 +8,7 @@ import {
   type WebSocketRoute,
 } from '@playwright/test';
 import type { ClientMessage, ServerMessage, TeamInfo } from '@two-down/game';
-import { opened } from './sample';
+import { opened, realWord, shortHint } from './sample';
 
 /**
  * What happens when two phones don't behave: connections that drop at the
@@ -59,28 +59,6 @@ async function inTurnOrder<T extends { page: Page }>(a: T, b: T): Promise<[T, T]
   return (await heading(a.page).textContent()) === 'Your turn' ? [a, b] : [b, a];
 }
 
-/** A real word of three letters from the tiles this phone holds. */
-async function shortHint(page: Page): Promise<string> {
-  const res = await page.request.get('/api/team/today');
-  return realWord(page, ((await res.json()) as { view: { hand: string[] } }).view.hand);
-}
-
-/** A real word of three letters from `hand`. */
-async function realWord(page: Page, hand: string[]): Promise<string> {
-  const tries = hand.flatMap((a, i) =>
-    hand.flatMap((b, j) =>
-      hand.flatMap((c, k) => (i !== j && j !== k && i !== k ? [a + b + c] : [])),
-    ),
-  );
-  for (let i = 0; i < tries.length; i += 16) {
-    const res = await page.request.get(`/api/words?w=${tries.slice(i, i + 16).join(',')}`);
-    const { words } = (await res.json()) as { words: Record<string, boolean> };
-    const found = Object.keys(words).find((w) => words[w]);
-    if (found) return found;
-  }
-  throw new Error('No three-letter word in this hand');
-}
-
 /** Puts a switch on a phone's connection to the game, before it connects. */
 async function flakyConnection(page: Page) {
   let open: WebSocketRoute | null = null;
@@ -89,6 +67,8 @@ async function flakyConnection(page: Page) {
     up: true,
     /** Whether the server's messages arrive. */
     hear: true,
+    /** Whether this phone's messages reach the server. */
+    speak: true,
     /** The address of every connection it made. */
     connects: [] as string[],
     drop: async () => {
@@ -106,6 +86,9 @@ async function flakyConnection(page: Page) {
     server.onMessage((message) => {
       if (link.hear) ws.send(message);
     });
+    ws.onMessage((message) => {
+      if (link.speak) server.send(message);
+    });
   });
   return link;
 }
@@ -113,11 +96,17 @@ async function flakyConnection(page: Page) {
 /**
  * Sends raw messages into today's room from inside a page, one at a time, and
  * returns the first view and then the answer to each. Later views are skipped:
- * they also come when the partner connects.
+ * they also come when the partner connects. Before the partner joins there's no
+ * view, as there are no words yet: pass `alone`.
  */
-function talk(page: Page, teamId: string, messages: (ClientMessage | string)[]) {
+function talk(
+  page: Page,
+  teamId: string,
+  messages: (ClientMessage | string)[],
+  { alone = false } = {},
+) {
   return page.evaluate(
-    async ([id, raw]) => {
+    async ([id, raw, alone]) => {
       const ws = new WebSocket(`ws://${location.host}/api/room?team=${id}`);
       const heard: unknown[] = [];
       let wake: (() => void) | undefined;
@@ -134,15 +123,16 @@ function talk(page: Page, teamId: string, messages: (ClientMessage | string)[]) 
           });
         }
       };
-      await next(1);
+      if (alone) await new Promise((resolve) => (ws.onopen = resolve));
+      else await next(1);
       for (const [i, message] of raw.entries()) {
         ws.send(message);
-        await next(i + 2);
+        await next(i + (alone ? 1 : 2));
       }
       ws.close();
       return heard;
     },
-    [teamId, messages.map((m) => (typeof m === 'string' ? m : JSON.stringify(m)))] as const,
+    [teamId, messages.map((m) => (typeof m === 'string' ? m : JSON.stringify(m))), alone] as const,
   ) as Promise<ServerMessage[]>;
 }
 
@@ -170,22 +160,56 @@ test('keeps a hint that could not be sent, and sends it once the connection is b
   link.up = false;
   await link.drop();
   await first.page.keyboard.type(hint);
-  await play.click();
+  // Enter, not Play: the button turns into Reconnecting a moment after the drop.
+  await first.page.keyboard.press('Enter');
   await expect(first.page.getByRole('alert')).toHaveText('Not connected. Trying again…');
   // Play is the one thing that can't be done. The word stays, and so do the keys.
   await expect(first.page.getByRole('button', { name: 'Reconnecting' })).toBeDisabled();
   await expect(first.page.getByRole('button', { name: 'Shuffle tiles' })).toBeEnabled();
 
   link.up = true;
-  await expect(async () => {
-    await play.click({ timeout: 500 });
-    await expect(second.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible({
-      timeout: 1000,
-    });
-  }).toPass({ timeout: 20_000 });
+  // Play comes back with the connection, and one tap is enough.
+  await play.click();
+  await expect(heading(second.page)).toHaveText('Your turn', { timeout: 10_000 });
   await expect(
     second.page.getByRole('list', { name: /^Hints from/ }).getByRole('listitem'),
   ).toHaveCount(1);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('connects again when a hint gets no answer on a connection that looks open', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const links = new Map([
+    [s.page, await flakyConnection(s.page)],
+    [m.page, await flakyConnection(m.page)],
+  ]);
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first, second] = await inTurnOrder(s, m);
+  const link = links.get(first.page);
+  if (!link) throw new Error('no link');
+  const hint = await shortHint(first.page);
+
+  // Nothing gets through either way, and nothing says so.
+  link.speak = false;
+  link.hear = false;
+  link.up = false;
+  await first.page.keyboard.type(hint);
+  await first.page.keyboard.press('Enter');
+  await expect(first.page.getByRole('alert')).toHaveText('Not connected. Trying again…', {
+    timeout: 15_000,
+  });
+  await expect(first.page.getByRole('button', { name: 'Reconnecting' })).toBeDisabled();
+
+  link.speak = true;
+  link.hear = true;
+  link.up = true;
+  await first.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }).click();
+  await expect(heading(second.page)).toHaveText('Your turn', { timeout: 10_000 });
   await Promise.all([s.close(), m.close()]);
 });
 
@@ -356,7 +380,10 @@ test('holds the game until the partner joins, and turns away nonsense', async ({
   await s.page.goto('/');
   await m.page.goto('/');
   const move: ClientMessage = { type: 'move', turn: 1, move: { kind: 'hint', word: 'zzz' } };
-  expect(reasons(await talk(s.page, team.id, [move]))).toEqual(['view', 'waiting-for-partner']);
+  expect(reasons(await talk(s.page, team.id, [move], { alone: true }))).toEqual([
+    // There are no words to play with until there's someone to pick them for.
+    'bad-message',
+  ]);
 
   await joinTeam(m.page, team.invite);
   const junk = ['', 'hello', '[]', '{"type":"win"}', `"${'x'.repeat(2000)}"`];
@@ -394,15 +421,15 @@ test('shows a move in every tab the player has open', async ({ browser }, info) 
   await Promise.all([s.close(), m.close()]);
 });
 
-test('stops a phone at six teams, and keeps the six', async ({ browser }, info) => {
+test('stops a phone at twenty teams, and keeps the twenty', async ({ browser }, info) => {
   const s = await phone(browser, info);
   const other = await phone(browser, info);
-  for (let i = 0; i < 6; i++) await startTeam(s.page);
-  const seventh = await s.page.request.post('/api/team', { data: { name: 'Sam' } });
-  expect(seventh.status()).toBe(409);
+  for (let i = 0; i < 20; i++) await startTeam(s.page);
+  const another = await s.page.request.post('/api/team', { data: { name: 'Sam' } });
+  expect(another.status()).toBe(409);
   const { invite } = await startTeam(other.page, 'Alex');
   expect((await joinTeam(s.page, invite, 'Sam')).status()).toBe(409);
-  expect(await (await s.page.request.get('/api/teams')).json()).toHaveLength(6);
+  expect(await (await s.page.request.get('/api/teams')).json()).toHaveLength(20);
   // Being full didn't use up Alex's link.
   expect((await s.page.request.get(`/api/join/${invite ?? ''}`)).status()).toBe(200);
   await Promise.all([s.close(), other.close()]);
@@ -446,19 +473,19 @@ test('refuses requests the app would never send', async ({ browser, request }, i
 
 test('starts no team for a first hint that can’t be played', async ({ browser }, info) => {
   const s = await phone(browser, info);
-  const day = (offset: number) =>
-    new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const opening = await s.page.request.get('/api/opening');
+  const { puzzle } = (await opening.json()) as { puzzle: string };
   const send = async (hint: unknown) =>
     (
       await s.page.request.post('/api/team', { data: { name: 'Sam', timeZone: 'UTC', hint } })
     ).status();
-  // Too old, not out yet, or not a date at all.
-  for (const date of [day(-2), day(2), 'today', null]) {
-    expect(await send({ date, word: 'hare' }), String(date)).toBe(410);
+  // The day's words, ones that don't exist, or nothing at all.
+  for (const other of [`day:${new Date().toISOString().slice(0, 10)}`, 'own:99999', 'own:', null]) {
+    expect(await send({ puzzle: other, word: 'hare' }), String(other)).toBeGreaterThanOrEqual(400);
   }
   // Not in the starter's tiles, too short, or not a word.
   for (const word of ['zzzz', 'a', 'ha re', 7, null]) {
-    expect(await send({ date: day(0), word }), String(word)).toBe(400);
+    expect(await send({ puzzle, word }), String(word)).toBe(400);
   }
   expect(await (await s.page.request.get('/api/teams')).json()).toEqual([]);
   await s.close();
@@ -504,15 +531,15 @@ test('offers a new link when the invite on screen has expired', async ({ browser
   await s.close();
 });
 
-test('asks for a new hint when midnight passes while the first is being spelled', async ({
+test('asks for a new hint when the words went out from another tab while it was being spelled', async ({
   browser,
 }, info) => {
   const s = await phone(browser, info);
-  // Playing the hint finds that the server is on to the next day.
+  // Playing the hint finds that this phone is on to other words.
   await s.page.route('**/api/opening?*hint=*', async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as Record<string, unknown>;
-    await route.fulfill({ response, json: { ...body, date: '2030-01-01' } });
+    await route.fulfill({ response, json: { ...body, puzzle: 'own:99999' } });
   });
   const tiles = s.page.waitForResponse(/\/api\/opening/);
   await s.page.goto('/');
@@ -521,7 +548,7 @@ test('asks for a new hint when midnight passes while the first is being spelled'
   await expect(heading(s.page)).toHaveText('Start with a hint');
   await s.page.keyboard.type(await realWord(s.page, view.hand));
   await s.page.keyboard.press('Enter');
-  await expect(s.page.getByRole('alert')).toHaveText('There’s a new puzzle now. Spell a new hint.');
+  await expect(s.page.getByRole('alert')).toHaveText('There are new words now. Spell a new hint.');
   await expect(heading(s.page)).toHaveText('Start with a hint');
   await s.close();
 });
@@ -601,8 +628,10 @@ test('keeps a hint the server was too busy for', async ({ browser }, info) => {
     await p.routeWebSocket(/\/api\/room/, (ws) => {
       const server = ws.connectToServer();
       ws.onMessage((message) => {
-        if (busy) ws.send(JSON.stringify({ type: 'refused', reason: 'too-fast' }));
-        else server.send(message);
+        // Only a move hears back. A letter being typed is just dropped.
+        const move = String(message).includes('"type":"move"');
+        if (busy && move) ws.send(JSON.stringify({ type: 'refused', reason: 'too-fast' }));
+        else if (!busy) server.send(message);
       });
     });
   }

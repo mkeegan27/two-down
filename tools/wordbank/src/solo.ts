@@ -1,8 +1,8 @@
 /**
  * Puzzles for the two solo experiments in the app's lab.
  *
- * - **Down to one:** you see two words, and give hints for both at once until no
- *   other everyday word fits them. Every pair has a hint that does it alone.
+ * - **Down to one:** you see a word and give hints for it until no other
+ *   everyday word fits them. Every word here has a hint that does it alone.
  * - **What fits?** is the other way round: you get a hint and its colors, and
  *   find every word they fit.
  *
@@ -19,7 +19,7 @@ import { schedulable } from './schedule.ts';
 import { FAMILIAR_ZIPF } from './words.ts';
 
 export const SOLO_LENGTH = 7;
-/** How many hints to keep that do both Down to one words alone. */
+/** How many hints to keep that do a Down to one word alone. */
 const EXAMPLES = 8;
 /** How many What fits? puzzles there are. */
 const FITS = 60;
@@ -35,8 +35,8 @@ const SAMPLES = ['dolphin', 'harvest'];
 export interface SoloData {
   /** Everyday words of one length, most familiar first: what "possible" is counted from. */
   everyday: string[];
-  /** `best` is the most familiar hints that get both words down to one alone. */
-  downToOne: { words: [string, string]; best: string[] }[];
+  /** `best` is the most familiar hints that fit only the word. */
+  downToOne: { word: string; best: string[] }[];
   /** `fits` is every everyday word the hint's colors fit. */
   whatFits: { hint: string; colors: TileColor[]; fits: string[] }[];
 }
@@ -106,26 +106,14 @@ export function buildSolo(bank: readonly BankWord[], familiarity: Map<string, nu
     .filter((w) => w.giveaways.length > 0 && w.word.length === SOLO_LENGTH)
     .filter((w) => w.zipf >= WELL_KNOWN_ZIPF)
     .map((w) => w.word);
-  /** For each word, the hints that leave it alone, most familiar first. */
-  const pins = new Map(
-    [...SAMPLES, ...shuffled(refused, 'down-to-one')].map((word) => [
-      word,
-      known.filter((hint) => !hint.includes(word) && fitting(hint, word, 2).length === 1),
-    ]),
-  );
-  const downToOne: SoloData['downToOne'] = [];
-  // Each word goes with the first one left that shares a hint with it.
-  for (const [word, hints] of pins) {
-    pins.delete(word);
-    const does = new Set(hints);
-    for (const [other, others] of pins) {
-      const best = others.filter((hint) => does.has(hint)).slice(0, EXAMPLES);
-      if (best.length === 0) continue;
-      downToOne.push({ words: [word, other], best });
-      pins.delete(other);
-      break;
+  const downToOne = [...SAMPLES, ...shuffled(refused, 'down-to-one')].flatMap((word) => {
+    const best: string[] = [];
+    for (const hint of known) {
+      if (hint.includes(word) || fitting(hint, word, 2).length > 1) continue;
+      if (best.push(hint) === EXAMPLES) break;
     }
-  }
+    return best.length > 0 ? [{ word, best }] : [];
+  });
 
   const daily = new Set(schedulable(bank, false).map((w) => w.word));
   const taken = new Set<string>();

@@ -12,5 +12,5 @@ import { dataPath, readFamiliarity } from '../words.ts';
 const solo = buildSolo(readBank(), readFamiliarity());
 writeFileSync(dataPath('solo.json'), serializeSolo(solo));
 console.log(
-  `Rebuilt data/solo.json: ${solo.downToOne.length} pairs of words, ${solo.whatFits.length} hints`,
+  `Rebuilt data/solo.json: ${solo.downToOne.length} words, ${solo.whatFits.length} hints`,
 );

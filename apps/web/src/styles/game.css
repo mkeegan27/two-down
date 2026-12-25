@@ -133,6 +133,11 @@
   font-size: var(--text-xl);
 }
 
+/* Six letters, small enough to fit the narrowest phones. */
+.code-input--long {
+  --tile-size: min(2.75rem, 12vw);
+}
+
 .code-input input {
   position: absolute;
   inset: 0;
@@ -167,8 +172,15 @@
   gap: var(--space-4);
 }
 
-/* Several teams: a rule between them. */
-.team-section + .team-section {
+.app-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Several teams: a rule between them, and before the code for the Home Screen app. */
+.team-section + .team-section,
+.team-section + .app-code {
   padding-top: var(--space-5);
   border-top: 1px solid var(--color-rule);
 }
@@ -273,7 +285,8 @@
   position: absolute;
   top: 100%;
   right: 0;
-  z-index: 10;
+  /* Over the blocks in the air (.tile-flying). */
+  z-index: 11;
   display: flex;
   flex-direction: column;
   width: min(18rem, calc(100vw - 2 * var(--space-4)));
@@ -656,6 +669,11 @@
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
+}
+
+/* One that scrolls with the page. */
+.tile-flying--page {
+  position: absolute;
 }
 
 /* A row of slots to type into. Tapping it points the keys at that word. */
@@ -1818,19 +1836,6 @@
 }
 
 /* Extra games once today's is over: a card like today's, with the main button. */
-.extra-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  margin-top: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: 0 3px 0 var(--color-rule);
-  text-align: center;
-}
-
 .yesterday-title {
   font-size: var(--text-base);
   font-weight: 700;
@@ -1927,6 +1932,15 @@
   border-radius: inherit;
   opacity: 0;
   cursor: pointer;
+}
+
+/* It's your turn with them. */
+.who-turn {
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--color-ink);
 }
 
 /* Picked: outlined, so it doesn't read as another dark button beside Play. */
@@ -2556,33 +2570,8 @@
 
 .count {
   line-height: 1;
-  font-size: var(--text-2xl);
+  font-size: var(--text-3xl);
   font-variant-numeric: tabular-nums;
-}
-
-.solo-word {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.solo-word .word-panel-title {
-  line-height: 1.1;
-  color: var(--color-ink);
-  font-family: var(--font-serif);
-  font-size: var(--text-base);
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.solo-word .seat-mark::before {
-  display: none;
-}
-
-.solo-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
 }
 
 .steps,

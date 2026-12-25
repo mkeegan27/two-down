@@ -1,7 +1,7 @@
 import { partnerOf, type TeamInfo } from '@two-down/game';
 import { useState } from 'preact/hooks';
 import { sendPlayLink } from '../lib/nudge';
-import { announce, extraNumber, partnerJoined, team } from '../store';
+import { announce, extraNumber, inviteGame, partnerJoined, team } from '../store';
 
 /**
  * "Invite Sam to play": a link for a partner who's already on your team. It
@@ -19,9 +19,11 @@ export function NudgePartner({ of }: { of?: TeamInfo | null | undefined }) {
   const them = t.names[partnerOf(t.seat)] ?? 'your partner';
 
   async function send(to: TeamInfo) {
-    const result = await (extra === null
-      ? sendPlayLink(to, `${me} is ready for today’s 2 Down.`)
-      : sendPlayLink(to, `${me} started an extra game of 2 Down.`, { extra }));
+    const text =
+      extra === null || inviteGame.value
+        ? `${me} is ready for today’s 2 Down.`
+        : `${me} started an extra game of 2 Down.`;
+    const result = await sendPlayLink(to, text, extra === null ? {} : { extra });
     if (result === 'copied') {
       setCopied(true);
       announce(`Link copied. Send it to ${them}.`);

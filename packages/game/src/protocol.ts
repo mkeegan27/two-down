@@ -29,7 +29,21 @@ export type ClientMessage =
   | { type: 'reveal' }
   /** Withdraw your ask to reveal, or turn down your partner's. */
   | { type: 'keep-playing' }
+  | Spelling
   | LookingMessage;
+
+/**
+ * How many letters the player whose turn it is has down, and for what. Only
+ * ever how many: which ones would tell their partner more than a hint may.
+ * It's passed on as it comes and never kept.
+ */
+export interface Spelling {
+  type: 'spelling';
+  /** The `moveNumber` it's for. */
+  turn: number;
+  kind: 'hint' | 'guess';
+  count: number;
+}
 
 /** What `/api/team` tells a phone about the team it has a seat on. */
 export interface TeamInfo {
@@ -55,12 +69,16 @@ export interface TeamInfo {
   practice?: true;
   /** The first hint, sent with the invite, while it waits for the partner to join. */
   hint?: { word: string; colors: TileColor[] };
+  /** Whether a game is waiting on this player, where the phone has more than one partner to look out for. */
+  waiting?: boolean;
   /** The partner joined the day after that hint: `today` is its day until the game is finished. */
   late?: true;
-  /** Extra games, once both have joined and where there are any. */
+  /** Games besides the day's. */
   extra?: {
     /** The number of the one being played, counting from 1, or null. */
     open: number | null;
+    /** Set when that one was opened today, or is waiting in an invite, so it comes before the day's. */
+    today?: true;
     /** How many more this pair can start. */
     left: number;
   };
@@ -81,6 +99,8 @@ export type ServerMessage =
       date: IsoDate;
       /** Set in an extra game: which one, counting from 1. `date` is then the day it started. */
       extra?: number;
+      /** Set when that's the game an invite opened with, which counts toward stats like a day's. */
+      invite?: true;
       view: PlayerView;
       team: TeamView;
       /** The seat asking to reveal the words, waiting on the other to agree. */
@@ -88,13 +108,18 @@ export type ServerMessage =
       /** Whoever's turn it is wasn't looking, and has been sent a notification. */
       notified: boolean;
     }
+  /** The partner put a letter down, or took one back. */
+  | Spelling
   /** A move that wasn't played, and why. It cost nothing. */
   | { type: 'refused'; reason: RefusalReason; detail?: string }
+  /** The two of you were partners already, so this game is now extra game `extra` on that team. */
+  | { type: 'game-moved'; team: string; extra: number }
   | SeatMovedMessage;
 
 /** The longest client message worth reading. A move is well under this. */
 export const MAX_MESSAGE_BYTES = 512;
 
+const MAX_LETTERS = 15;
 const WORD = /^[a-z]{1,15}$/i;
 
 /** Reads a message from a phone, or null if it isn't one. */
@@ -113,10 +138,17 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   if (data.type === 'looking' && typeof data.here === 'boolean') {
     return { type: 'looking', here: data.here };
   }
-  if (data.type !== 'move') return null;
+  if (data.type !== 'move' && data.type !== 'spelling') return null;
 
   const { turn, move } = data;
   if (typeof turn !== 'number' || !Number.isInteger(turn) || turn < 1) return null;
+  if (data.type === 'spelling') {
+    const { kind, count } = data;
+    if (kind !== 'hint' && kind !== 'guess') return null;
+    if (typeof count !== 'number' || !Number.isInteger(count)) return null;
+    if (count < 0 || count > MAX_LETTERS) return null;
+    return { type: 'spelling', turn, kind, count };
+  }
   if (!isRecord(move)) return null;
   if (move.kind === 'pass') return { type: 'move', turn, move: { kind: 'pass' } };
   if ((move.kind === 'hint' || move.kind === 'guess') && typeof move.word === 'string') {

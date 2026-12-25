@@ -35,6 +35,7 @@ import {
   type RefusalReason,
   type Seat,
   type ServerMessage,
+  type Spelling,
   type TeamInfo,
   type LifetimeStats,
   type TeamView,
@@ -52,7 +53,7 @@ import {
   type Names,
 } from './lib/describe';
 import { canShare, copyInviteLink, sendInvite } from './lib/invite';
-import { closeNotices, syncPush } from './lib/push';
+import { closeNotices, inHomeScreenApp, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
@@ -62,8 +63,8 @@ import {
   loadSavedStats,
   saveHome,
   saveStats,
-  loadSeen,
   saveSeen,
+  turnsSeen,
   loadDraft,
   loadGame,
   loadGuide,
@@ -139,7 +140,7 @@ export const openingHint = signal<Extract<Turn, { kind: 'hint' }> | null>(null);
 /** The invite this phone is answering, while it plays its first turn before joining. */
 const answering = signal<{ code: string; from: string } | null>(null);
 /** The answer, from joining with it until the game room has played it. */
-let answer: { team: string; date: IsoDate; word: string } | null = null;
+let answer: { team: string; game: string; word: string } | null = null;
 
 // Two phones.
 /** What the start screen showed last time. It opens on this, then catches up. */
@@ -180,6 +181,13 @@ export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(
 export const extraViews = signal<ReadonlyMap<string, PlayerView | null>>(
   new Map(lastGames.map(([id, g]) => [id, g.extra])),
 );
+/** Whether each team has the day's puzzle today, or words of its own because one of them has had it. */
+const dailies = signal<ReadonlyMap<string, boolean>>(
+  new Map(lastGames.map(([id, g]) => [id, g.daily])),
+);
+/** Whether a team's game for the day is the day's puzzle, as far as this phone knows. */
+export const onDaysPuzzle = (t: TeamInfo | null | undefined) =>
+  !t || (dailies.value.get(t.id) ?? true);
 /** Each team's game from yesterday, if it was left unfinished and can still be finished. */
 export const yesterdayGames = signal<ReadonlyMap<string, api.TodayGames['yesterday']>>(
   new Map(lastGames.map(([id, g]) => [id, g.yesterday])),
@@ -211,6 +219,7 @@ effect(() => {
     games[id] = {
       date,
       view,
+      daily: dailies.value.get(id) ?? true,
       yesterday: yesterdayGames.value.get(id) ?? null,
       extra: extraViews.value.get(id) ?? null,
     };
@@ -233,13 +242,15 @@ export const practiceVisible = computed(
 );
 /** Whether the game being played is a practice game. */
 export const practicing = computed(() => playMode.value === 'live' && !!team.value?.practice);
+/** Whether it's one an invite opened with, which counts like a day's. */
+export const inviteGame = signal(false);
 /** The team whose invite brought this phone to its first game, until it has taken a turn there. */
 const guidedTeam = signal<string | null>(loadGuide());
 /** Whether the turn on screen is that first one, which is only about giving a hint. */
 export const guiding = computed(
   () =>
     playMode.value === 'live' &&
-    extraNumber.value === null &&
+    (extraNumber.value === null || inviteGame.value) &&
     !!team.value &&
     team.value.id === guidedTeam.value &&
     canHint(),
@@ -271,6 +282,8 @@ const roomKey = computed(() =>
 );
 /** True from sending a move until the server plays or refuses it. */
 let moveInFlight = false;
+/** How many moves this phone has sent, so a late timer knows whose answer it was waiting for. */
+let movesSent = 0;
 
 /** The hint being spelled this turn. */
 export const draft = signal<compose.Draft>([]);
@@ -356,7 +369,7 @@ export const finishingYesterday = computed(
   () =>
     playMode.value === 'live' &&
     !practicing.value &&
-    extraNumber.value === null &&
+    (extraNumber.value === null || inviteGame.value) &&
     !!team.value &&
     roomDate.value === addDays(team.value.today, -1),
 );
@@ -383,6 +396,8 @@ export const localOver = computed(() => {
 });
 /** Whether the partner has today's game open, on two phones. */
 export const partnerOnline = computed(() => liveTeam.value?.online[partner.value] ?? false);
+/** What the partner has down so far on their turn: how many letters, never which. */
+export const partnerSpelling = signal<Pick<Spelling, 'kind' | 'count'> | null>(null);
 
 /** Which screen the player sees: `screen`, or the step on one that has several. */
 export const place = computed(() => {
@@ -589,6 +604,7 @@ export async function rollOver(): Promise<void> {
       today.value = localToday();
       todayViews.value = new Map();
       extraViews.value = new Map();
+      dailies.value = new Map();
       yesterdayGames.value = new Map();
     });
   }
@@ -612,7 +628,7 @@ export async function rollOver(): Promise<void> {
     return;
   const waiting = screen.value === 'invite';
   leaveRoom();
-  if (waiting && t.hasPuzzle) enterRoom(t);
+  if (waiting && t.hasPuzzle) enterCurrent(t);
 }
 
 /** Opens the one-phone game. */
@@ -762,9 +778,10 @@ export async function loadToday(teamId: string | undefined = homeTeam.value?.id)
   if (!teamId) return;
   todayFailed.value = false;
   try {
-    const { view, yesterday, extra } = await api.fetchToday(teamId);
+    const { view, daily, yesterday, extra } = await api.fetchToday(teamId);
     batch(() => {
       todayViews.value = new Map(todayViews.value).set(teamId, view);
+      dailies.value = new Map(dailies.value).set(teamId, daily);
       yesterdayGames.value = new Map(yesterdayGames.value).set(teamId, yesterday);
       extraViews.value = new Map(extraViews.value).set(teamId, extra);
     });
@@ -799,14 +816,7 @@ export function closeStats(): void {
 export async function checkTeam(): Promise<TeamInfo | null | undefined> {
   try {
     const all = await api.fetchTeams();
-    teamsChecked = true;
-    teams.value = all;
-    if (all.length > 0) markPlayed();
-    // A practice game being played isn't among the teams; it stays the current one.
-    const current = team.value;
-    team.value = current?.practice
-      ? current
-      : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
+    keepTeams(all);
   } catch {
     // Offline: the start screen still offers two phones, and asks again when tapped.
     teamsFailed.value = true;
@@ -814,6 +824,18 @@ export async function checkTeam(): Promise<TeamInfo | null | undefined> {
     if (!teamsChecked) return undefined;
   }
   return team.value;
+}
+
+/** Takes the server's list of teams, keeping the current one if it's still there. */
+function keepTeams(all: readonly TeamInfo[]): void {
+  teamsChecked = true;
+  teams.value = all;
+  if (all.length > 0) markPlayed();
+  // A practice game being played isn't among the teams; it stays the current one.
+  const current = team.value;
+  team.value = current?.practice
+    ? current
+    : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
 }
 
 /** The start screen's Try again, when it couldn't find out who this phone plays with. */
@@ -907,7 +929,8 @@ export async function answerInvite(code: string, from: string): Promise<void> {
     }
     screen.value = 'invited-turn';
   } catch (error) {
-    notice.value = linkGone(error) ? LINK_GONE : `Couldn’t open the game. ${whatNext(error)}`;
+    if (linkGone(error)) inviteClosed(code);
+    else notice.value = `Couldn’t open the game. ${whatNext(error)}`;
   } finally {
     busy.value = false;
   }
@@ -919,7 +942,20 @@ export function backToInvite(): void {
   screen.value = 'join';
 }
 
-const LINK_GONE = 'This link has expired or was already used. Ask for a new one.';
+const TOO_MANY_TRIES = 'Too many tries. Wait a few minutes, then try again.';
+/** An invite that closed, or whose words this player has now seen, while it was on screen. */
+export const closedInvite = signal<string | null>(null);
+
+/** Asks again what became of the invite, and shows that: usually that someone else got there first. */
+function inviteClosed(code: string): void {
+  notice.value = null;
+  batch(() => {
+    dropOpening();
+    closedInvite.value = code;
+    screen.value = 'join';
+  });
+}
+
 const linkGone = (error: unknown) =>
   error instanceof api.ApiError && (error.status === 404 || error.status === 410);
 
@@ -935,18 +971,21 @@ export async function sendAnswer(name: string): Promise<void> {
   if (!invite || !from || !hint || busy.value) return;
   const kept = draft.value;
   await join(invite.code, name, false, (t) => {
-    saveDraft(t.id, { game: from.date, hint: kept, guess: '' });
-    answer = { team: t.id, date: from.date, word: hint.word };
+    // By its number there: the two of them may have been on a team already.
+    const n = leadingExtra(t);
+    const game = n === null ? from.puzzle : `extra-${n}`;
+    saveDraft(t.id, { game, hint: kept, guess: '' });
+    answer = { team: t.id, game, word: hint.word };
     answering.value = null;
     opening.value = null;
   });
 }
 
 /** Plays the answer they joined with, if this is its game and it's still their turn. */
-function playAnswer(date: IsoDate): boolean {
+function playAnswer(): boolean {
   const a = answer;
   answer = null;
-  if (!a || a.team !== team.value?.id || a.date !== date || !myTurn.value) return false;
+  if (!a || a.team !== team.value?.id || a.game !== roomKey.value || !myTurn.value) return false;
   sendMove({ kind: 'hint', word: a.word });
   return moveInFlight;
 }
@@ -958,8 +997,8 @@ function dropOpening(): void {
   draft.value = [];
 }
 
-/** The day turned over before the hint was sent, so its puzzle is no longer today's. */
-const NEW_DAY = 'There’s a new puzzle now. Spell a new hint.';
+/** The hint for these words went out already, from another tab. */
+const NEW_WORDS = 'There are new words now. Spell a new hint.';
 
 /** Plays the first hint. The server checks it by the game's own rules; nothing is sent yet. */
 async function playFirstHint(word: string): Promise<void> {
@@ -972,8 +1011,8 @@ async function playFirstHint(word: string): Promise<void> {
       refuse(played.refused, played.detail);
       return;
     }
-    if (played.date !== opening.value?.date) {
-      await startWithHint(NEW_DAY);
+    if (played.puzzle !== opening.value?.puzzle) {
+      await startWithHint(NEW_WORDS);
       return;
     }
     const turn = played.view.turns.at(-1);
@@ -982,7 +1021,7 @@ async function playFirstHint(word: string): Promise<void> {
     openingHint.value = turn;
     screen.value = code ? 'sign-hint' : 'send-hint';
   } catch (error) {
-    if (answering.value && linkGone(error)) notice.value = LINK_GONE;
+    if (answering.value && linkGone(error)) inviteClosed(answering.value.code);
     else if (error instanceof api.ApiError) refuse('bad-message');
     else refuse('network');
   } finally {
@@ -1023,13 +1062,13 @@ export async function sendHint(name: string, by: 'invite' | 'link' = 'invite'): 
   busy.value = true;
   notice.value = null;
   try {
-    const t = await api.startTeam(name.trim(), { date: from.date, word: hint.word });
+    const t = await api.startTeam(name.trim(), { puzzle: from.puzzle, word: hint.word });
     leaveRoom();
     dropOpening();
     keepTeam(t);
-    enterRoom(t);
+    enterCurrent(t);
   } catch (error) {
-    if (error instanceof api.ApiError && error.status === 410) await startWithHint(NEW_DAY);
+    if (error instanceof api.ApiError && error.status === 410) await startWithHint(NEW_WORDS);
     else notice.value = `Couldn’t send it. ${whatNext(error)}`;
     return;
   } finally {
@@ -1071,12 +1110,20 @@ export async function cancelInvite(): Promise<void> {
 
 /**
  * Opens the two-phone game for one team (the saved partner's, unless told
- * otherwise): starting a team, inviting, or straight into today's room. Given
- * yesterday's date as `day`, it goes back to finish that game instead.
+ * otherwise): starting a team, inviting, or straight into the game that's
+ * next. Given a date as `day`, it opens that day's: today's, whatever else is
+ * going, or yesterday's, to finish it.
  */
 export async function playTogether(teamId?: string, day: string | null = null): Promise<void> {
   notice.value = null;
   const wanted = teamId ?? team.value?.id ?? savedTeam.value?.id;
+  // The one this phone knows is going opens by its number, as in `playExtra`.
+  const known = teams.value?.find((t) => t.id === wanted);
+  const going = teamsChecked && day === null ? leadingExtra(known) : null;
+  if (known && going !== null && partnerJoined(known)) {
+    openExtra(known, going);
+    return;
+  }
   if (wanted !== undefined) selectTeam(wanted);
   // Ask afresh: the team's day may have turned over since the page opened.
   busy.value = true;
@@ -1105,7 +1152,30 @@ function openTeam(t: TeamInfo | null | undefined, day: string | null): void {
     notice.value = 'Today’s puzzle isn’t ready yet.';
     return;
   }
-  enterRoom(t);
+  if (day === t.today) enterRoom(t);
+  else enterCurrent(t);
+}
+
+/**
+ * The extra game that comes before the day's: the one an invite opened with,
+ * whether it's waiting for a friend or was opened today, or one that was
+ * started today. Null if the day's is next.
+ */
+export const leadingExtra = (t: TeamInfo | null | undefined): number | null =>
+  t?.extra?.today ? t.extra.open : null;
+
+/** Opens the game this team plays next. */
+function enterCurrent(t: TeamInfo): void {
+  enterRoom(t, t.today, leadingExtra(t));
+}
+
+/** Opens the game behind a link this phone has joined with already. */
+export async function openJoined(teamId: string): Promise<void> {
+  joinCode.value = null;
+  history.replaceState(null, '', '/');
+  await checkTeam();
+  screen.value = 'start';
+  await playTogether(teamId);
 }
 
 export async function createTeam(name: string): Promise<void> {
@@ -1153,15 +1223,49 @@ export async function makeShortCode(): Promise<void> {
   }
 }
 
-/** Opens the join screen for the link a typed four-letter code stands for. */
+/** Brings the teams in the browser into the Home Screen app, and shows the first new one. */
+async function bringTeams(code: string): Promise<void> {
+  busy.value = true;
+  notice.value = null;
+  try {
+    const brought = await api.bringTeams(code);
+    if (brought === 'wait') {
+      notice.value = TOO_MANY_TRIES;
+    } else if (brought === 'unknown') {
+      notice.value = 'That code doesn’t match. Check it in your browser, or get a new one there.';
+    } else if (brought === 'full') {
+      notice.value = 'That’s more teams than the app can hold. Leave one, then try again.';
+    } else if (brought.added.length === 0) {
+      notice.value = 'All your teams are here already.';
+    } else {
+      keepTeams(brought.teams);
+      goToStart();
+      pickHomeTeam(brought.added[0] ?? '');
+      announce(brought.added.length === 1 ? 'Your team is here.' : 'Your teams are here.');
+    }
+  } catch (error) {
+    notice.value = `Couldn’t bring your teams. ${whatNext(error)}`;
+  } finally {
+    busy.value = false;
+  }
+}
+
+/**
+ * Opens the join screen for the link a typed four-letter code stands for. In
+ * the Home Screen app, a longer code is one from the browser, for its teams.
+ */
 export async function enterShortCode(raw: string): Promise<void> {
   const code = raw.trim().toUpperCase();
+  if (inHomeScreenApp() && code.length > 4) {
+    await bringTeams(code);
+    return;
+  }
   busy.value = true;
   notice.value = null;
   try {
     const found = /^[A-Z]{4}$/.test(code) ? await api.lookUpShortCode(code) : 'unknown';
     if (found === 'wait') {
-      notice.value = 'Too many tries. Wait a few minutes, then try again.';
+      notice.value = TOO_MANY_TRIES;
     } else if (found === 'unknown') {
       notice.value = 'That code doesn’t match. Check it on your partner’s phone.';
     } else {
@@ -1214,7 +1318,7 @@ export async function join(
   try {
     const joined = await api.joinTeam(code, name.trim());
     if (!joined) {
-      notice.value = LINK_GONE;
+      inviteClosed(code);
       busy.value = false;
       return false;
     }
@@ -1228,7 +1332,7 @@ export async function join(
     // Read from the team joined: `names` doesn't have it until the game opens.
     announce(`You joined ${joined.names[partnerOf(joined.seat)] ?? 'your partner'}.`);
     // Stays busy until the game opens.
-    enterRoom(joined);
+    enterCurrent(joined);
     return true;
   } catch (error) {
     notice.value = `Couldn’t join. ${whatNext(error)}`;
@@ -1332,7 +1436,7 @@ export async function playExtra(teamId = team.value?.id): Promise<void> {
     } else {
       // The partner started the last one while this was open.
       await checkTeam();
-      notice.value = 'That was your last extra game.';
+      notice.value = 'You’ve played every extra game together.';
     }
   } catch (error) {
     busy.value = false;
@@ -1365,6 +1469,8 @@ function enterRoom(t: TeamInfo, day = t.today, extra: number | null = null): voi
   roomDate.value = day;
   extraNumber.value = extra;
   busy.value = partnerJoined(t);
+  // For the results of an invite's game, which say whether the day's puzzle is next.
+  if (extra !== null) void loadToday(t.id);
   socket = openRoom({
     team: t.id,
     room: () => {
@@ -1382,10 +1488,12 @@ function leaveRoom(): void {
   socket = null;
   roomDate.value = null;
   extraNumber.value = null;
+  inviteGame.value = false;
   liveView.value = null;
   liveTeam.value = null;
   revealAsk.value = null;
   partnerNotified.value = false;
+  partnerSpelling.value = null;
   moveInFlight = false;
 }
 
@@ -1404,11 +1512,8 @@ function showRoom(): void {
   if (screen.value !== shownUnderPage()) return;
   if (over.value) {
     // Won while this phone was away: it gets to celebrate too, the first time it looks.
-    const seen = team.value && loadSeen(team.value.id);
-    const news =
-      extraNumber.value === null &&
-      seen?.date === roomDate.value &&
-      seen.turns < (view.value?.turns.length ?? 0);
+    const seen = team.value && roomKey.value && turnsSeen(team.value.id, roomKey.value);
+    const news = typeof seen === 'number' && seen < (view.value?.turns.length ?? 0);
     if (news && status.value === 'won') celebrate();
     else if (screen.value !== 'win') screen.value = 'results';
     return;
@@ -1443,11 +1548,11 @@ effect(() => {
 // What's been looked at in the game, so the start screen can tell which letters are new.
 effect(() => {
   const v = liveView.value;
-  const date = roomDate.value;
+  const played = roomKey.value;
   const t = team.peek();
-  if (!v || !date || !t || playMode.value !== 'live') return;
+  if (!v || !played || !t || playMode.value !== 'live') return;
   if (screen.value === 'turn' || screen.value === 'win' || screen.value === 'results') {
-    saveSeen(t.id, { date, turns: v.turns.length });
+    saveSeen(t.id, played, v.turns.length);
   }
 });
 
@@ -1456,12 +1561,57 @@ effect(() => {
 effect(() => {
   const v = liveView.value;
   const t = team.peek();
-  if (!v || !t || t.practice || extraNumber.peek() !== null) return;
+  if (!v || !t || t.practice) return;
+  if (extraNumber.peek() !== null) {
+    extraViews.value = new Map(extraViews.peek()).set(t.id, v);
+    return;
+  }
   const day = roomDate.value;
   if (day === today.peek()) todayViews.value = new Map(todayViews.peek()).set(t.id, v);
   else if (day === addDays(today.peek(), -1) && (v.gaveUp || v.status === 'won'))
     yesterdayGames.value = new Map(yesterdayGames.peek()).set(t.id, null);
 });
+
+// While it's your turn and your partner is looking, they see how many letters you have down.
+// It's told again whenever they come back, since nothing keeps it.
+const spelling = computed(() => {
+  const v = liveView.value;
+  if (playMode.value !== 'live' || connection.value !== 'open' || !partnerOnline.value) return null;
+  if (!v || over.value || !myTurn.value) return null;
+  const count = mode.value === 'hint' ? draft.value.length : guessDraft.value.length;
+  return `${moveNumber(v)} ${mode.value} ${count}`;
+});
+effect(() => {
+  if (spelling.value === null) return;
+  // Opening a game clears the letters and puts them back. Only where that ends up matters.
+  queueMicrotask(tellSpelling);
+});
+
+let toldSpelling: string | null = null;
+effect(() => {
+  if (spelling.value === null) toldSpelling = null;
+});
+
+function tellSpelling(): void {
+  const now = spelling.peek();
+  if (now === null || now === toldSpelling) return;
+  const [turn, kind, count] = now.split(' ');
+  const sent = socket?.send({
+    type: 'spelling',
+    turn: Number(turn),
+    kind: kind === 'hint' ? 'hint' : 'guess',
+    count: Number(count),
+  });
+  if (sent) toldSpelling = now;
+}
+
+/** The partner put a letter down or took one back: a block comes or goes. */
+function onSpelling({ turn, kind, count }: Spelling): void {
+  const v = liveView.value;
+  if (!v || myTurn.value || turn !== moveNumber(v)) return;
+  if (screen.value === 'turn' && !guiding.value) motion.noteBoard(false);
+  partnerSpelling.value = count > 0 ? { kind, count } : null;
+}
 
 function onSocketStatus(next: SocketStatus): void {
   connection.value = next;
@@ -1472,13 +1622,16 @@ function onSocketStatus(next: SocketStatus): void {
     busy.value = false;
     refuse('offline');
   }
-  if (moveInFlight) {
-    moveInFlight = false;
-    busy.value = false;
-    // Their first turn, with the hint still on the rack.
-    if (screen.value === 'sign-hint') showRoom();
-    refuse('offline');
-  }
+  if (moveInFlight) moveUnanswered();
+}
+
+/** The connection went before the answer came. The word stays, to send again if it never got there. */
+function moveUnanswered(): void {
+  moveInFlight = false;
+  busy.value = false;
+  // Their first turn, with the hint still on the rack.
+  if (screen.value === 'sign-hint') showRoom();
+  refuse('offline');
 }
 
 /** Another phone took this seat with a new link, so this one is signed out. */
@@ -1500,13 +1653,35 @@ function onSeatMoved(): void {
  */
 async function onTurnedAway(teamId: string): Promise<void> {
   try {
-    if (!(await api.holdsSeat(teamId)) && socket && team.value?.id === teamId) onSeatMoved();
+    const held = await api.holdsSeat(teamId);
+    if (held === true || !socket || team.value?.id !== teamId) return;
+    if (held === false) onSeatMoved();
+    else await follow(held.moved);
   } catch {
     // Offline: the socket keeps trying.
   }
 }
 
+/**
+ * This game's team turned out to be one the two of them had already, so it's
+ * on that one now, as extra game `extra`. Goes along, if the game was on screen.
+ */
+async function follow(teamId: string, extra?: number): Promise<void> {
+  const here = GAME_SCREENS.has(screen.value) || screen.value === 'invite';
+  leaveRoom();
+  await checkTeam();
+  const t = teams.value?.find((x) => x.id === teamId);
+  if (!here || !t) return;
+  const n = extra ?? leadingExtra(t);
+  selectTeam(teamId);
+  enterRoom(t, t.today, n);
+}
+
 function onRoomMessage(message: ServerMessage): void {
+  if (message.type === 'game-moved') {
+    void follow(message.team, message.extra);
+    return;
+  }
   if (message.type === 'seat-moved') {
     onSeatMoved();
     return;
@@ -1522,6 +1697,11 @@ function onRoomMessage(message: ServerMessage): void {
     return;
   }
 
+  if (message.type === 'spelling') {
+    onSpelling(message);
+    return;
+  }
+
   // A view from another day's room (the server moved us on) starts afresh.
   const sameDay = extraNumber.value !== null || message.date === roomDate.value;
   const before = sameDay ? liveView.value : null;
@@ -1532,14 +1712,27 @@ function onRoomMessage(message: ServerMessage): void {
   revealAsk.value = message.revealAsk;
   partnerNotified.value = message.notified;
   const wasPaired = liveTeam.value !== null && bothSeated(liveTeam.value);
+  // Without a hint in the invite, there's no game to see until they're here.
+  const wasWaiting = before !== null || !partnerJoined();
   // Together, so nothing sees one day's view under another's date.
   batch(() => {
     liveView.value = message.view;
     liveTeam.value = message.team;
+    inviteGame.value = message.invite ?? false;
     roomDate.value = message.date;
+    // Played, so what they had down is on the board now.
+    if (!before || moves.length > 0) partnerSpelling.value = null;
   });
   if (!sameDay && screen.value === 'turn') resetTurn();
-  if (team.value) keepTeam({ ...team.value, names: message.team.names });
+  if (team.value) {
+    const { waiting } = team.value;
+    keepTeam({
+      ...team.value,
+      names: message.team.names,
+      // Only kept where there's another partner's game to come from.
+      ...(waiting !== undefined && { waiting: myTurn.value && message.view.turns.length > 0 }),
+    });
+  }
 
   // The first view, or the partner just joined: open the game.
   if (!before || (!wasPaired && bothSeated(message.team))) {
@@ -1552,10 +1745,10 @@ function onRoomMessage(message: ServerMessage): void {
       if (!elsewhere) screen.value = 'invite';
       return;
     }
-    if (before) announce(`${names.value[partner.value]} joined. ${turnLine()}`);
+    if (wasWaiting) announce(`${names.value[partner.value]} joined. ${turnLine()}`);
     if (elsewhere) return;
     // They spelled their first hint before joining, so it's played before anything else shows.
-    if (playAnswer(message.date)) return;
+    if (playAnswer()) return;
     showRoom();
     return;
   }
@@ -1580,7 +1773,8 @@ function onRoomMessage(message: ServerMessage): void {
     notice.value = null;
     if (guiding.value) setGuide(null);
     if (screen.value === 'sign-hint') {
-      if (team.value) saveDraft(team.value.id, { game: message.date, hint: [], guess: '' });
+      if (team.value && roomKey.value)
+        saveDraft(team.value.id, { game: roomKey.value, hint: [], guess: '' });
       showRoom();
     }
   }
@@ -1838,6 +2032,15 @@ function sendMove(move: Move): void {
   }
   moveInFlight = true;
   busy.value = true;
+  // A connection can die without closing, as when a phone changes networks. If no answer comes,
+  // connect again: the view that arrives says whether the move was played.
+  movesSent += 1;
+  const sent = movesSent;
+  setTimeout(() => {
+    if (!moveInFlight || movesSent !== sent) return;
+    socket?.reconnect();
+    moveUnanswered();
+  }, api.GIVE_UP_MS);
 }
 
 export async function playHint(): Promise<void> {

@@ -20,12 +20,13 @@ import { handleMetrics } from './metrics-live.ts';
 import { handleUpdates } from './updates-live.ts';
 import { handlePractice } from './practice-live.ts';
 import { handleParty } from './party-live.ts';
-import { handleOpening } from './opening.ts';
+import { handleOnePhone, handleOpening } from './opening.ts';
 import { handlePush } from './push-live.ts';
 import type { Env } from './objects.ts';
 
 export { GameRoom, JoinCodes, Metrics, Practice, Push, Team } from './objects.ts';
 export { Party } from './party-object.ts';
+export { Player } from './player.ts';
 
 export default {
   async fetch(request, env) {
@@ -52,7 +53,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     (await handleParty(request, env)) ??
     (await handleUpdates(request, env)) ??
     (await handleLive(request, env)) ??
-    handleOpening(request) ??
+    (await handleOpening(request, env)) ??
+    (await handleOnePhone(request, env)) ??
     handle(request)
   );
 }

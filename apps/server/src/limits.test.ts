@@ -19,7 +19,7 @@ function limiter(limit: number) {
 const setup = () => {
   const live = limiter(10);
   const start = limiter(2);
-  const env: LimitEnv = { LIVE_LIMIT: live, START_LIMIT: start };
+  const env: LimitEnv = { LIVE_LIMIT: live, START_LIMIT: start, TYPING_LIMIT: limiter(10) };
   return { env, live, start };
 };
 
@@ -56,9 +56,17 @@ describe('mayProceed', () => {
     expect(live.counts.get('203.0.113.7')).toBe(3);
   });
 
-  it('leaves word checks and the one-phone puzzle alone', async () => {
+  it('lets someone with twenty partners open the app', async () => {
     const { env, live } = setup();
-    for (const path of ['/api/health', '/api/words?w=stove', '/api/puzzle/2026-12-20']) {
+    const seat = () => formatSeat({ teamId: newTeamId(), seat: 1, token: newSeatToken() });
+    const cookie = `seat=${Array.from({ length: 20 }, seat).join('~')}`;
+    expect(await mayProceed(request('/api/teams', { headers: { cookie } }), env)).toBe(true);
+    expect(live.counts.get('203.0.113.7')).toBe(6);
+  });
+
+  it('leaves word checks alone', async () => {
+    const { env, live } = setup();
+    for (const path of ['/api/health', '/api/words?w=stove']) {
       expect(await mayProceed(request(path), env)).toBe(true);
     }
     expect(live.counts.size).toBe(0);

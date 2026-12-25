@@ -66,7 +66,11 @@ export abstract class PairRoom<
     });
   }
 
-  /** A new game for the first phone to arrive, or null if there's none to play. */
+  /**
+   * A new game for the phone that just arrived, or null if there's none to
+   * play. With only one player on the team that can also mean not yet: their
+   * phone is kept waiting, and the game begins once a partner has joined.
+   */
   protected abstract begin(arrival: Arrival): Game | null;
 
   /** Reads a message from a phone, or null if it isn't one. */
@@ -82,7 +86,13 @@ export abstract class PairRoom<
   protected abstract viewMessage(game: Game, seat: Seat, team: TeamView): Reply;
 
   /** Counts a message against its sender's address. False once they've sent too many. */
-  protected abstract mayMessage(address: string): Promise<boolean>;
+  protected abstract mayMessage(address: string, message: Message | null): Promise<boolean>;
+
+  /**
+   * Whether a message only matters in the moment, like a letter being typed.
+   * If it can't be acted on it's dropped, and the phone isn't told.
+   */
+  protected abstract passing(message: Message): boolean;
 
   override async fetch(request: Request): Promise<Response> {
     const raw = request.headers.get(ARRIVAL_HEADER);
@@ -96,8 +106,11 @@ export abstract class PairRoom<
 
     if (!this.game) {
       const game = this.begin(arrival);
-      if (!game) return new Response('No game to play', { status: 404 });
-      await this.save(game);
+      const { names } = arrival;
+      if (game) await this.save(game);
+      else if (names[1] !== null && names[2] !== null) {
+        return new Response('No game to play', { status: 404 });
+      }
     }
     await this.setNames(arrival.names);
 
@@ -116,6 +129,13 @@ export abstract class PairRoom<
     if (this.game) return;
     await this.save(game);
     await this.setNames(names);
+  }
+
+  /** Puts a new game in place of the one here, and shows it to every open phone. */
+  async replace(game: Game, names: TeamView['names']): Promise<void> {
+    await this.save(game);
+    await this.setNames(names);
+    this.broadcast();
   }
 
   /** Whether this room's game has begun, so a phone may come back to it. */
@@ -157,11 +177,13 @@ export abstract class PairRoom<
 
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
     const { seat, address } = attachment(ws);
-    if (!(await this.mayMessage(address))) {
-      this.send(ws, { type: 'refused', reason: 'too-fast' });
+    const message = typeof data === 'string' ? this.read(data) : null;
+    const looks = message && isLooking(message);
+    const passing = message !== null && !looks && this.passing(message);
+    if (!(await this.mayMessage(address, looks ? null : message))) {
+      if (!passing) this.send(ws, { type: 'refused', reason: 'too-fast' });
       return;
     }
-    const message = typeof data === 'string' ? this.read(data) : null;
     if (message && isLooking(message)) {
       const seen = attachment(ws);
       if ((seen.away ?? false) === !message.here) return;
@@ -176,7 +198,7 @@ export abstract class PairRoom<
       return;
     }
     if (this.names[1] === null || this.names[2] === null) {
-      this.send(ws, { type: 'refused', reason: 'waiting-for-partner' });
+      if (!passing) this.send(ws, { type: 'refused', reason: 'waiting-for-partner' });
       return;
     }
     await this.play(game, seat, message, ws);
@@ -220,6 +242,11 @@ export abstract class PairRoom<
     }
     const team: TeamView = { names: this.names, online };
     for (const ws of sockets) this.send(ws, this.viewMessage(game, attachment(ws).seat, team));
+  }
+
+  /** Sends something to every phone open in `seat`. */
+  protected sendTo(seat: Seat, message: Reply): void {
+    for (const ws of this.socketsOf(seat)) this.send(ws, message);
   }
 
   protected send(ws: WebSocket, message: Reply | RoomMessage): void {

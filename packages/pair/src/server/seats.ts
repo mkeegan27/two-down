@@ -76,10 +76,10 @@ export function parseSeat(value: string | undefined): SeatClaim | null {
 }
 
 /**
- * The most teams one phone can be on: a saved partner and a few others. Each
- * seat is about 62 characters of cookie, far under the 4 KB a browser keeps.
+ * The most teams one phone can be on: more partners than anyone has, and still
+ * well under the 4 KB of cookie a browser keeps, at about 62 characters each.
  */
-export const MAX_SEATS = 6;
+export const MAX_SEATS = 20;
 
 /** Seats in the cookie are joined with `~`, which none of their parts can hold. */
 const SEAT_SEPARATOR = '~';

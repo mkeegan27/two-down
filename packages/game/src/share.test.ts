@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Turn } from './game';
-import { sharePlayers, shareRows, shareScore, shareText, inviteText } from './share';
+import { gameLabel, sharePlayers, shareRows, shareScore, shareText, inviteText } from './share';
 
 /** The sample game: Sam (seat 1) solves DOLPHIN, Maya (seat 2) solves HARVEST. */
 const SAMPLE: Turn[] = [
@@ -32,7 +32,7 @@ describe('sharePlayers', () => {
 describe('shareText', () => {
   it('draws one row per turn, with no letters', () => {
     const text = shareText({
-      date: '2026-12-18',
+      label: 'Test puzzle 1',
       turns: SAMPLE,
       won: true,
       maxTurns: 9,
@@ -60,7 +60,9 @@ describe('shareText', () => {
       { kind: 'pass', seat: 2 },
       { kind: 'guess', seat: 1, guess: 'dolphin', correct: true },
     ];
-    expect(shareText({ date: '2026-12-19', turns, won: true, maxTurns: 9, players: PLAYERS })).toBe(
+    expect(
+      shareText({ label: 'Test puzzle 2', turns, won: true, maxTurns: 9, players: PLAYERS }),
+    ).toBe(
       ['2 Down · Test puzzle 2', '3/9', '🟣 Me · 🔷 Maya', '', '🔷 ✅', '🟣 ❌', '🟣 ✅'].join(
         '\n',
       ),
@@ -69,7 +71,7 @@ describe('shareText', () => {
 
   it('ends with the link when given one', () => {
     const text = shareText({
-      date: '2026-12-18',
+      label: 'Test puzzle 1',
       turns: SAMPLE,
       won: true,
       maxTurns: 9,
@@ -81,8 +83,17 @@ describe('shareText', () => {
 
   it('has no number before the first puzzle', () => {
     expect(
-      shareText({ date: '2026-01-01', turns: [], won: false, maxTurns: 9, players: PLAYERS }),
+      shareText({ label: null, turns: [], won: false, maxTurns: 9, players: PLAYERS }),
     ).toMatch(/^2 Down\n/);
+  });
+});
+
+describe('gameLabel', () => {
+  it('has the day’s puzzle by its number, and other words by their date', () => {
+    expect(gameLabel('2026-12-18', 7)).toBe('Test puzzle 1');
+    expect(gameLabel('2026-12-20', 8)).toBe('Test puzzle 3');
+    expect(gameLabel('2026-12-18', 6)).toBe('Dec 18');
+    expect(gameLabel('2026-01-01', 7)).toBeNull();
   });
 });
 
@@ -105,7 +116,7 @@ describe('shareRows', () => {
 describe('a game revealed before anyone moved', () => {
   it('shares a score and no rows', () => {
     const text = shareText({
-      date: '2026-12-18',
+      label: 'Test puzzle 1',
       turns: [],
       won: false,
       maxTurns: 9,

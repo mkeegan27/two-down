@@ -22,10 +22,12 @@ import {
   finishingYesterday,
   guessDraft,
   guiding,
+  inviteGame,
   mode,
   myTurn,
   names,
   notice,
+  partnerSpelling,
   practicing,
   pass,
   playMode,
@@ -94,6 +96,7 @@ function BothWords() {
   );
   // The moment between the last guess and the celebration. The buttons fade out as they were.
   const done = v.status === 'won';
+  const down = partnerSpelling.value;
   const waiting = done ? v.turns.at(-1)?.seat !== me : !myTurn.value;
   const title = done
     ? 'Solved!'
@@ -117,10 +120,10 @@ function BothWords() {
         tag={
           practicing.value
             ? 'Practice'
-            : extraNumber.value !== null
-              ? 'Extra'
-              : finishingYesterday.value
-                ? 'Yesterday'
+            : finishingYesterday.value
+              ? 'Yesterday'
+              : extraNumber.value !== null && !inviteGame.value
+                ? 'Extra'
                 : undefined
         }
       >
@@ -150,9 +153,8 @@ function BothWords() {
         before={before}
         cluesLabel={`Hints from ${n[them]}`}
         misses={missesBy(me)}
-        onHome={
-          live && !practicing.value && extraNumber.value === null && !finishingYesterday.value
-        }
+        coming={down?.kind === 'hint' ? down.count : 0}
+        onHome={live && !practicing.value && !finishingYesterday.value}
         note={missesBy(me).length > 0 ? 'Not quite! Hints light up, guesses don’t.' : undefined}
         input={{
           word: guessing,
@@ -183,9 +185,11 @@ function BothWords() {
         intro={`${n[them]}’s word is ${upper(theirs)}. ${n[them]} knows:`}
         ghost={theirs}
         solved={v.solved[them] ? theirs : undefined}
+        ending={done}
         clues={forThem}
         cluesLabel={`Hints you gave ${n[them]}`}
         misses={missesBy(them)}
+        coming={down?.kind === 'guess' ? down.count : 0}
         guesser={n[them]}
         input={{
           word: hint,

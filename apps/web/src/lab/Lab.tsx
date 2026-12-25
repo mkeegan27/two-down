@@ -25,7 +25,7 @@ const EXPERIMENTS: readonly Experiment[] = [
   {
     slug: 'down-to-one',
     name: 'Down to one',
-    about: 'On your own. Give hints for two words at once, until only one of each is possible.',
+    about: 'On your own. Give hints until only one word is possible.',
     Page: DownToOne,
   },
   {

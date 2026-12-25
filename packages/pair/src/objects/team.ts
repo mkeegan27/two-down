@@ -13,11 +13,13 @@ import { todayIn } from '../server/seats.ts';
 import { sendNotice, type Notice, type PushSubscriber } from '../server/push.ts';
 import {
   abandoned,
+  alsoHeldBy,
   holdsSeat,
   inviteExpired,
   inviteForPartner,
   names,
   openInvite,
+  usedLinkFrom,
   withCode,
   withoutPlayer,
   withoutSubscribers,
@@ -32,6 +34,9 @@ const ACTIVE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Rooms tidied at a time, and how long to wait if that fails. */
 const TIDY_ROOMS = 50;
 const TIDY_RETRY_MS = 60 * 60 * 1000;
+
+/** How long a team that has nothing left in it is kept, for phones that still point to it. */
+const RETIRED_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Going through a team's rooms after someone leaves: the day it began, and the next room. */
 interface Tidying {
@@ -92,12 +97,20 @@ export abstract class PairTeam<Env, Team extends PairRecord> extends DurableObje
 
   /** Notes that the team is in use, and puts off deleting it. */
   private async opened(): Promise<void> {
+    if (await this.ctx.storage.get<boolean>('retired')) return;
     const now = Date.now();
     if (now - ((await this.ctx.storage.get<number>('active')) ?? 0) < ACTIVE_MS) return;
     await this.ctx.storage.put('active', now);
     if (!(await this.ctx.storage.get<Tidying>('tidying'))) {
       await this.ctx.storage.setAlarm(now + IDLE_MS);
     }
+  }
+
+  /** Deletes the team a month from now, whoever opens it meanwhile. */
+  protected async retire(): Promise<void> {
+    const now = Date.now();
+    await this.ctx.storage.put({ retired: true, active: now + RETIRED_MS - IDLE_MS });
+    await this.ctx.storage.setAlarm(now + RETIRED_MS);
   }
 
   /** The team and the invited seat, if `secret` opens it. Changes nothing. */
@@ -107,11 +120,17 @@ export abstract class PairTeam<Env, Team extends PairRecord> extends DurableObje
     return team && invite ? { team, seat: invite.seat } : null;
   }
 
-  /** Who sent the link `secret` is from, if it's only too old to work. */
-  async expiredFrom(secret: string, now: number): Promise<string | null> {
+  /** Who sent the link `secret` is from, if it's only too old to work, or someone else has used it. */
+  async closedLink(
+    secret: string,
+    now: number,
+  ): Promise<{ from: string | null; taken: boolean } | null> {
     const team = await this.load();
-    if (!team?.invite || !inviteExpired(team, secret, now)) return null;
-    return team.seats[partnerOf(team.invite.seat)]?.name ?? null;
+    if (!team) return null;
+    const usedFrom = usedLinkFrom(team, secret);
+    if (usedFrom) return { from: usedFrom, taken: true };
+    if (!team.invite || !inviteExpired(team, secret, now)) return null;
+    return { from: team.seats[partnerOf(team.invite.seat)]?.name ?? null, taken: false };
   }
 
   /** A fresh join link for the partner of `seat`, if `tokenHash` holds it. */
@@ -133,6 +152,15 @@ export abstract class PairTeam<Env, Team extends PairRecord> extends DurableObje
     if (!next) return null;
     await this.save(next);
     return next;
+  }
+
+  /** Lets the same player hold `seat` from their Home Screen app too. False if they've lost it. */
+  async alsoHold(seat: Seat, tokenHash: string, added: string): Promise<boolean> {
+    const team = await this.forSeat(seat, tokenHash);
+    const next = team && alsoHeldBy(team, seat, tokenHash, added);
+    if (!next) return false;
+    await this.save(next);
+    return true;
   }
 
   /**

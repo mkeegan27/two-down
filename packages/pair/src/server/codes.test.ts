@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  APP_CODE_LENGTH,
   CODE_ALPHABET,
   MAX_WRONG_TRIES,
   TRY_WINDOW_MS,
@@ -12,7 +13,7 @@ import {
 describe('short join codes', () => {
   it('are four consonants, so they never spell a word', () => {
     expect(CODE_ALPHABET).not.toMatch(/[AEIOU]/);
-    const codes = Array.from({ length: 500 }, randomCode);
+    const codes = Array.from({ length: 500 }, () => randomCode());
     for (const code of codes) expect(code).toMatch(/^[BCDFGHJKLMNPQRSTVWXYZ]{4}$/);
     // Spread across the alphabet, not stuck on a few letters.
     expect(new Set(codes.join('')).size).toBe(CODE_ALPHABET.length);
@@ -24,6 +25,14 @@ describe('short join codes', () => {
     expect(normalizeCode('BKT')).toBeNull();
     expect(normalizeCode('BKTA')).toBeNull();
     expect(normalizeCode('12345')).toBeNull();
+  });
+
+  it('are longer for the Home Screen app, and never taken for one another', () => {
+    const code = randomCode(APP_CODE_LENGTH);
+    expect(code).toMatch(/^[BCDFGHJKLMNPQRSTVWXYZ]{6}$/);
+    expect(normalizeCode(code.toLowerCase(), APP_CODE_LENGTH)).toBe(code);
+    expect(normalizeCode(code)).toBeNull();
+    expect(normalizeCode('BKTR', APP_CODE_LENGTH)).toBeNull();
   });
 
   it('gives an address a handful of wrong tries per window', () => {
