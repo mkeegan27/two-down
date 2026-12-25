@@ -17,7 +17,7 @@ export function PrivacyScreen() {
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Privacy
       </h1>
-      <p class="muted small">In effect from December 28, 2026</p>
+      <p class="muted small">In effect from December 26, 2026</p>
       <p>
         2 Down is made by Mike Keegan. It keeps what it needs to run your games and nothing more. It
         has no ads, no tracking and no recordings of your screen, and we don’t sell your data.
