@@ -17,6 +17,10 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
+    // WebKit on Linux paints with the graphics card, which test machines have to imitate. On a busy
+    // one, that can freeze a page for 5 seconds or more while tiles fly. Painting on the CPU doesn't.
+    // Only WebKit on Linux reads this.
+    launchOptions: { env: { ...process.env, WEBKIT_SKIA_ENABLE_CPU_RENDERING: '1' } },
   },
   // iPhone is the main target, and many pairs have one phone of each kind.
   projects: [

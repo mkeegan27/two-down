@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { applyMove, currentSeat, newGame, setLexicon, type GameState } from '@two-down/game';
-import { opened, press, SAMPLE, startSample, startTurn } from './sample';
+import { opened, press, SAMPLE, startSample, startTurn, WIN } from './sample';
 
 /** One phone, on a bad day: no signal, no storage, midnight, and a game that runs long. */
 
@@ -110,7 +110,7 @@ test('plays past 9 turns, passes for free after a solve, and scores the real tot
   await page.keyboard.type('harvest');
   await page.keyboard.press('Enter');
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
   await expect(page.getByText('12 turns, 3 past the 9-turn cap.')).toBeVisible();
   await expect(page.locator('.share-card-score')).toHaveText('12/9');
 });
