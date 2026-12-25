@@ -60,7 +60,7 @@ test('counts who plays Down to one', async ({ page, browser }) => {
   const before = await read();
 
   const player = await (await browser.newContext()).newPage();
-  await player.goto('/lab/down-to-one/2');
+  await player.goto('/down-to-one/2');
   await expect(player.getByRole('heading', { level: 1, name: /possible$/ })).toBeFocused();
   await player.keyboard.type('have');
   await player.keyboard.press('Enter');

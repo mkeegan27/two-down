@@ -1,6 +1,6 @@
 import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../../lib/focus';
-import { go } from '../path';
+import { go, goHome } from '../path';
 
 /** An address that isn't a puzzle. `again` is where to play instead. */
 export function BadLink({ again }: { again: string }) {
@@ -42,11 +42,7 @@ function Stopped({
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen">
-      <BackButton
-        onClick={() => {
-          go('/lab');
-        }}
-      />
+      <BackButton onClick={goHome} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {title}
       </h1>

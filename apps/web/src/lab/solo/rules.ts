@@ -95,17 +95,17 @@ export function countdown(word: string, hints: readonly string[]): Step[] {
 }
 
 /** Whether an address asks for one of the daily's words, which come from the server. */
-export const asksForDaily = (pathname: string) => (pathname.split('/')[3] ?? '').startsWith(DAILY);
+export const asksForDaily = (pathname: string) => (pathname.split('/')[2] ?? '').startsWith(DAILY);
 
 /** The word a Down to one address is for. */
 export function readTarget(pathname: string, played: readonly string[] = []): Target | undefined {
-  const id = pathname.split('/')[3] ?? '1';
+  const id = pathname.split('/')[2] ?? '1';
   return asksForDaily(pathname)
     ? dailyTarget(played, Number(id.slice(DAILY.length)))
     : TARGETS[Number(id) - 1];
 }
 
-export const targetAddress = (id: string) => `/lab/down-to-one/${id}`;
+export const targetAddress = (id: string) => `/down-to-one/${id}`;
 
 // What fits?
 

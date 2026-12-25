@@ -482,7 +482,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('heading', { name: 'This is your own invite' }).waitFor();
   },
   downtoone: async (page) => {
-    await page.goto('/lab/down-to-one');
+    await page.goto('/down-to-one');
     await page.getByRole('heading', { level: 1 }).waitFor();
   },
   countdown: async (page) => {
@@ -493,13 +493,17 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await countDown(page, ['thread', 'phone']);
     await page.getByRole('heading', { name: /^Down to one/ }).waitFor();
   },
+  downtonew: async (page) => {
+    await page.goto('/down-to-one');
+    await page.getByText(/^Give hints until only DOLPHIN fits/).waitFor();
+  },
   offlimits: async (page) => {
-    await page.goto('/lab/down-to-one/5');
+    await page.goto('/down-to-one/5');
     await page.getByText(/^Off limits/).waitFor();
   },
   newbest: async (page) => {
     await soloScores(page);
-    await page.goto('/lab/down-to-one/1');
+    await page.goto('/down-to-one/1');
     await page.getByText('To beat: 1 hint, 7 letters.').waitFor();
     await page.keyboard.type('hold');
     await page.keyboard.press('Enter');
@@ -507,13 +511,17 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   },
   library: async (page) => {
     await soloScores(page);
-    await page.goto('/lab/down-to-one/words');
+    await page.goto('/down-to-one/words');
     await page.getByRole('heading', { name: 'Your words' }).waitFor();
   },
   libraryword: async (page) => {
     await soloScores(page);
-    await page.goto('/lab/down-to-one/words/1');
+    await page.goto('/down-to-one/words/1');
     await page.getByRole('heading', { name: '1 hint, 7 letters' }).waitFor();
+  },
+  solonew: async (page) => {
+    await openWithTeam(page);
+    await page.getByText('A word game for one').waitFor();
   },
   solorow: async (page) => {
     await soloScores(page);
@@ -848,9 +856,9 @@ async function openFirstHint(page: Page) {
   await page.keyboard.type(HINT);
 }
 
-/** Gives hints for DOLPHIN in the lab's Down to one. */
+/** Gives hints for DOLPHIN in Down to one. */
 async function countDown(page: Page, hints: string[]) {
-  await page.goto('/lab/down-to-one');
+  await page.goto('/down-to-one');
   await page.getByRole('heading', { level: 1 }).waitFor();
   for (const hint of hints) {
     await page.keyboard.type(hint);

@@ -213,6 +213,9 @@ export interface SoloScores {
   next: { id: string; word: string } | null;
 }
 
+/** The first word everyone gets in Down to one. The rest come with the game's own file. */
+export const FIRST_SOLO_WORD = { id: '1', word: 'dolphin' };
+
 const SOLO_VERSION = 1;
 const SOLO_KEY = `${PREFIX}down-to-one`;
 

@@ -9,11 +9,11 @@ import { go, goHome } from '../path';
 import { targetAddress, TARGETS } from './rules';
 import { bestOf, cleared, letters, scores, scoreText, shortestKnown } from './scores';
 
-export const LIBRARY = '/lab/down-to-one/words';
+export const LIBRARY = '/down-to-one/words';
 
 /** Whether an address is the library, or one word in it. */
 export function readLibrary(pathname: string): { word: SoloWord | undefined } | null {
-  const [, , , page, id = ''] = pathname.split('/');
+  const [, , page, id = ''] = pathname.split('/');
   return page === 'words' ? { word: cleared(id) } : null;
 }
 

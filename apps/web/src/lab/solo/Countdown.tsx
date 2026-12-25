@@ -183,8 +183,7 @@ function Round({
       <BackButton
         onClick={() => {
           if (toBeat) go(LIBRARY);
-          else if (scores.value.words.length > 0) goHome();
-          else go('/lab');
+          else goHome();
         }}
       />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title count-title">
@@ -195,7 +194,7 @@ function Round({
           ? inTheWay(left, word)
           : toBeat
             ? `To beat: ${scoreText(toBeat)}.`
-            : `Give hints until only ${upper(word)} fits.`}
+            : `Give hints until only ${upper(word)} fits.${scores.value.words.length === 0 ? ' Each one rules out words its colors don’t match.' : ''}`}
       </p>
       {offLimits && (
         <p class="off-limits">
@@ -333,16 +332,16 @@ function Result({
           type="button"
           class="button button--primary button--big"
           onClick={() => {
-            go(next ? targetAddress(next.id) : '/lab');
+            go(next ? targetAddress(next.id) : LIBRARY);
           }}
         >
-          {next ? 'Next word' : 'Back to the lab'}
+          {next ? 'Next word' : 'Your words'}
         </button>
         <div class="first-more">
           <button type="button" class="button button--text" onClick={onAgain}>
             {better ? 'Beat your best' : 'Try this one again'}
           </button>
-          {scores.value.words.length > 0 && (
+          {next && scores.value.words.length > 0 && (
             <button
               type="button"
               class="button button--text"

@@ -28,14 +28,18 @@ test('the app never links to the lab, or downloads it', async ({ page }) => {
   await expect(page.locator('a[href*="/lab"]')).toHaveCount(0);
   expect(files.filter((f) => f.includes('/Lab-'))).toEqual([]);
 
+  // It had an address in the lab at first.
+  await page.goto('/lab/down-to-one/2');
+  await expect(page).toHaveURL(/\d\/down-to-one\/2$/);
+
   await page.goto('/lab');
   await expect(page.getByRole('heading', { level: 1, name: 'Lab' })).toBeFocused();
   await expectNoAxeViolations(page);
-  expect(files.filter((f) => /\/Lab-.*\.js/.test(f))).toHaveLength(1);
+  expect(files.filter((f) => /\/Lab-.*\.js/.test(f))).toHaveLength(2);
 });
 
 test('down to one: count down with hints', async ({ page }) => {
-  await page.goto('/lab/down-to-one');
+  await page.goto('/down-to-one');
   await expect(title(page, /^[\d,]+ words are possible$/)).toBeFocused();
   await expectNoAxeViolations(page);
 
@@ -64,7 +68,7 @@ test('down to one: right spots, long hints and the way out when stuck, at 320 px
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto('/lab/down-to-one');
+  await page.goto('/down-to-one');
   await expect(title(page, /words are possible$/)).toBeFocused();
   await enter(page, 'dolphins');
   await expect(page.getByRole('alert')).toHaveText('A hint can’t have DOLPHIN in it.');
@@ -82,7 +86,7 @@ test('down to one: right spots, long hints and the way out when stuck, at 320 px
   await page.getByRole('button', { name: 'Show me' }).click();
   await expect(title(page, 'One hint would do it')).toBeFocused();
 
-  await page.goto('/lab/down-to-one/0');
+  await page.goto('/down-to-one/0');
   await expect(title(page, 'This link doesn’t work')).toBeFocused();
 });
 
@@ -109,7 +113,7 @@ test('what fits: find every word a hint could mean', async ({ page }) => {
 test('down to one: a hint that’s off limits, and the daily’s past words', async ({ page }) => {
   const index = solo.downToOne.findIndex((t) => t.offLimits);
   const offLimits = solo.downToOne[index]?.offLimits ?? '';
-  await page.goto(`/lab/down-to-one/${index + 1}`);
+  await page.goto(`/down-to-one/${index + 1}`);
   await expect(page.getByText(`Off limits: ${offLimits.toUpperCase()}`)).toBeVisible();
   await expectNoAxeViolations(page);
   await enter(page, offLimits);
@@ -119,12 +123,12 @@ test('down to one: a hint that’s off limits, and the daily’s past words', as
 
   // After every second word comes one the daily has had.
   await page.route('**/api/played', (route) => route.fulfill({ json: { words: ['dolphin'] } }));
-  await page.goto('/lab/down-to-one/2');
+  await page.goto('/down-to-one/2');
   await expect(title(page, /words are possible$/)).toBeFocused();
   await enter(page, solo.downToOne[1]?.best[0] ?? '');
   await expect(title(page, 'Down to one, in one hint!')).toBeFocused();
   await page.getByRole('button', { name: 'Next word' }).click();
-  await expect(page).toHaveURL(/\/lab\/down-to-one\/day1$/);
+  await expect(page).toHaveURL(/\/down-to-one\/day1$/);
   await expect(page.getByText(/^Give hints until only DOLPHIN fits/)).toBeVisible();
   await enter(page, 'thread');
   await expect(page.getByText(/^Still to rule out/)).toBeVisible();
@@ -134,7 +138,7 @@ test('down to one: a hint that’s off limits, and the daily’s past words', as
 
   // They come from the server, so say so when it can't be reached.
   await page.route('**/api/played', (route) => route.abort());
-  await page.goto('/lab/down-to-one/day1');
+  await page.goto('/down-to-one/day1');
   await expect(title(page, 'Couldn’t get the word')).toBeFocused();
   await page.route('**/api/played', (route) => route.fulfill({ json: { words: ['dolphin'] } }));
   await page.getByRole('button', { name: 'Try again' }).click();
@@ -147,8 +151,11 @@ test('down to one: your best for each word is kept, and there to beat', async ({
   });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Play on one phone' })).toBeVisible();
-  // Nobody sees it on the start screen until they've cleared a word.
-  await expect(page.getByText('Down to one')).toHaveCount(0);
+  await expect(page.getByText('A word game for one')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Play Down to one' }).click();
+  await expect(page.getByText(/^Give hints until only DOLPHIN fits/)).toBeVisible();
+  await expect(page).toHaveURL(/\/down-to-one\/1$/);
 
   const clear = async (...hints: string[]) => {
     await expect(title(page, /words are possible$/)).toBeFocused();
@@ -157,7 +164,6 @@ test('down to one: your best for each word is kept, and there to beat', async ({
       if (i < hints.length - 1) await expect(page.getByText(/^Still to rule out/)).toBeVisible();
     }
   };
-  await page.goto('/lab/down-to-one');
   await clear('thread', 'phone');
   await expect(title(page, 'Down to one in 2 hints')).toBeFocused();
   await expect(page.getByText('2 hints, 11 letters.')).toBeVisible();
@@ -222,7 +228,7 @@ test('down to one: scores are kept on the server, and come back to a phone that 
       (r) => r.url().endsWith('/api/down-to-one') && r.request().method() === 'POST' && r.ok(),
     );
   const moved = sent();
-  await page.goto('/lab/down-to-one');
+  await page.goto('/down-to-one');
   await moved;
   await expect(page.getByText('To beat: 1 hint, 7 letters.')).toBeVisible();
   const beaten = sent();
@@ -236,7 +242,7 @@ test('down to one: scores are kept on the server, and come back to a phone that 
       localStorage.removeItem('2down:down-to-one');
     });
   await lose();
-  await page.goto('/lab/down-to-one/words');
+  await page.goto('/down-to-one/words');
   await page.getByRole('button', { name: /^DOLPHIN/ }).click();
   await expect(title(page, '1 hint, 4 letters')).toBeFocused();
   await expect(page.getByRole('listitem')).toHaveCount(3);
@@ -247,14 +253,14 @@ test('down to one: scores are kept on the server, and come back to a phone that 
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('2down:down-to-one')))
     .toContain('harvest');
-  await expect(page.getByRole('heading', { name: 'Down to one' })).toHaveCount(0);
+  await expect(page.getByText('A word game for one')).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Down to one' })).toBeVisible();
+  await expect(page.getByText('1 word · Your words')).toBeVisible();
 });
 
 test('down to one: works without the server, and sends the score later', async ({ page }) => {
   await page.route('**/api/down-to-one', (route) => route.abort());
-  await page.goto('/lab/down-to-one');
+  await page.goto('/down-to-one');
   await expect(title(page, /words are possible$/)).toBeFocused();
   await enter(page, 'hold');
   await expect(title(page, 'Down to one, in one hint!')).toBeFocused();
@@ -262,7 +268,22 @@ test('down to one: works without the server, and sends the score later', async (
   const sent = page.waitForResponse(
     (r) => r.url().endsWith('/api/down-to-one') && r.request().method() === 'POST',
   );
-  await page.goto('/lab/down-to-one/words');
+  await page.goto('/down-to-one/words');
   expect((await sent).status()).toBe(200);
   await expect(page.getByRole('button', { name: /^DOLPHIN/ })).toContainText('1 hint, 4 letters');
+});
+
+test('someone new who clears a word can find it again', async ({ page }) => {
+  await page.goto('/');
+  // Their first screen is about playing with a friend.
+  await expect(page.getByRole('button', { name: 'Start a game with a friend' })).toBeVisible();
+  await expect(page.getByText('Down to one')).toHaveCount(0);
+  await page.goto('/down-to-one');
+  await expect(title(page, /words are possible$/)).toBeFocused();
+  await enter(page, 'hold');
+  await expect(title(page, 'Down to one, in one hint!')).toBeFocused();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Your words in Down to one' }).click();
+  await expect(title(page, 'Your words')).toBeFocused();
+  await expectNoAxeViolations(page);
 });

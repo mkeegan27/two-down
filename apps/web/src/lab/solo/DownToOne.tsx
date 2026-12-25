@@ -10,9 +10,9 @@ import { scores } from './scores';
 import { sync, synced } from './sync';
 
 /**
- * /lab/down-to-one/3 is a word to give hints for, and /lab/down-to-one/day3 is
- * one the daily has had. /lab/down-to-one/words lists the ones you've cleared,
- * and /lab/down-to-one/words/3 is one of them.
+ * /down-to-one/3 is a word to give hints for, and /down-to-one/day3 is
+ * one the daily has had. /down-to-one/words lists the ones you've cleared,
+ * and /down-to-one/words/3 is one of them.
  */
 export function DownToOne() {
   useEffect(() => {
@@ -34,9 +34,5 @@ export function DownToOne() {
   if (page) return page.word ? <WordPage key={path.value} word={page.word} /> : <Library />;
   const target = readTarget(path.value, played.value ?? []);
   // Keyed by address, so each one starts fresh.
-  return target ? (
-    <Countdown key={path.value} target={target} />
-  ) : (
-    <BadLink again="/lab/down-to-one" />
-  );
+  return target ? <Countdown key={path.value} target={target} /> : <BadLink again="/down-to-one" />;
 }

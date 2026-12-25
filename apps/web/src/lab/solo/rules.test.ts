@@ -1,3 +1,4 @@
+import { FIRST_SOLO_WORD } from '../../lib/storage';
 import { describe, expect, it } from 'vitest';
 import {
   bestHints,
@@ -37,11 +38,15 @@ describe('down to one', () => {
     }
   });
 
+  it('starts on the word the start screen offers', () => {
+    expect(TARGETS[0]).toMatchObject(FIRST_SOLO_WORD);
+  });
+
   it('reads addresses', () => {
-    expect(readTarget('/lab/down-to-one')).toBe(TARGETS[0]);
-    expect(readTarget('/lab/down-to-one/2')?.word).toBe('harvest');
+    expect(readTarget('/down-to-one')).toBe(TARGETS[0]);
+    expect(readTarget('/down-to-one/2')?.word).toBe('harvest');
     for (const bad of ['0', '999', 'x']) {
-      expect(readTarget(`/lab/down-to-one/${bad}`)).toBeUndefined();
+      expect(readTarget(`/down-to-one/${bad}`)).toBeUndefined();
     }
   });
 });
@@ -59,9 +64,9 @@ describe('the daily’s words, once they’ve been played', () => {
   });
 
   it('have an address each, and hints to show at the end', () => {
-    const target = readTarget('/lab/down-to-one/day2', played);
+    const target = readTarget('/down-to-one/day2', played);
     expect(target?.word).toBe('dolphin');
-    expect(readTarget('/lab/down-to-one/day3', played)).toBeUndefined();
+    expect(readTarget('/down-to-one/day3', played)).toBeUndefined();
     const hints = target ? bestHints(target, 3) : [];
     expect(hints).toHaveLength(3);
     for (const hint of hints) expect(countdown('dolphin', [hint])[0]?.left).toEqual(['dolphin']);

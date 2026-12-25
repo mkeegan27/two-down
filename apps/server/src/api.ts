@@ -113,7 +113,7 @@ function puzzle(date: string, now: Date): Response {
 const PLAYED_AFTER_DAYS = 4;
 
 /**
- * The daily's past words, oldest first, for the lab's solo game. The list only
+ * The daily's past words, oldest first, for Down to one. The list only
  * ever grows at the end.
  */
 export function playedWords(now: Date): string[] {
