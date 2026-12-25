@@ -231,6 +231,22 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Reveal' }).click();
     await page.getByRole('heading', { name: 'The words were…' }).waitFor();
   },
+  // A player's first turn, which says what a turn is, and the menu's How to play over it.
+  turn: async (page) => {
+    await startSample(page);
+    await startTurn(page, 'Sam');
+  },
+  turnmenu: async (page) => {
+    await startSample(page);
+    await startTurn(page, 'Sam');
+    await page.getByRole('button', { name: 'Menu' }).click();
+  },
+  turnhowto: async (page) => {
+    await startSample(page);
+    await startTurn(page, 'Sam');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'How to play' }).click();
+  },
   handoff: async (page) => {
     await startSample(page);
     await play(page, 'Sam', 'hare');
