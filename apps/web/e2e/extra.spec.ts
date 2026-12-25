@@ -120,7 +120,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await expectNoAxeViolations(maya.page);
   await maya.page.getByRole('button', { name: 'Play again with Sam' }).click();
   await expect(maya.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeFocused();
-  await expect(maya.page.locator('.top-bar-tag')).toHaveText('Extra');
+  await expect(maya.page.locator('.top-bar-tag')).toHaveText('Extra game');
   await expectNoAxeViolations(maya.page);
 
   // What's being tried out survives closing the page.
@@ -130,15 +130,16 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   const hint = hintFrom(view?.hand ?? [], samWord);
   await maya.page.keyboard.type(hint);
   await maya.page.reload();
-  await expect(maya.page.getByText('6 letters each', { exact: true })).toBeVisible();
+  await expect(maya.page.getByText('Extra game · 6 letters each', { exact: true })).toBeVisible();
 
   // The day's results are still a tap away, and looking at them leaves the extra game going.
-  await maya.page.getByRole('button', { name: 'Today’s results' }).click();
+  await maya.page.getByRole('button', { name: 'See the daily' }).click();
   await opened(maya.page, 'Solved together');
+  await expect(maya.page.getByText('Daily', { exact: true })).toBeVisible();
   await expect(maya.page.getByRole('region', { name: 'Share your result' })).toBeVisible();
   await expect(maya.page.getByText('Extra game', { exact: true })).toHaveCount(0);
-  await maya.page.getByRole('button', { name: 'Done' }).click();
-  await expect(maya.page.getByText('6 letters each', { exact: true })).toBeVisible();
+  await maya.page.getByRole('button', { name: 'Back' }).click();
+  await expect(maya.page.getByText('Extra game · 6 letters each', { exact: true })).toBeVisible();
   await maya.page.getByRole('button', { name: 'Play with Sam' }).click();
   await maya.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }).click();
   await expect(maya.page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();
@@ -173,7 +174,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   const id = teams[0]?.id ?? '';
   await maya.page.goto(`/play/${id}?extra=2`);
   await expect(maya.page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();
-  await expect(maya.page.locator('.top-bar-tag')).toHaveText('Extra');
+  await expect(maya.page.locator('.top-bar-tag')).toHaveText('Extra game');
 
   // Only the day's game is in the stats.
   const stats = await maya.page.request.get(`/api/team/stats?team=${id}`);
@@ -182,7 +183,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await expect(maya.page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
 
   // The list of games has both of the finished ones, and not the one that's going.
-  await maya.page.getByRole('button', { name: 'Stats' }).click();
+  await maya.page.getByRole('button', { name: 'Your games' }).click();
   await opened(maya.page, 'You & Sam');
   const cards = maya.page.locator('.game-card:enabled');
   await expect(cards).toHaveCount(2);
@@ -191,6 +192,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   );
   await cards.nth(1).click();
   await opened(maya.page, 'Solved together');
+  await expect(maya.page.getByText('Today · Daily')).toBeVisible();
   await expect(maya.page.getByRole('region', { name: 'Share your result' })).toBeVisible();
   await expect(maya.page.getByText('2 of 9 turns.')).toBeVisible();
 
@@ -306,15 +308,14 @@ const mainButton = (page: Page) => page.locator('.button--big');
 test('the start screen offers to play again once today’s is solved', async ({ page }) => {
   await openStart(page, 'won', { open: null, left: 5 });
   await expect(mainButton(page)).toHaveText('Play again with Sam');
-  await expect(page.getByRole('button', { name: 'See game' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'See the daily' })).toBeVisible();
   await expectNoAxeViolations(page);
 });
 
 test('the start screen goes back to the game that’s going', async ({ page }) => {
   await openStart(page, 'won', { open: 2, left: 3 });
   await expect(mainButton(page)).toHaveText('Play with Sam');
-  await expect(page.getByRole('button', { name: 'Today’s results' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'See game' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'See the daily' })).toBeVisible();
   await expectNoAxeViolations(page);
 });
 
@@ -323,12 +324,12 @@ test('today’s game is the only one offered until it’s over', async ({ page }
   await expect(page.getByText('Sam goes first.')).toBeVisible();
   await expect(mainButton(page)).toHaveText('Play with Sam');
   await expect(page.getByRole('button', { name: /again/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Today’s results' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'See the daily' })).toHaveCount(0);
 });
 
 test('the start screen goes back to today’s game once there are no more to play', async ({
   page,
 }) => {
   await openStart(page, 'won', { open: null, left: 0 });
-  await expect(mainButton(page)).toHaveText('See today’s game');
+  await expect(mainButton(page)).toHaveText('See the daily');
 });

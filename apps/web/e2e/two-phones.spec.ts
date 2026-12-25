@@ -17,7 +17,7 @@ import {
   type PuzzleList,
   type PuzzleWord,
 } from '@two-down/game';
-import { opened, playedBefore, WIN } from './sample';
+import { opened, playedBefore, shortHint, WIN } from './sample';
 
 /**
  * Two phones, two browser contexts with their own cookies, one real Worker
@@ -320,6 +320,31 @@ test('shows how many letters a partner has down as they type, never which', asyn
     Array.from(hint.toUpperCase()),
   );
   await expect(second.page.locator('.tile-flying')).toHaveCount(0);
+
+  await s.close();
+  await m.close();
+});
+
+test('never shows a partner their own word when it’s tried as a guess', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(m.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
+
+  await s.page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await s.page.keyboard.type(mayaWord);
+  await s.page.keyboard.press('Enter');
+  await expect(s.page.getByRole('alert')).toHaveText('That’s Maya’s word. Yours is still hidden.');
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+
+  // Taking a letter back reaches Maya's phone after anything the guess could have sent.
+  await s.page.keyboard.press('Backspace');
+  await expect(m.page.locator('.word-row--coming .tile')).toHaveCount(mayaWord.length - 1);
+  await expect(m.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
+  expect(m.received.join('').toLowerCase()).not.toContain(mayaWord);
 
   await s.close();
   await m.close();
@@ -842,7 +867,7 @@ test('goes from an invite’s game to today’s puzzle, with no blank page betwe
 
   // Sam finds it from the start screen, and it ends as any day's game does.
   await s.page.goto('/');
-  await expect(s.page.getByText('6 letters each', { exact: true })).toBeVisible();
+  await expect(s.page.getByText(/6 letters each$/)).toBeVisible();
   await s.page.getByRole('button', { name: 'Play with Maya' }).click();
   await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await s.page.keyboard.type(samsWord);
@@ -851,8 +876,8 @@ test('goes from an invite’s game to today’s puzzle, with no blank page betwe
     await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
     await expect(page.getByRole('region', { name: 'Share your result' })).toBeVisible();
     // Neither has had the day's puzzle, so it's next.
-    await expect(page.getByRole('region', { name: 'Today’s puzzle is open' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Play today’s' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'The daily is open' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play the daily' })).toBeVisible();
   }
   // Its card has the date, since the number belongs to the day's puzzle.
   await expect(s.page.locator('.share-card-head')).not.toContainText(puzzleLabel(today) ?? '');
@@ -866,12 +891,12 @@ test('goes from an invite’s game to today’s puzzle, with no blank page betwe
 
   // Then it's on to today's. There's no blank page while it opens.
   holding = true;
-  await s.page.getByRole('button', { name: 'Play today’s' }).click();
+  await s.page.getByRole('button', { name: 'Play the daily' }).click();
   await expect(s.page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
   connect();
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(s.page.getByRole('list', { name: /^Hints/ })).toHaveCount(0);
-  await m.page.getByRole('button', { name: 'Play today’s' }).click();
+  await m.page.getByRole('button', { name: 'Play the daily' }).click();
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   for (const { received } of [s, m]) {
     expect(received.join('\n')).toContain(`"lengths":{"1":${String(samWord.length)}`);
@@ -1237,12 +1262,51 @@ test('refuses a join link the second time', async ({ browser }, info) => {
     other.page.getByRole('heading', { level: 1, name: 'Someone got here first' }),
   ).toBeFocused();
   await expect(other.page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
+  // It could also be the one who joined, in another browser.
+  await expect(
+    other.page.getByText('Already playing with Sam? Ask Sam for a new link.'),
+  ).toBeVisible();
 
   // The one who joined with it goes straight back to their game.
   await m.page.goto(new URL(link).pathname);
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(m.page).toHaveURL(/\/$/);
   await Promise.all([s.close(), m.close(), other.close()]);
+});
+
+test('puts a player who reopens a used link back in their game with a new one', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const elsewhere = await phone(browser, info);
+  const used = await pair(s.page, m.page);
+  await expect(s.page.locator('.turn')).toBeVisible();
+  await s.page.keyboard.type(await shortHint(s.page));
+  await s.page.keyboard.press('Enter');
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText('Your turn');
+  const game = async (page: Page) =>
+    ((await (await page.request.get('/api/team/today')).json()) as { view: unknown }).view;
+  const before = await game(m.page);
+
+  // Maya, in a browser that doesn't have the game.
+  await elsewhere.page.goto(new URL(used).pathname);
+  await expect(
+    elsewhere.page.getByText('Already playing with Sam? Ask Sam for a new link.'),
+  ).toBeVisible();
+
+  // Sam makes one from Your team.
+  await s.page.goto('/');
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: 'Your team' }).click();
+  await s.page.getByRole('button', { name: 'Make a link for Maya' }).click();
+  const link = (await s.page.locator('.invite-link-url').textContent()) ?? '';
+  await elsewhere.page.goto(new URL(link).pathname);
+  await elsewhere.page.getByRole('button', { name: 'Join Sam' }).click();
+  await expect(elsewhere.page.getByRole('heading', { level: 1 })).toHaveText('Your turn');
+  // The same team and the same game, hint and all.
+  expect(await game(elsewhere.page)).toEqual(before);
+  await Promise.all([s.close(), m.close(), elsewhere.close()]);
 });
 
 test('signs the old phone out the moment its seat moves to a new one', async ({
@@ -1325,7 +1389,7 @@ test('reveals the words only when both players agree', async ({ browser }, info)
     'false',
   );
   await expect(
-    s.page.getByText('Maya wants to reveal both words and end today’s game.'),
+    s.page.getByText('Maya wants to reveal both words and end this game.'),
   ).toBeVisible();
   await expect(s.page.getByRole('status').filter({ hasText: 'wants' })).toHaveText(
     'Maya wants to reveal the words.',

@@ -207,6 +207,11 @@
 
 /* Setup. */
 
+/* Two short thoughts, neither leaving a word on a line of its own. */
+.taken-link .lede {
+  text-wrap: balance;
+}
+
 .setup-form {
   display: flex;
   flex-direction: column;
@@ -241,8 +246,8 @@
 .top-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 2.5rem;
+  gap: var(--space-1);
+  min-height: 2.75rem;
 }
 
 .brand {
@@ -253,7 +258,9 @@
 
 .top-bar-end {
   display: flex;
+  flex: 1 100 0;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-1);
 }
 
@@ -372,7 +379,7 @@
 .turn-dots {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   color: var(--color-ink-muted);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -382,13 +389,25 @@
 .turn-dots-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 3px;
   max-width: 9rem;
 }
 
+.turn-dots-five {
+  display: flex;
+  gap: 3px;
+}
+
+/* No room for them beside the way back on the narrowest phones. The count stays. */
+@media (width < 360px) {
+  .turn-dots-row {
+    display: none;
+  }
+}
+
 .turn-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border: 1.5px solid var(--tile-empty);
   border-radius: 50%;
 }
@@ -485,10 +504,24 @@
 }
 
 .turn-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-serif);
   font-size: var(--text-xl);
   font-weight: 700;
   line-height: var(--leading-tight);
+}
+
+.turn-title::before {
+  flex: none;
+}
+
+@media (width < 360px) {
+  .turn-title {
+    font-size: var(--text-lg);
+  }
 }
 
 .word-panel {
@@ -1440,6 +1473,7 @@
 }
 
 /* A little smaller when an 8-letter word meets a narrow phone. */
+.game-card-tiles > .blank,
 .game-card-tiles .tile {
   flex: 0 1 1.375rem;
   min-width: 0;
@@ -1474,13 +1508,13 @@
   max-width: 100%;
 }
 
-/* A block this wide needs less of a tilt to look askew. */
-.game-card .game-card-word > .blank {
-  --blank-tilt: -1deg;
+/* A block a letter, the shape of a small tile, lying one way and then the other. */
+.game-card-tiles > .blank {
+  --tile-radius: 0.25rem;
 }
 
-.game-card .game-card-word:last-child > .blank {
-  --blank-tilt: 0.8deg;
+.game-card-tiles > .blank:nth-child(odd) {
+  --blank-tilt: -3deg;
 }
 
 .game-card .blank-under {
@@ -2523,6 +2557,11 @@
   padding-top: var(--space-8);
 }
 
+/* The way back is above it. */
+.screen-bar + .solo-done {
+  padding-top: 0;
+}
+
 /* An invited friend's first turn: the hint they were given, above the one they give. */
 .given-hint {
   display: flex;
@@ -2817,6 +2856,13 @@
 /* The game with a partner, while it's their move: still here, but not the main thing to do. */
 .button--quiet-main {
   background: var(--color-bg);
+}
+
+/* The next thing to play, over a list of what's been played. */
+.list-next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 /* The words cleared in Down to one, each with the hints that did it best. */

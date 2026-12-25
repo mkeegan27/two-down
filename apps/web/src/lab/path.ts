@@ -23,9 +23,9 @@ function arrive(): void {
 
 window.addEventListener('popstate', arrive);
 
-/** Opens another lab page. */
-export function go(to: string): void {
-  history.pushState(null, '', to);
+/** Opens another lab page. `state` is kept with its place in the browser's history. */
+export function go(to: string, state: unknown = null): void {
+  history.pushState(state, '', to);
   arrive();
 }
 

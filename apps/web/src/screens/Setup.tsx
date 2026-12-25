@@ -69,7 +69,7 @@ export function SetupScreen() {
         <GoButton
           type="submit"
           class="button button--primary button--wide"
-          doing="Loading today’s puzzle"
+          doing="Loading the daily"
         >
           Start
         </GoButton>

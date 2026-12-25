@@ -37,10 +37,10 @@ export function NextPuzzle({
     return (
       <section class="next-puzzle" aria-labelledby="next-title">
         <h2 id="next-title" class="next-puzzle-title">
-          Today’s puzzle is open
+          The daily is open
         </h2>
         <button type="button" class="button button--wide" onClick={onPlay}>
-          Play today’s
+          Play the daily
         </button>
       </section>
     );

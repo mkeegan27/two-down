@@ -54,6 +54,8 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - All motion is off under Reduce Motion.
 - Game keys act on touch, not on click (`onPress` in `Keys.tsx`), because browsers drop clicks when two taps overlap.
 - Buttons are blocks like the tiles, not pills. Corners come from `--radius-control` and `--radius-card`, and Back is `BackButton` in `packages/ui`.
+- Every screen has a way out in the same place: `BackButton`, top left. The start screen has none, nor do short messages with one button that leaves, or an invite opened by someone new.
+- The game of the day is "the daily" and any other is an "extra game", on every button and heading.
 - Copy is plain and warm: what happened, then whose turn it is ("Sam left you a hint. Your turn."). Only the win gets excited.
 
 ## Privacy

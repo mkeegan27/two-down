@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { peekInvite, type GoneInvite, type InvitePreview } from '../lib/api';
-import { Tile } from '@two-down/ui';
+import { isJoinLink, peekInvite, type GoneInvite, type InvitePreview } from '../lib/api';
+import { BackButton, Tile } from '@two-down/ui';
 import { GoButton } from '../components/GoButton';
 import { InAppWarning } from '../components/InAppWarning';
 import { WaitingPage } from '../components/Waiting';
@@ -77,11 +77,15 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
   // Someone with a partner already has a name here, so there's nothing to ask them.
   const known = preview.name === null && !!saved?.names[saved.seat];
   const { hint } = preview;
+  // A new friend who tapped a link has nothing here to go back to. Kept from when the screen
+  // opened, as joining changes the address and the form stays until the game opens.
+  const [canLeave] = useState(() => !(newHere() && isJoinLink()));
   // New to the game, with a hint to answer: they play first, and give their name when they send it.
   const playFirst = !!hint && preview.name === null && newHere();
 
   return (
     <main class={`screen setup${hint ? ' hint-invite' : ''}`}>
+      {canLeave && <BackButton onClick={leaveInvite} />}
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {hint ? `${from} left you a hint` : `${from} invited you`}
       </h1>
@@ -190,6 +194,7 @@ function ExpiredLink({ from }: { from: string }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen setup">
+      <BackButton onClick={leaveInvite} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {from}’s link has expired
       </h1>
@@ -201,15 +206,22 @@ function ExpiredLink({ from }: { from: string }) {
   );
 }
 
-/** Someone else joined with the link first. The way on is an invite back, which makes the two of them a pair. */
+/**
+ * The link's been used. That's someone else who got here first, who can invite its sender back and
+ * make the two of them a pair, or the one who used it, in a browser that doesn't have their game.
+ */
 function Taken({ from }: { from: string }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
-    <main class="screen setup">
+    <main class="screen setup taken-link">
+      <BackButton onClick={leaveInvite} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Someone got here first
       </h1>
-      <p class="lede">Leave {from} a hint and you’ll have a game of your own.</p>
+      <p class="lede">
+        Already playing with {from}? Ask {from} for a new link.
+      </p>
+      <p class="lede">If not, leave {from} a hint and you’ll have a game of your own.</p>
       {notice.value && (
         <p class="status status--error" role="alert">
           {notice.value}
@@ -270,16 +282,15 @@ function CouldntOpen({ why }: { why: string }) {
   );
 }
 
+/** To the start screen. The invite isn't used up, so its link still works. */
+function leaveInvite() {
+  joinCode.value = null;
+  goToStart();
+}
+
 function Leave() {
   return (
-    <button
-      type="button"
-      class="button button--primary button--wide"
-      onClick={() => {
-        joinCode.value = null;
-        goToStart();
-      }}
-    >
+    <button type="button" class="button button--primary button--wide" onClick={leaveInvite}>
       Go to 2 Down
     </button>
   );

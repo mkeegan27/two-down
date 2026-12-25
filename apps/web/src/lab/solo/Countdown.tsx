@@ -14,7 +14,7 @@ import { announce, busy, guessDraft, notice } from '../../store';
 import { go, goHome, over } from '../path';
 import { clearTyping, isRealWord, refuse, useLanding, useLetters } from '../table';
 import { Count, possible } from './Count';
-import { aim, LIBRARY } from './Library';
+import { aim, LIBRARY, openedFromWords } from './Library';
 import { played } from './played';
 import {
   bestHints,
@@ -45,6 +45,12 @@ import { countPlay, sendBest } from './sync';
 function bestSoFar(id: string): readonly string[] | null {
   const word = cleared(id);
   return word ? bestOf(word) : null;
+}
+
+/** Back to your words, if the word was opened there or is one of them, or to the start. */
+function leave(before: readonly string[] | null): void {
+  if (before || openedFromWords()) go(LIBRARY);
+  else goHome();
 }
 
 /** Hints before "Show me" is offered. */
@@ -182,8 +188,7 @@ function Round({
     <main class="screen turn solo">
       <BackButton
         onClick={() => {
-          if (toBeat) go(LIBRARY);
-          else goHome();
+          leave(toBeat);
         }}
       />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title count-title">
@@ -298,6 +303,11 @@ function Result({
 
   return (
     <main class="home first">
+      <BackButton
+        onClick={() => {
+          leave(before);
+        }}
+      />
       <div class="first-intro solo-done">
         <TileRow word={word} label="The word" travels="mine" />
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">

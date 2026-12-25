@@ -17,7 +17,7 @@ export function NotFoundScreen() {
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
           Page not found
         </h1>
-        <p class="lede">There’s nothing at this address, but today’s puzzle is waiting.</p>
+        <p class="lede">There’s nothing at this address, but the daily is waiting.</p>
         <button type="button" class="button button--primary button--wide" onClick={goToStart}>
           Go to 2 Down
         </button>

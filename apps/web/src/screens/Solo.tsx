@@ -176,6 +176,7 @@ function Done() {
   const waiting = !!team.value?.hint;
   return (
     <main class="home first">
+      <BackButton onClick={goToStart} />
       <div class="first-intro solo-done">
         <TileRow word={hint.word} colors={hint.colors} label="Your hint" />
         <p class="muted small">{told(hint)}</p>
@@ -201,9 +202,6 @@ function Done() {
           onClick={() => void playTogether()}
         >
           {waiting ? 'Back to your invite' : 'Start a game with a friend'}
-        </button>
-        <button type="button" class="button button--text" onClick={goToStart}>
-          Back to the start
         </button>
       </div>
     </main>

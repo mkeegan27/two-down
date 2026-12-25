@@ -1,7 +1,6 @@
 import {
   currentSeat,
   EXTRA_LENGTH,
-  partnerOf,
   puzzleLabel,
   turnsTaken,
   wordLengthOn,
@@ -10,10 +9,11 @@ import {
   type Turn,
 } from '@two-down/game';
 import { useEffect, useMemo } from 'preact/hooks';
-import { ExtraGame, hasExtra } from '../components/ExtraGame';
+import { ExtraGame } from '../components/ExtraGame';
 import { FootLinks } from '../components/FootLinks';
 import { GameMenu } from '../components/GameMenu';
 import { GoButton } from '../components/GoButton';
+import { PlayButton } from '../components/PlayButton';
 import { HowToButton } from '../components/HowToButton';
 import { shortDate } from '../lib/daily';
 import { maySoloLead, SoloRow } from '../components/SoloRow';
@@ -23,15 +23,14 @@ import { useFocusOnMount } from '../lib/focus';
 import type { TodayGames } from '../lib/api';
 import { isOver } from '../lib/describe';
 import { knowledge } from '../lib/knowledge';
+import { nextGame, partnerName } from '../lib/next-game';
 import { findScores } from '../lib/lab';
 import { turnsSeen } from '../lib/storage';
 import {
   busy,
-  extraViews,
   firstVisit,
   game,
   homeTeam,
-  leadingExtra,
   loadToday,
   localOver,
   notice,
@@ -52,7 +51,6 @@ import {
   today,
   todayLoading,
   todayUnknown,
-  todayViews,
   yesterdayGames,
 } from '../store';
 import { Blank, Tile, useCover } from '@two-down/ui';
@@ -77,9 +75,8 @@ function Opening() {
  *
  * It's always about the game that's next with the partner picked, so nobody
  * has to know why their words aren't the day's. That's the one an invite
- * opened with, then the day's, then as many more as they like. Once they've
- * played, the big button offers another, and the last one becomes a link. The
- * day's results keep a link while another game is going.
+ * opened with, then the daily, then as many more as they like. Once the daily
+ * is over, the big button offers another, and "See the daily" stays a link.
  */
 function Today() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -87,15 +84,9 @@ function Today() {
   const label = puzzleLabel(todayIso);
   const all = teams.value ?? [];
   const t = homeTeam.value;
-  const todays = t ? todayViews.value.get(t.id) : undefined;
-  const extra = t ? extraViews.value.get(t.id) : undefined;
-  const going = t?.extra?.open ?? null;
-  // An extra game comes first if it's from today, or once the day's is over.
-  const n = !isOver(extra) && (isOver(todays) || leadingExtra(t) !== null) ? going : null;
-  const view = n === null ? todays : extra;
-  const again = isOver(view) && hasExtra(t);
-  // The card is about the extra game while one's going, so the day's needs its own way in.
-  const daysBehind = n !== null && isOver(todays);
+  const { n, view, dailyOver, again, theirMove } = nextGame(t);
+  // The card is about the extra game while one's going, so the daily needs its own way in.
+  const seeDaily = again || (n !== null && dailyOver);
   const length = n === null && onDaysPuzzle(t) ? wordLengthOn(todayIso) : EXTRA_LENGTH;
   const yesterday = t ? yesterdayGames.value.get(t.id) : null;
   const before = yesterday?.extra !== undefined && yesterday.extra === n ? null : yesterday;
@@ -105,8 +96,6 @@ function Today() {
     if (teamId) void loadToday(teamId);
   }, [teamId, todayIso]);
 
-  // Their partner's move: nothing for them to do in this game until it's made.
-  const theirMove = view && !isOver(view) && currentSeat(view) !== view.seat;
   const waiting = t && theirMove ? partnerName(t) : null;
   // As it was when the screen opened, like the row itself.
   const solo = useMemo(maySoloLead, []);
@@ -141,7 +130,14 @@ function Today() {
           <p class="muted">
             {!label
               ? 'The first puzzle isn’t ready yet.'
-              : `${length === EXTRA_LENGTH ? '' : `${label} · `}${length} letters each`}
+              : [
+                  // An invite’s game comes before the daily, and it’s neither.
+                  n === null ? 'Daily' : dailyOver && 'Extra game',
+                  length !== EXTRA_LENGTH && label,
+                  `${length} letters each`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
           </p>
         </div>
 
@@ -229,21 +225,7 @@ function Today() {
                 </p>
               </>
             ) : (
-              <GoButton
-                class={`button button--big ${soloFirst ? 'button--quiet-main' : 'button--primary'}`}
-                doing={partnerJoined(t) ? 'Opening your game' : undefined}
-                onClick={() =>
-                  void (again || (n !== null && partnerJoined(t))
-                    ? playExtra(t?.id)
-                    : playTogether(t?.id))
-                }
-              >
-                {again
-                  ? `Play again with ${(t && partnerName(t)) ?? 'them'}`
-                  : soloFirst
-                    ? 'See your game'
-                    : playLabel(t, view)}
-              </GoButton>
+              <PlayButton t={t} quiet={soloFirst} />
             )}
             {t && partnerJoined(t) && (
               <p class="today-status muted small">
@@ -255,7 +237,7 @@ function Today() {
                   statusLine(t, view ?? null)
                 )}
                 {' · '}
-                {(again || daysBehind) && (
+                {seeDaily && (
                   <>
                     <button
                       type="button"
@@ -263,7 +245,7 @@ function Today() {
                       disabled={busy.value}
                       onClick={() => void playTogether(t.id, t.today)}
                     >
-                      {daysBehind ? 'Today’s results' : 'See game'}
+                      See the daily
                     </button>
                     {' · '}
                   </>
@@ -275,7 +257,7 @@ function Today() {
                     openGames(t.id);
                   }}
                 >
-                  Stats
+                  Your games
                 </button>
               </p>
             )}
@@ -340,24 +322,6 @@ function Yesterday({ t, game }: { t: TeamInfo; game: NonNullable<TodayGames['yes
 
 type Hint = Extract<Turn, { kind: 'hint' }>;
 
-function partnerName(t: TeamInfo): string | null {
-  return t.names[partnerOf(t.seat)];
-}
-
-/** "Play with Sam", or what fits before anyone has joined, or once it's over. */
-function playLabel(t: TeamInfo | null, view: PlayerView | null | undefined): string {
-  if (!t) return 'Play on two phones';
-  const name = partnerName(t);
-  if (t.hint) return 'See your invite';
-  if (!partnerJoined(t) || !name) return 'Invite your partner';
-  // One line on the narrowest phone, so it's the height of the block it replaces.
-  // Who it's with is just above, under "Playing with".
-  if (isOver(view)) return 'See today’s game';
-  // They opened last night's invite this morning: that game comes first.
-  if (t.late) return 'Finish yesterday’s game';
-  return `Play with ${name}`;
-}
-
 /** Where today's game stands: "Your turn.", "Sam's turn.", "Solved in 6 turns." */
 function statusLine(t: TeamInfo, view: PlayerView | null): string {
   const name = partnerName(t) ?? 'Your partner';
@@ -365,7 +329,7 @@ function statusLine(t: TeamInfo, view: PlayerView | null): string {
     if (!view) return 'Not started yet.';
     return currentSeat(view) === view.seat ? 'You go first.' : `${name} goes first.`;
   }
-  if (view.status === 'won') return `Solved together in ${turnsTaken(view.turns)} turns.`;
+  if (view.status === 'won') return `Solved in ${turnsTaken(view.turns)} turns.`;
   if (view.gaveUp) return 'The words were revealed.';
   if (currentSeat(view) !== view.seat) return `${name}’s turn.`;
   const last = view.turns.at(-1);

@@ -62,11 +62,11 @@ async function serve(page: Page, view: typeof FINISHED | null, team: TeamInfo = 
 test('opens on the finished game at once, before the server answers', async ({ page }) => {
   const server = await serve(page, FINISHED);
   await page.goto('/');
-  await expect(page.getByText('Solved together in 2 turns.')).toBeVisible();
+  await expect(page.getByText('Solved in 2 turns.')).toBeVisible();
 
   server.hold();
   await page.reload();
-  await expect(page.getByText('Solved together in 2 turns.')).toBeVisible();
+  await expect(page.getByText('Solved in 2 turns.')).toBeVisible();
   await expect(page.getByText('Your word: HARVEST.')).toBeAttached();
   await expect(page.getByRole('radio', { name: 'Sam' })).toBeChecked();
 
@@ -79,21 +79,19 @@ test('opens on the finished game at once, before the server answers', async ({ p
 test('leads with the extra games at once when today’s is over', async ({ page }) => {
   const server = await serve(page, FINISHED, { ...TEAM, extra: { open: null, left: 5 } });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'See game' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'See the daily' })).toBeVisible();
 
   server.hold();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'See game' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'See the daily' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play again with Sam' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^(Play with Sam|See today’s game)/ })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole('button', { name: /^Play with Sam/ })).toHaveCount(0);
 });
 
 test('a new day never opens on yesterday’s words', async ({ page }) => {
   const server = await serve(page, FINISHED);
   await page.goto('/');
-  await expect(page.getByText('Solved together in 2 turns.')).toBeVisible();
+  await expect(page.getByText('Solved in 2 turns.')).toBeVisible();
 
   server.hold();
   await page.clock.setFixedTime(new Date('2026-12-19T08:00:00'));
@@ -138,7 +136,7 @@ test('covers what it’s waiting for, then shows it without moving the page', as
   const belowBefore = await below.boundingBox();
 
   answer();
-  await expect(page.getByText('Solved together in 2 turns.')).toBeVisible();
+  await expect(page.getByText('Solved in 2 turns.')).toBeVisible();
   await expect(row.locator('.blank--on')).toHaveCount(0);
   expect(await row.boundingBox()).toEqual(before);
   expect(await below.boundingBox()).toEqual(belowBefore);
@@ -178,7 +176,7 @@ test('stats hold every number’s place, and open on the last ones next time', a
     route.fulfill({ json: { games: [], more: null } }),
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Stats' }).click();
+  await page.getByRole('button', { name: 'Your games' }).click();
   await page.getByRole('button', { name: 'All stats' }).click();
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('.blank--on')).toHaveCount(15);
@@ -193,7 +191,7 @@ test('stats hold every number’s place, and open on the last ones next time', a
   // The next time, even with no answer at all.
   await page.route('**/api/team/stats?*', () => undefined);
   await page.reload();
-  await page.getByRole('button', { name: 'Stats' }).click();
+  await page.getByRole('button', { name: 'Your games' }).click();
   await page.getByRole('button', { name: 'All stats' }).click();
   await expect(page.getByText('average 5.3')).toBeVisible();
   await expect(page.locator('.blank--on')).toHaveCount(0);
