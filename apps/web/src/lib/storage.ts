@@ -110,7 +110,8 @@ export function saveDraft(teamId: string, draft: SavedDraft): void {
 export function forgetTeam(teamId: string): void {
   try {
     localStorage.removeItem(draftKey(teamId));
-    localStorage.removeItem(seenKey(teamId));
+    localStorage.removeItem(seenKey(teamId, ''));
+    localStorage.removeItem(seenKey(teamId, 'extra'));
     localStorage.removeItem(statsKey(teamId));
   } catch {
     // Nothing to forget.
@@ -154,26 +155,35 @@ export function saveStats(teamId: string, stats: LifetimeStats): void {
   write(statsKey(teamId), { version: STATS_VERSION, stats });
 }
 
-/** How far into a two-phone game this phone has looked: its day, and the turns played by then. */
-export interface Seen {
-  date: IsoDate;
+/** How far into a two-phone game this phone has looked. */
+interface Seen {
+  /** Which game: its day, or `extra-3`. */
+  date: string;
   turns: number;
 }
 
-const seenKey = (teamId: string) => `${PREFIX}seen:${teamId}`;
+/** Kept apart for the days' games and the extra ones, so neither forgets the other. */
+const seenKey = (teamId: string, game: string) =>
+  `${PREFIX}${game.startsWith('extra') ? 'seen-extra' : 'seen'}:${teamId}`;
 
-export function loadSeen(teamId: string): Seen | null {
-  const saved = read(seenKey(teamId)) as Partial<Seen> | null;
+function loadSeen(teamId: string, game: string): Seen | null {
+  const saved = read(seenKey(teamId, game)) as Partial<Seen> | null;
   return typeof saved?.date === 'string' && typeof saved.turns === 'number'
     ? (saved as Seen)
     : null;
 }
 
+/** How many turns of `game` this phone has looked at, or null if it's never opened it. */
+export function turnsSeen(teamId: string, game: string): number | null {
+  const seen = loadSeen(teamId, game);
+  return seen?.date === game ? seen.turns : null;
+}
+
 /** Notes what's been looked at. Finishing yesterday's game doesn't undo today's. */
-export function saveSeen(teamId: string, seen: Seen): void {
-  const before = loadSeen(teamId);
-  if (before && before.date > seen.date) return;
-  write(seenKey(teamId), seen);
+export function saveSeen(teamId: string, game: string, turns: number): void {
+  const before = loadSeen(teamId, game);
+  if (!game.startsWith('extra') && before && before.date > game) return;
+  write(seenKey(teamId, game), { date: game, turns } satisfies Seen);
 }
 
 export function loadNames(): Names | null {

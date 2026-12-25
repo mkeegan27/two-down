@@ -28,6 +28,16 @@ export function untilSpoken(ms: number): string {
   return h > 0 ? `${part(h, 'hour')} ${part(m, 'minute')}` : part(m, 'minute');
 }
 
+/** "Friday, Dec 18", in the phone's own language. */
+export function shortDate(date: IsoDate): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(y, m - 1, d));
+}
+
 /** "Friday, December 18, 2026", in the phone's own language. */
 export function longDate(date: IsoDate): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];

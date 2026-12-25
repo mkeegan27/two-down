@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { peekInvite, type InvitePreview } from '../lib/api';
+import { peekInvite, type GoneInvite, type InvitePreview } from '../lib/api';
 import { Tile } from '@two-down/ui';
 import { GoButton } from '../components/GoButton';
 import { InAppWarning } from '../components/InAppWarning';
@@ -8,15 +8,17 @@ import { describeKnowledge, describeRow, whatNext } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import { useNameField } from '../lib/name';
-import { partnerOf } from '@two-down/game';
 import { STATE_OF } from '../lib/tile-state';
 import {
   answerInvite,
+  closedInvite,
   goToStart,
   join,
   joinCode,
   newHere,
   notice,
+  openJoined,
+  playWithSomeoneNew,
   savedTeam,
   startSolo,
 } from '../store';
@@ -28,15 +30,22 @@ let lastPeek: { code: string; preview: InvitePreview } | null = null;
 export function JoinScreen() {
   // Kept from when the screen opened: joining uses the code up, and the form stays until the game opens.
   const [code] = useState(joinCode.value);
-  const [preview, setPreview] = useState<Awaited<ReturnType<typeof peekInvite>> | undefined>(
-    lastPeek?.code === code ? lastPeek.preview : undefined,
+  const [preview, setPreview] = useState<InvitePreview | GoneInvite | undefined>(
+    lastPeek?.code === code && closedInvite.value !== code ? lastPeek.preview : undefined,
   );
+  const closed = closedInvite.value === code;
   const [failure, setFailure] = useState<string>();
 
   useEffect(() => {
-    if (!code || lastPeek?.code === code) return;
+    if (!code || (lastPeek?.code === code && !closed)) return;
     peekInvite(code).then(
       (found) => {
+        // Tapped again by someone who's in already: straight to the game.
+        if ('joined' in found) {
+          void openJoined(found.joined);
+          return;
+        }
+        closedInvite.value = null;
         if (!('gone' in found)) lastPeek = { code, preview: found };
         setPreview(found);
       },
@@ -44,14 +53,17 @@ export function JoinScreen() {
         setFailure(whatNext(error));
       },
     );
-  }, [code]);
+  }, [code, closed]);
 
   if (!code) return <BadLink />;
   if (failure) return <CouldntOpen why={failure} />;
   if (preview === undefined) {
     return <WaitingPage>Opening your invite</WaitingPage>;
   }
-  if ('gone' in preview) return preview.from ? <ExpiredLink from={preview.from} /> : <BadLink />;
+  if ('gone' in preview) {
+    if (!preview.from) return <BadLink />;
+    return preview.taken ? <Taken from={preview.from} /> : <ExpiredLink from={preview.from} />;
+  }
   if (preview.own) return <OwnInvite />;
   return <JoinForm code={code} preview={preview} />;
 }
@@ -62,7 +74,8 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
   const saved = savedTeam.value;
   const [name, setName] = useNameField(preview.name ?? saved?.names[saved.seat]);
   const from = preview.from ?? 'Your partner';
-  const keeping = saved ? saved.names[partnerOf(saved.seat)] : null;
+  // Someone with a partner already has a name here, so there's nothing to ask them.
+  const known = preview.name === null && !!saved?.names[saved.seat];
   const { hint } = preview;
   // New to the game, with a hint to answer: they play first, and give their name when they send it.
   const playFirst = !!hint && preview.name === null && newHere();
@@ -79,7 +92,7 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
             Teal is in the right spot. Orange is in your word, but somewhere else. Grey isn’t in it.
           </p>
         </>
-      ) : (
+      ) : known && !preview.practice ? null : (
         <p class="lede">
           {preview.practice
             ? 'A practice game of 2 Down, each on your own phone. It doesn’t count toward your stats.'
@@ -95,7 +108,7 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
           else void join(code, name, preview.name !== null);
         }}
       >
-        {!playFirst && (
+        {!playFirst && !known && (
           <div class="field">
             <label htmlFor="join-name">Your name</label>
             <input
@@ -112,9 +125,6 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
             />
           </div>
         )}
-        {!preview.practice && keeping && keeping !== from && (
-          <p class="muted">You’ll still play with {keeping} too.</p>
-        )}
         {notice.value && (
           <p class="status status--error" role="alert">
             {notice.value}
@@ -122,10 +132,10 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
         )}
         <GoButton
           type="submit"
-          class={`button button--primary ${hint ? 'button--big' : 'button--wide'}`}
+          class={`button button--primary ${hint || known ? 'button--big' : 'button--wide'}`}
           doing={playFirst ? 'Dealing your tiles' : 'Joining'}
         >
-          {hint ? `Play with ${from}` : `Join ${from}`}
+          {hint || known ? `Play with ${from}` : `Join ${from}`}
         </GoButton>
       </form>
     </main>
@@ -187,6 +197,35 @@ function ExpiredLink({ from }: { from: string }) {
       <button type="button" class="button button--primary button--big" onClick={startSolo}>
         Try a round on your own
       </button>
+    </main>
+  );
+}
+
+/** Someone else joined with the link first. The way on is an invite back, which makes the two of them a pair. */
+function Taken({ from }: { from: string }) {
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  return (
+    <main class="screen setup">
+      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+        Someone got here first
+      </h1>
+      <p class="lede">Leave {from} a hint and you’ll have a game of your own.</p>
+      {notice.value && (
+        <p class="status status--error" role="alert">
+          {notice.value}
+        </p>
+      )}
+      <GoButton
+        class="button button--primary button--big"
+        doing="Dealing your tiles"
+        onClick={() => {
+          joinCode.value = null;
+          history.replaceState(null, '', '/');
+          void playWithSomeoneNew();
+        }}
+      >
+        Play with {from}
+      </GoButton>
     </main>
   );
 }

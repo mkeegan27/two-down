@@ -39,6 +39,8 @@ export interface PairRecord {
     /** A short code for the same link, while it lasts (see codes.ts). */
     code?: { code: string; expiresAt: number };
   } | null;
+  /** The last link someone joined with, to tell the next person who taps it who got there first. */
+  used?: { seat: Seat; secret: string };
   /** The browsers each seat wants told when it's their turn, oldest first. */
   push?: Partial<Record<Seat, PushSubscriber[]>>;
 }
@@ -118,8 +120,16 @@ export function claimSeat<T extends PairRecord>(
       // The seat's old phone stops hearing about it.
       ...(team.push && { push: { ...team.push, [invite.seat]: [] } }),
       invite: null,
+      used: { seat: invite.seat, secret: options.secret },
     },
   };
+}
+
+/** Who sent the link `secret` is from, if someone has joined with it. */
+export function usedLinkFrom(team: PairRecord, secret: string): string | null {
+  const { used } = team;
+  if (!used || !sameString(used.secret, secret)) return null;
+  return team.seats[partnerOf(used.seat)]?.name ?? null;
 }
 
 /** A fresh link for the partner's seat, replacing any open one. */

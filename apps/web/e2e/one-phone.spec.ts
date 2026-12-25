@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { press, settle, startSample, startTurn } from './sample';
+import { press, settle, startSample, startTurn, WIN } from './sample';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -87,7 +87,7 @@ test('plays the sample game to 5 of 9 by keyboard alone', async ({ page }) => {
   await page.keyboard.type('dolphin');
   await page.keyboard.press('Enter');
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeFocused(WIN);
   await expect(page.getByText('5 of 9 turns.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Turn by turn' })).toMatchAriaSnapshot(`
     - heading "Turn by turn" [level=2]

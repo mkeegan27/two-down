@@ -1,13 +1,19 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
-import type { PlayerView, ServerMessage, TeamInfo } from '@two-down/game';
+import {
+  puzzleFor,
+  type PlayerView,
+  type PuzzleList,
+  type ServerMessage,
+  type TeamInfo,
+} from '@two-down/game';
 import { PRACTICE_ADMIN_TOKEN } from '../playwright.config.ts';
-import { opened, playedBefore } from './sample';
+import { opened, playedBefore, WIN } from './sample';
 
 /**
- * Extra games, end to end on the real Worker: a pair starts one from the start
- * screen, both phones land in it, and it leaves the day's game and the stats
+ * Playing again, end to end on the real Worker: once a pair has finished the
+ * day's game, the start screen offers another, both phones land in it, and it leaves the day's game and the stats
  * alone. The server picks the puzzle, so the test reads the words each phone
  * is allowed to see from what the server sent it.
  */
@@ -16,6 +22,12 @@ const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const dictionary = readFileSync(new URL('../../../data/dictionary.txt', import.meta.url), 'utf8')
   .split('\n')
   .filter(Boolean);
+const samples = JSON.parse(
+  readFileSync(new URL('../../../data/puzzles.json', import.meta.url), 'utf8'),
+) as PuzzleList;
+/** The day's words, Sam's first. The teams here start in UTC. */
+const [samsDaily, mayasDaily] =
+  puzzleFor(samples, new Date().toISOString().slice(0, 10))?.words ?? [];
 
 async function phone(browser: Browser, info: TestInfo) {
   const device = info.project.name === 'iphone' ? devices['iPhone 15'] : devices['Pixel 7'];
@@ -59,6 +71,8 @@ function hintFrom(hand: readonly string[], secret: string): string {
 
 /** Sam starts a team and Maya joins it with the link, which opens today's game. */
 async function pairUp(sam: Page, maya: Page) {
+  // Maya has played before, so her first turn isn't guided.
+  await playedBefore(maya);
   await sam.goto('/');
   await sam.getByRole('button', { name: 'Start a game with a friend' }).click();
   await sam.getByRole('button', { name: 'Just send a link' }).click();
@@ -73,19 +87,36 @@ async function pairUp(sam: Page, maya: Page) {
   await expect(maya.getByRole('main')).toHaveClass(/turn/);
 }
 
+/** Guesses `word` on this phone's turn. */
+async function guess(page: Page, word: string) {
+  await expect(page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await page.keyboard.type(word);
+  await page.keyboard.press('Enter');
+}
+
+/** The pair solves the day's game, a guess each. */
+async function solveDays(sam: Page, maya: Page) {
+  await guess(sam, samsDaily?.word ?? '');
+  await guess(maya, mayasDaily?.word ?? '');
+  for (const p of [sam, maya]) {
+    await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible({
+      ...WIN,
+    });
+  }
+}
+
 test('a pair plays an extra game that leaves the daily alone', async ({ browser }, info) => {
   const sam = await phone(browser, info);
   const maya = await phone(browser, info);
 
   await pairUp(sam.page, maya.page);
+  await solveDays(sam.page, maya.page);
 
   // Maya starts it, so Maya goes first.
   await maya.page.goto('/');
-  const row = (page: Page, name: string) =>
-    page.getByRole('region', { name: `Extra games with ${name}` });
-  await expect(row(maya.page, 'Sam')).toContainText('6 letters each');
   await expectNoAxeViolations(maya.page);
-  await maya.page.getByRole('button', { name: 'Play an extra game' }).click();
+  await maya.page.getByRole('button', { name: 'Play again with Sam' }).click();
   await expect(maya.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeFocused();
   await expect(maya.page.locator('.top-bar-tag')).toHaveText('Extra');
   await expectNoAxeViolations(maya.page);
@@ -97,14 +128,15 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   const hint = hintFrom(view?.hand ?? [], samWord);
   await maya.page.keyboard.type(hint);
   await maya.page.reload();
-  await maya.page.getByRole('button', { name: 'Continue the extra game' }).click();
+  await expect(maya.page.getByText('6 letters each', { exact: true })).toBeVisible();
+  await maya.page.getByRole('button', { name: 'Play with Sam' }).click();
   await maya.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }).click();
   await expect(maya.page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();
 
   // Sam finds the same game waiting, rather than starting another.
   await sam.page.goto('/');
-  await expect(row(sam.page, 'Maya')).toContainText('Your turn.');
-  await sam.page.getByRole('button', { name: 'Continue the extra game' }).click();
+  await expect(sam.page.locator('.today-card')).toContainText('Your turn');
+  await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
   await expect(sam.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeFocused();
   const mayaWord = sam.views.at(-1)?.words[2] ?? '';
   await sam.page.getByRole('button', { name: /^Guess your word/ }).focus();
@@ -115,16 +147,16 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await maya.page.keyboard.press('Enter');
 
   for (const p of [sam.page, maya.page]) {
-    await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
+    await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
     await expect(p.getByText('Extra game', { exact: true })).toBeVisible();
     await expect(p.getByRole('region', { name: 'Share your result' })).toHaveCount(0);
     await expect(p.getByRole('button', { name: 'All stats' })).toHaveCount(0);
-    await expect(p.getByText('6 letters each', { exact: true })).toBeVisible();
+    await expect(p.getByRole('button', { name: 'Play again' })).toBeVisible();
   }
   await expectNoAxeViolations(sam.page);
 
   // Straight into the next one, from a link too.
-  await sam.page.getByRole('button', { name: 'Play an extra game' }).click();
+  await sam.page.getByRole('button', { name: 'Play again' }).click();
   await expect(sam.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeFocused();
   expect(sam.views.at(-1)?.words[2]).not.toBe(mayaWord);
   const teams = (await (await maya.page.request.get('/api/teams')).json()) as { id: string }[];
@@ -133,13 +165,11 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await expect(maya.page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();
   await expect(maya.page.locator('.top-bar-tag')).toHaveText('Extra');
 
-  // The day's game hasn't been touched, and neither have the stats.
+  // Only the day's game is in the stats.
   const stats = await maya.page.request.get(`/api/team/stats?team=${id}`);
-  expect(((await stats.json()) as { pair: { played: number } }).pair.played).toBe(0);
+  expect(((await stats.json()) as { pair: { played: number } }).pair.played).toBe(1);
   await maya.page.goto('/');
-  await maya.page.getByRole('button', { name: 'Play with Sam' }).click();
-  await expect(maya.page.locator('.turn')).toBeVisible();
-  await expect(maya.page.locator('.top-bar-tag')).toHaveCount(0);
+  await expect(maya.page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
 
   // Both took a turn, so metrics has them as two people who've tried one.
   const link2 = await maya.page.request.get('/api/metrics/link', {
@@ -169,9 +199,10 @@ test('an extra game the partner wins is there to see from the start screen', asy
   const sam = await phone(browser, info);
   const maya = await phone(browser, info);
   await pairUp(sam.page, maya.page);
+  await solveDays(sam.page, maya.page);
 
   await maya.page.goto('/');
-  await maya.page.getByRole('button', { name: 'Play an extra game' }).click();
+  await maya.page.getByRole('button', { name: 'Play again with Sam' }).click();
   await opened(maya.page, 'Your turn');
   const samWord = maya.views.at(-1)?.words[1] ?? '';
   const hint = hintFrom(maya.views.at(-1)?.hand ?? [], samWord);
@@ -180,7 +211,7 @@ test('an extra game the partner wins is there to see from the start screen', asy
 
   // Sam gets their word, then goes back to the start screen.
   await sam.page.goto('/');
-  await sam.page.getByRole('button', { name: 'Continue the extra game' }).click();
+  await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
   await opened(sam.page, 'Your turn');
   const mayaWord = sam.views.at(-1)?.words[2] ?? '';
   await sam.page.getByRole('button', { name: /^Guess your word/ }).focus();
@@ -188,22 +219,22 @@ test('an extra game the partner wins is there to see from the start screen', asy
   await sam.page.keyboard.press('Enter');
   await expect(maya.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await sam.page.goto('/');
-  await expect(sam.page.getByRole('region', { name: 'Extra games with Maya' })).toContainText(
-    'Maya’s turn.',
-  );
+  await expect(sam.page.locator('.today-card')).toContainText('Maya’s turn');
 
   // Maya wins it while Sam's start screen still says it's going.
   await maya.page.keyboard.type(mayaWord);
   await maya.page.keyboard.press('Enter');
-  await expect(maya.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
+  await expect(maya.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(
+    WIN,
+  );
 
   // Sam's button opens the win, not a new game.
-  await sam.page.getByRole('button', { name: 'Continue the extra game' }).click();
+  await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
   await expect(sam.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
   await expect(sam.page.getByText('Extra game', { exact: true })).toBeVisible();
 
   // From there, the next one is new.
-  await sam.page.getByRole('button', { name: 'Play an extra game' }).click();
+  await sam.page.getByRole('button', { name: 'Play again' }).click();
   await opened(sam.page, 'Your turn');
   expect(sam.views.at(-1)?.words[2]).not.toBe(mayaWord);
 
@@ -249,26 +280,28 @@ async function openStart(page: Page, status: PlayerView['status'], extra: TeamIn
 
 const mainButton = (page: Page) => page.locator('.button--big');
 
-test('the start screen leads with extra games once today’s is solved', async ({ page }) => {
+test('the start screen offers to play again once today’s is solved', async ({ page }) => {
   await openStart(page, 'won', { open: null, left: 5 });
-  await expect(mainButton(page)).toHaveText('Play an extra game');
+  await expect(mainButton(page)).toHaveText('Play again with Sam');
   await expect(page.getByRole('button', { name: 'See game' })).toBeVisible();
   await expectNoAxeViolations(page);
 });
 
-test('the start screen leads with the extra game that’s going', async ({ page }) => {
+test('the start screen goes back to the game that’s going', async ({ page }) => {
   await openStart(page, 'won', { open: 2, left: 3 });
-  await expect(mainButton(page)).toHaveText('Continue the extra game');
+  await expect(mainButton(page)).toHaveText('Play with Sam');
 });
 
-test('today’s game leads until it’s over, with extra games under it', async ({ page }) => {
+test('today’s game is the only one offered until it’s over', async ({ page }) => {
   await openStart(page, 'playing', { open: null, left: 5 });
   await expect(page.getByText('Sam goes first.')).toBeVisible();
   await expect(mainButton(page)).toHaveText('Play with Sam');
-  await expect(page.getByRole('button', { name: 'Play an extra game' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /again/ })).toHaveCount(0);
 });
 
-test('today’s game still leads once the extra games run out', async ({ page }) => {
+test('the start screen goes back to today’s game once there are no more to play', async ({
+  page,
+}) => {
   await openStart(page, 'won', { open: null, left: 0 });
   await expect(mainButton(page)).toHaveText('See today’s game');
 });

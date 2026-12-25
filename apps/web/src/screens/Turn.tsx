@@ -22,6 +22,7 @@ import {
   finishingYesterday,
   guessDraft,
   guiding,
+  inviteGame,
   mode,
   myTurn,
   names,
@@ -119,10 +120,10 @@ function BothWords() {
         tag={
           practicing.value
             ? 'Practice'
-            : extraNumber.value !== null
-              ? 'Extra'
-              : finishingYesterday.value
-                ? 'Yesterday'
+            : finishingYesterday.value
+              ? 'Yesterday'
+              : extraNumber.value !== null && !inviteGame.value
+                ? 'Extra'
                 : undefined
         }
       >
@@ -153,9 +154,7 @@ function BothWords() {
         cluesLabel={`Hints from ${n[them]}`}
         misses={missesBy(me)}
         coming={down?.kind === 'hint' ? down.count : 0}
-        onHome={
-          live && !practicing.value && extraNumber.value === null && !finishingYesterday.value
-        }
+        onHome={live && !practicing.value && !finishingYesterday.value}
         note={missesBy(me).length > 0 ? 'Not quite! Hints light up, guesses don’t.' : undefined}
         input={{
           word: guessing,

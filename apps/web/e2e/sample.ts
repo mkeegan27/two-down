@@ -13,6 +13,12 @@ export const SAMPLE = {
   ],
 };
 
+/**
+ * How long the results may take after the last guess. The celebration plays by itself first,
+ * and takes nearly 5 seconds of this. Much longer than that, and a win feels stuck.
+ */
+export const WIN = { timeout: 7_000 };
+
 /** Marks this phone as one that has played before, so the start screen opens on today's puzzle. */
 export async function playedBefore(page: Page) {
   await page.addInitScript(() => {
@@ -68,4 +74,26 @@ export async function startTurn(page: Page, player: string) {
   ).toBeFocused();
   await press(page, `I’m ${player}`);
   await expect(page.getByRole('heading', { level: 1, name: `${player}’s turn` })).toBeFocused();
+}
+
+/** A real word of three letters from the tiles this phone holds. */
+export async function shortHint(page: Page): Promise<string> {
+  const res = await page.request.get('/api/team/today');
+  return realWord(page, ((await res.json()) as { view: { hand: string[] } }).view.hand);
+}
+
+/** A real word of three letters from `hand`. */
+export async function realWord(page: Page, hand: string[]): Promise<string> {
+  const tries = hand.flatMap((a, i) =>
+    hand.flatMap((b, j) =>
+      hand.flatMap((c, k) => (i !== j && j !== k && i !== k ? [a + b + c] : [])),
+    ),
+  );
+  for (let i = 0; i < tries.length; i += 16) {
+    const res = await page.request.get(`/api/words?w=${tries.slice(i, i + 16).join(',')}`);
+    const { words } = (await res.json()) as { words: Record<string, boolean> };
+    const found = Object.keys(words).find((w) => words[w]);
+    if (found) return found;
+  }
+  throw new Error('No three-letter word in this hand');
 }

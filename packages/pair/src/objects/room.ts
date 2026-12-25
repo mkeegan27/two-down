@@ -66,7 +66,11 @@ export abstract class PairRoom<
     });
   }
 
-  /** A new game for the first phone to arrive, or null if there's none to play. */
+  /**
+   * A new game for the phone that just arrived, or null if there's none to
+   * play. With only one player on the team that can also mean not yet: their
+   * phone is kept waiting, and the game begins once a partner has joined.
+   */
   protected abstract begin(arrival: Arrival): Game | null;
 
   /** Reads a message from a phone, or null if it isn't one. */
@@ -102,8 +106,11 @@ export abstract class PairRoom<
 
     if (!this.game) {
       const game = this.begin(arrival);
-      if (!game) return new Response('No game to play', { status: 404 });
-      await this.save(game);
+      const { names } = arrival;
+      if (game) await this.save(game);
+      else if (names[1] !== null && names[2] !== null) {
+        return new Response('No game to play', { status: 404 });
+      }
     }
     await this.setNames(arrival.names);
 
@@ -122,6 +129,13 @@ export abstract class PairRoom<
     if (this.game) return;
     await this.save(game);
     await this.setNames(names);
+  }
+
+  /** Puts a new game in place of the one here, and shows it to every open phone. */
+  async replace(game: Game, names: TeamView['names']): Promise<void> {
+    await this.save(game);
+    await this.setNames(names);
+    this.broadcast();
   }
 
   /** Whether this room's game has begun, so a phone may come back to it. */

@@ -79,15 +79,23 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   startteam: async (page) => {
     await openWithTeam(page);
   },
-  extra: async (page) => {
-    await openWithTeam(page, { extra: { open: null, left: 5 } });
+  // Two partners: Sam, whose game is next, and Alex, who's waiting for a move.
+  partners: async (page) => {
+    await openWithPartners(page);
+    await page.locator('.who-turn').waitFor();
   },
-  extralead: async (page) => {
+  // With today's puzzle already played with someone else, a partner's game has words of its own.
+  partnersown: async (page) => {
+    await openWithPartners(page);
+    await page.getByRole('radio', { name: 'Alex' }).check();
+    await page.getByText('6 letters each', { exact: true }).waitFor();
+  },
+  extra: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
     await page.getByRole('button', { name: 'See game' }).waitFor();
   },
   extradone: async (page) => {
-    await openWithTeam(page, { extra: { open: null, left: 0 } });
+    await openWithTeam(page, { extra: { open: null, left: 0 } }, SOLVED_VIEW);
   },
   signup: async (page) => {
     await openSignUp(page);
@@ -279,6 +287,30 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('heading', { name: 'Solved together' }).waitFor();
     await page.getByRole('region', { name: /first tomorrow$/ }).scrollIntoViewIfNeeded();
   },
+  // An invite's game, over, with today's puzzle still to play.
+  resultsinvite: async (page) => {
+    await openWithTeam(page, { extra: { open: 1, left: 5, today: true } }, null);
+    await page.routeWebSocket(/\/api\/room/, (ws) => {
+      ws.send(
+        JSON.stringify({
+          type: 'view',
+          date: SAMPLE.date,
+          view: SOLVED_VIEW,
+          team: { names: TEAM.names, online: { 1: true, 2: true } },
+          revealAsk: null,
+          notified: false,
+          extra: 1,
+          invite: true,
+        }),
+      );
+    });
+    await page.getByRole('button', { name: 'Play with Sam' }).click();
+    await page.getByRole('heading', { name: 'Solved together' }).waitFor();
+    await page.getByRole('region', { name: 'Today’s puzzle is open' }).scrollIntoViewIfNeeded();
+    await page.evaluate(() => {
+      scrollTo(0, document.body.scrollHeight);
+    });
+  },
   inapp: async (page) => {
     await page.addInitScript(() => {
       const ua = `${navigator.userAgent} Reddit/2026.1`;
@@ -315,6 +347,30 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     );
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'Sam left you a hint' }).waitFor();
+  },
+  // Invites opened by someone who has a partner already, with a hint and without.
+  partnerinvite: async (page) => {
+    await openWithTeam(page);
+    await page.route('**/api/join/*', (route) =>
+      route.fulfill({ json: { from: 'Alex', name: null, hint: OPENING_HINT, length: 7 } }),
+    );
+    await page.goto('/hint/sample.invite');
+    await page.getByRole('heading', { name: 'Alex left you a hint' }).waitFor();
+  },
+  partnerlink: async (page) => {
+    await openWithTeam(page);
+    await page.route('**/api/join/*', (route) =>
+      route.fulfill({ json: { from: 'Alex', name: null } }),
+    );
+    await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'Alex invited you' }).waitFor();
+  },
+  takenlink: async (page) => {
+    await page.route('**/api/join/*', (route) =>
+      route.fulfill({ status: 410, json: { error: 'Used', from: 'Sam', taken: true } }),
+    );
+    await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'Someone got here first' }).waitFor();
   },
   firstturn: async (page) => {
     await openFirstTurn(page);
@@ -446,7 +502,7 @@ async function openFirstTurn(page: Page) {
   await page.route('**/api/join/*/turn*', (route) => {
     const tried = route.request().url().includes('hint=');
     const state = tried && answered && answered.ok ? answered.state : played.ok && played.state;
-    return route.fulfill({ json: { date: SAMPLE.date, view: viewFor(state || opened, 2) } });
+    return route.fulfill({ json: { puzzle: 'extra-1', view: viewFor(state || opened, 2) } });
   });
   await page.goto('/join/sample.invite');
   await page.getByRole('button', { name: 'Play with Sam' }).click();
@@ -592,6 +648,26 @@ async function openWithTeam(
   await page.getByText('Playing with').waitFor();
 }
 
+/** The start screen of someone with two partners, who has played today's puzzle with Sam. */
+async function openWithPartners(page: Page) {
+  await openWithTeam(page, { waiting: false }, SOLVED_VIEW);
+  await page.route('**/api/teams', (route) =>
+    route.fulfill({
+      json: [
+        { ...TEAM, waiting: false, extra: { open: null, left: 5 } },
+        { ...TEAM, id: 'other', names: { 1: 'Alex', 2: 'Maya' }, waiting: true },
+      ],
+    }),
+  );
+  await page.route('**/api/team/today?team=other', (route) =>
+    route.fulfill({
+      json: { date: SAMPLE.date, view: null, daily: false, yesterday: null, extra: null },
+    }),
+  );
+  await page.reload();
+  await page.getByRole('radio', { name: 'Alex' }).waitFor();
+}
+
 /** The email sign-up, for a pair who've played every extra game. */
 async function openTeams(page: Page) {
   await page.getByRole('button', { name: 'Menu' }).click();
@@ -608,7 +684,7 @@ async function inHomeScreenApp(page: Page) {
 
 async function openSignUp(page: Page) {
   await page.route('**/api/updates', (route) => route.fulfill({ json: { open: true } }));
-  await openWithTeam(page, { extra: { open: null, left: 0 } });
+  await openWithTeam(page, { extra: { open: null, left: 0 } }, SOLVED_VIEW);
   await page.getByRole('button', { name: 'Want more?' }).click();
 }
 
@@ -617,10 +693,10 @@ async function openFirstHint(page: Page) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
   });
-  await page.route('**/api/opening?*', (route) =>
+  await page.route(/\/api\/opening/, (route) =>
     route.fulfill({
       json: {
-        date: SAMPLE.date,
+        puzzle: 'own:1',
         view: viewFor(
           route.request().url().includes('hint=') && played.ok ? played.state : opened,
           1,

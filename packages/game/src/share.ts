@@ -20,7 +20,7 @@
  */
 
 import { type IsoDate, partnerOf } from '@two-down/pair';
-import { puzzleLabel } from './calendar.ts';
+import { puzzleLabel, wordLengthOn } from './calendar.ts';
 import type { TileColor } from './color.ts';
 import { type Turn, turnsTaken } from './game.ts';
 import type { Seat } from './index.ts';
@@ -82,17 +82,29 @@ function rowText(row: ShareRow): string {
   return `${SEAT_DOT[row.seat]} ${mark}`;
 }
 
+/**
+ * What a game is called: "No. 3" for the day's puzzle, or its date for words
+ * of the pair's own, which are always a different length from the day's.
+ */
+export function gameLabel(date: IsoDate, length: number): string | null {
+  if (length === wordLengthOn(date)) return puzzleLabel(date);
+  const [, month = 1, day = 1] = date.split('-').map(Number);
+  return `${MONTHS[month - 1] ?? ''} ${day}`;
+}
+
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+
 /** The whole card as text, ready to paste. `url` goes on the last line when given. */
 export function shareText(options: {
-  date: IsoDate;
   turns: readonly Turn[];
   won: boolean;
   maxTurns: number;
   players: SharePlayers;
+  /** What to call the game: see `gameLabel`. */
+  label: string | null;
   url?: string;
 }): string {
-  const { date, turns, won, maxTurns, players, url } = options;
-  const label = puzzleLabel(date);
+  const { turns, won, maxTurns, players, label, url } = options;
   const lines = [
     label ? `2 Down · ${label}` : '2 Down',
     shareScore(turnsTaken(turns), won, maxTurns),
