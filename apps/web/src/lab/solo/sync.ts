@@ -7,7 +7,7 @@
 import { signal } from '@preact/signals';
 import { aheadOf, type SoloWord } from '@two-down/game';
 import { countSoloPlay, fetchSolo, sendSolo } from '../../lib/api';
-import { loadPlayed, played } from './played';
+import { loadPlayed, played, unreachable } from './played';
 import { addScores, cleared, scores } from './scores';
 
 /** The server takes up to 20 words at once, and playing half as many again is quick. */
@@ -27,7 +27,8 @@ function inTurn(job: () => Promise<void>): Promise<void> {
 
 /** Puts scores from the server with the ones here. */
 export async function bring(theirs: readonly SoloWord[]): Promise<void> {
-  if (theirs.length > 0) await loadPlayed();
+  // If they couldn't be had, that's on screen with a button to try again, so leave it be.
+  if (theirs.length > 0 && !unreachable.value) await loadPlayed();
   addScores(theirs, played.value ?? []);
 }
 

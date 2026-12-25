@@ -160,7 +160,6 @@ test('down to one: a hint that’s off limits, and the daily’s past words', as
   await page.route('**/api/played', (route) => route.abort());
   await page.goto('/lab/down-to-one/day1');
   await expect(title(page, 'Couldn’t get the word')).toBeFocused();
-  await page.unroute('**/api/played');
   await page.route('**/api/played', (route) => route.fulfill({ json: { words: ['dolphin'] } }));
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('To beat: 2 hints, 11 letters.')).toBeVisible();
