@@ -803,7 +803,7 @@ test('celebrates for a partner who opens the win later, once', async ({ browser 
   await m.close();
 });
 
-test('finishes last night’s game first when the invite is opened the next morning', async ({
+test('goes from an invite’s game to today’s puzzle, with no blank page between', async ({
   browser,
 }, info) => {
   const s = await phone(browser, info);
@@ -818,15 +818,14 @@ test('finishes last night’s game first when the invite is opened the next morn
     if (holding) await held;
     ws.connectToServer();
   });
-  // Sam's hint is for yesterday's puzzle, as if it was sent before midnight.
-  const yesterday = addDays(today, -1);
-  const { words } = (await (await s.page.request.get(`/api/puzzle/${yesterday}`)).json()) as {
-    words: [PuzzleWord, PuzzleWord];
-  };
-  const started = await s.page.request.post('/api/team', {
-    data: { name: 'Sam', timeZone: 'UTC', hint: { date: yesterday, word: hintFrom(words[1]) } },
-  });
-  const { invite } = (await started.json()) as { invite: string };
+  interface Opening {
+    view: { words: Record<1 | 2, string> };
+  }
+  const opening = (await (await s.page.request.get('/api/opening')).json()) as Opening;
+  const mayasWord = opening.view.words[2];
+  const invite = await inviteWithHint(s.page);
+  const turn = await m.page.request.get(`/api/join/${invite}/turn`);
+  const samsWord = ((await turn.json()) as Opening).view.words[1];
 
   // Maya has played before, so she can guess right away.
   await playedBefore(m.page);
@@ -835,28 +834,35 @@ test('finishes last night’s game first when the invite is opened the next morn
   await m.page.getByLabel('Your name').fill('Maya');
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
   await expect(m.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  // Nothing marks it as a different kind of game.
+  await expect(m.page.locator('.top-bar-tag')).toHaveCount(0);
   await m.page.getByRole('button', { name: /^Guess your word/ }).focus();
-  await m.page.keyboard.type(words[1].word);
+  await m.page.keyboard.type(mayasWord);
   await m.page.keyboard.press('Enter');
 
-  // Sam finds it from the start screen, and it ends as any game does.
+  // Sam finds it from the start screen, and it ends as any day's game does.
   await s.page.goto('/');
-  await s.page.getByRole('button', { name: 'Finish yesterday’s game' }).click();
+  await expect(s.page.getByText('6 letters each', { exact: true })).toBeVisible();
+  await s.page.getByRole('button', { name: 'Play with Maya' }).click();
   await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
-  await s.page.keyboard.type(words[0].word);
+  await s.page.keyboard.type(samsWord);
   await s.page.keyboard.press('Enter');
-  await expect(s.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
+  for (const { page } of [s, m]) {
+    await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
+    await expect(page.getByRole('region', { name: 'Share your result' })).toBeVisible();
+    // Neither has had the day's puzzle, so it's next.
+    await expect(page.getByRole('region', { name: 'Today’s puzzle is open' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play today’s' })).toBeVisible();
+  }
+  // Its card has the date, since the number belongs to the day's puzzle.
+  await expect(s.page.locator('.share-card-head')).not.toContainText(puzzleLabel(today) ?? '');
+  await expectNoAxeViolations(s.page);
 
-  // It ends on today's puzzle, which is already open.
-  await expect(s.page.getByRole('region', { name: 'Today’s puzzle is open' })).toBeVisible();
-  await expect(s.page.getByRole('button', { name: 'Play today’s' })).toBeVisible();
-
-  // It counts for yesterday, and today's game is still to play.
+  // It counts like a day's game.
   await s.page.getByRole('button', { name: 'All stats' }).click();
   await expect(stat(s.page, 'Played')).toHaveText('1');
   await expect(stat(s.page, 'Streak')).toHaveText('1');
   await s.page.getByRole('button', { name: 'Back' }).click();
-  await expect(s.page.getByText(puzzleLabel(yesterday) ?? '')).toBeVisible();
 
   // Then it's on to today's. There's no blank page while it opens.
   holding = true;
@@ -865,6 +871,11 @@ test('finishes last night’s game first when the invite is opened the next morn
   connect();
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(s.page.getByRole('list', { name: /^Hints/ })).toHaveCount(0);
+  await m.page.getByRole('button', { name: 'Play today’s' }).click();
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+  for (const { received } of [s, m]) {
+    expect(received.join('\n')).toContain(`"lengths":{"1":${String(samWord.length)}`);
+  }
   await Promise.all([s.close(), m.close()]);
 });
 

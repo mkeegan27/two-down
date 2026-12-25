@@ -101,7 +101,7 @@ async function solveDays(sam: Page, maya: Page) {
   await guess(maya, mayasDaily?.word ?? '');
   for (const p of [sam, maya]) {
     await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible({
-      timeout: 7_000,
+      ...WIN,
     });
   }
 }
@@ -151,7 +151,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
     await expect(p.getByText('Extra game', { exact: true })).toBeVisible();
     await expect(p.getByRole('region', { name: 'Share your result' })).toHaveCount(0);
     await expect(p.getByRole('button', { name: 'All stats' })).toHaveCount(0);
-    await expect(p.getByText('6 letters each', { exact: true })).toBeVisible();
+    await expect(p.getByRole('button', { name: 'Play again' })).toBeVisible();
   }
   await expectNoAxeViolations(sam.page);
 

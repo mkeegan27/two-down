@@ -96,11 +96,17 @@ async function flakyConnection(page: Page) {
 /**
  * Sends raw messages into today's room from inside a page, one at a time, and
  * returns the first view and then the answer to each. Later views are skipped:
- * they also come when the partner connects.
+ * they also come when the partner connects. Before the partner joins there's no
+ * view, as there are no words yet: pass `alone`.
  */
-function talk(page: Page, teamId: string, messages: (ClientMessage | string)[]) {
+function talk(
+  page: Page,
+  teamId: string,
+  messages: (ClientMessage | string)[],
+  { alone = false } = {},
+) {
   return page.evaluate(
-    async ([id, raw]) => {
+    async ([id, raw, alone]) => {
       const ws = new WebSocket(`ws://${location.host}/api/room?team=${id}`);
       const heard: unknown[] = [];
       let wake: (() => void) | undefined;
@@ -117,15 +123,16 @@ function talk(page: Page, teamId: string, messages: (ClientMessage | string)[]) 
           });
         }
       };
-      await next(1);
+      if (alone) await new Promise((resolve) => (ws.onopen = resolve));
+      else await next(1);
       for (const [i, message] of raw.entries()) {
         ws.send(message);
-        await next(i + 2);
+        await next(i + (alone ? 1 : 2));
       }
       ws.close();
       return heard;
     },
-    [teamId, messages.map((m) => (typeof m === 'string' ? m : JSON.stringify(m)))] as const,
+    [teamId, messages.map((m) => (typeof m === 'string' ? m : JSON.stringify(m))), alone] as const,
   ) as Promise<ServerMessage[]>;
 }
 
@@ -373,7 +380,10 @@ test('holds the game until the partner joins, and turns away nonsense', async ({
   await s.page.goto('/');
   await m.page.goto('/');
   const move: ClientMessage = { type: 'move', turn: 1, move: { kind: 'hint', word: 'zzz' } };
-  expect(reasons(await talk(s.page, team.id, [move]))).toEqual(['view', 'waiting-for-partner']);
+  expect(reasons(await talk(s.page, team.id, [move], { alone: true }))).toEqual([
+    // There are no words to play with until there's someone to pick them for.
+    'bad-message',
+  ]);
 
   await joinTeam(m.page, team.invite);
   const junk = ['', 'hello', '[]', '{"type":"win"}', `"${'x'.repeat(2000)}"`];

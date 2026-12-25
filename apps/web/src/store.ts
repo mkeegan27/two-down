@@ -1712,6 +1712,8 @@ function onRoomMessage(message: ServerMessage): void {
   revealAsk.value = message.revealAsk;
   partnerNotified.value = message.notified;
   const wasPaired = liveTeam.value !== null && bothSeated(liveTeam.value);
+  // Without a hint in the invite, there's no game to see until they're here.
+  const wasWaiting = before !== null || !partnerJoined();
   // Together, so nothing sees one day's view under another's date.
   batch(() => {
     liveView.value = message.view;
@@ -1743,7 +1745,7 @@ function onRoomMessage(message: ServerMessage): void {
       if (!elsewhere) screen.value = 'invite';
       return;
     }
-    if (before) announce(`${names.value[partner.value]} joined. ${turnLine()}`);
+    if (wasWaiting) announce(`${names.value[partner.value]} joined. ${turnLine()}`);
     if (elsewhere) return;
     // They spelled their first hint before joining, so it's played before anything else shows.
     if (playAnswer()) return;
