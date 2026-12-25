@@ -1,11 +1,11 @@
 /**
- * Opening the lab's solo game from the start screen, without loading a new
- * page. Its file is only downloaded then, so nobody else ever gets it.
+ * Opening Down to one from the start screen, without loading a new page. Its
+ * file, which has thousands of words in it, is only downloaded then.
  */
 
 import { signal } from '@preact/signals';
 import type { ComponentType } from 'preact';
-import { go } from '../lab/path';
+import { go, inLab } from '../lab/path';
 import { fetchSolo } from './api';
 import { hasSoloCopy, loadSolo, saveSolo } from './storage';
 import { announce, busy, goToStart, notice, screen } from '../store';
@@ -47,8 +47,7 @@ export async function findScores(): Promise<void> {
 /** The browser's own back and forward, out of the lab and into it again. */
 export function watchLab(): void {
   window.addEventListener('popstate', () => {
-    const inLab = location.pathname.startsWith('/lab');
-    if (inLab && labPage.value) screen.value = 'lab';
-    else if (!inLab && screen.value === 'lab') goToStart();
+    if (inLab() && labPage.value) screen.value = 'lab';
+    else if (!inLab() && screen.value === 'lab') goToStart();
   });
 }

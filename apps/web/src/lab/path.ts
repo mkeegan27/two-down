@@ -1,7 +1,8 @@
 import { batch, signal } from '@preact/signals';
 import { goToStart, screen } from '../store';
 
-const inLab = () => /^\/lab(\/|$)/.test(location.pathname);
+/** Whether the address is one of the lab's: Down to one, or an experiment. */
+export const inLab = () => /^\/(down-to-one|lab)(\/|$)/.test(location.pathname);
 
 /** The address of the lab page on screen. The lab's pages swap in place, without a reload. */
 export const path = signal(location.pathname);

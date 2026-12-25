@@ -1,7 +1,8 @@
 /**
- * The lab: experiments that aren't part of the game yet. `main.tsx` loads it
- * for addresses under /lab, as a file of its own. Nothing in the app links here
- * until a phone has cleared a word in Down to one, so players never download it.
+ * Down to one, the game for one player, and the lab, for experiments that
+ * aren't part of the app yet. They're a file of their own, loaded for their
+ * addresses (`main.tsx`) or from the start screen (`lib/lab.ts`). Nothing in
+ * the app links to /lab.
  */
 
 import type { ComponentType } from 'preact';
@@ -22,12 +23,6 @@ interface Experiment {
 
 const EXPERIMENTS: readonly Experiment[] = [
   {
-    slug: 'down-to-one',
-    name: 'Down to one',
-    about: 'On your own. Give hints until only one word is possible.',
-    Page: DownToOne,
-  },
-  {
     slug: 'what-fits',
     name: 'What fits?',
     about: 'On your own. Get a hint, and find every word it could mean.',
@@ -36,8 +31,9 @@ const EXPERIMENTS: readonly Experiment[] = [
 ];
 
 export function Lab() {
-  const slug = path.value.split('/')[2];
-  const Page = EXPERIMENTS.find((e) => e.slug === slug)?.Page ?? List;
+  const [, first, slug] = path.value.split('/');
+  const Page =
+    first === 'lab' ? (EXPERIMENTS.find((e) => e.slug === slug)?.Page ?? List) : DownToOne;
   return (
     <>
       <Page />

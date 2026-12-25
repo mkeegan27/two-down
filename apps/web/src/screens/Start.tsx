@@ -16,7 +16,7 @@ import { GameMenu } from '../components/GameMenu';
 import { GoButton } from '../components/GoButton';
 import { HowToButton } from '../components/HowToButton';
 import { shortDate } from '../lib/daily';
-import { hasSolo, SoloRow } from '../components/SoloRow';
+import { maySoloLead, SoloRow } from '../components/SoloRow';
 import { WaitingPage, WaitingWords } from '../components/Waiting';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
@@ -109,7 +109,7 @@ function Today() {
   const theirMove = view && !isOver(view) && currentSeat(view) !== view.seat;
   const waiting = t && theirMove ? partnerName(t) : null;
   // As it was when the screen opened, like the row itself.
-  const solo = useMemo(hasSolo, []);
+  const solo = useMemo(maySoloLead, []);
   const soloFirst = waiting !== null && solo;
   useEffect(() => void findScores(), []);
 

@@ -10,5 +10,10 @@
 /about/ / 200
 /practice / 200
 /practice/ / 200
+/down-to-one / 200
+/down-to-one/* / 200
+# Where it was while it was an experiment.
+/lab/down-to-one /down-to-one 301
+/lab/down-to-one/* /down-to-one/:splat 301
 /lab / 200
 /lab/* / 200
