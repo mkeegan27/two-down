@@ -71,6 +71,12 @@ Once a pair's game for the day is over, they can play again: 5 extra games, on 6
 
 The words are always new to both, from the same lists.
 
+## Games you've finished
+
+**Stats** on the start screen opens "You & Sam": the pair's main numbers, then every game they've finished, newest first, with both words and how many turns they took (`screens/Games.tsx`). Extra games are on the list too, though they stay out of the numbers. Each game opens its results, and **All stats** opens the rest of the numbers.
+
+The team keeps which games are finished, and each game's own room keeps its words and turns, so a list comes from both (`finishedGames` in `apps/server/src/teams.ts`). It's sent 20 games at a time, so a long history doesn't wake every room. A game that's still going is never on it.
+
 ## While something loads
 
 A page takes its final shape at once, with a blank block over each thing that's still on its way. The blocks lie askew and lift one at a time. When the answer comes, each turns straight and pops off, with the number or letter already underneath (`Blank` in `packages/ui`). Where the page's shape depends on the answer, as with an invite, the logo's letters drop down their column instead (`WaitingPage`). `index.html` draws the same thing while the app itself loads.
@@ -93,7 +99,7 @@ Its words (`data/party.json`, rebuilt with `pnpm party:words`) are ones the dail
 
 Two of them are for one player, and share the colors of a hint:
 
-- **Down to one** (`/lab/down-to-one`): you see a word, and thousands of everyday words are possible. Each hint you give for it rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Every word has at least one hint that does it alone. The hints can be sent to a friend, who guesses the word from them. The words have 6 to 8 letters, and no familiar word inside to give away as a hint. About one in six does have one, and there it's off limits: no START for STARTS. After every second word comes one of the daily's, oldest first, once everyone has had 3 full days since it was played (`/api/played`).
+- **Down to one** (`/lab/down-to-one`): you see a word, and thousands of everyday words are possible. Each hint you give for it rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Every word has at least one hint that does it alone. The words have 6 to 8 letters, and no familiar word inside to give away as a hint. About one in six does have one, and there it's off limits: no START for STARTS. After every second word comes one of the daily's, oldest first, once everyone has had 3 full days since it was played (`/api/played`).
 - **What fits?** (`/lab/what-fits`): you get a hint and its colors, and find the 1 to 4 words they fit.
 
 Otherwise their words are ones the daily never uses (`tools/wordbank/src/solo.ts`). Nothing is saved from What fits?.

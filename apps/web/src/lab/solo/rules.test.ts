@@ -37,18 +37,11 @@ describe('down to one', () => {
     }
   });
 
-  it('turns down hints that are off limits', () => {
-    const index = TARGETS.findIndex((t) => t.offLimits);
-    expect(index).toBeGreaterThan(1);
-    expect(readTarget(`/lab/down-to-one/${index + 1}/${TARGETS[index]?.offLimits}`)).toBeNull();
-  });
-
-  it('reads addresses, and turns down hints that break the rules', () => {
-    expect(readTarget('/lab/down-to-one')).toEqual({ target: TARGETS[0], hints: [] });
-    expect(readTarget('/lab/down-to-one/2')?.target.word).toBe('harvest');
-    expect(readTarget('/lab/down-to-one/1/hose-nor')?.hints).toEqual(['hose', 'nor']);
-    for (const bad of ['0', '999', 'x', '1/ho', '1/dolphins', '1/hose-', '1/h%20se']) {
-      expect(readTarget(`/lab/down-to-one/${bad}`)).toBeNull();
+  it('reads addresses', () => {
+    expect(readTarget('/lab/down-to-one')).toBe(TARGETS[0]);
+    expect(readTarget('/lab/down-to-one/2')?.word).toBe('harvest');
+    for (const bad of ['0', '999', 'x']) {
+      expect(readTarget(`/lab/down-to-one/${bad}`)).toBeUndefined();
     }
   });
 });
@@ -66,10 +59,10 @@ describe('the daily’s words, once they’ve been played', () => {
   });
 
   it('have an address each, and hints to show at the end', () => {
-    const asked = readTarget('/lab/down-to-one/day2/hose-nor', played);
-    expect(asked).toMatchObject({ target: { word: 'dolphin' }, hints: ['hose', 'nor'] });
-    expect(readTarget('/lab/down-to-one/day3', played)).toBeNull();
-    const hints = asked ? bestHints(asked.target, 3) : [];
+    const target = readTarget('/lab/down-to-one/day2', played);
+    expect(target?.word).toBe('dolphin');
+    expect(readTarget('/lab/down-to-one/day3', played)).toBeUndefined();
+    const hints = target ? bestHints(target, 3) : [];
     expect(hints).toHaveLength(3);
     for (const hint of hints) expect(countdown('dolphin', [hint])[0]?.left).toEqual(['dolphin']);
   });

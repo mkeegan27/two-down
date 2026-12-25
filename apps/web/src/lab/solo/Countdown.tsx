@@ -38,7 +38,6 @@ import {
   shortestKnown,
   upNext,
 } from './scores';
-import { Send } from './Send';
 import { Steps } from './Steps';
 import { countPlay, sendBest } from './sync';
 
@@ -85,7 +84,7 @@ export function Countdown({ target }: { target: Target }) {
       onHint={(hint) => {
         const all = [...hints, hint];
         setHints(all);
-        countPlay('hint');
+        countPlay();
         // Kept at once, so leaving before the end doesn't lose it.
         if (countdown(target.word, all).at(-1)?.left.length === 1) {
           keepScore(target, all, played.value ?? []);
@@ -339,7 +338,6 @@ function Result({
         >
           {next ? 'Next word' : 'Back to the lab'}
         </button>
-        {done && <Send id={target.id} hints={hints} />}
         <div class="first-more">
           <button type="button" class="button button--text" onClick={onAgain}>
             {better ? 'Beat your best' : 'Try this one again'}

@@ -9,6 +9,7 @@ import {
   addDays,
   partnerOf,
   type IsoDate,
+  type PastGame,
   type Seat,
   type TeamInfo,
 } from '@two-down/game';
@@ -214,4 +215,34 @@ export const finishExtra = (team: TeamRecord, n: number) => changeExtra(team, n,
 export function withDay(team: TeamRecord, date: IsoDate, game: DayGame): TeamRecord {
   const kept = Object.entries(team.days ?? {}).filter(([d]) => d >= addDays(date, -2));
   return { ...team, days: { ...Object.fromEntries(kept), [date]: game } };
+}
+
+/** How many finished games a phone is sent at a time. Each one's room is asked for it. */
+export const PAGE_OF_GAMES = 20;
+
+/**
+ * A page of the pair's finished games, newest first, from the one after `after`.
+ * `days` are the dates of the days' own games they've finished. On one day,
+ * the extra games came after the day's, and the one an invite opened with before it.
+ */
+export function finishedGames(
+  team: TeamRecord,
+  days: readonly IsoDate[],
+  after: string | null,
+): { games: Omit<PastGame, 'view'>[]; more: string | null } {
+  const extras = (team.extras ?? []).flatMap(({ date, over, invite }, i) =>
+    over
+      ? [{ id: `extra-${i + 1}`, date, extra: i + 1, ...(invite && { invite: true as const }) }]
+      : [],
+  );
+  const order = (g: Omit<PastGame, 'view'>) => (g.invite ? -1 : g.extra === undefined ? 0 : 1);
+  const all: Omit<PastGame, 'view'>[] = [...days.map((date) => ({ id: date, date })), ...extras];
+  all.sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) || order(b) - order(a) || (b.extra ?? 0) - (a.extra ?? 0),
+  );
+  const from = after === null ? 0 : all.findIndex((g) => g.id === after) + 1;
+  const games = all.slice(from, from + PAGE_OF_GAMES);
+  const isLast = from + games.length >= all.length;
+  return { games, more: isLast ? null : (games.at(-1)?.id ?? null) };
 }

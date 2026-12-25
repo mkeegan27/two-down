@@ -14,10 +14,12 @@
 import { options } from 'preact';
 import { forgetBoard, reducedMotion } from './motion';
 
-/** Screens you look at and come back from. The one behind is as you left it. */
+/** Screens you look at and come back from. The ones behind are as you left them. */
 const ASIDES: ReadonlySet<string> = new Set([
   'about',
   'code',
+  'games',
+  'past-game',
   'practice',
   'privacy',
   'setup',
@@ -31,7 +33,7 @@ const ASIDES: ReadonlySet<string> = new Set([
  */
 export function smoothScreens(place: () => string, hold: () => Promise<void> | null): void {
   let shown = place();
-  let behind: { place: string; y: number } | null = null;
+  let behind: readonly { place: string; y: number }[] = [];
 
   // A swipe back that the browser has already animated isn't dissolved as well.
   let swiped = false;
@@ -57,8 +59,11 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
         draw();
         return;
       }
-      const back = ASIDES.has(shown) && behind?.place === next ? behind : null;
-      if (ASIDES.has(next) && !ASIDES.has(shown)) behind = { place: shown, y: window.scrollY };
+      const at = ASIDES.has(shown) ? behind.findIndex((b) => b.place === next) : -1;
+      const back = behind[at];
+      // One can open another, as the list of games does with a game.
+      if (back) behind = behind.slice(0, at);
+      else behind = ASIDES.has(next) ? [...behind, { place: shown, y: window.scrollY }] : [];
       shown = next;
       forgetBoard();
       const still = swiped;

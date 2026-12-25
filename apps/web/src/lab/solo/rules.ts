@@ -12,7 +12,6 @@
 
 import {
   colorWord,
-  fairHints,
   fits,
   LONGEST_SOLO_HINT as LONGEST_HINT,
   SHORTEST_SOLO_HINT as SHORTEST_HINT,
@@ -95,29 +94,18 @@ export function countdown(word: string, hints: readonly string[]): Step[] {
   });
 }
 
-export interface Asked {
-  target: Target;
-  hints: string[];
-}
-
 /** Whether an address asks for one of the daily's words, which come from the server. */
 export const asksForDaily = (pathname: string) => (pathname.split('/')[3] ?? '').startsWith(DAILY);
 
-/** What a Down to one address asks for: a word to play, or a friend's hints to guess it from. */
-export function readTarget(pathname: string, played: readonly string[] = []): Asked | null {
-  const [, , , id = '1', sent = ''] = pathname.split('/');
-  const target = asksForDaily(pathname)
+/** The word a Down to one address is for. */
+export function readTarget(pathname: string, played: readonly string[] = []): Target | undefined {
+  const id = pathname.split('/')[3] ?? '1';
+  return asksForDaily(pathname)
     ? dailyTarget(played, Number(id.slice(DAILY.length)))
     : TARGETS[Number(id) - 1];
-  if (!target) return null;
-  const hints = sent ? sent.split('-') : [];
-  // A link can be edited, so it's held to the same rules as the hints.
-  return fairHints(target, hints) ? { target, hints } : null;
 }
 
 export const targetAddress = (id: string) => `/lab/down-to-one/${id}`;
-export const hintsAddress = (id: string, hints: readonly string[]) =>
-  `${targetAddress(id)}/${hints.join('-')}`;
 
 // What fits?
 

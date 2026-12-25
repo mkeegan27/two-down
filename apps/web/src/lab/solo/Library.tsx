@@ -8,7 +8,6 @@ import { TileRow } from '../../components/TileRow';
 import { go, goHome } from '../path';
 import { targetAddress, TARGETS } from './rules';
 import { bestOf, cleared, letters, scores, scoreText, shortestKnown } from './scores';
-import { Send } from './Send';
 
 export const LIBRARY = '/lab/down-to-one/words';
 
@@ -202,7 +201,6 @@ export function WordPage({ word }: { word: SoloWord }) {
         >
           {better ? 'Beat your best' : 'Play it again'}
         </button>
-        <Send id={id} hints={best} />
       </div>
     </main>
   );

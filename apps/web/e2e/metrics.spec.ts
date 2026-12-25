@@ -53,22 +53,18 @@ test('opens only from its link, and counts a new pair', async ({ page, playwrigh
   await maya.dispose();
 });
 
-test('counts who plays Down to one, and friends who guess', async ({ page, browser }) => {
+test('counts who plays Down to one', async ({ page, browser }) => {
   await page.goto(await linkTo(page));
-  const labels = ['All players', 'Words cleared', 'Friends who guessed'];
+  const labels = ['All players', 'Words cleared'];
   const read = () => Promise.all(labels.map((label) => number(page, label)));
   const before = await read();
 
-  const friend = await (await browser.newContext()).newPage();
-  await friend.goto('/lab/down-to-one/1/thread-phone');
-  await expect(friend.getByRole('heading', { level: 1 })).toBeFocused();
-  await friend.keyboard.type('dolphin');
-  await friend.keyboard.press('Enter');
-  await friend.getByRole('button', { name: 'Give some hints' }).click();
-  await expect(friend.getByRole('heading', { level: 1, name: /possible$/ })).toBeFocused();
-  await friend.keyboard.type('have');
-  await friend.keyboard.press('Enter');
-  await expect(friend.getByRole('heading', { name: 'Down to one, in one hint!' })).toBeFocused();
+  const player = await (await browser.newContext()).newPage();
+  await player.goto('/lab/down-to-one/2');
+  await expect(player.getByRole('heading', { level: 1, name: /possible$/ })).toBeFocused();
+  await player.keyboard.type('have');
+  await player.keyboard.press('Enter');
+  await expect(player.getByRole('heading', { name: 'Down to one, in one hint!' })).toBeFocused();
 
   // Other tests play it at the same time, so at least one more of each.
   await expect
@@ -77,5 +73,5 @@ test('counts who plays Down to one, and friends who guess', async ({ page, brows
       return (await read()).every((n, i) => n > (before[i] ?? 0));
     })
     .toBe(true);
-  await friend.context().close();
+  await player.context().close();
 });

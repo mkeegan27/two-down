@@ -37,7 +37,7 @@ export function fits(hint: string, colors: readonly TileColor[], word: string): 
 }
 
 /** Whether hints keep to the rules, leaving out if they're real words. */
-export function fairHints(
+function fairHints(
   { word, offLimits = word }: { word: string; offLimits?: string | undefined },
   hints: SoloHints,
 ): boolean {

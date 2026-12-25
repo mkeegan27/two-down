@@ -67,7 +67,6 @@ ${stat('All players', r.solo.people, 'people')}
 ${stat('The next day', percent(r.solo.nextDay), outOf(r.solo.nextDay, 'came back'))}
 ${stat('A week later', percent(r.solo.weekLater), outOf(r.solo.weekLater, 'came back'))}
 ${stat('Words cleared', r.solo.inOne.of, `${r.solo.inOne.count} in one hint`)}
-${stat('Friends who guessed', r.solo.joined.of, `new to it, ${r.solo.joined.count} went on to play`)}
 </dl>
 <h2 id="days">Last two weeks</h2>
 <table aria-labelledby="days">

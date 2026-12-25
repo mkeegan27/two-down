@@ -7,6 +7,7 @@
 import {
   setLexicon,
   type IsoDate,
+  type PastGames,
   type Lexicon,
   type SoloWord,
   type PlayerView,
@@ -81,9 +82,9 @@ export async function sendSolo(words: readonly SoloWord[]): Promise<void> {
   await call('/api/down-to-one', { method: 'POST', body });
 }
 
-/** Counts this player for today, for having given a hint or guessed from a friend's. */
-export async function countSoloPlay(as: 'hint' | 'guess'): Promise<void> {
-  await call('/api/down-to-one/played', { method: 'POST', body: { as } });
+/** Counts this player for today, for having given a hint in Down to one. */
+export async function countSoloPlay(): Promise<void> {
+  await call('/api/down-to-one/played', { method: 'POST' });
 }
 
 // Two phones.
@@ -110,6 +111,12 @@ export async function holdsSeat(teamId: string): Promise<boolean | { moved: stri
 /** Lifetime stats for one of this phone's teams: the pair, and each player. */
 export async function fetchStats(teamId: string): Promise<LifetimeStats> {
   return (await call(`/api/team/stats${forTeam(teamId)}`)) as LifetimeStats;
+}
+
+/** A team's finished games, newest first: the first of them, or the ones after game `after`. */
+export async function fetchGames(teamId: string, after?: string): Promise<PastGames> {
+  const next = after === undefined ? '' : `&after=${encodeURIComponent(after)}`;
+  return (await call(`/api/team/games${forTeam(teamId)}${next}`)) as PastGames;
 }
 
 /** This phone's view of a team's game today, for the start screen. Null until one of you opens it. */

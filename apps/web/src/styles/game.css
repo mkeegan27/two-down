@@ -1323,6 +1323,170 @@
   right: var(--space-4);
 }
 
+/* Every game a pair has finished, one card each. */
+
+.games-stats {
+  margin-block: calc(-1 * var(--space-2));
+  text-align: center;
+}
+
+.games-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-rule);
+}
+
+.games-head,
+.games-key {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.games-head > :first-child,
+.games-key > :first-child {
+  flex: none;
+}
+
+/* One line, however long the name, as the words it takes over from are. */
+.games-key,
+.games-key-name {
+  min-width: 0;
+}
+
+.games-key-name {
+  overflow: hidden;
+  padding-left: 2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.games-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.game-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: 0 var(--tile-depth) 0 var(--color-rule);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-card:disabled {
+  cursor: default;
+}
+
+.game-card:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(var(--tile-depth));
+}
+
+.game-card-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.game-card-date {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.game-card-date .muted {
+  font-weight: 400;
+}
+
+.game-card-words {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.game-card-word {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.game-card-tiles {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+
+.game-card-word .share-dot {
+  flex: none;
+}
+
+/* A little smaller when an 8-letter word meets a narrow phone. */
+.game-card-tiles .tile {
+  flex: 0 1 1.375rem;
+  min-width: 0;
+}
+
+.game-card-score {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  min-width: 3.75rem;
+  font-size: var(--text-xs);
+}
+
+.game-card-turns {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.game-card-number {
+  font-family: var(--font-serif);
+  font-size: var(--text-2xl);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.game-card .blank {
+  --blank-width: 100%;
+  --blank-height: 100%;
+  --blank-rim: var(--button-edge);
+
+  max-width: 100%;
+}
+
+/* A block this wide needs less of a tilt to look askew. */
+.game-card .game-card-word > .blank {
+  --blank-tilt: -1deg;
+}
+
+.game-card .game-card-word:last-child > .blank {
+  --blank-tilt: 0.8deg;
+}
+
+.game-card .blank-under {
+  min-width: 0;
+}
+
 /* Two columns of numbers, as wide as each other, with what they count between them. */
 .player-numbers {
   width: 100%;

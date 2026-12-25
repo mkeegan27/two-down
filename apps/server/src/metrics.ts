@@ -55,15 +55,13 @@ export interface SoloRow {
   date: IsoDate;
   /** Gave a hint. */
   played: 0 | 1;
-  /** Guessed a word from a friend's hints. */
-  guessed: 0 | 1;
   /** Words cleared for the first time, and how many of those took one hint. */
   cleared: number;
   inOne: number;
 }
 
 export interface SoloMetrics {
-  /** People who've given a hint. Those who only guessed a friend's word aren't in here. */
+  /** People who've given a hint. */
   people: number;
   playedToday: number;
   playedThisWeek: number;
@@ -72,8 +70,6 @@ export interface SoloMetrics {
   weekLater: Share;
   /** Words cleared in one hint, of all those cleared. */
   inOne: Share;
-  /** People new to it who guessed from a friend's hints, and how many of them have given hints too. */
-  joined: Share;
 }
 
 /** `count` out of `of`; the page shows both, since a percentage of a few pairs misleads. */
@@ -194,18 +190,9 @@ function soloMetrics(rows: readonly SoloRow[], today: IsoDate): SoloMetrics {
   const weekStart = addDays(today, -6);
   const played = rows.filter((r) => r.played);
   const people = datesBy(played.map(({ player, date }) => ({ who: player, date })));
-  const guessers = datesBy(
-    rows.filter((r) => r.guessed).map(({ player, date }) => ({ who: player, date })),
-  );
   const count = (test: (dates: IsoDate[]) => boolean) =>
     [...people.values()].filter((dates) => test([...dates])).length;
   const sum = (key: 'cleared' | 'inOne') => rows.reduce((total, r) => total + r[key], 0);
-  // Only those who were new to the game when they guessed can be said to have joined through it.
-  const newcomers = [...guessers].flatMap(([who, dates]) => {
-    const guessed = [...dates].reduce((a, b) => (a < b ? a : b));
-    const days = [...(people.get(who) ?? [])];
-    return days.some((day) => day < guessed) ? [] : [days.length > 0];
-  });
   return {
     people: people.size,
     playedToday: count((dates) => dates.includes(today)),
@@ -213,6 +200,5 @@ function soloMetrics(rows: readonly SoloRow[], today: IsoDate): SoloMetrics {
     nextDay: cameBack(people, 1, today),
     weekLater: cameBack(people, 7, today),
     inOne: { count: sum('inOne'), of: sum('cleared') },
-    joined: { count: newcomers.filter(Boolean).length, of: newcomers.length },
   };
 }

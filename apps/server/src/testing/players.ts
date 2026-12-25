@@ -11,6 +11,7 @@ import {
   partnerOf,
   type IsoDate,
   type Move,
+  type PastGames,
   type PlayerView,
   type Seat,
   type ServerMessage,
@@ -263,9 +264,9 @@ export class Phone {
     return { status: response.status, kept };
   }
 
-  /** Says they've given a hint, or guessed from a friend's. */
-  async countPlay(as: string): Promise<number> {
-    return (await this.ask('/api/down-to-one/played', { as })).status;
+  /** Says they've given a hint. */
+  async countPlay(): Promise<number> {
+    return (await this.ask('/api/down-to-one/played', {})).status;
   }
 
   get hasCookie(): boolean {
@@ -278,6 +279,16 @@ export class Phone {
 
   stats(teamId: string): Promise<TeamStats> {
     return this.read<TeamStats>(`/api/team/stats?team=${teamId}`);
+  }
+
+  /** The games this pair has finished, from the one after `after`. */
+  async past(teamId: string, after?: string): Promise<PastGames> {
+    const query = after === undefined ? '' : `&after=${after}`;
+    const page = await this.read<PastGames>(`/api/team/games?team=${teamId}${query}`);
+    for (const { view, extra, date } of page.games) {
+      this.person.see(view, this.world.gameId(teamId, extra, date), date);
+    }
+    return page;
   }
 
   async start(teamId: string): Promise<Today> {

@@ -55,8 +55,7 @@ export function PrivacyScreen() {
         <li>
           <strong>Counts:</strong> how many games teams play and finish, and which of the two
           players have tried an extra game, under a random team number with no names. For Down to
-          one, which days you played, how many words you cleared, and whether you guessed one from a
-          friend’s hints, under your random number.
+          one, which days you played and how many words you cleared, under your random number.
         </li>
         <li>
           <strong>Group games we’re still trying out:</strong> the name you type, your moves and

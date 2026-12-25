@@ -34,18 +34,7 @@ test('the app never links to the lab, or downloads it', async ({ page }) => {
   expect(files.filter((f) => /\/Lab-.*\.js/.test(f))).toHaveLength(1);
 });
 
-test('down to one: count down with hints, then a friend guesses from them', async ({
-  page,
-  browser,
-}) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'share', {
-      value: (data: ShareData) => {
-        document.title = data.url ?? '';
-        return Promise.resolve();
-      },
-    });
-  });
+test('down to one: count down with hints', async ({ page }) => {
   await page.goto('/lab/down-to-one');
   await expect(title(page, /^[\d,]+ words are possible$/)).toBeFocused();
   await expectNoAxeViolations(page);
@@ -67,21 +56,8 @@ test('down to one: count down with hints, then a friend guesses from them', asyn
   await enter(page, 'phone');
   await expect(title(page, 'Down to one in 2 hints')).toBeFocused();
   await expectNoAxeViolations(page);
-  await page.getByRole('button', { name: 'Send your hints to a friend' }).click();
-  await expect(page).toHaveTitle(/\/lab\/down-to-one\/1\/thread-phone$/);
-
-  const friend = await (await browser.newContext()).newPage();
-  await friend.goto(await page.title());
-  await expect(title(friend, '2 hints. What’s the word?')).toBeFocused();
-  await expect(friend.getByText('DOLPHIN')).toHaveCount(0);
-  await expectNoAxeViolations(friend);
-  await enter(friend, 'harness');
-  await expect(friend.getByText('Guessed HARNESS. Not it.')).toBeAttached();
-  await enter(friend, 'dolphin');
-  await expect(title(friend, 'You got it')).toBeFocused();
-  await friend.getByRole('button', { name: 'Give some hints' }).click();
-  await expect(friend.getByText(/^Give hints until only HARVEST fits/)).toBeVisible();
-  await friend.context().close();
+  await page.getByRole('button', { name: 'Next word' }).click();
+  await expect(page.getByText(/^Give hints until only HARVEST fits/)).toBeVisible();
 });
 
 test('down to one: right spots, long hints and the way out when stuck, at 320 px', async ({
@@ -106,7 +82,7 @@ test('down to one: right spots, long hints and the way out when stuck, at 320 px
   await page.getByRole('button', { name: 'Show me' }).click();
   await expect(title(page, 'One hint would do it')).toBeFocused();
 
-  await page.goto('/lab/down-to-one/1/dolphins');
+  await page.goto('/lab/down-to-one/0');
   await expect(title(page, 'This link doesn’t work')).toBeFocused();
 });
 
@@ -160,7 +136,6 @@ test('down to one: a hint that’s off limits, and the daily’s past words', as
   await page.route('**/api/played', (route) => route.abort());
   await page.goto('/lab/down-to-one/day1');
   await expect(title(page, 'Couldn’t get the word')).toBeFocused();
-  await page.unroute('**/api/played');
   await page.route('**/api/played', (route) => route.fulfill({ json: { words: ['dolphin'] } }));
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('To beat: 2 hints, 11 letters.')).toBeVisible();

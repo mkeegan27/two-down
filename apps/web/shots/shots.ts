@@ -22,7 +22,7 @@ import {
   type PartyReply,
   type PartyResult,
 } from '@two-down/game/party';
-import { playedBefore, SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
+import { finishedGame, playedBefore, SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
 
 /**
  * Screenshots of the main screens, light and dark, saved to `shots/out/`.
@@ -78,6 +78,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page);
     await page.route('**/api/team/stats?*', () => undefined);
     await page.getByRole('button', { name: 'Stats' }).click();
+    await page.getByRole('button', { name: 'All stats' }).click();
     await page.locator('.blank--on').first().waitFor();
   },
   linkwait: async (page) => {
@@ -142,14 +143,28 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'How to play' }).click();
   },
-  stats: async (page) => {
+  // Every game with Sam, and one of them opened.
+  games: async (page) => {
+    await openGames(page);
+  },
+  gameswait: async (page) => {
     await openWithTeam(page);
+    await page.route('**/api/team/stats?*', () => undefined);
+    await page.route('**/api/team/games?*', () => undefined);
     await page.getByRole('button', { name: 'Stats' }).click();
+    await page.locator('.game-card .blank--on').first().waitFor();
+  },
+  pastgame: async (page) => {
+    await openGames(page);
+    await page.getByRole('button', { name: /^Thu, Dec 17/ }).click();
+    await page.getByRole('heading', { name: 'Solved together' }).waitFor();
+  },
+  stats: async (page) => {
+    await openStats(page);
     await page.getByRole('heading', { name: 'Sam & Maya' }).waitFor();
   },
   hintstats: async (page) => {
-    await openWithTeam(page);
-    await page.getByRole('button', { name: 'Stats' }).click();
+    await openStats(page);
     await page.getByRole('table', { name: 'Each of you' }).scrollIntoViewIfNeeded();
     await page.evaluate(() => {
       scrollTo(0, document.body.scrollHeight);
@@ -478,11 +493,6 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await countDown(page, ['thread', 'phone']);
     await page.getByRole('heading', { name: /^Down to one/ }).waitFor();
   },
-  countdownfriend: async (page) => {
-    await page.goto('/lab/down-to-one/1/thread-phone');
-    await page.getByRole('heading', { name: '2 hints. What’s the word?' }).waitFor();
-    await page.keyboard.type('dolp');
-  },
   offlimits: async (page) => {
     await page.goto('/lab/down-to-one/5');
     await page.getByText(/^Off limits/).waitFor();
@@ -716,6 +726,16 @@ const wins = (days: number[]): GameSummary[] =>
     best: { seat: i % 5 < 2 ? 1 : 2, steps: i === 9 ? 7 : 5 },
   }));
 
+const GAMES = [
+  finishedGame('2026-12-18', ['jacket', 'wooden'], 7, { extra: 2 }),
+  finishedGame('2026-12-18', ['dolphin', 'harvest'], 3),
+  finishedGame('2026-12-17', ['surgeon', 'breathe'], 5),
+  finishedGame('2026-12-16', ['founder', 'content'], 7, { revealed: true }),
+  finishedGame('2026-12-15', ['trustee', 'freedom'], 8),
+  finishedGame('2026-12-14', ['fastest', 'trailer'], 6),
+  finishedGame('2026-12-13', ['countess', 'relative'], 10),
+];
+
 /** The start screen on a phone that's on a team, one hint into today's sample game. */
 async function openWithTeam(
   page: Page,
@@ -747,8 +767,23 @@ async function openWithTeam(
       },
     }),
   );
+  await page.route('**/api/team/games?*', (route) =>
+    route.fulfill({ json: { games: GAMES, more: '2026-12-13' } }),
+  );
   await page.goto('/');
   await page.getByText('Playing with').waitFor();
+}
+
+/** The list of games with Sam. */
+async function openGames(page: Page) {
+  await openWithTeam(page, {}, SOLVED_VIEW);
+  await page.getByRole('button', { name: 'Stats' }).click();
+  await page.getByRole('button', { name: /^Today, extra game/ }).waitFor();
+}
+
+async function openStats(page: Page) {
+  await openGames(page);
+  await page.getByRole('button', { name: 'All stats' }).click();
 }
 
 /** The start screen of someone with two partners, who has played today's puzzle with Sam. */

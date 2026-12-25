@@ -90,6 +90,7 @@ import {
   finishOpening,
   withoutPlayer,
   type TeamRecord,
+  finishedGames,
   finishExtra,
   extraKey,
   extrasLeft,
@@ -518,14 +519,11 @@ export class Team extends PairTeam<Env, TeamRecord> {
   }
 
   /**
-   * The team's lifetime stats, as of `today` in its time zone. The first time,
-   * it gathers earlier games from their rooms: ones finished before stats
-   * were kept, or before a summary said whose hint was best.
-   * The best hint ever comes from its game's room, as summaries hold no letters.
+   * The summary of every finished game that counts, by `game:` and its date. The
+   * first time, it gathers earlier games from their rooms: ones finished before
+   * stats were kept, or before a summary said whose hint was best.
    */
-  async stats(today: IsoDate): Promise<LifetimeStats | null> {
-    const team = await this.load();
-    if (!team) return null;
+  private async summaries(team: TeamRecord, today: IsoDate) {
     if (!(await this.ctx.storage.get<boolean>('backfilledBest'))) {
       const startedOn = todayIn(team.timeZone, new Date(team.createdAt));
       for (const date of backfillDays(startedOn, today)) {
@@ -534,9 +532,31 @@ export class Team extends PairTeam<Env, TeamRecord> {
       }
       await this.ctx.storage.put('backfilledBest', true);
     }
-    const games = await this.ctx.storage.list<GameSummary & { extra?: number }>({
-      prefix: 'game:',
-    });
+    return this.ctx.storage.list<GameSummary & { extra?: number }>({ prefix: 'game:' });
+  }
+
+  /** Which games the pair has finished, extra ones too, a page at a time (see `finishedGames`). */
+  async finished(
+    today: IsoDate,
+    after: string | null,
+  ): Promise<ReturnType<typeof finishedGames> | null> {
+    const team = await this.load();
+    if (!team) return null;
+    // An invite's game is among the extra ones already.
+    const days = [...(await this.summaries(team, today)).values()].flatMap((g) =>
+      g.extra === undefined ? [g.date] : [],
+    );
+    return finishedGames(team, days, after);
+  }
+
+  /**
+   * The team's lifetime stats, as of `today` in its time zone. The best hint
+   * ever comes from its game's room, as summaries hold no letters.
+   */
+  async stats(today: IsoDate): Promise<LifetimeStats | null> {
+    const team = await this.load();
+    if (!team) return null;
+    const games = await this.summaries(team, today);
     const totals = teamStats([...games.values()], today);
     const day = totals.bestHintOn;
     const extra = day === null ? undefined : games.get(`game:${day}`)?.extra;
@@ -789,10 +809,9 @@ export class Metrics extends DurableObject<Env> {
         played1 INTEGER NOT NULL, played2 INTEGER NOT NULL, finished INTEGER NOT NULL,
         PRIMARY KEY (team, n)
       ) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS solo (
+      CREATE TABLE IF NOT EXISTS solo_days (
         player TEXT NOT NULL, date TEXT NOT NULL,
-        played INTEGER NOT NULL, guessed INTEGER NOT NULL,
-        cleared INTEGER NOT NULL, inOne INTEGER NOT NULL,
+        played INTEGER NOT NULL, cleared INTEGER NOT NULL, inOne INTEGER NOT NULL,
         PRIMARY KEY (player, date)
       ) WITHOUT ROWID;
     `);
@@ -828,16 +847,15 @@ export class Metrics extends DurableObject<Env> {
   }
 
   /** Adds to a player's day in Down to one. Words cleared add up, so each is only sent once. */
-  countSolo({ player, date, played, guessed, cleared, inOne }: SoloRow): void {
+  countSolo({ player, date, played, cleared, inOne }: SoloRow): void {
     this.ctx.storage.sql.exec(
-      `INSERT INTO solo (player, date, played, guessed, cleared, inOne) VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO solo_days (player, date, played, cleared, inOne) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT DO UPDATE SET played = max(played, excluded.played),
-       guessed = max(guessed, excluded.guessed), cleared = cleared + excluded.cleared,
+       cleared = cleared + excluded.cleared,
        inOne = inOne + excluded.inOne`,
       player,
       date,
       played,
-      guessed,
       cleared,
       inOne,
     );
@@ -852,7 +870,7 @@ export class Metrics extends DurableObject<Env> {
         .exec<Row<ExtraRow>>('SELECT team, n, played1, played2, finished FROM extras')
         .toArray(),
       solo: sql
-        .exec<Row<SoloRow>>('SELECT player, date, played, guessed, cleared, inOne FROM solo')
+        .exec<Row<SoloRow>>('SELECT player, date, played, cleared, inOne FROM solo_days')
         .toArray(),
     };
   }
