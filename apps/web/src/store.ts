@@ -1617,14 +1617,15 @@ export function finishWin(): void {
   if (screen.value === 'win') screen.value = 'results';
 }
 
-function showRoom(): void {
+/** Opens the game on this phone, saying what the partner played last. `news` is said first. */
+function showRoom(news = ''): void {
   // A reconnect doesn't pull someone off a page they're reading.
   if (screen.value !== shownUnderPage()) return;
   if (over.value) {
     // Won while this phone was away: it gets to celebrate too, the first time it looks.
     const seen = team.value && roomKey.value && turnsSeen(team.value.id, roomKey.value);
-    const news = typeof seen === 'number' && seen < (view.value?.turns.length ?? 0);
-    if (news && status.value === 'won') celebrate();
+    const unseen = typeof seen === 'number' && seen < (view.value?.turns.length ?? 0);
+    if (unseen && status.value === 'won') celebrate();
     else if (screen.value !== 'win') screen.value = 'results';
     return;
   }
@@ -1634,6 +1635,9 @@ function showRoom(): void {
     resetTurn();
     restoreDraft();
     screen.value = 'turn';
+    const last = lastTurn.value;
+    if (last && last.seat !== seat.value)
+      announce(`${news}${describeTurn(last, names.value)} ${turnLine()}`);
   }
 }
 
@@ -1855,11 +1859,12 @@ function onRoomMessage(message: ServerMessage): void {
       if (!elsewhere) screen.value = 'invite';
       return;
     }
-    if (wasWaiting) announce(`${names.value[partner.value]} joined. ${turnLine()}`);
+    const joined = wasWaiting ? `${names.value[partner.value]} joined. ` : '';
+    if (joined) announce(`${joined}${turnLine()}`);
     if (elsewhere) return;
     // They spelled their first hint before joining, so it's played before anything else shows.
     if (playAnswer()) return;
-    showRoom();
+    showRoom(joined);
     return;
   }
 

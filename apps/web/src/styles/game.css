@@ -964,14 +964,18 @@
 }
 
 .key--absent {
-  background: var(--tile-absent);
+  /* Faded without `opacity`, which would take the letter below 4.5:1. */
+  background: color-mix(in srgb, var(--tile-absent) 75%, var(--color-bg));
   box-shadow: none;
-  color: var(--tile-absent-ink);
-  opacity: 0.75;
+  color: var(--key-absent-ink);
 }
 
+/* Where a tile was before it went in the hint. */
 .key-slot {
+  padding: 0;
   border: 1px dashed var(--tile-empty);
+  background: none;
+  touch-action: none;
 }
 
 .controls-actions {

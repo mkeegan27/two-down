@@ -9,7 +9,7 @@ import { WaitingButton } from '../components/WaitingButton';
 import { useBoardMotion, WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
-import { useFocusOnMount } from '../lib/focus';
+import { useFocusOnMount, useKeepFocus } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import { useTyping } from '../lib/typing';
 import { FirstTurn } from './FirstTurn';
@@ -60,6 +60,7 @@ export function TurnScreen() {
  */
 function BothWords() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  useKeepFocus(headingRef);
   useTyping();
   const v = view.value;
   useBoardMotion(v);
@@ -255,7 +256,8 @@ function BothWords() {
             <button
               type="button"
               class="button button--quiet"
-              disabled={busy.value || done}
+              aria-disabled={busy.value || undefined}
+              disabled={done}
               onClick={() => void pass()}
             >
               Pass

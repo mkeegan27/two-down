@@ -963,6 +963,23 @@ test('plays through the day: text them, try out a hint, and find it still there'
   await expect(
     first.getByRole('list', { name: `Hints you gave ${secondName}` }).getByRole('listitem'),
   ).toHaveCount(1);
+
+  // Opened again, the game says what they played while it was closed.
+  await first.reload();
+  await first.getByRole('button', { name: `Play with ${secondName}` }).click();
+  await expect(first.getByRole('status').filter({ hasText: `${secondName} played` })).toHaveText(
+    new RegExp(`^${secondName} played ${secondHint.toUpperCase()}\\. .* Your turn\\.$`),
+  );
+
+  // Play goes away once it's their turn, so focus moves to the heading that says so.
+  await first.getByRole('button', { name: 'Delete last letter' }).click({ delay: 800 });
+  const another = await shortHint(first);
+  await first.keyboard.type(another);
+  await first.getByRole('button', { name: `Play ${another.toUpperCase()}` }).focus();
+  await first.keyboard.press('Enter');
+  await expect(
+    first.getByRole('heading', { level: 1, name: `${secondName}’s turn` }),
+  ).toBeFocused();
   await Promise.all([s.close(), m.close()]);
 });
 

@@ -176,6 +176,37 @@ test('spells a hint by tapping tiles, and a refused one costs nothing', async ({
   await expect(tiles).toHaveCount(0);
 });
 
+test('keeps your place after each letter, a refused word and backing out of a reveal', async ({
+  page,
+}) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  const tiles = page.getByRole('group', { name: 'Your tiles' });
+
+  // A tile that's been used stays where it was, as a gap, and says so.
+  await tiles.getByRole('button', { name: 'H', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const used = tiles.getByRole('button', { name: 'H, used' });
+  await expect(used).toBeFocused();
+  await expect(used).toBeDisabled();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('H is already in your hint.');
+
+  await page.keyboard.type('vt');
+  await press(page, 'Play HVT');
+  await expect(page.getByRole('alert')).toHaveText('HVT isn’t in the word list.');
+  await expect(page.getByRole('button', { name: 'Play HVT' })).toBeFocused();
+
+  await press(page, 'Back');
+  await press(page, 'Continue on one phone');
+  await press(page, 'Stuck? Reveal the words');
+  await expect(
+    page.getByRole('group', { name: 'Reveal both words and end this game?' }),
+  ).toBeFocused();
+  await press(page, 'Keep playing');
+  await expect(page.getByRole('button', { name: 'Stuck? Reveal the words' })).toBeFocused();
+});
+
 test('refuses the partner’s word as a guess, at no cost', async ({ page }) => {
   await startSample(page);
   await startTurn(page, 'Sam');
