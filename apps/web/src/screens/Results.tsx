@@ -1,3 +1,4 @@
+import { BackButton } from '@two-down/ui';
 import { useEffect } from 'preact/hooks';
 import { ExtraGame, hasExtra } from '../components/ExtraGame';
 import { GameResult, TurnByTurn } from '../components/GameResult';
@@ -64,16 +65,16 @@ export function ResultsScreen() {
   const todaysLeft = before && !isOver(todays);
   const todaysOpen = todaysLeft && (!live || onDaysPuzzle(team.value) || !!todays?.turns.length);
 
+  let tag: string | null = 'Daily';
+  if (practiceGame) tag = 'Practice game';
+  else if (extraGame) tag = 'Extra game';
+  else if (live && inviteGame.value) tag = null;
+  else if (viewDate.value < now) tag = 'Yesterday’s daily';
+
   return (
     <main class="screen results">
-      <GameResult
-        view={v}
-        names={n}
-        live={live}
-        date={viewDate.value}
-        tag={practiceGame ? 'Practice game' : extraGame ? 'Extra game' : null}
-        shared={daily}
-      />
+      <BackButton onClick={goToStart} />
+      <GameResult view={v} names={n} live={live} date={viewDate.value} tag={tag} shared={daily} />
 
       {live && daily && (
         // Its line is there from the start, so nothing moves when the numbers come.

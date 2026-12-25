@@ -722,7 +722,7 @@ export async function startGame(chosen: Names): Promise<void> {
     markPlayed();
     screen.value = 'handoff';
   } catch (error) {
-    notice.value = `Couldn’t load today’s puzzle. ${whatNext(error)}`;
+    notice.value = `Couldn’t load the daily. ${whatNext(error)}`;
   } finally {
     busy.value = false;
   }
@@ -972,7 +972,7 @@ async function startWithHint(why: string | null = null): Promise<void> {
   } catch (error) {
     notice.value =
       error instanceof api.ApiError && error.status === 404
-        ? 'Today’s puzzle isn’t ready yet.'
+        ? 'The daily isn’t ready yet.'
         : `Couldn’t start a game. ${whatNext(error)}`;
   } finally {
     busy.value = false;
@@ -1222,7 +1222,7 @@ function openTeam(t: TeamInfo | null | undefined, day: string | null): void {
     return;
   }
   if (!t.hasPuzzle) {
-    notice.value = 'Today’s puzzle isn’t ready yet.';
+    notice.value = 'The daily isn’t ready yet.';
     return;
   }
   if (day === t.today) enterRoom(t);

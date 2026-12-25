@@ -4,7 +4,7 @@ import { GameMenu } from '../components/GameMenu';
 import { TopBar } from '../components/TopBar';
 import { describeTurn, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
-import { beginTurn, lastTurn, names, seat, view } from '../store';
+import { beginTurn, leaveGame, lastTurn, names, seat, view } from '../store';
 import { STATE_OF } from '../lib/tile-state';
 import { Tile } from '@two-down/ui';
 
@@ -22,7 +22,7 @@ export function HandoffScreen() {
 
   return (
     <main class="screen handoff">
-      <TopBar turns={v.turns} menu={<GameMenu leave />} />
+      <TopBar turns={v.turns} onBack={leaveGame} menu={<GameMenu />} />
       <div class="handoff-body">
         {last && <LastMove turn={last} />}
         <h1

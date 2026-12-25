@@ -47,6 +47,12 @@ function bestSoFar(id: string): readonly string[] | null {
   return word ? bestOf(word) : null;
 }
 
+/** Back to where a word was opened from: your words if you'd cleared it before, or the start. */
+function leave(before: readonly string[] | null): void {
+  if (before) go(LIBRARY);
+  else goHome();
+}
+
 /** Hints before "Show me" is offered. */
 const STUCK_AFTER = 4;
 /** The last hint lands and the count falls to one. Then the word turns teal and waves, and it's over. */
@@ -182,8 +188,7 @@ function Round({
     <main class="screen turn solo">
       <BackButton
         onClick={() => {
-          if (toBeat) go(LIBRARY);
-          else goHome();
+          leave(toBeat);
         }}
       />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title count-title">
@@ -298,6 +303,11 @@ function Result({
 
   return (
     <main class="home first">
+      <BackButton
+        onClick={() => {
+          leave(before);
+        }}
+      />
       <div class="first-intro solo-done">
         <TileRow word={word} label="The word" travels="mine" />
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">

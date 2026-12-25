@@ -1,12 +1,14 @@
 import { partnerOf, turnsTaken, type PastGame, type Seat } from '@two-down/game';
 import { BackButton, Blank, Tile } from '@two-down/ui';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { GoButton } from '../components/GoButton';
+import { PlayButton } from '../components/PlayButton';
 import { PairNumbers } from '../components/StatNumbers';
 import { WaitingWords } from '../components/Waiting';
 import { listDate } from '../lib/daily';
-import { upper } from '../lib/describe';
+import { isOver, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
+import { nextGame } from '../lib/next-game';
 import {
   goToStart,
   loadGames,
@@ -48,6 +50,9 @@ export function GamesScreen() {
   const me = team.value?.seat ?? 1;
   const them = teamNames.value[partnerOf(me)];
   const games = page?.games ?? [];
+  const { view, again, theirMove } = nextGame(team.value ?? null);
+  // Whether the notice is about older games, so it shows by the button that asked for them.
+  const [olderFailed, setOlderFailed] = useState(false);
 
   // Older games take the place of the button that asked for them, so focus goes to the first.
   const shownRef = useRef(games.length);
@@ -100,6 +105,14 @@ export function GamesScreen() {
             </button>
           </p>
 
+          {/* With nothing left to start, the daily is already first on the list. */}
+          {(again || !isOver(view)) && (
+            <div class="list-next">
+              <PlayButton t={team.value ?? null} quiet={theirMove} />
+              {!olderFailed && <Notice />}
+            </div>
+          )}
+
           <section class="games-section" aria-labelledby="games-title">
             <div class="games-head">
               <h2 id="games-title" class="section-label">
@@ -127,16 +140,17 @@ export function GamesScreen() {
                 ))}
               </ul>
             )}
-            {notice.value && (
-              <p class="status status--error" role="alert">
-                {notice.value}
-              </p>
-            )}
+            {olderFailed && <Notice />}
             {page?.more && (
               <GoButton
                 class="button button--quiet button--wide"
                 doing="Loading"
-                onClick={() => void loadOlderGames()}
+                onClick={() => {
+                  setOlderFailed(false);
+                  void loadOlderGames().then(() => {
+                    setOlderFailed(notice.value !== null);
+                  });
+                }}
               >
                 Show older games
               </GoButton>
@@ -145,6 +159,15 @@ export function GamesScreen() {
         </>
       )}
     </main>
+  );
+}
+
+function Notice() {
+  if (!notice.value) return null;
+  return (
+    <p class="status status--error" role="alert">
+      {notice.value}
+    </p>
   );
 }
 

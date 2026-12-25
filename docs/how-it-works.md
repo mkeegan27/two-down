@@ -27,7 +27,7 @@ When they play, the blocks turn straight and pop off the letters (`comeAcross` i
 
 You don't have to be on at the same time. While you wait, you can try out your next hint or guess; nothing is sent until you play it. If your partner isn't looking, a button texts them a link to the game, and the bell turns on notifications for when they've played. A game left unfinished at midnight can still be finished the next day, above the new puzzle.
 
-"Leave for now" in the ⋯ menu goes back to the start screen partway through a game (`leaveGame` in `store.ts`). It also leaves the room, so the partner sees that nobody is looking and their next move can send a notification. The game, and a hint or guess being tried out, are there on the way back in.
+The Back arrow over a game goes back to the start screen partway through a game (`leaveGame` in `store.ts`). It also leaves the room, so the partner sees that nobody is looking and their next move can send a notification. The game, and a hint or guess being tried out, are there on the way back in.
 
 Notifications are standard web push (`packages/pair/src/server/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
 
@@ -73,7 +73,7 @@ The words are always new to both, from the same lists.
 
 ## Games you've finished
 
-**Stats** on the start screen opens "You & Sam": the pair's main numbers, then every game they've finished, newest first, with both words and how many turns they took (`screens/Games.tsx`). Extra games are on the list too, though they stay out of the numbers. Each game opens its results, and **All stats** opens the rest of the numbers.
+**Your games** on the start screen opens "You & Sam": the pair's main numbers, then every game they've finished, newest first, with both words and how many turns they took (`screens/Games.tsx`). Extra games are on the list too, though they stay out of the numbers. Each game opens its results, and **All stats** opens the rest of the numbers. The button at the top plays the next game with them (`components/PlayButton.tsx`, the same one the start screen has).
 
 The team keeps which games are finished, and each game's own room keeps its words and turns, so a list comes from both (`finishedGames` in `apps/server/src/teams.ts`). It's sent 20 games at a time, so a long history doesn't wake every room. A game that's still going is never on it.
 

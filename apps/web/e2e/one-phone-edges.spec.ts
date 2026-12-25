@@ -49,7 +49,7 @@ test('says so when the day’s puzzle can’t be loaded, and starts once it can'
   await page.getByRole('button', { name: 'Same room? One phone' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('alert')).toHaveText(
-    'Couldn’t load today’s puzzle. Check your connection and try again.',
+    'Couldn’t load the daily. Check your connection and try again.',
   );
   await page.unroute('**/api/puzzle/*');
   await page.route('**/api/puzzle/*', (route) => route.fulfill({ json: SAMPLE }));
@@ -158,12 +158,10 @@ test('fits the longest hint a hand can spell on a 320 px screen', async ({ page 
 test('leaves a game partway, and picks it up again at the hand-off', async ({ page }) => {
   await startSample(page);
   await startTurn(page, 'Sam');
-  await press(page, 'Menu');
-  await press(page, 'Leave for now');
+  await press(page, 'Back');
   await opened(page, '2 Down');
   await press(page, 'Continue on one phone');
   await opened(page, 'Pass the phone to Sam');
-  await press(page, 'Menu');
-  await press(page, 'Leave for now');
+  await press(page, 'Back');
   await opened(page, '2 Down');
 });

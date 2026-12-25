@@ -51,7 +51,7 @@ async function openHome(
   await page.goto('/');
 }
 
-const openList = (page: Page) => page.getByRole('button', { name: 'Stats' }).click();
+const openList = (page: Page) => page.getByRole('button', { name: 'Your games' }).click();
 
 async function expectNoAxeViolations(page: Page) {
   await settle(page);
@@ -76,6 +76,10 @@ test('lists every game with its words, and opens one and comes back to the same 
   await expect(card(page, /^Thu, Dec 17/)).toHaveAccessibleName(
     'Thu, Dec 17. Your word: CONTENT, not solved. Sam’s word: FOUNDER. Revealed.',
   );
+  // The next game is a tap away, without going back for it.
+  await expect(
+    page.getByRole('button', { name: /^(Play (again )?with Sam|See your game)$/ }),
+  ).toBeVisible();
   await expectNoAxeViolations(page);
 
   // Older ones join the end, and focus goes to the first of them.
@@ -169,4 +173,21 @@ test('keeps the list when older games can’t be loaded', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Couldn’t load older games.');
   await expect(page.locator('.game-card')).toHaveCount(RECENT.length);
   await expect(page.getByRole('button', { name: 'Show older games' })).toBeEnabled();
+});
+
+test('an invite can be backed out of by someone who already plays, and still works after', async ({
+  page,
+}) => {
+  await openHome(page, () => Promise.resolve({ games: [], more: null }));
+  await page.route('**/api/join/*', (route) =>
+    route.fulfill({ json: { from: 'Alex', name: null } }),
+  );
+  await page.goto('/join/sample.invite');
+  await opened(page, 'Alex invited you');
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await opened(page, '2 Down');
+  await expect(page).toHaveURL('/');
+  await page.goto('/join/sample.invite');
+  await opened(page, 'Alex invited you');
 });

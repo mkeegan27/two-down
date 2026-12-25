@@ -18,7 +18,7 @@ export function PastGameScreen() {
         names={teamNames.value}
         live
         date={date}
-        tag={isExtra ? `${day} · Extra game` : day}
+        tag={isExtra ? `${day} · Extra game` : played.invite ? day : `${day} · Daily`}
         shared={!isExtra}
       />
       <TurnByTurn turns={view.turns} names={teamNames.value} />

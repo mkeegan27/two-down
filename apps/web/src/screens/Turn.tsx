@@ -23,6 +23,7 @@ import {
   guessDraft,
   guiding,
   inviteGame,
+  leaveGame,
   mode,
   myTurn,
   names,
@@ -116,14 +117,15 @@ function BothWords() {
     <main class="screen turn">
       <TopBar
         turns={v.turns}
-        menu={<GameMenu leave reveal={live} />}
+        onBack={leaveGame}
+        menu={<GameMenu reveal={live} />}
         tag={
           practicing.value
             ? 'Practice'
             : finishingYesterday.value
               ? 'Yesterday'
               : extraNumber.value !== null && !inviteGame.value
-                ? 'Extra'
+                ? 'Extra game'
                 : undefined
         }
       >

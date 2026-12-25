@@ -178,6 +178,11 @@ test('down to one: your best for each word is kept, and there to beat', async ({
   await page.getByRole('button', { name: 'Your words' }).click();
   await expect(title(page, 'Your words')).toBeFocused();
   await expectNoAxeViolations(page);
+  // On to a new word from here, and back out again.
+  await page.getByRole('button', { name: 'Next word' }).click();
+  await expect(page.getByText(/^Give hints until only HARVEST fits/)).toBeVisible();
+  await page.goBack();
+  await expect(title(page, 'Your words')).toBeFocused();
   await page.getByRole('button', { name: /^DOLPHIN/ }).click();
   await expect(title(page, '1 hint, 7 letters')).toBeFocused();
   await expect(page.getByRole('listitem')).toHaveCount(2);
@@ -187,6 +192,9 @@ test('down to one: your best for each word is kept, and there to beat', async ({
   await expect(title(page, 'New best!')).toBeFocused();
   await expect(page.getByText('1 hint, 4 letters. It was 7.')).toBeVisible();
   await expect(page.getByText('★ That’s the shortest hint we know of.')).toBeVisible();
+  // They'd cleared it before, so Back goes to their words.
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(title(page, 'Your words')).toBeFocused();
 
   // From the start screen, it opens without loading a new page.
   await page.goto('/');

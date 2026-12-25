@@ -679,8 +679,7 @@ test('leaves a game partway to play with someone else, and comes back to it', as
   // Sam tries out a hint, then leaves the game without reloading the page.
   const next = await shortHint(s.page);
   await s.page.keyboard.type(next);
-  await s.page.getByRole('button', { name: 'Menu' }).click();
-  await s.page.getByRole('button', { name: 'Leave for now' }).click();
+  await s.page.getByRole('button', { name: 'Back' }).click();
   await opened(s.page, '2 Down');
   // Maya's phone can tell he isn't looking, and offers to call him back.
   await expect(m.page.getByRole('button', { name: /^(Text|Copy link for) Sam$/ })).toBeVisible();
@@ -690,8 +689,7 @@ test('leaves a game partway to play with someone else, and comes back to it', as
   await expect(heading(s.page)).toHaveText(/^(Your|Zoe’s) turn$/);
   await expect(s.page.getByRole('heading', { name: 'Zoe’s word' })).toBeVisible();
   await expect(s.page.getByRole('list', { name: /^Hints/ })).toHaveCount(0);
-  await s.page.getByRole('button', { name: 'Menu' }).click();
-  await s.page.getByRole('button', { name: 'Leave for now' }).click();
+  await s.page.getByRole('button', { name: 'Back' }).click();
 
   // The game with Maya is as it was, letters and all.
   await s.page.getByRole('radio', { name: 'Maya' }).check();

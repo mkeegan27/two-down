@@ -842,7 +842,7 @@ test('goes from an invite’s game to today’s puzzle, with no blank page betwe
 
   // Sam finds it from the start screen, and it ends as any day's game does.
   await s.page.goto('/');
-  await expect(s.page.getByText('6 letters each', { exact: true })).toBeVisible();
+  await expect(s.page.getByText(/6 letters each$/)).toBeVisible();
   await s.page.getByRole('button', { name: 'Play with Maya' }).click();
   await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await s.page.keyboard.type(samsWord);
@@ -851,8 +851,8 @@ test('goes from an invite’s game to today’s puzzle, with no blank page betwe
     await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
     await expect(page.getByRole('region', { name: 'Share your result' })).toBeVisible();
     // Neither has had the day's puzzle, so it's next.
-    await expect(page.getByRole('region', { name: 'Today’s puzzle is open' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Play today’s' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'The daily is open' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play the daily' })).toBeVisible();
   }
   // Its card has the date, since the number belongs to the day's puzzle.
   await expect(s.page.locator('.share-card-head')).not.toContainText(puzzleLabel(today) ?? '');
@@ -866,12 +866,12 @@ test('goes from an invite’s game to today’s puzzle, with no blank page betwe
 
   // Then it's on to today's. There's no blank page while it opens.
   holding = true;
-  await s.page.getByRole('button', { name: 'Play today’s' }).click();
+  await s.page.getByRole('button', { name: 'Play the daily' }).click();
   await expect(s.page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
   connect();
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(s.page.getByRole('list', { name: /^Hints/ })).toHaveCount(0);
-  await m.page.getByRole('button', { name: 'Play today’s' }).click();
+  await m.page.getByRole('button', { name: 'Play the daily' }).click();
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   for (const { received } of [s, m]) {
     expect(received.join('\n')).toContain(`"lengths":{"1":${String(samWord.length)}`);
@@ -1325,7 +1325,7 @@ test('reveals the words only when both players agree', async ({ browser }, info)
     'false',
   );
   await expect(
-    s.page.getByText('Maya wants to reveal both words and end today’s game.'),
+    s.page.getByText('Maya wants to reveal both words and end this game.'),
   ).toBeVisible();
   await expect(s.page.getByRole('status').filter({ hasText: 'wants' })).toHaveText(
     'Maya wants to reveal the words.',
