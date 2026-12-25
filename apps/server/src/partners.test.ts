@@ -484,6 +484,86 @@ describe('another phone', () => {
     expect((await app.play(team)).game.turns).toHaveLength(1);
   });
 
+  it('only learns which puzzles you’ve had from a link that moves your seat', async () => {
+    const team = await regulars(sam, maya);
+    const mayas = world.team(team).players?.[2] ?? '';
+    await world.env.PLAYERS.getByName(mayas).addSolo([{ id: '1', bests: [['stove']] }]);
+    expect(await maya.phone.solo()).toHaveLength(1);
+    await maya.phone.onePhone();
+    const next = maya.phone.another();
+    await next.join(await sam.phone.link(team));
+    // Whoever opened it hasn't become Maya.
+    expect(await next.solo()).toEqual([]);
+    expect(await world.env.PLAYERS.getByName(mayas).whose(mayas)).toBe(mayas);
+    // The day's puzzle still counts as seen.
+    expect(isDaily(await playOutOn(next, team))).toBe(false);
+  });
+
+  it('shared by two of your friends doesn’t make them one person', async () => {
+    const [withMaya, withAlex] = [await regulars(sam, maya), await regulars(sam, alex)];
+    const tablet = world.person('Tablet').phone;
+    await tablet.join(await sam.phone.link(withMaya));
+    await tablet.join(await sam.phone.link(withAlex));
+    // Joining Sam once more, and Sam's teams going to another phone, are when teams are made one.
+    await tablet.join((await sam.phone.invite(false)).link);
+    const app = sam.phone.another();
+    await sam.phone.bringTo(app);
+    const teams = (await app.teams()).map((t) => t.id);
+    expect(teams).toEqual([withMaya, withAlex]);
+    // Maya and Alex can still play each other.
+    const { link } = await maya.phone.invite(false);
+    expect((await alex.phone.open(link)).own).toBeUndefined();
+    await alex.phone.join(link);
+  });
+
+  /** Maya's seat on two teams with Sam that became one, and a phone that only knows the one that went. */
+  async function leftBehind() {
+    const team = await regulars(sam, maya);
+    const app = maya.phone.another();
+    await app.join((await sam.phone.invite(false)).link);
+    const old = app.copy();
+    await maya.phone.bringTo(app);
+    expect(world.team(team).moved).toBeUndefined();
+    at(`${TODAY}T16:00:00Z`);
+    return { team, old };
+  }
+
+  it('follows its team into another, if nobody has joined in its seat since', async () => {
+    const { team, old } = await leftBehind();
+    expect((await old.teams()).map((t) => t.id)).toEqual([team]);
+  });
+
+  it('stays signed out once its seat has moved, even through a team that became another', async () => {
+    const { team, old } = await leftBehind();
+    await maya.phone.another().join(await sam.phone.link(team));
+    expect(await old.teams()).toEqual([]);
+  });
+
+  it('never gets the seat of whoever came after its player', async () => {
+    const { team, old } = await leftBehind();
+    await maya.phone.leave(team);
+    await alex.phone.join(await sam.phone.link(team));
+    expect(await old.teams()).toEqual([]);
+    expect((await alex.phone.teams()).map((t) => t.id)).toEqual([team]);
+  });
+
+  it('is signed out of every game it has open when its seat moves', async () => {
+    const team = await pairUp(sam, maya);
+    at(`${TODAY}T16:00:00Z`);
+    const app = maya.phone.another();
+    const { link } = await sam.phone.invite();
+    await app.open(link);
+    await app.join(link);
+    await maya.phone.bringTo(app);
+    const rooms = [
+      await maya.phone.room(team, { extra: 1 }),
+      await maya.phone.room(team, { extra: 2 }),
+    ];
+    expect(rooms.map((r) => r.open)).toEqual([true, true]);
+    await maya.phone.another().join(await sam.phone.link(team));
+    expect(rooms.map((r) => r.open)).toEqual([false, false]);
+  });
+
   it('counts one-phone play as the day’s puzzle, for whoever’s phone it is', async () => {
     const team = await regulars(sam, maya);
     expect(await sam.phone.onePhone()).toBe(dayKey(TODAY));

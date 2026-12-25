@@ -6,10 +6,11 @@
  *
  * There are no accounts. A phone gets a random token in a cookie, and the
  * list goes by the token's hash. Each team notes whose list goes with each
- * seat. When a phone turns out to belong to someone who has a list already
- * (a new phone, or an iPhone's Home Screen app), the two become one: the
- * list with the later id empties into the other, and passes on whatever it's
- * asked from then on.
+ * seat. When an iPhone's Home Screen app takes its player's code, the two
+ * lists become one: the one with the later id empties into the other, and
+ * passes on whatever it's asked from then on. A link that moves a seat to a
+ * new phone isn't proof enough of who's holding it for that. The new phone
+ * only copies the puzzles that seat's player has had.
  */
 
 import { DurableObject } from 'cloudflare:workers';
@@ -203,10 +204,18 @@ export interface Caller {
   cookie: string | null;
 }
 
+function playerToken(request: Request): string | null {
+  const known = cookieValue(request, PLAYER_COOKIE);
+  return known && TOKEN.test(known) ? known : null;
+}
+
+/** Whether this phone says it has been given a player. */
+export const hasPlayer = (request: Request) => playerToken(request) !== null;
+
 /** The player this phone has been given, if it has one yet. */
 export async function knownPlayer(request: Request): Promise<string | null> {
-  const known = cookieValue(request, PLAYER_COOKIE);
-  return known && TOKEN.test(known) ? sha256(known) : null;
+  const known = playerToken(request);
+  return known && sha256(known);
 }
 
 /**

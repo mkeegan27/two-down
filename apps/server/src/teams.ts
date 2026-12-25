@@ -77,8 +77,8 @@ export interface TeamRecord extends PairRecord {
   players?: Partial<Record<Seat, string>>;
   /** What the pair plays on each of the last few days, once either has opened it. */
   days?: Record<IsoDate, DayGame>;
-  /** The two were on a team already, so this one's games are there now. */
-  moved?: { team: string; flip: boolean };
+  /** The two were on a team already, so this one's games are there now, since `at`. */
+  moved?: { team: string; flip: boolean; at?: number };
   /** Every extra game this pair has started, oldest first. Only the last can still be going. */
   extras?: ExtraGame[];
   /** The extra puzzles each player had been given, on a team from before players had lists. */
@@ -123,7 +123,7 @@ export function claimSeat(
   const extras = opening?.game
     ? rest.extras?.map((g, i) => (i + 1 === opening.game ? { ...g, date: today } : g))
     : undefined;
-  // A new phone in the same seat is the same player. Their two lists are joined instead.
+  // A seat that's moving to a new phone brings its puzzles along (`seatMoved` in objects.ts).
   const joining = team.seats[seat] === null && player !== undefined;
   return {
     seat,
@@ -183,6 +183,10 @@ export function openExtra(team: TeamRecord): number | null {
   const last = team.extras?.findLastIndex((g) => !g.over) ?? -1;
   return last < 0 ? null : last + 1;
 }
+
+/** The number of every extra game that isn't over. */
+export const openExtras = (team: TeamRecord): number[] =>
+  (team.extras ?? []).flatMap((g, i) => (g.over ? [] : [i + 1]));
 
 /** How many more extra games the pair can start. */
 export const extrasLeft = (team: TeamRecord) =>

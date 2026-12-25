@@ -61,7 +61,35 @@ describe('mayProceed', () => {
     const seat = () => formatSeat({ teamId: newTeamId(), seat: 1, token: newSeatToken() });
     const cookie = `seat=${Array.from({ length: 20 }, seat).join('~')}`;
     expect(await mayProceed(request('/api/teams', { headers: { cookie } }), env)).toBe(true);
-    expect(live.counts.get('203.0.113.7')).toBe(6);
+    expect(live.counts.get('203.0.113.7')).toBe(20);
+  });
+
+  it('counts made-up seats on every route that asks whose phone it is', async () => {
+    const seat = () => formatSeat({ teamId: newTeamId(), seat: 1, token: newSeatToken() });
+    const seats = `seat=${Array.from({ length: 20 }, seat).join('~')}`;
+    for (const [path, method] of [
+      ['/api/down-to-one/played', 'POST'],
+      ['/api/opening', 'GET'],
+      ['/api/puzzle/2026-12-28', 'GET'],
+      ['/api/join/some-code', 'GET'],
+      ['/api/team', 'POST'],
+    ] as const) {
+      const { env, live } = setup();
+      const cost = async (cookie: string) => {
+        live.counts.clear();
+        await mayProceed(request(path, { method, headers: { cookie } }), env);
+        return live.counts.get('203.0.113.7');
+      };
+      expect([path, await cost(seats)]).toEqual([path, 21]);
+      // With a player already, no seat is looked up.
+      expect([path, await cost(`${seats}; player=${newSeatToken()}`)]).toEqual([path, 1]);
+    }
+  });
+
+  it('counts a page of finished games for more than one', async () => {
+    const { env, live } = setup();
+    await mayProceed(request('/api/team/games'), env);
+    expect(live.counts.get('203.0.113.7')).toBe(8);
   });
 
   it('leaves word checks alone', async () => {

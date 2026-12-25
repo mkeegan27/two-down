@@ -13,6 +13,7 @@
  */
 
 import { requestKey, seatsFromRequest, spend, type LiveLimitEnv } from '@two-down/pair/server';
+import { hasPlayer } from './player.ts';
 import { practiceSeatsFromRequest } from './practice-seats.ts';
 
 export interface LimitEnv extends LiveLimitEnv {
@@ -24,8 +25,17 @@ export interface LimitEnv extends LiveLimitEnv {
 /** Routes that never touch a Durable Object. */
 const STATELESS = /^\/api\/(health$|played$|words$)/;
 
-/** The most one request counts for, so someone with many partners can still open the app. */
-const MOST_AT_ONCE = 6;
+/**
+ * Routes that need to know whose phone it is (`callerOf` in player.ts). One
+ * without a player's cookie is given a list, and asks after every seat it says it has.
+ */
+const ASKS_WHO = /^\/api\/(opening$|puzzle\/|join($|\/)|down-to-one($|\/)|teams\/bring$)/;
+
+/**
+ * What a page of finished games counts for. It asks up to 20 rooms, but
+ * someone scrolling back through a long list needs a few pages in a minute.
+ */
+const GAMES_COST = 8;
 
 /** Whether a request may go ahead, counting it if so. */
 export async function mayProceed(request: Request, env: LimitEnv): Promise<boolean> {
@@ -43,10 +53,12 @@ export async function mayProceed(request: Request, env: LimitEnv): Promise<boole
     pathname === '/api/teams' ||
     pathname.startsWith('/api/teams/') ||
     (request.method === 'POST' && (pathname.startsWith('/api/push') || pathname === '/api/join'));
-  const seats = everySeat
-    ? seatsFromRequest(request).length
-    : pathname === '/api/practice'
-      ? practiceSeatsFromRequest(request).length
-      : 1;
-  return spend(env, key, Math.min(MOST_AT_ONCE, Math.max(1, seats)));
+  const seats = seatsFromRequest(request).length;
+  let cost = 1;
+  if (everySeat) cost = seats;
+  else if (pathname === '/api/practice') cost = practiceSeatsFromRequest(request).length;
+  else if (pathname === '/api/team/games') cost = GAMES_COST;
+  const asksWho = ASKS_WHO.test(pathname) || (starting && pathname === '/api/team');
+  if (asksWho && !hasPlayer(request)) cost = Math.max(1, cost, seats) + 1;
+  return spend(env, key, Math.max(1, cost));
 }
