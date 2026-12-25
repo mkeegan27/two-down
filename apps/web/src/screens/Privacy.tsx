@@ -31,13 +31,16 @@ export function PrivacyScreen() {
           see how many letters you have down, but not which ones. We don’t keep that.
         </li>
         <li>
-          <strong>On one phone or on your own:</strong> your names, game and scores stay on your
-          phone.
+          <strong>On one phone:</strong> your names and game stay on your phone.
         </li>
         <li>
           <strong>Which puzzles you’ve had:</strong> a list under a random number, so you never get
           the same words with two people. It says which team or game each one was for, and has no
           names in it.
+        </li>
+        <li>
+          <strong>Your scores in Down to one, the game for one player:</strong> the words you’ve
+          cleared and the hints that did it, under the same random number.
         </li>
         <li>
           <strong>Notifications, if you turn them on:</strong> the address your browser gives us to
@@ -51,21 +54,25 @@ export function PrivacyScreen() {
         </li>
         <li>
           <strong>Counts:</strong> how many games teams play and finish, and which of the two
-          players have tried an extra game, under a random team number with no names.
+          players have tried an extra game, under a random team number with no names. For Down to
+          one, which days you played, how many words you cleared, and whether you guessed one from a
+          friend’s hints, under your random number.
         </li>
         <li>
           <strong>Group games we’re still trying out:</strong> the name you type, your moves and
           your score, which everyone in the game sees. They’re deleted when everyone leaves, or a
-          day after the last move.
+          day after the last move. A cookie remembers which game your phone is in, for up to 400
+          days.
         </li>
       </ul>
 
       <h2 class="section-title">Cookies and IP addresses</h2>
       <p>
-        Cookies remember which teams and games your phone is on and which list of puzzles is yours,
+        Cookies remember which teams your phone is on and which list of puzzles and scores is yours,
         for up to 400 days. Your phone also saves your settings, whether you’ve played before, the
-        move you’re working on and what your start and stats screens last showed, so it opens right
-        away. None of it follows you to other sites, so Do Not Track settings change nothing here.
+        move you’re working on and your Down to one scores, and what your start and stats screens
+        last showed, so it opens right away. None of it follows you to other sites, so Do Not Track
+        settings change nothing here.
       </p>
       <p>
         An iPhone’s Home Screen app has its own cookies. If you get a code to bring your teams
@@ -89,7 +96,8 @@ export function PrivacyScreen() {
           team for 400 days. Only the nameless counts stay.
         </li>
         <li>
-          <strong>Your list of puzzles:</strong> it’s deleted once you haven’t played for 400 days.
+          <strong>Your list of puzzles and your Down to one scores:</strong> they’re deleted once
+          you haven’t played for 400 days.
         </li>
         <li>
           <strong>Your email:</strong> unsubscribe from any email, or write to us to have it

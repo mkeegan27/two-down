@@ -9,7 +9,7 @@ import {
   type TeamInfo,
   type Turn,
 } from '@two-down/game';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useMemo } from 'preact/hooks';
 import { ExtraGame, hasExtra } from '../components/ExtraGame';
 import { FootLinks } from '../components/FootLinks';
 import { GameMenu } from '../components/GameMenu';
@@ -23,6 +23,7 @@ import { useFocusOnMount } from '../lib/focus';
 import type { TodayGames } from '../lib/api';
 import { isOver } from '../lib/describe';
 import { knowledge } from '../lib/knowledge';
+import { findScores } from '../lib/lab';
 import { turnsSeen } from '../lib/storage';
 import {
   busy,
@@ -107,7 +108,10 @@ function Today() {
   // Their partner's move: nothing for them to do in this game until it's made.
   const theirMove = view && !isOver(view) && currentSeat(view) !== view.seat;
   const waiting = t && theirMove ? partnerName(t) : null;
-  const soloFirst = waiting !== null && hasSolo();
+  // As it was when the screen opened, like the row itself.
+  const solo = useMemo(hasSolo, []);
+  const soloFirst = waiting !== null && solo;
+  useEffect(() => void findScores(), []);
 
   const onePhone = !game.value
     ? 'Play on one phone'

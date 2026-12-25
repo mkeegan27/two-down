@@ -58,6 +58,7 @@ import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
   clearGame,
+  forgetEmptySolo,
   forgetTeam,
   loadHome,
   loadSavedStats,
@@ -1241,6 +1242,8 @@ async function bringTeams(code: string): Promise<void> {
       notice.value = 'All your teams are here already.';
     } else {
       keepTeams(brought.teams);
+      // The browser's scores in Down to one are this phone's too now.
+      forgetEmptySolo();
       goToStart();
       pickHomeTeam(brought.added[0] ?? '');
       announce(brought.added.length === 1 ? 'Your team is here.' : 'Your teams are here.');

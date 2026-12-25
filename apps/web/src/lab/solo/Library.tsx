@@ -1,9 +1,8 @@
 import { BackButton, Tile } from '@two-down/ui';
-import { useLayoutEffect } from 'preact/hooks';
-import { colorWord } from '@two-down/game';
+import { useLayoutEffect, useState } from 'preact/hooks';
+import { colorWord, type SoloWord } from '@two-down/game';
 import { describeRow, upper } from '../../lib/describe';
 import { useFocusOnMount } from '../../lib/focus';
-import type { SoloWord } from '../../lib/storage';
 import { STATE_OF } from '../../lib/tile-state';
 import { TileRow } from '../../components/TileRow';
 import { go, goHome } from '../path';
@@ -34,7 +33,8 @@ export function Library() {
     // Only as it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const { words } = scores.value;
+  // As it was when it opened: words from another phone wait until next time, so nothing moves.
+  const [words] = useState(() => scores.value.words);
   const count = (test: (w: SoloWord) => boolean) => words.filter(test).length;
 
   return (
@@ -159,9 +159,10 @@ export function aim(id: string, best: readonly string[]): string | null {
 }
 
 /** One word: your best, how you got there, and another go at it. */
-export function WordPage({ word: entry }: { word: SoloWord }) {
+export function WordPage({ word }: { word: SoloWord }) {
+  const [entry] = useState(word);
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const { id, word, bests } = entry;
+  const { id, bests } = entry;
   const best = bestOf(entry);
   const better = aim(id, best);
   return (
@@ -172,7 +173,7 @@ export function WordPage({ word: entry }: { word: SoloWord }) {
           go(LIBRARY);
         }}
       />
-      <TileRow word={word} label="The word" travels="word" />
+      <TileRow word={entry.word} label="The word" travels="word" />
       <div class="centered">
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
           {scoreText(best)}
@@ -183,7 +184,7 @@ export function WordPage({ word: entry }: { word: SoloWord }) {
       <ol class="library-list">
         {bests.toReversed().map((hints) => (
           <li key={hints.join()} class="library-line library-best">
-            <Hints word={word} hints={hints} />
+            <Hints word={entry.word} hints={hints} />
             <span class="library-score">{scoreText(hints)}</span>
           </li>
         ))}

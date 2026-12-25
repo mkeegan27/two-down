@@ -225,3 +225,69 @@ test('down to one: your best for each word is kept, and there to beat', async ({
   await expect(page.getByRole('button', { name: /^DOLPHIN/ })).toContainText('1 hint, 4 letters');
   await expect(page).toHaveTitle('same page');
 });
+
+test('down to one: scores are kept on the server, and come back to a phone that lost its copy', async ({
+  page,
+}) => {
+  // Cleared before scores went to the server, so only the phone has them.
+  await page.goto('/privacy');
+  await page.evaluate(() => {
+    localStorage.setItem('2down:played', 'true');
+    localStorage.setItem(
+      '2down:down-to-one',
+      JSON.stringify({
+        version: 1,
+        words: [{ id: '1', word: 'dolphin', bests: [['thread', 'phone'], ['another']] }],
+        next: { id: '2', word: 'harvest' },
+      }),
+    );
+  });
+  const sent = () =>
+    page.waitForResponse(
+      (r) => r.url().endsWith('/api/down-to-one') && r.request().method() === 'POST' && r.ok(),
+    );
+  const moved = sent();
+  await page.goto('/lab/down-to-one');
+  await moved;
+  await expect(page.getByText('To beat: 1 hint, 7 letters.')).toBeVisible();
+  const beaten = sent();
+  await enter(page, 'hold');
+  await expect(title(page, 'New best!')).toBeFocused();
+  await beaten;
+
+  // Browsers clear what a page has saved, and leave the server's cookies.
+  const lose = () =>
+    page.evaluate(() => {
+      localStorage.removeItem('2down:down-to-one');
+    });
+  await lose();
+  await page.goto('/lab/down-to-one/words');
+  await page.getByRole('button', { name: /^DOLPHIN/ }).click();
+  await expect(title(page, '1 hint, 4 letters')).toBeFocused();
+  await expect(page.getByRole('listitem')).toHaveCount(3);
+
+  // The start screen finds them too, for the next time it opens.
+  await lose();
+  await page.goto('/');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('2down:down-to-one')))
+    .toContain('harvest');
+  await expect(page.getByRole('heading', { name: 'Down to one' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Down to one' })).toBeVisible();
+});
+
+test('down to one: works without the server, and sends the score later', async ({ page }) => {
+  await page.route('**/api/down-to-one', (route) => route.abort());
+  await page.goto('/lab/down-to-one');
+  await expect(title(page, /words are possible$/)).toBeFocused();
+  await enter(page, 'hold');
+  await expect(title(page, 'Down to one, in one hint!')).toBeFocused();
+  await page.unroute('**/api/down-to-one');
+  const sent = page.waitForResponse(
+    (r) => r.url().endsWith('/api/down-to-one') && r.request().method() === 'POST',
+  );
+  await page.goto('/lab/down-to-one/words');
+  expect((await sent).status()).toBe(200);
+  await expect(page.getByRole('button', { name: /^DOLPHIN/ })).toContainText('1 hint, 4 letters');
+});

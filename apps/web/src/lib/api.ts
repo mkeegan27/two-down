@@ -8,6 +8,7 @@ import {
   setLexicon,
   type IsoDate,
   type Lexicon,
+  type SoloWord,
   type PlayerView,
   type RefusalReason,
   type Puzzle,
@@ -67,6 +68,22 @@ export async function checkWords(words: readonly string[]): Promise<Lexicon> {
 /** The daily's past words, oldest first, for the lab's solo game. */
 export async function fetchPlayedWords(): Promise<string[]> {
   return ((await call('/api/played')) as { words: string[] }).words;
+}
+
+/** Every word this player has cleared in Down to one, on any of their phones. */
+export async function fetchSolo(): Promise<SoloWord[]> {
+  return ((await call('/api/down-to-one')) as { words: SoloWord[] }).words;
+}
+
+/** Keeps more of them, up to 20 at once. */
+export async function sendSolo(words: readonly SoloWord[]): Promise<void> {
+  const body = { words: words.map(({ id, bests }) => ({ id, bests })) };
+  await call('/api/down-to-one', { method: 'POST', body });
+}
+
+/** Counts this player for today, for having given a hint or guessed from a friend's. */
+export async function countSoloPlay(as: 'hint' | 'guess'): Promise<void> {
+  await call('/api/down-to-one/played', { method: 'POST', body: { as } });
 }
 
 // Two phones.

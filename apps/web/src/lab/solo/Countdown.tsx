@@ -40,6 +40,7 @@ import {
 } from './scores';
 import { Send } from './Send';
 import { Steps } from './Steps';
+import { countPlay, sendBest } from './sync';
 
 /** The hints that cleared a word best, before now. */
 function bestSoFar(id: string): readonly string[] | null {
@@ -84,9 +85,12 @@ export function Countdown({ target }: { target: Target }) {
       onHint={(hint) => {
         const all = [...hints, hint];
         setHints(all);
+        countPlay('hint');
         // Kept at once, so leaving before the end doesn't lose it.
-        if (countdown(target.word, all).at(-1)?.left.length === 1)
+        if (countdown(target.word, all).at(-1)?.left.length === 1) {
           keepScore(target, all, played.value ?? []);
+          void sendBest(target.id);
+        }
       }}
       onEnd={() => {
         over.value = true;

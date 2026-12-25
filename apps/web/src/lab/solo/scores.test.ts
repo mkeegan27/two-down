@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TARGETS } from './rules';
 import {
+  addScores,
   beats,
   bestOf,
   cleared,
@@ -55,5 +56,20 @@ describe('scores', () => {
     expect(shortestKnown(dolphin, ['another'])).toBe(false);
     // The daily's words don't come with one.
     expect(shortestKnown({}, ['hold'])).toBe(false);
+  });
+
+  it('take in what the server has', () => {
+    keepScore(dolphin, ['another'], []);
+    addScores(
+      [
+        { id: '2', word: 'harvest', bests: [['have']] },
+        { id: '1', word: 'dolphin', bests: [['thread', 'phone'], ['hold']] },
+      ],
+      [],
+    );
+    expect(cleared('1')?.bests).toEqual([['thread', 'phone'], ['another'], ['hold']]);
+    expect(scores.value.words.map((w) => w.id)).toEqual(['1', '2']);
+    // Harvest was next here until then.
+    expect(scores.value.next?.id).toBe('3');
   });
 });

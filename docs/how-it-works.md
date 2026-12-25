@@ -79,6 +79,14 @@ A button that needs the server goes down and stays down until there's an answer 
 
 Quick answers show no words. After 4 seconds a wait says it's still trying, and after 10 a request gives up, so the screen can say what went wrong. The start and stats screens open on what they last showed, kept on the phone. With Reduce Motion on, nothing moves and a short line says it's loading.
 
+## The hint party (prototype)
+
+A game for 3 to 8 phones at `/lab/party`, which nothing in the app links to. One player can't see the word, and everyone else secretly spells a hint from the same tiles. Matching hints cancel out, the rest show one at a time, shortest first, and the guesser gets one guess at each. The guesser scores for getting it, and so does whoever's hint was showing.
+
+The rules are in `packages/game/src/party.ts`. A `Party` Durable Object per party (`apps/server/src/party-object.ts`) holds the game and sends each phone its own view, so the guesser's phone never receives the word. It also plays for the robots, which fill empty places so one person can try it. A party is deleted once everyone leaves, or a day after its last move.
+
+Its words (`data/party.json`, rebuilt with `pnpm party:words`) are ones the daily scheduler always refuses, so a round can't spoil a real answer.
+
 ## The lab
 
 `/lab` holds experiments that aren't part of the game. `main.tsx` loads it as a separate file. Nothing in the app links to it until a phone has cleared a word in Down to one, so players never see or download it. Each experiment is one entry in `apps/web/src/lab/Lab.tsx`, with its pages under `/lab/<name>`.
@@ -90,18 +98,10 @@ Two of them are for one player, and share the colors of a hint:
 
 Otherwise their words are ones the daily never uses (`tools/wordbank/src/solo.ts`). Nothing is saved from What fits?.
 
-Down to one keeps your scores on the phone (`loadSolo` in `apps/web/src/lib/storage.ts`), and the server never sees them. Fewer hints is better, and then fewer letters, so a word done in one hint can still be beaten with a shorter one. `/lab/down-to-one/words` lists your words with your best hint for each, and opening one shows every best you've had and what's left to aim for: `fewest` in `solo.json` is the length of the shortest familiar hint. The daily's words don't have one, because working it out on a phone takes too long. The results don't list hints that would do better, since that would spoil another go.
+Down to one keeps your scores on the server, with your list of puzzles (`apps/server/src/down-to-one.ts`, `player.ts`). They go by the same cookie, so they're on every phone the server knows is yours, and a phone whose cookies are cleared starts over. The server plays the hints behind a score again before keeping it. The phone has a copy (`loadSolo` in `apps/web/src/lib/storage.ts`), so the game never waits: opening it brings the two up to date (`lab/solo/sync.ts`), and a score that couldn't be sent goes along then. Fewer hints is better, and then fewer letters, so a word done in one hint can still be beaten with a shorter one. `/lab/down-to-one/words` lists your words with your best hint for each, and opening one shows every best you've had and what's left to aim for: `fewest` in `solo.json` is the length of the shortest familiar hint. The daily's words don't have one, because working it out on a phone takes too long. The results don't list hints that would do better, since that would spoil another go.
 
 Once there's a score, the start screen has a row for the game (`components/SoloRow.tsx`). While your partner has the move, it turns into a card with the main button. It opens in place, like any other screen (`lib/lab.ts`).
 
 ## Leaving and deleting
 
-Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. So does each player's list of puzzles, until it has gone unused for 400 days. `/privacy` says all this to players.
-
-## The hint party (prototype)
-
-A game for 3 to 8 phones at `/lab/party`, which nothing in the app links to. One player can't see the word, and everyone else secretly spells a hint from the same tiles. Matching hints cancel out, the rest show one at a time, shortest first, and the guesser gets one guess at each. The guesser scores for getting it, and so does whoever's hint was showing.
-
-The rules are in `packages/game/src/party.ts`. A `Party` Durable Object per party (`apps/server/src/party-object.ts`) holds the game and sends each phone its own view, so the guesser's phone never receives the word. It also plays for the robots, which fill empty places so one person can try it. A party is deleted once everyone leaves, or a day after its last move.
-
-Its words (`data/party.json`, rebuilt with `pnpm party:words`) are ones the daily scheduler always refuses, so a round can't spoil a real answer.
+Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. So do each player's list of puzzles and Down to one scores, until they've gone unused for 400 days. `/privacy` says all this to players.

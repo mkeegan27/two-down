@@ -5,17 +5,20 @@ import { fetchPlayedWords } from '../../lib/api';
 export const played = signal<readonly string[] | null>(null);
 export const unreachable = signal(false);
 
-let asking = false;
+let asking: Promise<void> | null = null;
 
 /** Asks for them, unless they're here or on their way. */
-export async function loadPlayed(): Promise<void> {
-  if (played.value || asking) return;
-  asking = true;
+export function loadPlayed(): Promise<void> {
+  if (played.value) return Promise.resolve();
+  asking ??= ask().finally(() => (asking = null));
+  return asking;
+}
+
+async function ask(): Promise<void> {
   unreachable.value = false;
   try {
     played.value = await fetchPlayedWords();
   } catch {
     unreachable.value = true;
   }
-  asking = false;
 }
