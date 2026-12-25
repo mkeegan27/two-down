@@ -94,6 +94,23 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
     await page.getByRole('button', { name: 'See game' }).waitFor();
   },
+  // Another game going, with the way back to the day's results beside it.
+  extragoing: async (page) => {
+    const extra = played.ok && {
+      ...viewFor(played.state, 2),
+      lengths: { 1: 6, 2: 6 },
+      turns: [],
+    };
+    await openWithTeam(page, { extra: { open: 1, left: 4 } }, SOLVED_VIEW);
+    await page.route('**/api/team/today?*', (route) =>
+      route.fulfill({
+        json: { date: SAMPLE.date, daily: true, view: SOLVED_VIEW, yesterday: null, extra },
+      }),
+    );
+    await page.reload();
+    await page.getByRole('button', { name: 'Today’s results' }).waitFor();
+    await page.getByText('6 letters each').waitFor();
+  },
   extradone: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 0 } }, SOLVED_VIEW);
   },

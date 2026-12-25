@@ -76,7 +76,8 @@ function Opening() {
  * It's always about the game that's next with the partner picked, so nobody
  * has to know why their words aren't the day's. That's the one an invite
  * opened with, then the day's, then as many more as they like. Once they've
- * played, the big button offers another, and the last one becomes a link.
+ * played, the big button offers another, and the last one becomes a link. The
+ * day's results keep a link while another game is going.
  */
 function Today() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -91,6 +92,8 @@ function Today() {
   const n = !isOver(extra) && (isOver(todays) || leadingExtra(t) !== null) ? going : null;
   const view = n === null ? todays : extra;
   const again = isOver(view) && hasExtra(t);
+  // The card is about the extra game while one's going, so the day's needs its own way in.
+  const daysBehind = n !== null && isOver(todays);
   const length = n === null && onDaysPuzzle(t) ? wordLengthOn(todayIso) : EXTRA_LENGTH;
   const yesterday = t ? yesterdayGames.value.get(t.id) : null;
   const before = yesterday?.extra !== undefined && yesterday.extra === n ? null : yesterday;
@@ -238,7 +241,7 @@ function Today() {
                   statusLine(t, view ?? null)
                 )}
                 {' · '}
-                {again && (
+                {(again || daysBehind) && (
                   <>
                     <button
                       type="button"
@@ -246,7 +249,7 @@ function Today() {
                       disabled={busy.value}
                       onClick={() => void playTogether(t.id, t.today)}
                     >
-                      See game
+                      {daysBehind ? 'Today’s results' : 'See game'}
                     </button>
                     {' · '}
                   </>

@@ -129,6 +129,14 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await maya.page.keyboard.type(hint);
   await maya.page.reload();
   await expect(maya.page.getByText('6 letters each', { exact: true })).toBeVisible();
+
+  // The day's results are still a tap away, and looking at them leaves the extra game going.
+  await maya.page.getByRole('button', { name: 'Today’s results' }).click();
+  await opened(maya.page, 'Solved together');
+  await expect(maya.page.getByRole('region', { name: 'Share your result' })).toBeVisible();
+  await expect(maya.page.getByText('Extra game', { exact: true })).toHaveCount(0);
+  await maya.page.getByRole('button', { name: 'Done' }).click();
+  await expect(maya.page.getByText('6 letters each', { exact: true })).toBeVisible();
   await maya.page.getByRole('button', { name: 'Play with Sam' }).click();
   await maya.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }).click();
   await expect(maya.page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();
@@ -290,6 +298,9 @@ test('the start screen offers to play again once today’s is solved', async ({ 
 test('the start screen goes back to the game that’s going', async ({ page }) => {
   await openStart(page, 'won', { open: 2, left: 3 });
   await expect(mainButton(page)).toHaveText('Play with Sam');
+  await expect(page.getByRole('button', { name: 'Today’s results' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'See game' })).toHaveCount(0);
+  await expectNoAxeViolations(page);
 });
 
 test('today’s game is the only one offered until it’s over', async ({ page }) => {
@@ -297,6 +308,7 @@ test('today’s game is the only one offered until it’s over', async ({ page }
   await expect(page.getByText('Sam goes first.')).toBeVisible();
   await expect(mainButton(page)).toHaveText('Play with Sam');
   await expect(page.getByRole('button', { name: /again/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Today’s results' })).toHaveCount(0);
 });
 
 test('the start screen goes back to today’s game once there are no more to play', async ({

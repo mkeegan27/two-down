@@ -67,7 +67,7 @@ Three things it can't know without accounts. A partner who opens a link in a bro
 
 ## Extra games
 
-Once a pair's game for the day is over, they can play again: 5 extra games, on 6-letter words the daily never uses. Either of you starts one from the start screen or the results, and it waits in the same place for the other. They have no deadline, and stay out of stats, streaks and the share card.
+Once a pair's game for the day is over, they can play again: 5 extra games, on 6-letter words the daily never uses. Either of you starts one from the start screen or the results, and it waits in the same place for the other. While one is going, the start screen keeps a link to the results of the day's game. Extra games have no deadline, and stay out of stats, streaks and the share card.
 
 The words are always new to both, from the same lists.
 
