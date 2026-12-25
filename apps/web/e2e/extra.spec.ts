@@ -107,6 +107,8 @@ async function solveDays(sam: Page, maya: Page) {
 }
 
 test('a pair plays an extra game that leaves the daily alone', async ({ browser }, info) => {
+  // Two games end to end take close to the usual 30 seconds on CI's WebKit.
+  test.setTimeout(60_000);
   const sam = await phone(browser, info);
   const maya = await phone(browser, info);
 
