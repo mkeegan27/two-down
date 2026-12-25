@@ -207,6 +207,11 @@
 
 /* Setup. */
 
+/* Two short thoughts, neither leaving a word on a line of its own. */
+.taken-link .lede {
+  text-wrap: balance;
+}
+
 .setup-form {
   display: flex;
   flex-direction: column;
