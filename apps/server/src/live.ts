@@ -72,7 +72,14 @@ import { arrivalRequest, type Env } from './objects.ts';
 import { answerHint, openingKey, openingOf, openWithHint } from './opening.ts';
 import { callerOf, remember, samePlayer } from './player.ts';
 import { extraRoomName, roomDateFor, roomName, unfinished, type RoomRecord } from './referee.ts';
-import { extrasLeft, openExtra, roomDay, waitingHint, type TeamRecord } from './teams.ts';
+import {
+  extrasLeft,
+  openExtra,
+  openExtras,
+  roomDay,
+  waitingHint,
+  type TeamRecord,
+} from './teams.ts';
 import { ownKey, parseOwnKey } from './words.ts';
 
 /** No team route answer should ever be cached: they're about one phone. */
@@ -252,7 +259,7 @@ async function liveSeats(request: Request, env: Env): Promise<LiveSeat[]> {
     const seat = to.flip ? partnerOf(claim.seat) : claim.seat;
     const stub = env.TEAMS.getByName(to.team);
     const tokenHash = await sha256(claim.token);
-    await stub.letIn(seat, tokenHash);
+    await stub.letIn(seat, tokenHash, to.at);
     const there = await stub.forSeat(seat, tokenHash);
     if (there) seats.push({ claim: { teamId: to.team, seat, token: claim.token }, team: there });
   }
@@ -754,7 +761,9 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
 
   if (invited.team.seats[seat]) {
     await signOutOldPhone(env, team, seat, now);
-    await stub.playedBy(seat, tokenHash, caller.id);
+    const shared = await sharedBrowser(request, env, team, seat);
+    // Someone else's list if so, which starts out as a copy of what this seat's player has had.
+    await stub.seatMoved(seat, tokenHash, shared ? newSeatToken() : caller.id);
     await tellRooms(env, team, today);
   } else {
     team = (await stub.welcome(seat, today)) ?? team;
@@ -776,6 +785,29 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
   );
 }
 
+/**
+ * Whether a phone that has just taken over `seat` is already on another team
+ * with the same partner. Two people only have one team, so it's a browser that
+ * two of that partner's friends share.
+ */
+async function sharedBrowser(
+  request: Request,
+  env: Env,
+  team: TeamRecord,
+  seat: Seat,
+): Promise<boolean> {
+  const partner = team.players?.[partnerOf(seat)];
+  if (partner === undefined) return false;
+  const others = (await liveSeats(request, env)).filter((l) => l.team.id !== team.id);
+  const same = await Promise.all(
+    others.map(async (l) => {
+      const theirs = l.team.players?.[partnerOf(l.claim.seat)];
+      return theirs !== undefined && samePlayer(env, partner, theirs);
+    }),
+  );
+  return same.includes(true);
+}
+
 /** Tells the rooms a team has open who's on it, so a partner on the invite screen sees the join. */
 async function tellRooms(env: Env, team: TeamRecord, today: string): Promise<void> {
   const n = openExtra(team);
@@ -787,8 +819,8 @@ async function tellRooms(env: Env, team: TeamRecord, today: string): Promise<voi
 }
 
 /**
- * Two people only ever have one team. Where these seats have more than one with
- * the same partner, the oldest is kept and takes in the others' games. Everyone
+ * Two people only ever have one team. Where one player has more than one of these
+ * seats with the same partner, the oldest is kept and takes in the others' games. Everyone
  * who settles the same teams picks the same one to keep, so it's safe for both
  * players' phones to do it at once. Given `partner`, it only looks at teams with them.
  * `into` says where each team that went has gone.
@@ -807,17 +839,25 @@ async function oneTeamEach(
       return id === undefined ? null : env.PLAYERS.getByName(id).whose(id);
     }),
   );
+  // Two friends of one partner can share this browser, each with a team of their own.
+  const mine = await Promise.all(
+    oldest.map(async ({ team, claim }) => {
+      const id = team.players?.[claim.seat];
+      return id === undefined ? null : env.PLAYERS.getByName(id).whose(id);
+    }),
+  );
   const only = partner === undefined ? null : await env.PLAYERS.getByName(partner).whose(partner);
   const into = new Map<string, string>();
   const kept = new Map<string, TeamRecord>();
   for (const [i, { team, claim }] of oldest.entries()) {
-    const first = whose.indexOf(whose[i] ?? null);
+    const first = whose.findIndex((id, j) => id === whose[i] && mine[j] === mine[i]);
     const keep = oldest[first];
     if (!whose[i] || (only && whose[i] !== only) || first === i || !keep) continue;
     const next = await env.TEAMS.getByName(keep.team.id).takeIn(
       team.id,
       keep.claim.seat !== claim.seat,
       todayIn(keep.team.timeZone, now),
+      now.getTime(),
     );
     if (!next) continue;
     into.set(team.id, next.id);
@@ -834,10 +874,9 @@ async function signOutOldPhone(env: Env, team: TeamRecord, seat: Seat, now: Date
   const today = todayIn(team.timeZone, now);
   // A phone can still be finishing last night's game.
   const days = team.practice ? [team.practice.date] : [today, addDays(today, -1)];
-  const extra = openExtra(team);
   const rooms = [
     ...days.map((day) => roomName(team.id, day)),
-    ...(extra === null ? [] : [extraRoomName(team.id, extra)]),
+    ...openExtras(team).map((n) => extraRoomName(team.id, n)),
   ];
   await Promise.all(rooms.map((name) => env.ROOMS.getByName(name).signOut(seat)));
 }

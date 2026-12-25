@@ -99,7 +99,7 @@ import {
   type DayGame,
   type ExtraGame,
 } from './teams.ts';
-import { joinPlayers, type Player } from './player.ts';
+import { joinPlayers, samePlayer, type Player } from './player.ts';
 import {
   dayKey,
   isDaily,
@@ -237,6 +237,26 @@ export class Team extends PairTeam<Env, TeamRecord> {
   }
 
   /**
+   * `seat` has moved to a phone whose player is `id`, by a link anyone could
+   * have opened. They're told which puzzles its player has had, and nothing
+   * else about them. The two lists stay apart.
+   */
+  async seatMoved(seat: Seat, tokenHash: string, id: string): Promise<void> {
+    await this.inTurn(async () => {
+      const team = await this.forSeat(seat, tokenHash);
+      if (!team || team.practice) return;
+      const before = team.players?.[seat];
+      if (!before) {
+        await this.bringList(seat, id);
+        return;
+      }
+      if (await samePlayer(this.env, before, id)) return;
+      await this.env.PLAYERS.getByName(id).add(await this.env.PLAYERS.getByName(before).given());
+      await this.change((t) => ({ ...t, players: { ...t.players, [seat]: id } }));
+    });
+  }
+
+  /**
    * What the pair plays on `date`, picking it if neither has opened it yet.
    * Null if this team has just become part of another.
    */
@@ -341,11 +361,16 @@ export class Team extends PairTeam<Env, TeamRecord> {
     return pickFor(await this.people(), pairPool(EXTRA_COUNT, team?.id ?? ''), game);
   }
 
-  /** Lets another token hold `seat`, for a phone whose team became this one. */
-  async letIn(seat: Seat, tokenHash: string): Promise<boolean> {
+  /**
+   * Lets another token hold `seat`, for a phone whose team became this one at
+   * `movedAt`. Not if someone has joined in that seat since: that signed out
+   * every phone it had before.
+   */
+  async letIn(seat: Seat, tokenHash: string, movedAt = 0): Promise<boolean> {
     const team = await this.load();
-    const holder = team?.seats[seat]?.tokenHash;
-    const next = team && holder && alsoHeldBy(team, seat, holder, tokenHash);
+    const holder = team?.seats[seat];
+    if (!team || !holder || movedAt < (holder.since ?? 0)) return false;
+    const next = alsoHeldBy(team, seat, holder.tokenHash, tokenHash);
     if (next) await this.save(next);
     return !!next;
   }
@@ -354,7 +379,12 @@ export class Team extends PairTeam<Env, TeamRecord> {
    * Takes in the games of another team that turned out to be the same two
    * people. `flip` says they sit the other way round there. Safe to repeat.
    */
-  async takeIn(other: string, flip: boolean, today: IsoDate): Promise<TeamRecord | null> {
+  async takeIn(
+    other: string,
+    flip: boolean,
+    today: IsoDate,
+    now: number,
+  ): Promise<TeamRecord | null> {
     const mine = await this.load();
     // Its own games, or a team that has gone into another itself: nothing to add here.
     if (!mine || mine.id === other || mine.moved) return mine;
@@ -362,7 +392,7 @@ export class Team extends PairTeam<Env, TeamRecord> {
       const stub = this.env.TEAMS.getByName(other);
       const id = (await this.load())?.id;
       if (id === undefined) return null;
-      for (const { name, game } of await stub.handOver(id, flip)) {
+      for (const { name, game } of await stub.handOver(id, flip, now)) {
         // The binding's types lose that a puzzle is exactly two words.
         const room = (await this.env.ROOMS.getByName(name).moveOut()) as RoomRecord | null;
         if (!room) continue;
@@ -395,9 +425,15 @@ export class Team extends PairTeam<Env, TeamRecord> {
   }
 
   /** The other half of `takeIn`: marks this team as moved, and lists its games that are still going. */
-  async handOver(to: string, flip: boolean): Promise<{ name: string; game: ExtraGame }[]> {
+  async handOver(
+    to: string,
+    flip: boolean,
+    now: number,
+  ): Promise<{ name: string; game: ExtraGame }[]> {
     return this.inTurn(async () => {
-      const team = await this.change((t) => (t.moved ? t : { ...t, moved: { team: to, flip } }));
+      const team = await this.change((t) =>
+        t.moved ? t : { ...t, moved: { team: to, flip, at: now } },
+      );
       await this.retire();
       const extras = (team.extras ?? []).flatMap((game, i) => {
         const name = extraRoomName(team.id, i + 1);
