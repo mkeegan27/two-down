@@ -139,7 +139,7 @@ for (const width of [320, 412]) {
     await openList(page);
     await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true');
     const third = page.locator('.game-card').nth(2);
-    await expect(third.locator('.blank--on')).toHaveCount(4);
+    await expect(third.locator('.blank--on')).toHaveCount(16);
     await settle(page);
     const before = await third.boundingBox();
 
