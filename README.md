@@ -15,7 +15,7 @@ A daily word puzzle for two. You each have a secret word, and your partner holds
 - **Give a hint, or guess.** On your turn, spell any real word from your tiles, and its letters are colored against your partner's word, Wordle-style. Or use the hints you've been given to guess your own word.
 - **You solve it as a pair.** Every hint and guess counts as a turn, so the best hints say the most in one word. Once one of you has solved, the other can pass for free and wait for a better hint.
 
-Play it live on two phones, take turns through the day, or pass one phone back and forth. Everyone gets the same puzzle each day.
+Play it live on two phones, take turns through the day, or pass one phone back and forth. Everyone gets the same puzzle each day, and you can play with more than one person: if one of you has already had it, the two of you get other words.
 
 ## What's interesting in the code
 
