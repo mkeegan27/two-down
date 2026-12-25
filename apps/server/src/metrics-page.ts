@@ -59,12 +59,22 @@ ${stat('Tried one', r.extras.people, 'people')}
 ${stat('Pairs', r.extras.pairs, `of ${r.pairs} have tried one`)}
 ${stat('Games', r.extras.games, `${r.extras.finished} finished`)}
 </dl>
+<h2>Down to one</h2>
+<dl>
+${stat('Playing today', r.solo.playedToday, 'people')}
+${stat('Playing this week', r.solo.playedThisWeek, 'people, last 7 days')}
+${stat('All players', r.solo.people, 'people')}
+${stat('The next day', percent(r.solo.nextDay), outOf(r.solo.nextDay, 'came back'))}
+${stat('A week later', percent(r.solo.weekLater), outOf(r.solo.weekLater, 'came back'))}
+${stat('Words cleared', r.solo.inOne.of, `${r.solo.inOne.count} in one hint`)}
+${stat('Friends who guessed', r.solo.joined.of, `new to it, ${r.solo.joined.count} went on to play`)}
+</dl>
 <h2 id="days">Last two weeks</h2>
 <table aria-labelledby="days">
 <thead><tr><th scope="col">Day</th><th scope="col">New pairs</th><th scope="col">Played</th><th scope="col">Solved</th></tr></thead>
 <tbody>${rows}</tbody>
 </table>
-<p>Counts two-phone daily games. Coming back is measured from a pair’s first game, on exactly the next day and exactly seven days later. One-phone and practice games aren’t counted. Extra games appear only under their own heading: someone has tried one once they’ve taken a turn in it, and a person playing with two partners counts once for each.</p>
+<p>Counts two-phone daily games. Coming back is measured from a pair’s first game, on exactly the next day and exactly seven days later. One-phone and practice games aren’t counted. Extra games appear only under their own heading: someone has tried one once they’ve taken a turn in it, and a person playing with two partners counts once for each. Someone plays Down to one when they give a hint, and a word counts the first time they clear it.</p>
 </main>
 </body>
 </html>`;

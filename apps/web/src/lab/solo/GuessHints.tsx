@@ -14,6 +14,7 @@ import { clearTyping, isRealWord, refuse, useLanding, useLetters } from '../tabl
 import { played } from './played';
 import { upNext } from './scores';
 import { countdown, targetAddress, type Target } from './rules';
+import { countPlay } from './sync';
 
 /** A friend's hints, and the word to guess from them. */
 export function GuessHints({ target, hints }: { target: Target; hints: readonly string[] }) {
@@ -44,6 +45,7 @@ export function GuessHints({ target, hints }: { target: Target; hints: readonly 
     const right = word === target.word;
     // Asking about the right word would hint at it.
     if (right || (await isRealWord(word))) {
+      countPlay('guess');
       await straighten(right);
       if (right) {
         await wave();

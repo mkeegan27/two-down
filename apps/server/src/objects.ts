@@ -81,7 +81,7 @@ import {
   isOver,
 } from './referee.ts';
 import type { LimitEnv } from './limits.ts';
-import type { ExtraRow, GameRow, PairRow } from './metrics.ts';
+import type { ExtraRow, GameRow, PairRow, SoloRow } from './metrics.ts';
 import type { UpdatesEnv } from './updates.ts';
 import {
   claimSeat,
@@ -787,6 +787,12 @@ export class Metrics extends DurableObject<Env> {
         played1 INTEGER NOT NULL, played2 INTEGER NOT NULL, finished INTEGER NOT NULL,
         PRIMARY KEY (team, n)
       ) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS solo (
+        player TEXT NOT NULL, date TEXT NOT NULL,
+        played INTEGER NOT NULL, guessed INTEGER NOT NULL,
+        cleared INTEGER NOT NULL, inOne INTEGER NOT NULL,
+        PRIMARY KEY (player, date)
+      ) WITHOUT ROWID;
     `);
   }
 
@@ -819,13 +825,32 @@ export class Metrics extends DurableObject<Env> {
     }
   }
 
-  rows(): { pairs: PairRow[]; games: GameRow[]; extras: ExtraRow[] } {
+  /** Adds to a player's day in Down to one. Words cleared add up, so each is only sent once. */
+  countSolo({ player, date, played, guessed, cleared, inOne }: SoloRow): void {
+    this.ctx.storage.sql.exec(
+      `INSERT INTO solo (player, date, played, guessed, cleared, inOne) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT DO UPDATE SET played = max(played, excluded.played),
+       guessed = max(guessed, excluded.guessed), cleared = cleared + excluded.cleared,
+       inOne = inOne + excluded.inOne`,
+      player,
+      date,
+      played,
+      guessed,
+      cleared,
+      inOne,
+    );
+  }
+
+  rows(): { pairs: PairRow[]; games: GameRow[]; extras: ExtraRow[]; solo: SoloRow[] } {
     const { sql } = this.ctx.storage;
     return {
       pairs: sql.exec<Row<PairRow>>('SELECT team, paired FROM pairs').toArray(),
       games: sql.exec<Row<GameRow>>('SELECT team, date, turns, result FROM games').toArray(),
       extras: sql
         .exec<Row<ExtraRow>>('SELECT team, n, played1, played2, finished FROM extras')
+        .toArray(),
+      solo: sql
+        .exec<Row<SoloRow>>('SELECT player, date, played, guessed, cleared, inOne FROM solo')
         .toArray(),
     };
   }

@@ -1,12 +1,13 @@
 /**
  * What the one-phone game keeps on the device: today's game, so a reload or
  * a locked phone doesn't lose it, and the two players' names. Nothing leaves
- * the phone, and neither do its scores in the solo game. A two-phone game lives on the server; the phone keeps only its
+ * the phone. A two-phone game lives on the server; the phone keeps only its
  * seat cookie, which no script can read, the hint or guess being tried out, and
- * what the start and stats screens last showed.
+ * what the start and stats screens last showed. Scores in Down to one are on
+ * the server too, with a copy here so they're there right away.
  */
 
-import type { GameState, IsoDate, LifetimeStats, TeamInfo } from '@two-down/game';
+import type { GameState, IsoDate, LifetimeStats, SoloWord, TeamInfo } from '@two-down/game';
 import type { TodayGames } from './api';
 import type { Draft } from './compose';
 import type { Names } from './describe';
@@ -202,15 +203,7 @@ export function saveNames(names: Names): void {
   write(NAMES_KEY, [names[1], names[2]]);
 }
 
-/** A word cleared in Down to one, the solo game. */
-export interface SoloWord {
-  id: string;
-  word: string;
-  /** Each best in turn, as the hints that did it. The last one stands. */
-  bests: readonly (readonly string[])[];
-}
-
-/** Down to one's scores. Only this phone has them. */
+/** This phone's copy of the scores in Down to one, the solo game. */
 export interface SoloScores {
   /** Bumped whenever the shape changes, like VERSION above. */
   version: typeof SOLO_VERSION;
@@ -223,11 +216,26 @@ export interface SoloScores {
 const SOLO_VERSION = 1;
 const SOLO_KEY = `${PREFIX}down-to-one`;
 
-export function loadSolo(): SoloScores {
+function savedSolo(): SoloScores | null {
   const saved = read(SOLO_KEY) as SoloScores | null;
-  return saved?.version === SOLO_VERSION && Array.isArray(saved.words)
-    ? saved
-    : { version: SOLO_VERSION, words: [], next: null };
+  return saved?.version === SOLO_VERSION && Array.isArray(saved.words) ? saved : null;
+}
+
+/** Whether this phone has a copy, even an empty one. Browsers can clear it and leave the cookies. */
+export const hasSoloCopy = () => savedSolo() !== null;
+
+/** Drops a copy with no words in it, so the server is asked again. */
+export function forgetEmptySolo(): void {
+  if (savedSolo()?.words.length !== 0) return;
+  try {
+    localStorage.removeItem(SOLO_KEY);
+  } catch {
+    // Nothing was saved, then.
+  }
+}
+
+export function loadSolo(): SoloScores {
+  return savedSolo() ?? { version: SOLO_VERSION, words: [], next: null };
 }
 
 export function saveSolo(scores: SoloScores): void {

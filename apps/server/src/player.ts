@@ -1,6 +1,7 @@
 /**
  * One player's list of the puzzles they've been given, with any partner, so
- * no two of their games ever share one. It's kept apart from their teams
+ * no two of their games ever share one, and their scores in Down to one, the
+ * solo game. It's kept apart from their teams
  * because each of those only knows about one partner.
  *
  * There are no accounts. A phone gets a random token in a cookie, and the
@@ -12,6 +13,7 @@
  */
 
 import { DurableObject } from 'cloudflare:workers';
+import { mergeWords, type SoloWord } from '@two-down/game';
 import {
   cookieValue,
   newSeatToken,
@@ -31,6 +33,9 @@ const IDLE_MS = 400 * 24 * 60 * 60 * 1000;
 const ACTIVE_MS = 7 * 24 * 60 * 60 * 1000;
 
 const GIVEN = 'given:';
+
+/** A word cleared in Down to one. What the word is goes by its id. */
+export type SoloScore = Pick<SoloWord, 'id' | 'bests'>;
 
 export class Player extends DurableObject<Env> implements Person {
   /** The list this one has become part of, or null while it stands on its own. */
@@ -126,6 +131,26 @@ export class Player extends DurableObject<Env> implements Person {
     }
   }
 
+  /** Words cleared in Down to one, in the order they first were. */
+  async solo(): Promise<SoloScore[]> {
+    const other = await this.other();
+    return other ? other.solo() : this.scores();
+  }
+
+  private async scores(): Promise<SoloScore[]> {
+    return (await this.ctx.storage.get<SoloScore[]>('solo')) ?? [];
+  }
+
+  /** Adds scores that have been checked, keeping the best of both. Says what they come to, and which words are new. */
+  async addSolo(more: readonly SoloScore[]): Promise<{ scores: SoloScore[]; fresh: SoloScore[] }> {
+    const other = await this.other();
+    if (other) return other.addSolo(more);
+    const had = await this.scores();
+    const scores = mergeWords(had, more);
+    await this.ctx.storage.put('solo', scores);
+    return { scores, fresh: scores.filter(({ id }) => !had.some((w) => w.id === id)) };
+  }
+
   /**
    * Empties this list into `id`'s, for good. False if it has already gone
    * into another. Nothing else is answered meanwhile, so no puzzle can be
@@ -135,7 +160,10 @@ export class Player extends DurableObject<Env> implements Person {
     return this.ctx.blockConcurrencyWhile(async () => {
       if ((await this.ctx.storage.get<string>('sameAs')) !== undefined) return false;
       const list = await this.list();
-      await this.env.PLAYERS.getByName(id).add(list);
+      const scores = await this.scores();
+      const keeper = this.env.PLAYERS.getByName(id);
+      await keeper.add(list);
+      if (scores.length > 0) await keeper.addSolo(scores);
       await this.ctx.storage.deleteAll();
       await this.ctx.storage.put('sameAs', id);
       await this.used();
@@ -175,13 +203,19 @@ export interface Caller {
   cookie: string | null;
 }
 
+/** The player this phone has been given, if it has one yet. */
+export async function knownPlayer(request: Request): Promise<string | null> {
+  const known = cookieValue(request, PLAYER_COOKIE);
+  return known && TOKEN.test(known) ? sha256(known) : null;
+}
+
 /**
  * The player on this phone. One that has teams from before players had lists
  * brings them along, with what each team knows its player has been given.
  */
 export async function callerOf(request: Request, env: Env): Promise<Caller> {
-  const known = cookieValue(request, PLAYER_COOKIE);
-  if (known && TOKEN.test(known)) return { id: await sha256(known), cookie: null };
+  const known = await knownPlayer(request);
+  if (known !== null) return { id: known, cookie: null };
   const token = newSeatToken();
   const id = await sha256(token);
   await Promise.all(

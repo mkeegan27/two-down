@@ -10,21 +10,21 @@
  * `data/solo.json` holds the puzzles, and `tools/wordbank/src/solo.ts` makes them.
  */
 
-import { colorWord, type TileColor } from '@two-down/game';
+import {
+  colorWord,
+  fairHints,
+  fits,
+  LONGEST_SOLO_HINT as LONGEST_HINT,
+  SHORTEST_SOLO_HINT as SHORTEST_HINT,
+  type TileColor,
+} from '@two-down/game';
 import data from '../../../../../data/solo.json';
 
-/** The longest hint there's room for: as long as a full rack in the daily. */
-export const LONGEST_HINT = 11;
-export const SHORTEST_HINT = 3;
+export { fits, LONGEST_HINT, SHORTEST_HINT };
 
 /** Every word of a length that's possible before the first hint, most familiar first. */
 export function possibleWords(length: number): readonly string[] {
   return (data.everyday as Record<string, string[]>)[length] ?? [];
-}
-
-/** Whether `hint` would get these colors if the word were `word`. */
-export function fits(hint: string, colors: readonly TileColor[], word: string): boolean {
-  return colorWord(hint, word).join() === colors.join();
 }
 
 // Down to one.
@@ -110,12 +110,9 @@ export function readTarget(pathname: string, played: readonly string[] = []): As
     ? dailyTarget(played, Number(id.slice(DAILY.length)))
     : TARGETS[Number(id) - 1];
   if (!target) return null;
-  const { word, offLimits = word } = target;
   const hints = sent ? sent.split('-') : [];
   // A link can be edited, so it's held to the same rules as the hints.
-  const sound = new RegExp(`^[a-z]{${SHORTEST_HINT},${LONGEST_HINT}}$`);
-  const fair = (h: string) => sound.test(h) && !h.includes(word) && !h.includes(offLimits);
-  return hints.length <= 12 && hints.every(fair) ? { target, hints } : null;
+  return fairHints(target, hints) ? { target, hints } : null;
 }
 
 export const targetAddress = (id: string) => `/lab/down-to-one/${id}`;

@@ -5,6 +5,7 @@
  * - `api.ts`: stateless routes (health, the one-phone puzzle, word checks).
  * - `live.ts`: two-phone routes (teams, join links, the game room socket).
  * - `opening.ts`: the first hint, spelled before the invite is sent.
+ * - `down-to-one.ts`: scores in the solo game.
  * - `push-live.ts`: turning "your turn" notifications on and off.
  * - `updates-live.ts`: the email sign-up for updates.
  * - `practice-live.ts`: practice mode, hidden until a practice link unlocks a phone.
@@ -13,6 +14,7 @@
  * - `objects.ts`: the Durable Objects those routes reach.
  */
 import { handle } from './api.ts';
+import { handleDownToOne } from './down-to-one.ts';
 import { mayProceed } from './limits.ts';
 import { error, handleLive } from './live.ts';
 import { handleMetrics } from './metrics-live.ts';
@@ -51,6 +53,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     (await handleLive(request, env)) ??
     (await handleOpening(request, env)) ??
     (await handleOnePhone(request, env)) ??
+    (await handleDownToOne(request, env)) ??
     handle(request)
   );
 }

@@ -14,11 +14,14 @@ import {
   type PlayerView,
   type Seat,
   type ServerMessage,
+  type SoloWord,
   type TeamInfo,
   type TeamStats,
 } from '@two-down/game';
 import { EXTRA_COUNT, puzzleFrom, puzzleOn } from '../api.ts';
+import { handleDownToOne } from '../down-to-one.ts';
 import { handleLive } from '../live.ts';
+import type { SoloRow } from '../metrics.ts';
 import { GameRoom, JoinCodes, Team, type Env } from '../objects.ts';
 import { handleOnePhone, handleOpening } from '../opening.ts';
 import { Player } from '../player.ts';
@@ -63,6 +66,8 @@ export function seeded(seed: number): () => number {
 
 export class World {
   readonly env: Env;
+  /** What was counted for Down to one. */
+  readonly counted: SoloRow[] = [];
   private readonly namespaces: Record<'TEAMS' | 'ROOMS' | 'PLAYERS', Namespace>;
   private readonly keys = new Map<string, PuzzleKey>();
   /** Once someone has had every puzzle, repeats are all that's left. */
@@ -78,7 +83,12 @@ export class World {
     };
     Object.assign(env, this.namespaces, {
       CODES: namespace(JoinCodes, env),
-      METRICS: { getByName: () => ({ count: () => Promise.resolve() }) },
+      METRICS: {
+        getByName: () => ({
+          count: () => Promise.resolve(),
+          countSolo: (row: SoloRow) => Promise.resolve(void this.counted.push(row)),
+        }),
+      },
     });
     this.env = env as unknown as Env;
     const note = (key: PuzzleKey) => {
@@ -178,7 +188,8 @@ export class Phone {
     const response =
       (await handleLive(request, env)) ??
       (await handleOpening(request, env)) ??
-      (await handleOnePhone(request, env));
+      (await handleOnePhone(request, env)) ??
+      (await handleDownToOne(request, env));
     if (!response) throw new Error(`Nothing answers ${path}`);
     for (const cookie of response.headers.getSetCookie()) {
       const [, name = '', value = ''] = /^([^=]+)=([^;]*)/.exec(cookie) ?? [];
@@ -238,6 +249,27 @@ export class Phone {
   /** Takes the seat. The team it answers with can be one they were on already. */
   join(link: string): Promise<TeamInfo> {
     return this.read<TeamInfo>('/api/join', { code: link, name: this.person.name });
+  }
+
+  /** What the server has of this player's scores in Down to one. */
+  async solo(): Promise<SoloWord[]> {
+    return (await this.read<{ words: SoloWord[] }>('/api/down-to-one')).words;
+  }
+
+  /** Sends scores to be kept, and gives the answer's status and what it says there is. */
+  async clear(...words: { id: string; bests: string[][] }[]) {
+    const response = await this.ask('/api/down-to-one', { words });
+    const { words: kept } = await response.json<{ words?: SoloWord[] }>();
+    return { status: response.status, kept };
+  }
+
+  /** Says they've given a hint, or guessed from a friend's. */
+  async countPlay(as: string): Promise<number> {
+    return (await this.ask('/api/down-to-one/played', { as })).status;
+  }
+
+  get hasCookie(): boolean {
+    return this.cookies.size > 0;
   }
 
   teams(): Promise<TeamInfo[]> {

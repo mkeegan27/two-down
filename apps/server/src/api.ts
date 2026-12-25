@@ -78,7 +78,10 @@ export function handle(request: Request, now: Date = new Date()): Response {
   const puzzleDate = /^\/api\/puzzle\/([^/]+)$/.exec(pathname)?.[1];
   if (puzzleDate !== undefined) return puzzle(puzzleDate, now);
 
-  if (pathname === '/api/played') return playedWords(now);
+  if (pathname === '/api/played') {
+    const words = playedWords(now);
+    return json({ words }, { headers: { 'cache-control': 'private, max-age=3600' } });
+  }
 
   if (pathname === '/api/words') return checkWords(url.searchParams.get('w') ?? '');
 
@@ -113,13 +116,13 @@ const PLAYED_AFTER_DAYS = 4;
  * The daily's past words, oldest first, for the lab's solo game. The list only
  * ever grows at the end.
  */
-function playedWords(now: Date): Response {
+export function playedWords(now: Date): string[] {
   const last = addDays(now.toISOString().slice(0, 10), -PLAYED_AFTER_DAYS);
   const words: string[] = [];
   for (let date = puzzles.schedule.start; date <= last; date = addDays(date, 1)) {
     for (const { word } of puzzleOn(date)?.words ?? []) words.push(word);
   }
-  return json({ words }, { headers: { 'cache-control': 'private, max-age=3600' } });
+  return words;
 }
 
 /**

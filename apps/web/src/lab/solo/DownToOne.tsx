@@ -7,6 +7,8 @@ import { GuessHints } from './GuessHints';
 import { Library, readLibrary, WordPage } from './Library';
 import { loadPlayed, played, unreachable } from './played';
 import { asksForDaily, readTarget } from './rules';
+import { scores } from './scores';
+import { sync, synced } from './sync';
 
 /**
  * /lab/down-to-one/3 is a word to give hints for, and /lab/down-to-one/3/hose-nor
@@ -15,7 +17,10 @@ import { asksForDaily, readTarget } from './rules';
  * cleared, and /lab/down-to-one/words/3 is one of them.
  */
 export function DownToOne() {
-  useEffect(() => void loadPlayed(), []);
+  useEffect(() => {
+    void loadPlayed();
+    void sync();
+  }, []);
   if (asksForDaily(path.value) && !played.value) {
     return unreachable.value ? (
       <Unreachable onRetry={() => void loadPlayed()} />
@@ -24,6 +29,10 @@ export function DownToOne() {
     );
   }
   const page = readLibrary(path.value);
+  // Only a phone with no copy of its own has to wait for the server's.
+  if (page && !page.word && scores.value.words.length === 0 && !synced.value) {
+    return <WaitingPage>Finding your words…</WaitingPage>;
+  }
   if (page) return page.word ? <WordPage key={path.value} word={page.word} /> : <Library />;
   const asked = readTarget(path.value, played.value ?? []);
   if (!asked) return <BadLink again="/lab/down-to-one" />;

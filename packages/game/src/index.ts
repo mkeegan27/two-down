@@ -33,6 +33,7 @@ export * from '@two-down/pair';
 export * from './best-hint.ts';
 export * from './calendar.ts';
 export * from './color.ts';
+export * from './down-to-one.ts';
 export * from './game.ts';
 export * from './lexicon.ts';
 export * from './protocol.ts';

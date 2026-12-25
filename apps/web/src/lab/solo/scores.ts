@@ -1,22 +1,17 @@
 import { signal } from '@preact/signals';
-import { loadSolo, saveSolo, type SoloWord } from '../../lib/storage';
+import { beats, mergeWords, soloLetters as letters, type SoloWord } from '@two-down/game';
+import { loadSolo, saveSolo } from '../../lib/storage';
 import { nextTarget, type Target } from './rules';
 
-/** Every word cleared on this phone, with its best score, and the word that's next. */
+export { beats, letters };
+
+/** Every word you've cleared, with its best score, and the word that's next. */
 export const scores = signal(loadSolo());
 
 export const cleared = (id: string): SoloWord | undefined =>
   scores.value.words.find((w) => w.id === id);
 
 export const bestOf = (word: SoloWord): readonly string[] => word.bests.at(-1) ?? [];
-
-export const letters = (hints: readonly string[]) => hints.join('').length;
-
-/** Fewer hints is better, and then fewer letters. */
-export function beats(hints: readonly string[], best: readonly string[]): boolean {
-  if (hints.length !== best.length) return hints.length < best.length;
-  return letters(hints) < letters(best);
-}
 
 /** "1 hint, 4 letters" */
 export function scoreText(hints: readonly string[]): string {
@@ -67,4 +62,16 @@ export function keepScore(
   }
   saveSolo(scores.value);
   return { before };
+}
+
+/** Adds the scores the server has. */
+export function addScores(theirs: readonly SoloWord[], played: readonly string[]): void {
+  const { words, next } = scores.value;
+  scores.value = { ...scores.value, words: mergeWords(words, theirs) };
+  // Another phone may have cleared what was next here.
+  if (theirs.length > 0 && (!next || cleared(next.id))) {
+    const after = upNext(scores.value.words.at(-1)?.id ?? '', played);
+    scores.value = { ...scores.value, next: after ? { id: after.id, word: after.word } : null };
+  }
+  saveSolo(scores.value);
 }
