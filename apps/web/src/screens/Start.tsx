@@ -16,6 +16,7 @@ import { GameMenu } from '../components/GameMenu';
 import { GoButton } from '../components/GoButton';
 import { HowToButton } from '../components/HowToButton';
 import { shortDate } from '../lib/daily';
+import { hasSolo, SoloRow } from '../components/SoloRow';
 import { WaitingPage, WaitingWords } from '../components/Waiting';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
@@ -99,6 +100,11 @@ function Today() {
   useEffect(() => {
     if (teamId) void loadToday(teamId);
   }, [teamId, todayIso]);
+
+  // Their partner's move: nothing for them to do in this game until it's made.
+  const theirMove = view && !isOver(view) && currentSeat(view) !== view.seat;
+  const waiting = t && theirMove ? partnerName(t) : null;
+  const soloFirst = waiting !== null && hasSolo();
 
   const onePhone = !game.value
     ? 'Play on one phone'
@@ -217,7 +223,7 @@ function Today() {
               </>
             ) : (
               <GoButton
-                class="button button--primary button--big"
+                class={`button button--big ${soloFirst ? 'button--quiet-main' : 'button--primary'}`}
                 doing={partnerJoined(t) ? 'Opening your game' : undefined}
                 onClick={() =>
                   void (again || (n !== null && partnerJoined(t))
@@ -225,7 +231,11 @@ function Today() {
                     : playTogether(t?.id))
                 }
               >
-                {again ? `Play again with ${(t && partnerName(t)) ?? 'them'}` : playLabel(t, view)}
+                {again
+                  ? `Play again with ${(t && partnerName(t)) ?? 'them'}`
+                  : soloFirst
+                    ? 'See your game'
+                    : playLabel(t, view)}
               </GoButton>
             )}
             {t && partnerJoined(t) && (
@@ -272,6 +282,7 @@ function Today() {
       </section>
 
       {isOver(view) && <ExtraGame t={t} />}
+      <SoloRow waitingFor={waiting} />
 
       {label && (
         <div class="home-more">

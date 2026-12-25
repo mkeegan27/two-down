@@ -154,7 +154,7 @@ test('down to one: a hint that’s off limits, and the daily’s past words', as
   await expect(page.getByText(/^Still to rule out/)).toBeVisible();
   await enter(page, 'phone');
   await expect(title(page, 'Down to one in 2 hints')).toBeFocused();
-  await expect(page.getByText(/^In one hint: [A-Z]+/)).toBeVisible();
+  await expect(page.getByText('2 hints, 11 letters.')).toBeVisible();
 
   // They come from the server, so say so when it can't be reached.
   await page.route('**/api/played', (route) => route.abort());
@@ -163,5 +163,65 @@ test('down to one: a hint that’s off limits, and the daily’s past words', as
   await page.unroute('**/api/played');
   await page.route('**/api/played', (route) => route.fulfill({ json: { words: ['dolphin'] } }));
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText(/^Give hints until only DOLPHIN fits/)).toBeVisible();
+  await expect(page.getByText('To beat: 2 hints, 11 letters.')).toBeVisible();
+});
+
+test('down to one: your best for each word is kept, and there to beat', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('2down:played', 'true');
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Play on one phone' })).toBeVisible();
+  // Nobody sees it on the start screen until they've cleared a word.
+  await expect(page.getByText('Down to one')).toHaveCount(0);
+
+  const clear = async (...hints: string[]) => {
+    await expect(title(page, /words are possible$/)).toBeFocused();
+    for (const [i, hint] of hints.entries()) {
+      await enter(page, hint);
+      if (i < hints.length - 1) await expect(page.getByText(/^Still to rule out/)).toBeVisible();
+    }
+  };
+  await page.goto('/lab/down-to-one');
+  await clear('thread', 'phone');
+  await expect(title(page, 'Down to one in 2 hints')).toBeFocused();
+  await expect(page.getByText('2 hints, 11 letters.')).toBeVisible();
+  await page.getByRole('button', { name: 'Beat your best' }).click();
+  await expect(page.getByText('To beat: 2 hints, 11 letters.')).toBeVisible();
+  await clear('another');
+  await expect(title(page, 'New best!')).toBeFocused();
+  await expect(page.getByText('1 hint, 7 letters. It was 2 hints, 11 letters.')).toBeVisible();
+  await expect(page.getByText('There’s a 4-letter hint that does it.')).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  await page.getByRole('button', { name: 'Your words' }).click();
+  await expect(title(page, 'Your words')).toBeFocused();
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: /^DOLPHIN/ }).click();
+  await expect(title(page, '1 hint, 7 letters')).toBeFocused();
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Beat your best' }).click();
+  await clear('hold');
+  await expect(title(page, 'New best!')).toBeFocused();
+  await expect(page.getByText('1 hint, 4 letters. It was 7.')).toBeVisible();
+  await expect(page.getByText('★ That’s the shortest hint we know of.')).toBeVisible();
+
+  // From the start screen, it opens without loading a new page.
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Down to one' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.evaluate(() => (document.title = 'same page'));
+  await page.getByRole('button', { name: 'Play Down to one' }).click();
+  await expect(page.getByText(/^Give hints until only HARVEST fits/)).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(title(page, '2 Down')).toBeFocused();
+  await page.getByRole('button', { name: 'Your words' }).click();
+  await expect(title(page, 'Your words')).toBeFocused();
+  await page.goBack();
+  await expect(title(page, '2 Down')).toBeFocused();
+  await page.goForward();
+  await expect(title(page, 'Your words')).toBeFocused();
+  await expect(page.getByRole('button', { name: /^DOLPHIN/ })).toContainText('1 hint, 4 letters');
+  await expect(page).toHaveTitle('same page');
 });

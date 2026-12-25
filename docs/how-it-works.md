@@ -81,14 +81,18 @@ Quick answers show no words. After 4 seconds a wait says it's still trying, and 
 
 ## The lab
 
-`/lab` holds experiments that aren't part of the game. Nothing in the app links to it, and `main.tsx` loads it as a separate file, so players never download it. Each experiment is one entry in `apps/web/src/lab/Lab.tsx`, with its pages under `/lab/<name>`.
+`/lab` holds experiments that aren't part of the game. `main.tsx` loads it as a separate file. Nothing in the app links to it until a phone has cleared a word in Down to one, so players never see or download it. Each experiment is one entry in `apps/web/src/lab/Lab.tsx`, with its pages under `/lab/<name>`.
 
 Two of them are for one player, and share the colors of a hint:
 
 - **Down to one** (`/lab/down-to-one`): you see a word, and thousands of everyday words are possible. Each hint you give for it rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Every word has at least one hint that does it alone. The hints can be sent to a friend, who guesses the word from them. The words have 6 to 8 letters, and no familiar word inside to give away as a hint. About one in six does have one, and there it's off limits: no START for STARTS. After every second word comes one of the daily's, oldest first, once everyone has had 3 full days since it was played (`/api/played`).
 - **What fits?** (`/lab/what-fits`): you get a hint and its colors, and find the 1 to 4 words they fit.
 
-Otherwise their words are ones the daily never uses (`tools/wordbank/src/solo.ts`). Nothing is saved.
+Otherwise their words are ones the daily never uses (`tools/wordbank/src/solo.ts`). Nothing is saved from What fits?.
+
+Down to one keeps your scores on the phone (`loadSolo` in `apps/web/src/lib/storage.ts`), and the server never sees them. Fewer hints is better, and then fewer letters, so a word done in one hint can still be beaten with a shorter one. `/lab/down-to-one/words` lists your words with your best hint for each, and opening one shows every best you've had and what's left to aim for: `fewest` in `solo.json` is the length of the shortest familiar hint. The daily's words don't have one, because working it out on a phone takes too long. The results don't list hints that would do better, since that would spoil another go.
+
+Once there's a score, the start screen has a row for the game (`components/SoloRow.tsx`). While your partner has the move, it turns into a card with the main button. It opens in place, like any other screen (`lib/lab.ts`).
 
 ## Leaving and deleting
 

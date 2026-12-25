@@ -11,23 +11,41 @@ import { knowledge } from '../../lib/knowledge';
 import { noteBoard, straighten, wave } from '../../lib/motion';
 import { useTyping } from '../../lib/typing';
 import { announce, busy, guessDraft, notice } from '../../store';
-import { go, over } from '../path';
+import { go, goHome, over } from '../path';
 import { clearTyping, isRealWord, refuse, useLanding, useLetters } from '../table';
 import { Count, possible } from './Count';
+import { aim, LIBRARY } from './Library';
 import { played } from './played';
 import {
   bestHints,
   countdown,
-  hintsAddress,
   LONGEST_HINT,
-  nextTarget,
   possibleWords,
   SHORTEST_HINT,
   targetAddress,
   type Step,
   type Target,
 } from './rules';
+import {
+  beats,
+  bestOf,
+  cleared,
+  keepScore,
+  letters,
+  noteNext,
+  scores,
+  scoreText,
+  shortestKnown,
+  upNext,
+} from './scores';
+import { Send } from './Send';
 import { Steps } from './Steps';
+
+/** The hints that cleared a word best, before now. */
+function bestSoFar(id: string): readonly string[] | null {
+  const word = cleared(id);
+  return word ? bestOf(word) : null;
+}
 
 /** Hints before "Show me" is offered. */
 const STUCK_AFTER = 4;
@@ -39,14 +57,21 @@ const OVER_AFTER_MS = 1900;
 export function Countdown({ target }: { target: Target }) {
   const [hints, setHints] = useState<readonly string[]>([]);
   const steps = countdown(target.word, hints);
+  // Their best as this try began.
+  const [before, setBefore] = useState<readonly string[] | null>(() => bestSoFar(target.id));
+  useEffect(() => {
+    noteNext(target);
+  }, [target]);
 
   if (over.value)
     return (
       <Result
         target={target}
         steps={steps}
+        before={before}
         onAgain={() => {
           setHints([]);
+          setBefore(bestSoFar(target.id));
           over.value = false;
         }}
       />
@@ -55,8 +80,13 @@ export function Countdown({ target }: { target: Target }) {
     <Round
       target={target}
       steps={steps}
+      toBeat={before}
       onHint={(hint) => {
-        setHints([...hints, hint]);
+        const all = [...hints, hint];
+        setHints(all);
+        // Kept at once, so leaving before the end doesn't lose it.
+        if (countdown(target.word, all).at(-1)?.left.length === 1)
+          keepScore(target, all, played.value ?? []);
       }}
       onEnd={() => {
         over.value = true;
@@ -68,11 +98,14 @@ export function Countdown({ target }: { target: Target }) {
 function Round({
   target: { word, offLimits },
   steps,
+  toBeat,
   onHint,
   onEnd,
 }: {
   target: Target;
   steps: readonly Step[];
+  /** Their best so far, if they've cleared it before. */
+  toBeat: readonly string[] | null;
   onHint: (hint: string) => void;
   onEnd: () => void;
 }) {
@@ -146,14 +179,20 @@ function Round({
     <main class="screen turn solo">
       <BackButton
         onClick={() => {
-          go('/lab');
+          if (toBeat) go(LIBRARY);
+          else if (scores.value.words.length > 0) goHome();
+          else go('/lab');
         }}
       />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title count-title">
         <Count value={left.length} />
       </h1>
       <p class="muted">
-        {steps.length === 0 ? `Give hints until only ${upper(word)} fits.` : inTheWay(left, word)}
+        {steps.length > 0
+          ? inTheWay(left, word)
+          : toBeat
+            ? `To beat: ${scoreText(toBeat)}.`
+            : `Give hints until only ${upper(word)} fits.`}
       </p>
       {offLimits && (
         <p class="off-limits">
@@ -236,35 +275,24 @@ function inTheWay(left: readonly string[], word: string): string {
 function Result({
   target,
   steps,
+  before,
   onAgain,
 }: {
   target: Target;
   steps: readonly Step[];
+  /** Their best before this, if they'd cleared it. */
+  before: readonly string[] | null;
   onAgain: () => void;
 }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const [copied, setCopied] = useState(false);
   const { word } = target;
   const done = steps.at(-1)?.left.length === 1;
-  const best = useMemo(() => bestHints(target, 5), [target]);
-  const others = best.filter((w) => w !== steps[0]?.hint).slice(0, 4);
-  const next = nextTarget(target.id, played.value ?? []);
-
-  async function send() {
-    const hints = steps.map((s) => s.hint);
-    const url = location.origin + hintsAddress(target.id, hints);
-    const text = `${hints.length === 1 ? 'One hint' : `${hints.length} hints`}, one word. Can you get it?`;
-    try {
-      if (typeof navigator.share === 'function') await navigator.share({ text, url });
-      else {
-        await navigator.clipboard.writeText(`${text}\n${url}`);
-        setCopied(true);
-        announce('Copied. Paste it to a friend.');
-      }
-    } catch {
-      // They closed the share sheet.
-    }
-  }
+  const hints = steps.map((s) => s.hint);
+  // Only for a word they gave up on: anything more would spoil another go.
+  const example = useMemo(() => (done ? undefined : bestHints(target, 1)[0]), [target, done]);
+  const next = upNext(target.id, played.value ?? []);
+  const improved = done && before !== null && beats(hints, before);
+  const better = done ? aim(target.id, improved || !before ? hints : before) : null;
 
   return (
     <main class="home first">
@@ -272,19 +300,29 @@ function Result({
         <TileRow word={word} label="The word" travels="mine" />
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
           {!done
-            ? best.length > 0
+            ? example
               ? 'One hint would do it'
               : 'This is a tough one'
-            : steps.length === 1
-              ? 'Down to one, in one hint!'
-              : `Down to one in ${steps.length} hints`}
+            : improved
+              ? 'New best!'
+              : steps.length === 1
+                ? 'Down to one, in one hint!'
+                : `Down to one in ${steps.length} hints`}
         </h1>
         <Steps steps={steps} />
-        {others.length > 0 && (
-          <p class="muted small">
-            {done && steps.length === 1 ? 'Others that do it:' : 'In one hint:'}{' '}
-            {others.map(upper).join(', ')}
+        {example && <p class="muted">For example, {upper(example)}.</p>}
+        {done && (
+          <p>
+            {scoreText(hints)}.{' '}
+            {improved
+              ? `It was ${hints.length === before.length ? letters(before) : scoreText(before)}.`
+              : before && beats(before, hints) && `Your best is still ${scoreText(before)}.`}
           </p>
+        )}
+        {done && shortestKnown(target, hints) ? (
+          <p class="solo-star">★ That’s the shortest hint we know of.</p>
+        ) : (
+          better && <p class="muted">{better}</p>
         )}
       </div>
       <div class="first-actions">
@@ -297,14 +335,23 @@ function Result({
         >
           {next ? 'Next word' : 'Back to the lab'}
         </button>
-        {done && (
-          <button type="button" class="button button--big" onClick={() => void send()}>
-            {copied ? 'Copied' : 'Send your hints to a friend'}
+        {done && <Send id={target.id} hints={hints} />}
+        <div class="first-more">
+          <button type="button" class="button button--text" onClick={onAgain}>
+            {better ? 'Beat your best' : 'Try this one again'}
           </button>
-        )}
-        <button type="button" class="button button--text" onClick={onAgain}>
-          Try this one again
-        </button>
+          {scores.value.words.length > 0 && (
+            <button
+              type="button"
+              class="button button--text"
+              onClick={() => {
+                go(LIBRARY);
+              }}
+            >
+              Your words
+            </button>
+          )}
+        </div>
       </div>
     </main>
   );

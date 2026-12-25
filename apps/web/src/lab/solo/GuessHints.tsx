@@ -12,7 +12,8 @@ import { announce, busy, guessDraft, notice } from '../../store';
 import { go, over } from '../path';
 import { clearTyping, isRealWord, refuse, useLanding, useLetters } from '../table';
 import { played } from './played';
-import { countdown, nextTarget, targetAddress, type Target } from './rules';
+import { upNext } from './scores';
+import { countdown, targetAddress, type Target } from './rules';
 
 /** A friend's hints, and the word to guess from them. */
 export function GuessHints({ target, hints }: { target: Target; hints: readonly string[] }) {
@@ -137,7 +138,7 @@ export function GuessHints({ target, hints }: { target: Target; hints: readonly 
 function Answer({ target, solved, guesses }: { target: Target; solved: boolean; guesses: number }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   // Not the word they've just seen.
-  const next = nextTarget(target.id, played.value ?? []) ?? target;
+  const next = upNext(target.id, played.value ?? []) ?? target;
   return (
     <main class="home first">
       <div class="first-intro solo-done">

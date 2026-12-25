@@ -37,6 +37,8 @@ export interface Target {
   offLimits?: string;
   /** Familiar hints that get down to one alone. */
   best: readonly string[];
+  /** How many letters the shortest familiar one has. Not known for the daily's words. */
+  fewest?: number;
 }
 
 /** The words kept for this game. The daily's come in between once they've been played. */

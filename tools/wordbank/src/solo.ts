@@ -27,6 +27,8 @@ const OBVIOUS = 4;
 /** One word in this many has an obvious hint that's off limits, starting with the fifth. */
 const OFF_LIMITS_EVERY = 6;
 const FIRST_OFF_LIMITS = 5;
+/** The fewest letters a hint can have. */
+const SHORTEST_HINT = 3;
 /** How many hints to keep that do a Down to one word alone. */
 const EXAMPLES = 8;
 /** How many What fits? puzzles there are. */
@@ -49,7 +51,13 @@ export interface SoloData {
   /** Everyday words by length, most familiar first: what "possible" is counted from. */
   everyday: Record<string, string[]>;
   /** `best` is the most familiar hints that fit only the word. No hint may have `offLimits` in it. */
-  downToOne: { word: string; offLimits?: string; best: string[] }[];
+  downToOne: {
+    word: string;
+    offLimits?: string;
+    best: string[];
+    /** How many letters the shortest familiar hint that fits only the word has. */
+    fewest: number;
+  }[];
   /** `fits` is every everyday word the hint's colors fit. */
   whatFits: { hint: string; colors: TileColor[]; fits: string[] }[];
 }
@@ -164,15 +172,19 @@ export function buildSolo(
     }
     targets.push({ word });
   }
+  const byLength = known
+    .filter((w) => w.length >= SHORTEST_HINT)
+    .toSorted((a, b) => a.length - b.length);
   const downToOne = targets.flatMap((target) => {
     const { word, offLimits = word } = target;
+    const alone = (hint: string) =>
+      !hint.includes(word) && !hint.includes(offLimits) && fitting(hint, word, 2).length === 1;
     const best: string[] = [];
     for (const hint of known) {
-      if (hint.length < 3 || hint.includes(word) || hint.includes(offLimits)) continue;
-      if (fitting(hint, word, 2).length > 1) continue;
-      if (best.push(hint) === EXAMPLES) break;
+      if (hint.length >= SHORTEST_HINT && alone(hint) && best.push(hint) === EXAMPLES) break;
     }
-    return best.length > 0 ? [{ ...target, best }] : [];
+    const fewest = byLength.find(alone)?.length;
+    return fewest === undefined ? [] : [{ ...target, best, fewest }];
   });
 
   const taken = new Set<string>();

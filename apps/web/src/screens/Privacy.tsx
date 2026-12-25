@@ -31,7 +31,8 @@ export function PrivacyScreen() {
           see how many letters you have down, but not which ones. We don’t keep that.
         </li>
         <li>
-          <strong>On one phone or on your own:</strong> your names and game stay on your phone.
+          <strong>On one phone or on your own:</strong> your names, game and scores stay on your
+          phone.
         </li>
         <li>
           <strong>Which puzzles you’ve had:</strong> a list under a random number, so you never get
