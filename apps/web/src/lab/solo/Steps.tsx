@@ -1,13 +1,13 @@
 import { Tile } from '@two-down/ui';
-import { describeRow, upper } from '../../lib/describe';
+import { describeRow } from '../../lib/describe';
 import { STATE_OF } from '../../lib/tile-state';
 import { number } from './Count';
 import { POSSIBLE, type Step } from './rules';
 
 /** The hints given so far, each with how far it brought the count down. */
-export function Steps({ steps, word }: { steps: readonly Step[]; word: string }) {
+export function Steps({ steps }: { steps: readonly Step[] }) {
   return (
-    <ol class="steps" aria-label={`Your hints for ${upper(word)}`}>
+    <ol class="steps" aria-label="Your hints">
       {steps.map(({ hint, colors, left }, i) => {
         const before = (steps[i - 1]?.left ?? POSSIBLE).length;
         return (

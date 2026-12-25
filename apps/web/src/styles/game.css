@@ -2570,33 +2570,8 @@
 
 .count {
   line-height: 1;
-  font-size: var(--text-2xl);
+  font-size: var(--text-3xl);
   font-variant-numeric: tabular-nums;
-}
-
-.solo-word {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.solo-word .word-panel-title {
-  line-height: 1.1;
-  color: var(--color-ink);
-  font-family: var(--font-serif);
-  font-size: var(--text-base);
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.solo-word .seat-mark::before {
-  display: none;
-}
-
-.solo-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
 }
 
 .steps,

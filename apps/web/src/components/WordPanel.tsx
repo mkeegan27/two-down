@@ -1,5 +1,4 @@
 import type { PlayerView, Seat, TileColor } from '@two-down/game';
-import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import {
   boardChanging,
@@ -95,7 +94,7 @@ export function WordPanel({
   ending = false,
 }: {
   id: string;
-  title: ComponentChildren;
+  title: string;
   /** Whose word it is, for the seat dot by the title. */
   owner: Seat;
   /** Who plays the hints for it, for the dot by each hint. */

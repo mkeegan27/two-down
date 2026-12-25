@@ -85,7 +85,7 @@ Quick answers show no words. After 4 seconds a wait says it's still trying, and 
 
 Two of them are for one player, and share the colors of a hint:
 
-- **Down to one** (`/lab/down-to-one`): you see two words, and thousands of everyday words are possible for each. Every hint counts for both, and rules out the words its colors don't fit. Get both down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Having two words is what keeps it a puzzle: a long hint often pins one word down alone, but seldom both. Every pair has at least one hint that does. The hints can be sent to a friend, who guesses both words from them.
+- **Down to one** (`/lab/down-to-one`): you see a word, and thousands of everyday words are possible. Each hint you give for it rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Every word has at least one hint that does it alone. The hints can be sent to a friend, who guesses the word from them.
 - **What fits?** (`/lab/what-fits`): you get a hint and its colors, and find the 1 to 4 words they fit.
 
 Their words are ones the daily never uses (`tools/wordbank/src/solo.ts`), and nothing is saved.

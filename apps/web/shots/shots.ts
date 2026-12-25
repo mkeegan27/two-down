@@ -448,11 +448,11 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   },
   countdowndone: async (page) => {
     await countDown(page, ['thread', 'phone']);
-    await page.getByRole('heading', { name: /^Two down/ }).waitFor();
+    await page.getByRole('heading', { name: /^Down to one/ }).waitFor();
   },
   countdownfriend: async (page) => {
     await page.goto('/lab/down-to-one/1/thread-phone');
-    await page.getByRole('heading', { name: 'Guess both from a friend’s 2 hints' }).waitFor();
+    await page.getByRole('heading', { name: '2 hints. What’s the word?' }).waitFor();
     await page.keyboard.type('dolp');
   },
   whatfits: async (page) => {
@@ -710,7 +710,7 @@ async function openFirstHint(page: Page) {
   await page.keyboard.type(HINT);
 }
 
-/** Gives hints for DOLPHIN and HARVEST in the lab's Down to one. */
+/** Gives hints for DOLPHIN in the lab's Down to one. */
 async function countDown(page: Page, hints: string[]) {
   await page.goto('/lab/down-to-one');
   await page.getByRole('heading', { level: 1 }).waitFor();

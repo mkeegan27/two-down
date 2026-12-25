@@ -19,11 +19,8 @@ function liveKeys(): HTMLElement | null {
 }
 
 /** The row of slots the keys are typing into. */
-const activeRow = (): HTMLElement | null => activeRows()[0] ?? null;
-
-/** Every such row. In the lab, one hint can be typed for two words at once. */
-function activeRows(): HTMLElement[] {
-  return Array.from(document.querySelectorAll('.word-input[aria-pressed="true"] .word-cells'));
+function activeRow(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('.word-input[aria-pressed="true"] .word-cells');
 }
 
 /** A key on the board in use, by letter, or by its spot in the hand. */
@@ -234,18 +231,16 @@ export function sendAllBack(items: readonly { letter: string; slot?: number | un
  */
 export async function straighten(solved = false): Promise<void> {
   if (reducedMotion()) return;
-  const rows = activeRows();
-  if (rows.length === 0) return;
+  const row = activeRow();
+  if (!row) return;
   // Played as the last letter was still on its way: let it land first.
   await Promise.all(Array.from(landing.values(), (f) => f.done));
-  const tiles = rows.flatMap((row) =>
-    Array.from(row.children)
-      .filter((t): t is HTMLElement => t instanceof HTMLElement && !!t.textContent)
-      .map((tile, i) => ({ tile, i })),
+  const tiles = Array.from(row.children).filter(
+    (t): t is HTMLElement => t instanceof HTMLElement && !!t.textContent,
   );
   // A right guess goes green as each tile settles, and stays green.
   const green = solved ? greenLook() : {};
-  const moves = tiles.map(({ tile, i }) =>
+  const moves = tiles.map((tile, i) =>
     tile.animate(
       [
         { transform: 'translateY(-3px) rotate(0deg)', offset: 0.5 },
@@ -297,14 +292,13 @@ function unstraighten(row: HTMLElement): void {
 
 /** A refused move: the row shakes no, and its tiles stay where they were. */
 export function shake(): void {
-  const rows = activeRows();
-  if (rows.length === 0) return;
+  const row = activeRow();
+  if (!row) return;
   // A letter still on its way would miss a row that's moving.
   endFlights();
-  for (const row of rows) {
-    unstraighten(row);
-    if (!reducedMotion()) shakeNo(row);
-  }
+  unstraighten(row);
+  if (reducedMotion()) return;
+  shakeNo(row);
 }
 
 function shakeNo(row: Element, delay = 0): Animation {
