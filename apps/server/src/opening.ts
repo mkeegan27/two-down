@@ -3,29 +3,52 @@
  * for their friend's word before the team exists, then send it with the
  * invite.
  *
- *   GET /api/opening?timeZone=…            the starter's tiles for today
- *   GET /api/opening?timeZone=…&hint=stove the same with the hint played, or why not
+ *   GET /api/opening                the starter's tiles
+ *   GET /api/opening?hint=stove     the same with the hint played, or why not
  *
- * Nothing is stored until the invite is sent (`POST /api/team` with the hint),
- * so looking at the tiles and leaving costs nothing. Like the game room, it
- * only ever sends the starter's own view, never their own word.
+ * The words come from the ones kept for invites, never the day's: nobody knows
+ * yet who will open it, or who they've played today. They're the starter's
+ * until they send a hint for them, so leaving and coming back uses up nothing.
+ * Like the game room, it only ever sends the starter's own view, never their
+ * own word.
+ *
+ * The one-phone game is here too, since its words also depend on who's asking:
+ *
+ *   GET /api/puzzle/:date           the day's puzzle, or other words if this player has had it
  */
 
-import { addDays, parseClientMessage, viewFor, type IsoDate } from '@two-down/game';
-import { cleanTimeZone, MAX_SEATS, seatsFromRequest, todayIn } from '@two-down/pair/server';
-import { json, lexicon, puzzleOn } from './api.ts';
+import { parseClientMessage, viewFor, type IsoDate } from '@two-down/game';
+import { MAX_SEATS, seatsFromRequest } from '@two-down/pair/server';
+import { EXTRA_COUNT, handle, json, lexicon, puzzleFrom } from './api.ts';
+import type { Env } from './objects.ts';
+import { callerOf, remember } from './player.ts';
 import { judge, newRoom, type Outcome, type RoomRecord } from './referee.ts';
 import type { TeamRecord } from './teams.ts';
+import { dayKey, invitePool, ownKey, pairPool, pickFor, type PuzzleKey } from './words.ts';
 
-/** `date`'s game with `word` played as the starter's first hint, or null if there's no such game. */
-export function openWithHint(teamId: string, date: IsoDate, word: unknown): Outcome | null {
-  const puzzle = puzzleOn(date);
+const FIRST_GAME = { n: 1, by: 1, invite: true } as const;
+
+/** A new team's first game, on `puzzle`, with `word` played as the starter's hint. Null if it can't be read. */
+export function openWithHint(
+  teamId: string,
+  date: IsoDate,
+  puzzle: PuzzleKey,
+  word: unknown,
+): Outcome | null {
+  const words = puzzleFrom(puzzle);
   // Read as any other move would be.
   const message = parseClientMessage(
     JSON.stringify({ type: 'move', turn: 1, move: { kind: 'hint', word } }),
   );
-  if (!puzzle || !message) return null;
-  return judge(newRoom(teamId, date, puzzle, { opening: true }), 1, message, lexicon);
+  if (!words || !message) return null;
+  const room = newRoom(teamId, date, words, { opening: true, extra: FIRST_GAME });
+  return judge(room, 1, message, lexicon);
+}
+
+/** The words the hint in a team's invite is for. */
+export function openingKey(team: TeamRecord): PuzzleKey {
+  const game = team.opening?.game === undefined ? null : team.extras?.[team.opening.game - 1];
+  return game ? ownKey(game.puzzle) : dayKey(team.opening?.date ?? '');
 }
 
 /**
@@ -34,10 +57,11 @@ export function openWithHint(teamId: string, date: IsoDate, word: unknown): Outc
  * the game itself hears about it only once they have. Null if it can't be read.
  */
 export function answerHint(
+  puzzle: PuzzleKey,
   opening: NonNullable<TeamRecord['opening']>,
   word: string | null,
 ): Outcome | null {
-  const opened = openWithHint('', opening.date, opening.hint.word);
+  const opened = openWithHint('', opening.date, puzzle, opening.hint.word);
   if (opened?.kind !== 'changed' || word === null) return opened;
   const message = parseClientMessage(
     JSON.stringify({ type: 'move', turn: 2, move: { kind: 'hint', word } }),
@@ -53,18 +77,11 @@ export function openingOf(room: RoomRecord): NonNullable<TeamRecord['opening']> 
     date: room.date,
     hint: { word: turn.word, colors: turn.colors },
     length: room.state.puzzle.words[1].word.length,
+    game: FIRST_GAME.n,
   };
 }
 
-/**
- * Whether an invite sent now may carry a hint for `date`'s puzzle. Yesterday
- * counts, for a hint spelled just before midnight and sent just after.
- */
-export function mayOpen(date: unknown, today: IsoDate): date is IsoDate {
-  return date === today || date === addDays(today, -1);
-}
-
-export function handleOpening(request: Request, now: Date = new Date()): Response | null {
+export async function handleOpening(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== '/api/opening' || request.method !== 'GET') return null;
   const answer = (body: unknown, status = 200) =>
@@ -74,20 +91,51 @@ export function handleOpening(request: Request, now: Date = new Date()): Respons
   if (seatsFromRequest(request).length >= MAX_SEATS) {
     return answer({ error: 'This phone is on too many teams' }, 409);
   }
-  const date = todayIn(cleanTimeZone(url.searchParams.get('timeZone')), now);
-  const puzzle = puzzleOn(date);
-  if (!puzzle) return answer({ error: 'No puzzle today' }, 404);
+  if (EXTRA_COUNT < 1) return answer({ error: 'No words for invites yet' }, 404);
+  const caller = await callerOf(request, env);
+  const puzzle = await env.PLAYERS.getByName(caller.id).opening(invitePool(EXTRA_COUNT, caller.id));
+  const words = puzzleFrom(puzzle);
+  if (!words) return answer({ error: 'No words for invites yet' }, 404);
 
   const word = url.searchParams.get('hint');
+  // `date` is what a page opened before invites had words of their own calls it.
+  const opening = (room: RoomRecord) =>
+    remember(caller, answer({ puzzle, date: puzzle, view: viewFor(room.state, 1) }));
   if (word === null) {
-    const room = newRoom('', date, puzzle, { opening: true });
-    return answer({ date, view: viewFor(room.state, 1) });
+    return opening(newRoom('', '', words, { opening: true, extra: FIRST_GAME }));
   }
-  const outcome = openWithHint('', date, word);
+  const outcome = openWithHint('', '', puzzle, word);
   if (!outcome) return answer({ error: 'Send a word' }, 400);
   if (outcome.kind === 'refused') {
     const { reason, detail } = outcome.reply;
     return answer({ refused: reason, detail });
   }
-  return answer({ date, view: viewFor(outcome.room.state, 1) });
+  return opening(outcome.room);
+}
+
+/**
+ * The puzzle for passing one phone between two players. It counts as the
+ * phone's owner having had the day's, and if they've had it already with a
+ * partner, they get other words. Asking again gets the same ones.
+ */
+export async function handleOnePhone(
+  request: Request,
+  env: Env,
+  now: Date = new Date(),
+): Promise<Response | null> {
+  const date = /^\/api\/puzzle\/([^/]+)$/.exec(new URL(request.url).pathname)?.[1];
+  if (date === undefined || request.method !== 'GET') return null;
+  const days = handle(request, now);
+  if (!days.ok) return days;
+  const caller = await callerOf(request, env);
+  const puzzle = await pickFor(
+    [env.PLAYERS.getByName(caller.id)],
+    [dayKey(date), ...pairPool(EXTRA_COUNT, caller.id)],
+    `one-phone:${date}`,
+  );
+  const words = puzzleFrom(puzzle)?.words;
+  return remember(
+    caller,
+    json({ date, words }, { headers: { 'cache-control': 'private, no-store' } }),
+  );
 }

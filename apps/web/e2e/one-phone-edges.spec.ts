@@ -135,7 +135,7 @@ test('leaves a game on screen at midnight alone, then moves on', async ({ page }
   // It's still the 18th's result, and leaving it opens the 19th.
   await expect(page.locator('.share-card-head')).toContainText('Test puzzle 1');
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('heading', { name: 'Test puzzle 2' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saturday, Dec 19' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play on one phone' })).toBeVisible();
 });
 

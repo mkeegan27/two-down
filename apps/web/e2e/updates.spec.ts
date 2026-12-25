@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import type { TeamInfo } from '@two-down/game';
+import type { PlayerView, TeamInfo } from '@two-down/game';
 import { playedBefore } from './sample';
 
 /**
@@ -21,15 +21,35 @@ const TEAM: TeamInfo = {
   extra: { open: null, left: 0 },
 };
 
+/** Today's game with Sam, solved. */
+const SOLVED: PlayerView = {
+  seat: 2,
+  firstSeat: 1,
+  maxTurns: null,
+  lengths: { 1: 7, 2: 7 },
+  words: { 1: 'dolphin', 2: 'harvest' },
+  hand: Array.from('dolphinears'),
+  turns: [
+    { kind: 'guess', seat: 1, guess: 'dolphin', correct: true },
+    { kind: 'guess', seat: 2, guess: 'harvest', correct: true },
+  ],
+  status: 'won',
+  solved: { 1: true, 2: true },
+  gaveUp: false,
+};
+
 /** Opens the start screen as Maya, with every extra game played. */
 async function openStart(page: Page, extra = TEAM.extra) {
+  await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
   await playedBefore(page);
   await page.route('**/api/teams', (route) => route.fulfill({ json: [{ ...TEAM, extra }] }));
   await page.route('**/api/team/today?*', (route) =>
-    route.fulfill({ json: { date: TEAM.today, view: null, yesterday: null, extra: null } }),
+    route.fulfill({
+      json: { date: TEAM.today, daily: true, view: SOLVED, yesterday: null, extra: null },
+    }),
   );
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Extra games with Sam' })).toBeVisible();
+  await expect(page.getByText('Solved together in 2 turns.')).toBeVisible();
 }
 
 /** Answers sign-ups with each status in turn, and records what was sent. */
@@ -85,7 +105,7 @@ test('signs up for updates, after a typo and a failure', async ({ page }) => {
 test('doesn’t offer it while there are extra games left', async ({ page }) => {
   await takeSignUps(page);
   await openStart(page, { open: null, left: 1 });
-  await expect(page.getByRole('button', { name: 'Play an extra game' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play again with Sam' })).toBeVisible();
   await expect(wantMore(page)).toHaveCount(0);
 });
 

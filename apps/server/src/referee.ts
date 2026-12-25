@@ -12,6 +12,7 @@ import {
   applyMove,
   gameStatus,
   moveNumber,
+  partnerOf,
   newGame,
   viewFor,
   type ClientMessage,
@@ -41,8 +42,12 @@ export interface RoomRecord {
   practice?: true;
   /** The one who started the team went first, with a hint sent along with the invite. */
   opening?: true;
-  /** An extra game's number, from 1: kept out of stats, and whoever started it goes first. */
+  /** An extra game's number, from 1: kept out of stats, unless it came with an invite. */
   extra?: number;
+  /** An extra game that an invite opened with. It counts like a day's. */
+  invite?: true;
+  /** The pair were on another team already, so the game is over there now, and closed here. */
+  moved?: true;
   /** Whoever's turn it is wasn't looking, so they were sent a notification. */
   notified?: boolean;
 }
@@ -58,9 +63,16 @@ export function newRoom(
     practice = false,
     opening = false,
     extra,
-  }: { practice?: boolean; opening?: boolean; extra?: { n: number; by: Seat } | undefined } = {},
+    first,
+  }: {
+    practice?: boolean;
+    opening?: boolean;
+    extra?: { n: number; by: Seat; invite?: true | undefined } | undefined;
+    /** Who goes first, when it isn't the day that says. */
+    first?: Seat | undefined;
+  } = {},
 ): RoomRecord {
-  const firstSeat = extra ? extra.by : practice || opening ? 1 : firstSeatOn(date);
+  const firstSeat = extra ? extra.by : (first ?? (practice || opening ? 1 : firstSeatOn(date)));
   return {
     version: 1,
     teamId,
@@ -70,16 +82,36 @@ export function newRoom(
     ...(practice && { practice: true as const }),
     ...(opening && { opening: true as const }),
     ...(extra && { extra: extra.n }),
+    ...(extra?.invite && { invite: true as const }),
   };
 }
 
-/** Whether this is the day's puzzle, which counts toward stats, rather than a game on the side. */
-export const isDaily = (room: RoomRecord) => !room.practice && room.extra === undefined;
+/** Whether this game counts toward stats: the pair's game for the day, or the one an invite opened with. */
+export const counts = (room: RoomRecord) =>
+  !room.practice && (room.extra === undefined || room.invite === true);
+
+/** The same game with the seats the other way round, for a team where they sit that way. */
+export function flipped(room: RoomRecord): RoomRecord {
+  const { state } = room;
+  const flip = <T>(sides: Record<Seat, T>): Record<Seat, T> => ({ 1: sides[2], 2: sides[1] });
+  return {
+    ...room,
+    ...(room.revealAsk && { revealAsk: partnerOf(room.revealAsk) }),
+    state: {
+      ...state,
+      puzzle: { ...state.puzzle, words: [state.puzzle.words[1], state.puzzle.words[0]] },
+      firstSeat: partnerOf(state.firstSeat),
+      hands: flip(state.hands),
+      solved: flip(state.solved),
+      turns: state.turns.map((turn) => ({ ...turn, seat: partnerOf(turn.seat) })),
+    },
+  };
+}
 
 /** Whether this move was `seat`'s first turn in an extra game: they've now tried one. */
 export function firstExtraTurn(before: RoomRecord, after: RoomRecord, seat: Seat): boolean {
   const took = (room: RoomRecord) => room.state.turns.some((t) => t.seat === seat);
-  return after.extra !== undefined && !took(before) && took(after);
+  return after.extra !== undefined && !after.invite && !took(before) && took(after);
 }
 
 /** Whether the game has ended, solved or revealed. */
@@ -157,6 +189,7 @@ export function viewMessage(room: RoomRecord, seat: Seat, team: TeamView): Serve
     type: 'view',
     date: room.date,
     ...(room.extra !== undefined && { extra: room.extra }),
+    ...(room.invite && { invite: true as const }),
     view: viewFor(room.state, seat, room.gaveUp),
     team,
     revealAsk: room.revealAsk ?? null,

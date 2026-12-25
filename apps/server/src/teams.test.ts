@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FREE_EXTRAS, type Seat, type TileColor } from '@two-down/game';
+import { FREE_EXTRAS, type TileColor } from '@two-down/game';
 import {
   abandoned,
   inviteForPartner,
@@ -16,12 +16,13 @@ import {
   finishOpening,
   openExtra,
   roomDay,
-  startExtra,
+  withDay,
+  withExtra,
+  type ExtraGame,
   waitingHint,
   withoutPlayer,
-  withSeen,
-  type TeamRecord,
 } from './teams';
+import { dayKey } from './words';
 
 const NOW = 1_000_000;
 const DAY = '2026-12-18';
@@ -70,12 +71,15 @@ describe('a team that starts with a hint', () => {
   it('forgets a player who leaves, but keeps a link made to bring them back', () => {
     const joined = claimSeat(team, { ...claim, today: DAY })?.team ?? team;
     const browser = { endpoint: 'https://push.example/1' } as PushSubscriber;
-    const full = withSeen(withSeen(withSubscriber(joined, 2, browser), 1, [3]), 2, [3, 4]);
+    const full = {
+      ...withSubscriber(joined, 2, browser),
+      players: { 1: 'list-1', 2: 'list-2' },
+    };
     const moving = inviteForPartner(full, 1, 'secret-2', NOW);
     const left = withoutPlayer(moving, 2);
     expect(names(left)).toEqual({ 1: 'Sam', 2: null });
     expect(JSON.stringify(left)).not.toMatch(/Maya|hash-2|push\.example/);
-    expect(left.seen).toEqual({ 1: [3] });
+    expect(left.players).toEqual({ 1: 'list-1' });
     expect(abandoned(left)).toBe(false);
     expect(openInvite(left, 'secret-2', NOW)?.seat).toBe(2);
     // The one who made the link leaves: it would only bring someone into an empty team.
@@ -91,47 +95,28 @@ describe('a team that starts with a hint', () => {
 });
 
 describe('extra games', () => {
-  const pool = { date: DAY, size: 10 };
-  const pair = (id: string) => ({
-    ...team,
-    id,
-    seats: { ...team.seats, 2: { name: 'Maya', tokenHash: 'hash-2' } },
-  });
-  const start = (t: TeamRecord, by: Seat = 1, size = 10) => {
-    const next = startExtra(t, by, { date: DAY, size });
-    if (!next) throw new Error('No extra game');
-    return next;
-  };
+  const game: ExtraGame = { puzzle: 3, date: DAY, by: 1 };
 
-  it('need a pair and a pool to play from', () => {
-    expect(startExtra(team, 1, pool)).toBeNull();
-    expect(startExtra(pair('a'), 1, { date: DAY, size: 0 })).toBeNull();
-  });
-
-  it('go one at a time: starting again finds the one that’s going', () => {
-    const one = start(pair('a'), 2);
+  it('go one at a time, the latest first', () => {
+    const one = withExtra(team, { ...game, invite: true });
     expect(openExtra(one)).toBe(1);
-    expect(one.extras?.[0]?.by).toBe(2);
-    expect(start(one, 1)).toBe(one);
-    const done = finishExtra(one, 1);
-    expect(openExtra(done)).toBeNull();
-    expect(openExtra(start(done))).toBe(2);
+    // A second invite between the same two people can put another behind it.
+    const two = withExtra(one, { ...game, puzzle: 4 });
+    expect(openExtra(two)).toBe(2);
+    expect(openExtra(finishExtra(two, 2))).toBe(1);
+    expect(openExtra(finishExtra(finishExtra(two, 2), 1))).toBeNull();
   });
 
-  it('never repeat a puzzle, and stop after the free ones', () => {
-    let t: TeamRecord = pair('a');
-    for (let n = 1; n <= FREE_EXTRAS; n++) t = finishExtra(start(t), n);
-    expect(new Set(t.extras?.map((g) => g.puzzle)).size).toBe(FREE_EXTRAS);
-    expect(extrasLeft(t)).toBe(0);
-    expect(startExtra(t, 1, pool)).toBeNull();
+  it('leave out the ones that came with an invite when counting the free ones', () => {
+    expect(extrasLeft(withExtra(team, { ...game, invite: true }))).toBe(FREE_EXTRAS);
+    expect(extrasLeft(withExtra(team, game))).toBe(FREE_EXTRAS - 1);
   });
+});
 
-  it('skip what either player has been given with someone else', () => {
-    const all = Array.from({ length: 10 }, (_, i) => i);
-    for (const free of all) {
-      const taken = all.filter((i) => i !== free);
-      const t = withSeen(withSeen(pair('a'), 1, taken.slice(0, 5)), 2, taken.slice(5));
-      expect(start(t).extras?.[0]?.puzzle).toBe(free);
-    }
-  });
+it('remembers what the pair plays for a few days, no more', () => {
+  let t = team;
+  for (const day of ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21']) {
+    t = withDay(t, day, { puzzle: dayKey(day) });
+  }
+  expect(Object.keys(t.days ?? {})).toEqual(['2026-12-19', '2026-12-20', '2026-12-21']);
 });

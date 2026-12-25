@@ -4,7 +4,6 @@ import { sendPlayLink, turnText } from '../lib/nudge';
 import {
   announce,
   extraNumber,
-  finishingYesterday,
   lastTurn,
   partnerNotified,
   partnerOnline,
@@ -36,11 +35,7 @@ export function WaitingButton({ partner }: { partner: string }) {
 
   async function send(to: NonNullable<typeof t>) {
     const which =
-      extraNumber.value !== null
-        ? { extra: extraNumber.value }
-        : finishingYesterday.value
-          ? { day: viewDate.value }
-          : {};
+      extraNumber.value !== null ? { extra: extraNumber.value } : { day: viewDate.value };
     const result = await sendPlayLink(to, turnText(lastTurn.value, to.seat), which);
     if (result === 'copied') {
       setCopied(true);

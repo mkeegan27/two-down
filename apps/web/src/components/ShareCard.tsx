@@ -1,5 +1,5 @@
 import {
-  puzzleLabel,
+  gameLabel,
   shareRows,
   shareScore,
   shareText,
@@ -18,20 +18,23 @@ import { announce } from '../store';
  */
 export function ShareCard({
   date,
+  length,
   turns,
   won,
   maxTurns,
   players,
 }: {
   date: IsoDate;
+  /** How long its words are, which says whether it was the day's puzzle. */
+  length: number;
   turns: readonly Turn[];
   won: boolean;
   maxTurns: number;
   players: SharePlayers;
 }) {
-  const label = puzzleLabel(date);
+  const label = gameLabel(date, length);
   const [copied, setCopied] = useState(false);
-  const text = shareText({ date, turns, won, maxTurns, players, url: location.origin });
+  const text = shareText({ label, turns, won, maxTurns, players, url: location.origin });
 
   async function share() {
     if (typeof navigator.share === 'function') {

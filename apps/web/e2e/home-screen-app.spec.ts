@@ -166,14 +166,14 @@ test('keeps the code for later when the app is on too many teams', async ({ brow
   const start = (page: Page) =>
     page.request.post('/api/team', { data: { name: 'Sam', timeZone: 'UTC' } });
   await start(safari.page);
-  for (let i = 0; i < 6; i++) await start(app.page);
+  for (let i = 0; i < 20; i++) await start(app.page);
   const made = await safari.page.request.post('/api/teams/code');
   const { code } = (await made.json()) as { code: string };
   const bring = () => app.page.request.post('/api/teams/bring', { data: { code } });
   expect((await bring()).status()).toBe(409);
   await app.page.request.post('/api/team/leave');
   expect((await bring()).status()).toBe(200);
-  expect(await teamIds(app.page)).toHaveLength(6);
+  expect(await teamIds(app.page)).toHaveLength(20);
   // A phone on no team has nothing to make a code for.
   const nobody = await iphone(browser, info);
   expect((await nobody.page.request.post('/api/teams/code')).status()).toBe(401);
