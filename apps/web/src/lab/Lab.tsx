@@ -11,6 +11,8 @@ import { path } from './path';
 import { DownToOne } from './solo/DownToOne';
 import { WhatFits } from './solo/WhatFits';
 
+export { labPlace } from './path';
+
 interface Experiment {
   /** Its address: /lab/<slug>, and anything under that. */
   slug: string;

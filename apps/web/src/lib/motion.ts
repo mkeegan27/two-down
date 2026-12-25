@@ -462,9 +462,10 @@ function greenLook(): Keyframe {
 /**
  * Letters a new hint just placed: once its row is down, each lifts out of its
  * hint tile, which dips as it lets go, and slides up into its spot in the
- * word, or into the chips if its spot isn't known yet.
+ * word, or into the chips if its spot isn't known yet. `hints` is what holds
+ * the hint rows, when that isn't the word's own panel.
  */
-export function liftUp(panel: HTMLElement, after: number): void {
+export function liftUp(panel: HTMLElement, after: number, hints: Element = panel): void {
   if (reducedMotion()) return;
   // In the order the hint spells them, left to right.
   const risen = Array.from(panel.querySelectorAll<HTMLElement>('[data-from]'), (tile) => ({
@@ -476,7 +477,9 @@ export function liftUp(panel: HTMLElement, after: number): void {
         : Array.prototype.indexOf.call(tile.parentElement?.children ?? [], tile),
   })).sort((x, y) => x.row - y.row || x.col - y.col);
   risen.forEach(({ tile, row, col }, n) => {
-    const source = panel.querySelector(`[data-row="${row}"] .word-cells`)?.children[col];
+    const source = hints.querySelector(
+      `[data-row="${row}"] .word-cells, [data-row="${row}"] .step-tiles`,
+    )?.children[col];
     if (!(source instanceof HTMLElement)) return;
     const a = source.getBoundingClientRect();
     const b = tile.getBoundingClientRect();

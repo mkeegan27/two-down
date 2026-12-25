@@ -64,6 +64,11 @@ export async function checkWords(words: readonly string[]): Promise<Lexicon> {
   return setLexicon(Object.keys(body.words).filter((w) => body.words[w]));
 }
 
+/** The daily's past words, oldest first, for the lab's solo game. */
+export async function fetchPlayedWords(): Promise<string[]> {
+  return ((await call('/api/played')) as { words: string[] }).words;
+}
+
 // Two phones.
 
 /** The query that points a team route at one of this phone's teams. */

@@ -5,11 +5,11 @@
  */
 
 import { writeFileSync } from 'node:fs';
-import { readBank } from '../bank.ts';
+import { readBank, readReview } from '../bank.ts';
 import { buildSolo, serializeSolo } from '../solo.ts';
 import { dataPath, readFamiliarity } from '../words.ts';
 
-const solo = buildSolo(readBank(), readFamiliarity());
+const solo = buildSolo(readBank(), readFamiliarity(), readReview().vetoed);
 writeFileSync(dataPath('solo.json'), serializeSolo(solo));
 console.log(
   `Rebuilt data/solo.json: ${solo.downToOne.length} words, ${solo.whatFits.length} hints`,

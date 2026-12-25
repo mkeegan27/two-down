@@ -455,6 +455,10 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('heading', { name: '2 hints. What’s the word?' }).waitFor();
     await page.keyboard.type('dolp');
   },
+  offlimits: async (page) => {
+    await page.goto('/lab/down-to-one/5');
+    await page.getByText(/^Off limits/).waitFor();
+  },
   whatfits: async (page) => {
     await page.goto('/lab/what-fits/2');
     await page.getByRole('heading', { name: '3 words are possible' }).waitFor();

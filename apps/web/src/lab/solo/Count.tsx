@@ -5,7 +5,9 @@ const FALL_MS = 700;
 
 export const number = (n: number) => n.toLocaleString('en-US');
 
-/** How many words are possible, falling to its new value whenever it changes. */
+export const possible = (n: number) => `${number(n)} ${n === 1 ? 'word is' : 'words are'} possible`;
+
+/** "3 words are possible", with the number falling to its new value whenever it changes. */
 export function Count({ value }: { value: number }) {
   const [shown, setShown] = useState(value);
   const fromRef = useRef(value);
@@ -30,10 +32,10 @@ export function Count({ value }: { value: number }) {
   }, [value]);
   return (
     <>
-      <span class="count" aria-hidden="true">
-        {number(shown)}
+      <span aria-hidden="true">
+        <span class="count">{number(shown)}</span> {shown === 1 ? 'word is' : 'words are'} possible
       </span>
-      <span class="visually-hidden">{number(value)}</span>
+      <span class="visually-hidden">{possible(value)}</span>
     </>
   );
 }

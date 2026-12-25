@@ -2574,7 +2574,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.steps,
+.hint-steps,
 .found {
   display: flex;
   flex-direction: column;
@@ -2583,7 +2583,7 @@
   list-style: none;
 }
 
-.step {
+.hint-step {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2607,8 +2607,8 @@
   font-weight: 400;
 }
 
-.found {
-  flex-flow: row wrap;
-  gap: var(--space-1) var(--space-4);
+/* An obvious hint that's ruled out, crossed off like a word on a list. */
+.off-limits {
+  margin: 0;
   font-weight: 700;
 }

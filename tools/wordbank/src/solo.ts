@@ -7,9 +7,9 @@
  *   find every word they fit.
  *
  * Neither uses a word the daily could, so they can't spoil it or use up its
- * supply. The first takes words the real scheduler refuses, because their own
- * letters give them away. The second takes any words outside the schedule, like
- * plurals and past tenses, which are never secrets.
+ * supply. They take words outside the schedule, like plurals and past tenses,
+ * which are never secrets. Down to one keeps to the ones with no familiar word
+ * inside to give away as a hint, apart from a few where that word is off limits.
  */
 
 import { createHash } from 'node:crypto';
@@ -18,7 +18,15 @@ import { commonHintWords, type BankWord } from './bank.ts';
 import { schedulable } from './schedule.ts';
 import { FAMILIAR_ZIPF } from './words.ts';
 
-export const SOLO_LENGTH = 7;
+/** How long Down to one's words can be, like the daily's and the extra games'. */
+export const LENGTHS = [6, 7, 8] as const;
+/** How long What fits? words are. */
+const FITS_LENGTH = 7;
+/** A familiar word this long inside another is an obvious hint for it. */
+const OBVIOUS = 4;
+/** One word in this many has an obvious hint that's off limits, starting with the fifth. */
+const OFF_LIMITS_EVERY = 6;
+const FIRST_OFF_LIMITS = 5;
 /** How many hints to keep that do a Down to one word alone. */
 const EXAMPLES = 8;
 /** How many What fits? puzzles there are. */
@@ -29,38 +37,55 @@ const FIT_COUNTS = [1, 3, 4, 2];
 const WELL_KNOWN_ZIPF = 3.8;
 /** Swear words are fine to play, but the game shouldn't bring them up itself. */
 const RUDE = /fuck|shit|cunt|bitch|bastard|whor|slut|dick|cock|piss|porn|rape|rapis|tits/;
+/** Names the word list also has as words, and British spellings of words the bank has in American. */
+const ODD = [
+  ...['broncos', 'davies', 'manila', 'newton'],
+  ...['colour', 'favour', 'harbour', 'honour', 'humour', 'labour'],
+];
 /** The sample game's words come first. How to play shows them, so they're never real answers either. */
 const SAMPLES = ['dolphin', 'harvest'];
 
 export interface SoloData {
-  /** Everyday words of one length, most familiar first: what "possible" is counted from. */
-  everyday: string[];
-  /** `best` is the most familiar hints that fit only the word. */
-  downToOne: { word: string; best: string[] }[];
+  /** Everyday words by length, most familiar first: what "possible" is counted from. */
+  everyday: Record<string, string[]>;
+  /** `best` is the most familiar hints that fit only the word. No hint may have `offLimits` in it. */
+  downToOne: { word: string; offLimits?: string; best: string[] }[];
   /** `fits` is every everyday word the hint's colors fit. */
   whatFits: { hint: string; colors: TileColor[]; fits: string[] }[];
 }
 
-export function buildSolo(bank: readonly BankWord[], familiarity: Map<string, number>): SoloData {
+export function buildSolo(
+  bank: readonly BankWord[],
+  familiarity: Map<string, number>,
+  vetoed: readonly string[],
+): SoloData {
   const zipf = (w: string) => familiarity.get(w) ?? 0;
   const common = commonHintWords(familiarity)
     .filter((w) => !RUDE.test(w))
     .sort((a, b) => zipf(b) - zipf(a) || (a < b ? -1 : 1));
   // A hint is only fair to expect if it's a word most people would think of.
   const known = common.filter((w) => zipf(w) >= FAMILIAR_ZIPF);
-  const everyday = common.filter((w) => w.length === SOLO_LENGTH);
+  const everyday = Object.fromEntries(
+    LENGTHS.map((length) => [length, common.filter((w) => w.length === length)]),
+  );
 
   const code = (word: string, i: number) => word.charCodeAt(i) - 97;
   /** Every everyday word's letters in order, and how many of each it has, 26 to a word. */
-  const spelled = new Uint8Array(everyday.length * SOLO_LENGTH);
-  const counts = new Uint8Array(everyday.length * 26);
-  everyday.forEach((w, n) => {
-    for (let i = 0; i < SOLO_LENGTH; i++) {
-      const letter = code(w, i);
-      spelled[n * SOLO_LENGTH + i] = letter;
-      counts[n * 26 + letter] = (counts[n * 26 + letter] ?? 0) + 1;
-    }
-  });
+  const tables = new Map(
+    LENGTHS.map((length) => {
+      const words = everyday[length] ?? [];
+      const spelled = new Uint8Array(words.length * length);
+      const counts = new Uint8Array(words.length * 26);
+      words.forEach((w, n) => {
+        for (let i = 0; i < length; i++) {
+          const letter = code(w, i);
+          spelled[n * length + i] = letter;
+          counts[n * 26 + letter] = (counts[n * 26 + letter] ?? 0) + 1;
+        }
+      });
+      return [length as number, { words, spelled, counts }];
+    }),
+  );
 
   /**
    * The everyday words that would color `hint` as `word` does, up to `limit` of
@@ -69,7 +94,11 @@ export function buildSolo(bank: readonly BankWord[], familiarity: Map<string, nu
    * much quicker to check than coloring the hint for every word.
    */
   const fitting = (hint: string, word: string, limit: number) => {
-    const spots = Array.from(hint.slice(0, SOLO_LENGTH), (letter, i) => ({
+    const { length } = word;
+    const table = tables.get(length);
+    if (!table) throw new Error(`No everyday words of ${length} letters`);
+    const { words, spelled, counts } = table;
+    const spots = Array.from(hint.slice(0, length), (letter, i) => ({
       i,
       letter: code(letter, 0),
       match: letter === word[i],
@@ -83,14 +112,14 @@ export function buildSolo(bank: readonly BankWord[], familiarity: Map<string, nu
       };
     });
     const fits: string[] = [];
-    next: for (let n = 0; n < everyday.length; n++) {
+    next: for (let n = 0; n < words.length; n++) {
       for (const { i, letter, match } of spots) {
-        if ((spelled[n * SOLO_LENGTH + i] === letter) !== match) continue next;
+        if ((spelled[n * length + i] === letter) !== match) continue next;
       }
       for (const { letter, most, found } of letters) {
         if (Math.min(most, counts[n * 26 + letter] ?? 0) !== found) continue next;
       }
-      if (fits.push(everyday[n] ?? '') === limit) break;
+      if (fits.push(words[n] ?? '') === limit) break;
     }
     return fits;
   };
@@ -102,20 +131,50 @@ export function buildSolo(bank: readonly BankWord[], familiarity: Map<string, nu
     return words.toSorted((a, b) => ((hash.get(a) ?? '') < (hash.get(b) ?? '') ? -1 : 1));
   };
 
-  const refused = bank
-    .filter((w) => w.giveaways.length > 0 && w.word.length === SOLO_LENGTH)
-    .filter((w) => w.zipf >= WELL_KNOWN_ZIPF)
-    .map((w) => w.word);
-  const downToOne = [...SAMPLES, ...shuffled(refused, 'down-to-one')].flatMap((word) => {
+  const daily = new Set(schedulable(bank, false).map((w) => w.word));
+  /** Turned down for the daily by hand, so not right for this either. */
+  const unfit = new Set([...vetoed, ...ODD, ...SAMPLES]);
+  const obvious = known.filter((w) => w.length >= OBVIOUS);
+  const inside = (word: string) => obvious.filter((w) => w !== word && word.includes(w));
+  const spare = Object.values(everyday)
+    .flat()
+    .filter((w) => zipf(w) >= WELL_KNOWN_ZIPF && !daily.has(w) && !unfit.has(w));
+  const subtle = shuffled(
+    spare.filter((w) => inside(w).length === 0),
+    'down-to-one',
+  );
+  // A word that starts it puts every letter in the right spot. It has to be the
+  // one obvious hint, so ruling it out is enough.
+  const guarded = shuffled(spare, 'off-limits').flatMap((word) => {
+    const long = inside(word).filter((w) => w.length > OBVIOUS);
+    const offLimits = long.find(
+      (w) =>
+        w.length === 5 &&
+        word.startsWith(w) &&
+        zipf(w) >= WELL_KNOWN_ZIPF &&
+        long.every((l) => l.includes(w)),
+    );
+    return offLimits ? [{ word, offLimits }] : [];
+  });
+  const targets: { word: string; offLimits?: string }[] = SAMPLES.map((word) => ({ word }));
+  for (const word of subtle) {
+    if ((targets.length + 1) % OFF_LIMITS_EVERY === FIRST_OFF_LIMITS % OFF_LIMITS_EVERY) {
+      const next = guarded.shift();
+      if (next) targets.push(next);
+    }
+    targets.push({ word });
+  }
+  const downToOne = targets.flatMap((target) => {
+    const { word, offLimits = word } = target;
     const best: string[] = [];
     for (const hint of known) {
-      if (hint.includes(word) || fitting(hint, word, 2).length > 1) continue;
+      if (hint.length < 3 || hint.includes(word) || hint.includes(offLimits)) continue;
+      if (fitting(hint, word, 2).length > 1) continue;
       if (best.push(hint) === EXAMPLES) break;
     }
-    return best.length > 0 ? [{ word, best }] : [];
+    return best.length > 0 ? [{ ...target, best }] : [];
   });
 
-  const daily = new Set(schedulable(bank, false).map((w) => w.word));
   const taken = new Set<string>();
   const fair = (w: string) => zipf(w) >= WELL_KNOWN_ZIPF && !daily.has(w) && !taken.has(w);
   const hints = shuffled(
@@ -123,7 +182,7 @@ export function buildSolo(bank: readonly BankWord[], familiarity: Map<string, nu
     'hints',
   );
   const whatFits: SoloData['whatFits'] = [];
-  for (const word of shuffled(everyday.filter(fair), 'what-fits')) {
+  for (const word of shuffled((everyday[FITS_LENGTH] ?? []).filter(fair), 'what-fits')) {
     if (whatFits.length === FITS) break;
     if (!fair(word)) continue;
     const count = FIT_COUNTS[whatFits.length % FIT_COUNTS.length] ?? 1;

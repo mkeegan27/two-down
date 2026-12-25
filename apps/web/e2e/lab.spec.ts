@@ -80,7 +80,7 @@ test('down to one: count down with hints, then a friend guesses from them', asyn
   await enter(friend, 'dolphin');
   await expect(title(friend, 'You got it')).toBeFocused();
   await friend.getByRole('button', { name: 'Give some hints' }).click();
-  await expect(friend.getByText(/^Give hints for HARVEST/)).toBeVisible();
+  await expect(friend.getByText(/^Give hints until only HARVEST fits/)).toBeVisible();
   await friend.context().close();
 });
 
@@ -128,4 +128,40 @@ test('what fits: find every word a hint could mean', async ({ page }) => {
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Next hint' }).click();
   await expect(title(page, '4 words are possible')).toBeFocused();
+});
+
+test('down to one: a hint that’s off limits, and the daily’s past words', async ({ page }) => {
+  const index = solo.downToOne.findIndex((t) => t.offLimits);
+  const offLimits = solo.downToOne[index]?.offLimits ?? '';
+  await page.goto(`/lab/down-to-one/${index + 1}`);
+  await expect(page.getByText(`Off limits: ${offLimits.toUpperCase()}`)).toBeVisible();
+  await expectNoAxeViolations(page);
+  await enter(page, offLimits);
+  await expect(page.getByRole('alert')).toHaveText(
+    `${offLimits.toUpperCase()} is off limits for this one.`,
+  );
+
+  // After every second word comes one the daily has had.
+  await page.route('**/api/played', (route) => route.fulfill({ json: { words: ['dolphin'] } }));
+  await page.goto('/lab/down-to-one/2');
+  await expect(title(page, /words are possible$/)).toBeFocused();
+  await enter(page, solo.downToOne[1]?.best[0] ?? '');
+  await expect(title(page, 'Down to one, in one hint!')).toBeFocused();
+  await page.getByRole('button', { name: 'Next word' }).click();
+  await expect(page).toHaveURL(/\/lab\/down-to-one\/day1$/);
+  await expect(page.getByText(/^Give hints until only DOLPHIN fits/)).toBeVisible();
+  await enter(page, 'thread');
+  await expect(page.getByText(/^Still to rule out/)).toBeVisible();
+  await enter(page, 'phone');
+  await expect(title(page, 'Down to one in 2 hints')).toBeFocused();
+  await expect(page.getByText(/^In one hint: [A-Z]+/)).toBeVisible();
+
+  // They come from the server, so say so when it can't be reached.
+  await page.route('**/api/played', (route) => route.abort());
+  await page.goto('/lab/down-to-one/day1');
+  await expect(title(page, 'Couldn’t get the word')).toBeFocused();
+  await page.unroute('**/api/played');
+  await page.route('**/api/played', (route) => route.fulfill({ json: { words: ['dolphin'] } }));
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText(/^Give hints until only DOLPHIN fits/)).toBeVisible();
 });

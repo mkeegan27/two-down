@@ -14,7 +14,8 @@ watchTheme();
 const clearBoot = () => document.getElementById('boot')?.remove();
 if (/^\/lab(\/|$)/.test(location.pathname)) {
   // Experiments, in a file of their own that players never download.
-  const { Lab } = await import('./lab/Lab');
+  const { Lab, labPlace } = await import('./lab/Lab');
+  smoothScreens(labPlace, () => null);
   clearBoot();
   render(<Lab />, root);
 } else {

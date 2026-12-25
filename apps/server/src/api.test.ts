@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handle } from './api';
+import { handle, puzzleOn } from './api';
 
 const NOW = new Date('2026-12-20T15:00:00Z');
 const get = (path: string, init?: RequestInit) =>
@@ -50,6 +50,27 @@ describe('GET /api/puzzle/:date', () => {
 
   it('refuses things that are not dates', () => {
     expect(get('/api/puzzle/today').status).toBe(400);
+  });
+});
+
+describe('GET /api/played', () => {
+  const ask = async (now: string) => {
+    const res = handle(new Request('https://2down.example/api/played'), new Date(now));
+    const { words } = await res.json<{ words: string[] }>();
+    return words;
+  };
+
+  it('holds a day’s words back until 3 full days after it, everywhere', async () => {
+    expect(await ask('2026-12-21T23:59:59Z')).toEqual([]);
+    const first = puzzleOn('2026-12-18')?.words.map((w) => w.word);
+    expect(await ask('2026-12-22T00:00:00Z')).toEqual(first);
+  });
+
+  it('only grows at the end, so each word keeps its number', async () => {
+    const before = await ask('2026-12-24T12:00:00Z');
+    const after = await ask('2026-12-25T12:00:00Z');
+    expect(before).toHaveLength(6);
+    expect(after.slice(0, 6)).toEqual(before);
   });
 });
 

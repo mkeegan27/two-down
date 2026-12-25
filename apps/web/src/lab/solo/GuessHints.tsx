@@ -1,16 +1,18 @@
 import { useState } from 'preact/hooks';
+import { GoButton } from '../../components/GoButton';
 import { GuessKeys } from '../../components/Keys';
 import { TileRow } from '../../components/TileRow';
 import { WordPanel } from '../../components/WordPanel';
 import { describeError, upper } from '../../lib/describe';
 import { useFocusOnMount } from '../../lib/focus';
 import { knowledge } from '../../lib/knowledge';
-import { straighten, wave } from '../../lib/motion';
+import { noteBoard, straighten, wave } from '../../lib/motion';
 import { useTyping } from '../../lib/typing';
 import { announce, busy, guessDraft, notice } from '../../store';
-import { go } from '../path';
-import { clearTyping, isRealWord, refuse, useLetters } from '../table';
-import { countdown, targetAddress, TARGETS, type Target } from './rules';
+import { go, over } from '../path';
+import { clearTyping, isRealWord, refuse, useLanding, useLetters } from '../table';
+import { played } from './played';
+import { countdown, nextTarget, targetAddress, type Target } from './rules';
 
 /** A friend's hints, and the word to guess from them. */
 export function GuessHints({ target, hints }: { target: Target; hints: readonly string[] }) {
@@ -18,7 +20,7 @@ export function GuessHints({ target, hints }: { target: Target; hints: readonly 
   useLetters(length);
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const [misses, setMisses] = useState<readonly string[]>([]);
-  const [end, setEnd] = useState<'solved' | 'shown' | null>(null);
+  const [solved, setSolved] = useState(false);
   const steps = countdown(target.word, hints);
   const clues = steps.map(({ hint, colors }) => ({ word: hint, colors }));
   const left = steps.at(-1)?.left.length ?? 0;
@@ -44,8 +46,10 @@ export function GuessHints({ target, hints }: { target: Target; hints: readonly 
       await straighten(right);
       if (right) {
         await wave();
-        setEnd('solved');
+        setSolved(true);
+        over.value = true;
       } else {
+        noteBoard(true);
         setMisses([...misses, word]);
         announce(`${upper(word)} isn’t it.`);
       }
@@ -54,10 +58,12 @@ export function GuessHints({ target, hints }: { target: Target; hints: readonly 
     busy.value = false;
   }
   useTyping(() => {
-    if (!end) void guess();
+    if (!over.value) void guess();
   });
 
-  if (end) return <Answer target={target} solved={end === 'solved'} guesses={misses.length + 1} />;
+  useLanding('.word-row--miss .word-cells');
+
+  if (over.value) return <Answer target={target} solved={solved} guesses={misses.length + 1} />;
   return (
     <main class="screen turn solo">
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
@@ -76,6 +82,9 @@ export function GuessHints({ target, hints }: { target: Target; hints: readonly 
         length={length}
         facts={facts}
         clues={clues}
+        // Set down as the page opens, not again after a miss.
+        fresh={misses.length === 0 ? clues.length : 0}
+        before={knowledge(length, [])}
         cluesLabel="Your friend’s hints"
         misses={misses}
         input={{
@@ -105,20 +114,20 @@ export function GuessHints({ target, hints }: { target: Target; hints: readonly 
               class="button button--quiet"
               onClick={() => {
                 clearTyping();
-                setEnd('shown');
+                over.value = true;
               }}
             >
               Show me
             </button>
           )}
-          <button
-            type="button"
+          <GoButton
             class="button button--primary controls-go"
-            disabled={busy.value}
+            doing="Checking"
+            only
             onClick={() => void guess()}
           >
             Guess
-          </button>
+          </GoButton>
         </div>
       </div>
     </main>
@@ -128,7 +137,7 @@ export function GuessHints({ target, hints }: { target: Target; hints: readonly 
 function Answer({ target, solved, guesses }: { target: Target; solved: boolean; guesses: number }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   // Not the word they've just seen.
-  const next = TARGETS[target.number] ?? target;
+  const next = nextTarget(target.id, played.value ?? []) ?? target;
   return (
     <main class="home first">
       <div class="first-intro solo-done">
@@ -146,7 +155,7 @@ function Answer({ target, solved, guesses }: { target: Target; solved: boolean; 
           type="button"
           class="button button--primary button--big"
           onClick={() => {
-            go(targetAddress(next.number));
+            go(targetAddress(next.id));
           }}
         >
           Give some hints
