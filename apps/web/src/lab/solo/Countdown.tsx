@@ -153,9 +153,7 @@ function Round({
         <Count value={left.length} />
       </h1>
       <p class="muted">
-        {steps.length === 0
-          ? `Give hints until only ${upper(word)} fits.`
-          : inTheWay(left, word)}
+        {steps.length === 0 ? `Give hints until only ${upper(word)} fits.` : inTheWay(left, word)}
       </p>
       {offLimits && (
         <p class="off-limits">
