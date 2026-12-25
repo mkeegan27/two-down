@@ -7,7 +7,7 @@ import {
   type Seat,
 } from '@two-down/game';
 import { useEffect } from 'preact/hooks';
-import { ExtraGame } from '../components/ExtraGame';
+import { ExtraGame, hasExtra } from '../components/ExtraGame';
 import { BestHintNod } from '../components/BestHintNod';
 import { ShareCard } from '../components/ShareCard';
 import { NextPuzzle } from '../components/NextPuzzle';
@@ -18,11 +18,15 @@ import {
   checkTeam,
   extraNumber,
   goToStart,
+  inviteGame,
   loadStats,
+  loadToday,
   names,
   notice,
+  onDaysPuzzle,
   openPractice,
   openStats,
+  playExtra,
   playMode,
   playTogether,
   playToday,
@@ -38,6 +42,7 @@ import {
   view,
   viewDate,
 } from '../store';
+import { GoButton } from '../components/GoButton';
 import { Tile } from '@two-down/ui';
 
 /** The end of the day's game: how it went, both words, and every move. */
@@ -45,15 +50,17 @@ export function ResultsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const live = playMode.value === 'live';
   const phoneToday = today.value;
-  // Practice and extra games aren't the daily: no share card, no stats.
+  // Practice and extra games don't count: no share card, no stats. The one an invite opened with does.
   const practiceGame = practicing.value;
-  const extraGame = live && extraNumber.value !== null;
+  const extraGame = live && extraNumber.value !== null && !inviteGame.value;
   const daily = !practiceGame && !extraGame;
   // Two phones: today's game is already in the team's stats, so load where it leaves them.
   useEffect(() => {
     if (!live) return;
     // How many extra games are left, now that this one's over, and the team's day once it's past midnight.
     void checkTeam();
+    // And whether today's puzzle is still there for the two of them.
+    void loadToday(team.value?.id);
     if (!daily) return;
     stats.value = undefined;
     void loadStats();
@@ -67,7 +74,10 @@ export function ResultsScreen() {
   // Two phones go by the team's day. Yesterday's game can end after today's, with nothing left to point to.
   const now = (live ? team.value?.today : null) ?? phoneToday;
   const todays = live && team.value ? todayViews.value.get(team.value.id) : null;
-  const doneToday = viewDate.value < now && isOver(todays);
+  // An invite's game, or yesterday's, leaves today's to play.
+  const before = live ? extraNumber.value !== null || viewDate.value < now : viewDate.value < now;
+  const todaysLeft = before && !isOver(todays);
+  const todaysOpen = todaysLeft && (!live || onDaysPuzzle(team.value) || !!todays?.turns.length);
 
   // In the order the win leaves them, so neither passes over the other: yours is the lower one.
   const order: Seat[] = live ? [partnerOf(v.seat), v.seat] : [1, 2];
@@ -128,6 +138,7 @@ export function ResultsScreen() {
       {daily && (
         <ShareCard
           date={viewDate.value}
+          length={v.lengths[1]}
           turns={v.turns}
           won={won}
           maxTurns={MAX_TURNS}
@@ -163,15 +174,15 @@ export function ResultsScreen() {
         </section>
       )}
 
-      {live && !practiceGame && <ExtraGame t={team.value} />}
-      {daily && !doneToday && (
+      {live && !practiceGame && !todaysLeft && <ExtraGame t={team.value} />}
+      {!practiceGame && (daily || todaysOpen) && (
         <NextPuzzle
-          date={viewDate.value}
           today={now}
+          open={todaysOpen}
           names={n}
           me={live ? v.seat : null}
           onPlay={() => {
-            if (live) void playTogether(team.value?.id);
+            if (live) void playTogether(team.value?.id, now);
             else playToday();
           }}
         />
@@ -187,6 +198,17 @@ export function ResultsScreen() {
           <button type="button" class="button button--quiet" onClick={restart}>
             Play it again
           </button>
+        )}
+        {live && !practiceGame && !todaysOpen && (todaysLeft || hasExtra(team.value)) && (
+          <GoButton
+            class="button button--quiet"
+            doing="Opening your game"
+            onClick={() =>
+              void (todaysLeft ? playTogether(team.value?.id, now) : playExtra(team.value?.id))
+            }
+          >
+            Play again
+          </GoButton>
         )}
         {practiceGame && practice.value?.unlocked && (
           <button type="button" class="button button--quiet" onClick={openPractice}>

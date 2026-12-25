@@ -158,6 +158,12 @@ export class Team extends PairTeam<Env, TeamRecord> {
     return withoutPlayer(team, seat);
   }
 
+  /** A used practice link says nothing more: what the app would offer instead isn't practice. */
+  override async closedLink(secret: string, now: number) {
+    const closed = await super.closedLink(secret, now);
+    return closed?.taken && (await this.load())?.practice ? null : closed;
+  }
+
   /** What's under way that takes more than one step, so the next thing can wait for it. */
   private last: Promise<unknown> = Promise.resolve();
 
