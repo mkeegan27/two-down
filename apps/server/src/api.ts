@@ -13,6 +13,7 @@ import {
   type IsoDate,
   type PuzzleList,
 } from '@two-down/game';
+import type { PuzzleKey } from './words.ts';
 import dictionary from '../../../data/dictionary.txt';
 // Samples, except in the live site's deploy, which swaps the real puzzles in (see tools/wordbank).
 import puzzleData from '../../../data/puzzles.json';
@@ -42,6 +43,12 @@ export const EXTRA_COUNT = puzzles.extra.puzzles.length;
 /** Extra game puzzle `index`'s two words. */
 export function extraPuzzle(index: number): Words | undefined {
   return puzzles.extra.puzzles[index];
+}
+
+/** The two words behind a key, wherever they're kept (see words.ts). */
+export function puzzleFrom(key: PuzzleKey): Words | undefined {
+  const [kind, which = ''] = key.split(':');
+  return kind === 'day' ? puzzleOn(which) : extraPuzzle(Number(which));
 }
 
 /** The play dictionary, searched in place. */

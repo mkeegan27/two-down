@@ -4,13 +4,17 @@
  * `teams.ts` and `referee.ts`, which are tested on their own.
  *
  * - `Team`, one per team: the seats, the time zone, the open join link, and
- *   a summary of every finished game, for lifetime stats.
+ *   a summary of every finished game, for lifetime stats. It also picks the
+ *   words for each game, so both players agree on them.
+ * - `Player`, one per person: the puzzles they've been given (see player.ts).
  * - `GameRoom`, one per team per day: the game, refereed. Both phones hold a
  *   WebSocket to it.
  */
 
 import { DurableObject } from 'cloudflare:workers';
 import {
+  addDays,
+  firstSeatOn,
   parseClientMessage,
   partnerOf,
   summarize,
@@ -36,6 +40,7 @@ import {
   type PairArrival,
 } from '@two-down/pair/objects';
 import {
+  alsoHeldBy,
   APP_CODE_LENGTH,
   type AppCodeTarget,
   CODE_TTL_MS,
@@ -43,6 +48,8 @@ import {
   countWrong,
   type HeldSeat,
   mayTry,
+  names,
+  newSeatToken,
   newSiteKeys,
   paired,
   randomCode,
@@ -56,10 +63,13 @@ import {
   type TryCount,
 } from '@two-down/pair/server';
 import { gamePath, noticeAfter } from './notices.ts';
-import { extraPuzzle, lexicon, practicePuzzle, puzzleOn } from './api.ts';
+import { EXTRA_COUNT, lexicon, practicePuzzle, puzzleFrom } from './api.ts';
 import {
   backfillDays,
   begun,
+  counts,
+  extraRoomName,
+  flipped,
   judge,
   mayShowSpelling,
   newRoom,
@@ -68,7 +78,6 @@ import {
   viewMessage,
   type RoomRecord,
   firstExtraTurn,
-  isDaily,
   isOver,
 } from './referee.ts';
 import type { LimitEnv } from './limits.ts';
@@ -81,9 +90,25 @@ import {
   withoutPlayer,
   type TeamRecord,
   finishExtra,
-  startExtra,
-  withSeen,
+  extraKey,
+  extrasLeft,
+  openExtra,
+  withDay,
+  withExtra,
+  type DayGame,
+  type ExtraGame,
 } from './teams.ts';
+import { joinPlayers, type Player } from './player.ts';
+import {
+  dayKey,
+  isDaily,
+  ownKey,
+  pairPool,
+  pickFor,
+  type GivenList,
+  type Person,
+  type PuzzleKey,
+} from './words.ts';
 
 import {
   pickPuzzle,
@@ -105,12 +130,16 @@ export interface Env extends LimitEnv, UpdatesEnv {
   PRACTICE: DurableObjectNamespace<Practice>;
   METRICS: DurableObjectNamespace<Metrics>;
   PUSH: DurableObjectNamespace<Push>;
+  PLAYERS: DurableObjectNamespace<Player>;
   /**
    * Lets `pnpm practice:key` make, list and revoke practice keys, and
    * `pnpm metrics:link` open the metrics page. Unset: those routes don't exist.
    */
   PRACTICE_ADMIN_TOKEN?: string;
 }
+
+/** The part of an extra game that says which of the pair's own words it has. */
+const ownNumber = (key: PuzzleKey) => ({ puzzle: Number(key.split(':')[1]) });
 
 export class Team extends PairTeam<Env, TeamRecord> {
   protected override roomNames(team: TeamRecord, today: IsoDate): string[] {
@@ -127,6 +156,256 @@ export class Team extends PairTeam<Env, TeamRecord> {
 
   protected override withoutPlayer(team: TeamRecord, seat: Seat): TeamRecord {
     return withoutPlayer(team, seat);
+  }
+
+  /** What's under way that takes more than one step, so the next thing can wait for it. */
+  private last: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Runs one thing at a time. Picking words means asking both players' lists,
+   * and another phone's request could otherwise land in between.
+   */
+  private inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const mine = this.last.then(run);
+    this.last = mine.catch(() => undefined);
+    return mine;
+  }
+
+  /** Changes the team as it stands now, which may not be how it was a moment ago. */
+  private async change(next: (team: TeamRecord) => TeamRecord): Promise<TeamRecord> {
+    const team = await this.load();
+    if (!team) throw new Error('No such team');
+    const changed = next(team);
+    if (changed !== team) await this.save(changed);
+    return changed;
+  }
+
+  /** The list for each player on the team. A seat whose phone hasn't been back since lists began gets one. */
+  private async people(): Promise<Person[]> {
+    let team = await this.load();
+    const ids: string[] = [];
+    for (const seat of [1, 2] as const) {
+      if (!team?.seats[seat]) continue;
+      if (!team.players?.[seat]) {
+        await this.bringList(seat, newSeatToken());
+        team = await this.load();
+      }
+      const id = team?.players?.[seat];
+      if (id) ids.push(id);
+    }
+    return ids.map((id) => this.env.PLAYERS.getByName(id));
+  }
+
+  /** Gives `seat` the list `id`, along with what this team knows they've been given. */
+  private async bringList(seat: Seat, id: string): Promise<void> {
+    const team = await this.load();
+    if (!team) return;
+    const at = Date.now();
+    const given: GivenList = {};
+    for (const n of team.seen?.[seat] ?? []) given[ownKey(n)] = { game: team.id, at };
+    if (!team.days) {
+      // Before lists, a room for the day was always on the day's puzzle.
+      const today = todayIn(team.timeZone, new Date());
+      for (const date of [today, addDays(today, -1)]) {
+        const name = roomName(team.id, date);
+        if (await this.env.ROOMS.getByName(name).started())
+          given[dayKey(date)] = { game: name, at };
+      }
+    }
+    await this.env.PLAYERS.getByName(id).add(given);
+    await this.change((t) =>
+      t.players?.[seat] ? t : { ...t, players: { ...t.players, [seat]: id } },
+    );
+  }
+
+  /** The player in `seat` is `id`. If the team had them down as someone else, that's the same person. */
+  async playedBy(seat: Seat, tokenHash: string, id: string): Promise<void> {
+    await this.inTurn(async () => {
+      const team = await this.forSeat(seat, tokenHash);
+      if (!team || team.practice) return;
+      const before = team.players?.[seat];
+      if (before) await joinPlayers(this.env, before, id);
+      else await this.bringList(seat, id);
+    });
+  }
+
+  /**
+   * What the pair plays on `date`, picking it if neither has opened it yet.
+   * Null if this team has just become part of another.
+   */
+  async dayGame(date: IsoDate): Promise<DayGame | null> {
+    return this.inTurn(() => this.settleDay(date));
+  }
+
+  private async settleDay(date: IsoDate, first?: Seat): Promise<DayGame | null> {
+    const team = await this.load();
+    const known = team?.days?.[date];
+    if (!team || team.moved) return null;
+    if (known) return known;
+    const name = roomName(team.id, date);
+    const people = await this.people();
+    // The day's puzzle was opened before players had lists.
+    const begun = !team.days && (await this.env.ROOMS.getByName(name).started());
+    const wanted = begun
+      ? [dayKey(date)]
+      : [dayKey(date), ...pairPool(EXTRA_COUNT, team.id)].filter((k) => puzzleFrom(k));
+    const puzzle = begun ? dayKey(date) : await pickFor(people, wanted, name);
+    const game: DayGame = { puzzle, ...(first && { first }) };
+    await this.change((t) => withDay(t, date, game));
+    return game;
+  }
+
+  /** Whether the pair's game on `date` is the day's puzzle, or would be if they opened it now. */
+  async onDaysPuzzle(date: IsoDate): Promise<boolean> {
+    const team = await this.load();
+    const known = team?.days?.[date];
+    if (known) return isDaily(known.puzzle);
+    if (!team || !paired(team)) return team?.opening?.game === undefined;
+    const name = roomName(team.id, date);
+    const lists = await Promise.all((await this.people()).map((p) => p.given()));
+    return lists.every((l) => l[dayKey(date)] === undefined || l[dayKey(date)]?.game === name);
+  }
+
+  /**
+   * A new player has just taken `seat`. Holds the words of every game that's
+   * going for them too. Any they've seen with someone else are swapped for
+   * words new to both, and the newcomer goes first. A team with nothing going
+   * gets its game for the day, with whoever sent the link going first.
+   */
+  async welcome(seat: Seat, today: IsoDate): Promise<TeamRecord | null> {
+    return this.inTurn(async () => {
+      const team = await this.load();
+      const id = team?.players?.[seat];
+      if (!team || !id) return team;
+      const person = this.env.PLAYERS.getByName(id);
+
+      for (const [i, game] of (team.extras ?? []).entries()) {
+        const n = i + 1;
+        if (game.over) continue;
+        const name = extraRoomName(team.id, n);
+        const held = await person.hold(extraKey(game), game.from ?? name);
+        if (held) {
+          await this.env.ROOMS.getByName(name).playedOn(game.date);
+          continue;
+        }
+        const puzzle = await this.pickOwn(name);
+        const words = puzzleFrom(puzzle);
+        if (!words) continue;
+        const fresh: ExtraGame = { ...game, ...ownNumber(puzzle), by: seat };
+        delete fresh.day;
+        delete fresh.from;
+        await this.change((t) => ({
+          ...t,
+          extras: (t.extras ?? []).map((g, j) => (j === i ? fresh : g)),
+        }));
+        const room = newRoom(team.id, game.date, words, { extra: { n, ...fresh } });
+        await this.env.ROOMS.getByName(name).replace(room, names(team));
+      }
+
+      for (const date of [addDays(today, -1), today]) {
+        const game = team.days?.[date];
+        const name = roomName(team.id, date);
+        if (!game || !(await this.env.ROOMS.getByName(name).going())) continue;
+        if (await person.hold(game.puzzle, name)) continue;
+        const puzzle = await this.pickOwn(name);
+        const words = puzzleFrom(puzzle);
+        if (!words) continue;
+        await this.change((t) => withDay(t, date, { puzzle, first: seat }));
+        const room = newRoom(team.id, date, words, { first: seat });
+        await this.env.ROOMS.getByName(name).replace(room, names(team));
+      }
+
+      const unplayed = !team.extras?.length && Object.keys(team.days ?? {}).length === 0;
+      if (openExtra(team) === null && !team.opening && puzzleFrom(dayKey(today))) {
+        const game = await this.settleDay(today, unplayed ? partnerOf(seat) : undefined);
+        const words = game && puzzleFrom(game.puzzle);
+        const room = words && newRoom(team.id, today, words, { first: game.first });
+        if (room) {
+          await this.env.ROOMS.getByName(roomName(team.id, today)).open(room, names(team));
+        }
+      }
+      return this.load();
+    });
+  }
+
+  /** Words of the pair's own for `game`, new to both. */
+  private async pickOwn(game: string): Promise<PuzzleKey> {
+    const team = await this.load();
+    return pickFor(await this.people(), pairPool(EXTRA_COUNT, team?.id ?? ''), game);
+  }
+
+  /** Lets another token hold `seat`, for a phone whose team became this one. */
+  async letIn(seat: Seat, tokenHash: string): Promise<boolean> {
+    const team = await this.load();
+    const holder = team?.seats[seat]?.tokenHash;
+    const next = team && holder && alsoHeldBy(team, seat, holder, tokenHash);
+    if (next) await this.save(next);
+    return !!next;
+  }
+
+  /**
+   * Takes in the games of another team that turned out to be the same two
+   * people. `flip` says they sit the other way round there. Safe to repeat.
+   */
+  async takeIn(other: string, flip: boolean, today: IsoDate): Promise<TeamRecord | null> {
+    const mine = await this.load();
+    // Its own games, or a team that has gone into another itself: nothing to add here.
+    if (!mine || mine.id === other || mine.moved) return mine;
+    return this.inTurn(async () => {
+      const stub = this.env.TEAMS.getByName(other);
+      const id = (await this.load())?.id;
+      if (id === undefined) return null;
+      for (const { name, game } of await stub.handOver(id, flip)) {
+        // The binding's types lose that a puzzle is exactly two words.
+        const room = (await this.env.ROOMS.getByName(name).moveOut()) as RoomRecord | null;
+        if (!room) continue;
+        const by = flip ? partnerOf(game.by) : game.by;
+        const team = await this.change((t) =>
+          t.extras?.some((g) => g.from === game.from)
+            ? t
+            : withExtra(t, { ...game, by, date: today, invite: true }),
+        );
+        const n = (team.extras?.findIndex((g) => g.from === game.from) ?? 0) + 1;
+        await this.env.ROOMS.getByName(extraRoomName(team.id, n)).open(
+          {
+            ...(flip ? flipped(room) : room),
+            teamId: team.id,
+            date: today,
+            extra: n,
+            invite: true,
+          },
+          names(team),
+        );
+        await this.env.ROOMS.getByName(name).tellMoved(team.id, n);
+      }
+      return this.load();
+    });
+  }
+
+  /** The team this one became part of, if it has. */
+  async movedTo(): Promise<string | null> {
+    return (await this.load())?.moved?.team ?? null;
+  }
+
+  /** The other half of `takeIn`: marks this team as moved, and lists its games that are still going. */
+  async handOver(to: string, flip: boolean): Promise<{ name: string; game: ExtraGame }[]> {
+    return this.inTurn(async () => {
+      const team = await this.change((t) => (t.moved ? t : { ...t, moved: { team: to, flip } }));
+      await this.retire();
+      const extras = (team.extras ?? []).flatMap((game, i) => {
+        const name = extraRoomName(team.id, i + 1);
+        return game.over ? [] : [{ name, game: { ...game, from: game.from ?? name } }];
+      });
+      const days = await Promise.all(
+        Object.entries(team.days ?? {}).map(async ([date, { puzzle, first }]) => {
+          const name = roomName(team.id, date);
+          if (!(await this.env.ROOMS.getByName(name).going())) return [];
+          const which = isDaily(puzzle) ? { puzzle: -1, day: date } : ownNumber(puzzle);
+          return [{ name, game: { ...which, date, by: first ?? firstSeatOn(date), from: name } }];
+        }),
+      );
+      return [...days.flat(), ...extras];
+    });
   }
 
   /** Starts the team. False if this id is already taken. */
@@ -147,32 +426,26 @@ export class Team extends PairTeam<Env, TeamRecord> {
   }
 
   /**
-   * Starts an extra game for `seat`'s pair, or finds the one that's going.
-   * `seen` is every extra puzzle this player has been given on any team.
+   * Starts another game for `seat`'s pair, on words new to both, or finds the
+   * one that's going. Null if they've had them all.
    */
-  async startExtra(
-    seat: Seat,
-    tokenHash: string,
-    seen: readonly number[],
-    pool: { date: IsoDate; size: number },
-  ): Promise<TeamRecord | null> {
-    const team = await this.forSeat(seat, tokenHash);
-    const next = team && startExtra(withSeen(team, seat, seen), seat, pool);
-    if (next && next !== team) await this.save(next);
-    return next;
-  }
-
-  /** Notes extra puzzles that `seat`'s player has been given on other teams. */
-  async sawExtras(seat: Seat, tokenHash: string, puzzles: readonly number[]): Promise<void> {
-    const team = await this.forSeat(seat, tokenHash);
-    const next = team && withSeen(team, seat, puzzles);
-    if (next && next !== team) await this.save(next);
+  async startExtra(seat: Seat, tokenHash: string, date: IsoDate): Promise<TeamRecord | null> {
+    return this.inTurn(async () => {
+      const team = await this.forSeat(seat, tokenHash);
+      if (!team || !paired(team) || team.practice || team.moved || EXTRA_COUNT < 1) return null;
+      if (openExtra(team) !== null) return team;
+      if (extrasLeft(team) === 0) return null;
+      const name = extraRoomName(team.id, (team.extras?.length ?? 0) + 1);
+      const puzzle = await this.pickOwn(name);
+      return this.change((t) => withExtra(t, { ...ownNumber(puzzle), date, by: seat }));
+    });
   }
 
   async finishExtra(n: number): Promise<void> {
     const team = await this.load();
     if (!team) return;
     await this.save(finishExtra(team, n));
+    if (team.extras?.[n - 1]?.invite) return;
     this.count(team, team.createdAt, undefined, { n, played1: 0, played2: 0, finished: 1 });
   }
 
@@ -185,9 +458,14 @@ export class Team extends PairTeam<Env, TeamRecord> {
     this.count(team, team.createdAt, undefined, { n, played1, played2, finished: 0 });
   }
 
-  /** Keeps a finished game's summary. A day has one game, so this replaces any earlier one. */
-  async record(summary: GameSummary): Promise<void> {
-    await this.ctx.storage.put(`game:${summary.date}`, summary);
+  /**
+   * Keeps a finished game's summary. One game a day counts: the day's own, or
+   * until that's done, the one an invite opened with, which is extra game `extra`.
+   */
+  async record(summary: GameSummary, extra?: number): Promise<void> {
+    const key = `game:${summary.date}`;
+    if (extra !== undefined && (await this.ctx.storage.get(key))) return;
+    await this.ctx.storage.put(key, { ...summary, ...(extra !== undefined && { extra }) });
     const team = await this.load();
     if (!team) return;
     if (team.opening) await this.save(finishOpening(team, summary.date));
@@ -248,12 +526,18 @@ export class Team extends PairTeam<Env, TeamRecord> {
       }
       await this.ctx.storage.put('backfilledBest', true);
     }
-    const games = await this.ctx.storage.list<GameSummary>({ prefix: 'game:' });
+    const games = await this.ctx.storage.list<GameSummary & { extra?: number }>({
+      prefix: 'game:',
+    });
     const totals = teamStats([...games.values()], today);
+    const day = totals.bestHintOn;
+    const extra = day === null ? undefined : games.get(`game:${day}`)?.extra;
     const best =
-      totals.bestHintOn === null
+      day === null
         ? null
-        : await this.env.ROOMS.getByName(roomName(team.id, totals.bestHintOn)).bestHint();
+        : await this.env.ROOMS.getByName(
+            extra === undefined ? roomName(team.id, day) : extraRoomName(team.id, extra),
+          ).bestHint();
     return { ...totals, bestHint: best };
   }
 }
@@ -547,22 +831,50 @@ export interface Arrival extends PairArrival {
   date: IsoDate;
   /** A practice game's puzzle, by index into the practice pool. */
   practice?: number;
-  /** An extra game: its number, its puzzle by index into their pool, and who goes first. */
-  extra?: { n: number; puzzle: number; by: Seat };
+  /** What the pair plays that day, once both are on the team. */
+  day?: DayGame;
+  /** An extra game, and its number. */
+  extra?: ExtraGame & { n: number };
 }
 
 export const arrivalRequest = (request: Request, arrival: Arrival) => pairArrival(request, arrival);
 
 export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, ServerMessage> {
-  protected override begin({ teamId, date, practice, extra }: Arrival): RoomRecord | null {
-    const puzzle = extra
-      ? extraPuzzle(extra.puzzle)
-      : practice !== undefined
-        ? practicePuzzle(practice)
-        : puzzleOn(date);
+  protected override begin({ teamId, date, practice, day, extra }: Arrival): RoomRecord | null {
+    const key = extra ? extraKey(extra) : day?.puzzle;
+    const puzzle = practice === undefined ? key && puzzleFrom(key) : practicePuzzle(practice);
     return puzzle
-      ? newRoom(teamId, date, puzzle, { practice: practice !== undefined, extra })
+      ? newRoom(teamId, date, puzzle, {
+          practice: practice !== undefined,
+          extra,
+          first: day?.first,
+        })
       : null;
+  }
+
+  /** Whether there's a game here that isn't over. */
+  going(): boolean {
+    return this.game !== null && !isOver(this.game);
+  }
+
+  /** The invite was opened on `date`, so that's the day its game counts for. */
+  async playedOn(date: IsoDate): Promise<void> {
+    if (this.game?.invite && this.game.date !== date) await this.save({ ...this.game, date });
+  }
+
+  /** Closes the game here and hands it over, to go on in another team's room. Null if there's none. */
+  async moveOut(): Promise<RoomRecord | null> {
+    const room = this.game;
+    if (!room) return null;
+    if (!room.moved) await this.save({ ...room, moved: true });
+    const open = { ...room };
+    delete open.moved;
+    return open;
+  }
+
+  /** Sends any phone still open here on to where the game went. */
+  tellMoved(team: string, extra: number): void {
+    for (const seat of [1, 2] as const) this.sendTo(seat, { type: 'game-moved', team, extra });
   }
 
   protected override read(data: string): ClientMessage | null {
@@ -605,7 +917,7 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
   /** The finished game's summary, or null if there's no game or it's still going. */
   summary(): GameSummary | null {
     const room = this.game;
-    return room && isDaily(room) ? summarize(room.date, room.state, room.gaveUp) : null;
+    return room && counts(room) ? summarize(room.date, room.state, room.gaveUp) : null;
   }
 
   protected override async play(
@@ -618,6 +930,8 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
       if (mayShowSpelling(room, seat, message)) this.sendTo(partnerOf(seat), message);
       return;
     }
+    // It goes on in another room, and the phone is on its way there.
+    if (room.moved) return;
     const outcome = judge(room, seat, message, lexicon);
     if (outcome.kind === 'refused') {
       this.send(ws, outcome.reply);
@@ -625,12 +939,12 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
     }
     const next = outcome.room;
     await this.save(next);
-    if (!begun(room) && begun(next) && isDaily(next)) this.countStart(next);
+    if (!begun(room) && begun(next) && counts(next)) this.countStart(next);
     if (firstExtraTurn(room, next, seat)) this.countTry(next, seat);
     // Before the phones hear the game is over, so stats they ask for include it.
     // Practice and extra games never count.
     const summary = this.summary();
-    if (summary) await this.recordForTeam(next.teamId, summary);
+    if (summary) await this.recordForTeam(next, summary);
     if (next.extra !== undefined && isOver(next)) {
       await this.env.TEAMS.getByName(next.teamId).finishExtra(next.extra);
     }
@@ -663,9 +977,9 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
     });
   }
 
-  private async recordForTeam(teamId: string, summary: GameSummary): Promise<void> {
+  private async recordForTeam({ teamId, extra }: RoomRecord, summary: GameSummary): Promise<void> {
     try {
-      await this.env.TEAMS.getByName(teamId).record(summary);
+      await this.env.TEAMS.getByName(teamId).record(summary, extra);
     } catch (error) {
       // The game itself is saved; stats just miss it. Never let that block the game.
       console.error('Couldn’t record the game for stats', error);

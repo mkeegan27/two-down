@@ -1,0 +1,199 @@
+/**
+ * One player's list of the puzzles they've been given, with any partner, so
+ * no two of their games ever share one. It's kept apart from their teams
+ * because each of those only knows about one partner.
+ *
+ * There are no accounts. A phone gets a random token in a cookie, and the
+ * list goes by the token's hash. Each team notes whose list goes with each
+ * seat. When a phone turns out to belong to someone who has a list already
+ * (a new phone, or an iPhone's Home Screen app), the two become one: the
+ * list with the later id empties into the other, and passes on whatever it's
+ * asked from then on.
+ */
+
+import { DurableObject } from 'cloudflare:workers';
+import {
+  cookieValue,
+  newSeatToken,
+  privateCookie,
+  seatsFromRequest,
+  sha256,
+} from '@two-down/pair/server';
+import type { Env } from './objects.ts';
+import type { Given, GivenList, Person, PuzzleKey } from './words.ts';
+
+const PLAYER_COOKIE = 'player';
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+/** A list nobody has used for this long is deleted. Browsers forget the cookie after as long. */
+const IDLE_MS = 400 * 24 * 60 * 60 * 1000;
+/** How stale the note of when it was last used may get, to save on writes. */
+const ACTIVE_MS = 7 * 24 * 60 * 60 * 1000;
+
+const GIVEN = 'given:';
+
+export class Player extends DurableObject<Env> implements Person {
+  /** The list this one has become part of, or null while it stands on its own. */
+  private async other() {
+    await this.used();
+    const id = await this.ctx.storage.get<string>('sameAs');
+    return id === undefined ? null : this.env.PLAYERS.getByName(id);
+  }
+
+  private async used(): Promise<void> {
+    const now = Date.now();
+    if (now - ((await this.ctx.storage.get<number>('active')) ?? 0) < ACTIVE_MS) return;
+    await this.ctx.storage.put('active', now);
+    await this.ctx.storage.setAlarm(now + IDLE_MS);
+  }
+
+  private async list(): Promise<GivenList> {
+    const all = await this.ctx.storage.list<Given>({ prefix: GIVEN });
+    return Object.fromEntries([...all].map(([key, given]) => [key.slice(GIVEN.length), given]));
+  }
+
+  private get(key: PuzzleKey): Promise<Given | undefined> {
+    return this.ctx.storage.get<Given>(GIVEN + key);
+  }
+
+  async given(): Promise<GivenList> {
+    const other = await this.other();
+    return other ? other.given() : this.list();
+  }
+
+  async hold(key: PuzzleKey, game: string, again?: number): Promise<boolean> {
+    const other = await this.other();
+    if (other) return other.hold(key, game, again);
+    const had = await this.get(key);
+    if (had && had.game !== game && had.at !== again) return false;
+    // Coming back to the same game leaves the list as it is.
+    if (had?.game !== game) {
+      await this.ctx.storage.put(GIVEN + key, { game, at: Date.now() } satisfies Given);
+    }
+    return true;
+  }
+
+  async letGo(key: PuzzleKey, game: string, before?: Given): Promise<void> {
+    const other = await this.other();
+    if (other) return other.letGo(key, game, before);
+    if ((await this.get(key))?.game !== game) return;
+    if (before) await this.ctx.storage.put(GIVEN + key, before);
+    else await this.ctx.storage.delete(GIVEN + key);
+  }
+
+  /**
+   * The words for a hint this player is about to send with an invite. Until
+   * it's sent they keep the same ones, so leaving and coming back uses no more.
+   */
+  async opening(wanted: readonly PuzzleKey[]): Promise<PuzzleKey> {
+    const other = await this.other();
+    if (other) return other.opening(wanted);
+    const waiting = await this.ctx.storage.get<PuzzleKey>('opening');
+    if (waiting) return waiting;
+    const list = await this.list();
+    const key = wanted.reduce((a, b) => ((list[a]?.at ?? 0) <= (list[b]?.at ?? 0) ? a : b));
+    await this.ctx.storage.put({
+      opening: key,
+      [GIVEN + key]: { game: 'opening', at: Date.now() } satisfies Given,
+    });
+    return key;
+  }
+
+  /** The hint for `key` is on its way, as `game`. False if those aren't the words they had. */
+  async sent(key: PuzzleKey, game: string): Promise<boolean> {
+    const other = await this.other();
+    if (other) return other.sent(key, game);
+    if ((await this.ctx.storage.get<PuzzleKey>('opening')) !== key) return false;
+    await this.ctx.storage.delete('opening');
+    await this.ctx.storage.put(GIVEN + key, { game, at: Date.now() } satisfies Given);
+    return true;
+  }
+
+  /** Whose list this is now, given its own id. */
+  async whose(id: string): Promise<string> {
+    const next = await this.ctx.storage.get<string>('sameAs');
+    return next === undefined ? id : this.env.PLAYERS.getByName(next).whose(next);
+  }
+
+  /** Adds puzzles from somewhere else. Where both have one, the later time stands. */
+  async add(more: GivenList): Promise<void> {
+    const other = await this.other();
+    if (other) return other.add(more);
+    const list = await this.list();
+    for (const [key, given] of Object.entries(more) as [PuzzleKey, Given][]) {
+      const had = list[key];
+      if (!had || had.at < given.at) await this.ctx.storage.put(GIVEN + key, given);
+    }
+  }
+
+  /**
+   * Empties this list into `id`'s, for good. False if it has already gone
+   * into another. Nothing else is answered meanwhile, so no puzzle can be
+   * given out while the lists are apart.
+   */
+  async become(id: string): Promise<boolean> {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      if ((await this.ctx.storage.get<string>('sameAs')) !== undefined) return false;
+      const list = await this.list();
+      await this.env.PLAYERS.getByName(id).add(list);
+      await this.ctx.storage.deleteAll();
+      await this.ctx.storage.put('sameAs', id);
+      await this.used();
+      return true;
+    });
+  }
+
+  override async alarm(): Promise<void> {
+    const idleAt = ((await this.ctx.storage.get<number>('active')) ?? 0) + IDLE_MS;
+    if (Date.now() < idleAt) await this.ctx.storage.setAlarm(idleAt);
+    else await this.ctx.storage.deleteAll();
+  }
+}
+
+/** Whether two ids are for one person. */
+export async function samePlayer(env: Env, a: string, b: string): Promise<boolean> {
+  if (a === b) return true;
+  const [x, y] = await Promise.all([a, b].map((id) => env.PLAYERS.getByName(id).whose(id)));
+  return x === y;
+}
+
+/**
+ * Makes two ids one person. The later id always goes into the earlier, so two
+ * of these at once can't chase each other round in a circle.
+ */
+export async function joinPlayers(env: Env, a: string, b: string): Promise<void> {
+  for (;;) {
+    const ids = await Promise.all([a, b].map((id) => env.PLAYERS.getByName(id).whose(id)));
+    const [keep = a, gone = b] = ids.sort();
+    if (keep === gone || (await env.PLAYERS.getByName(gone).become(keep))) return;
+  }
+}
+
+/** Who a request is from. `cookie` is set if this phone has only now been given an id. */
+export interface Caller {
+  id: string;
+  cookie: string | null;
+}
+
+/**
+ * The player on this phone. One that has teams from before players had lists
+ * brings them along, with what each team knows its player has been given.
+ */
+export async function callerOf(request: Request, env: Env): Promise<Caller> {
+  const known = cookieValue(request, PLAYER_COOKIE);
+  if (known && TOKEN.test(known)) return { id: await sha256(known), cookie: null };
+  const token = newSeatToken();
+  const id = await sha256(token);
+  await Promise.all(
+    seatsFromRequest(request).map(async ({ teamId, seat, token: held }) =>
+      env.TEAMS.getByName(teamId).playedBy(seat, await sha256(held), id),
+    ),
+  );
+  return { id, cookie: privateCookie(PLAYER_COOKIE, token, new URL(request.url)) };
+}
+
+/** Adds the player's cookie to an answer, if they've just been given one. */
+export function remember({ cookie }: Caller, response: Response): Response {
+  if (cookie) response.headers.append('set-cookie', cookie);
+  return response;
+}

@@ -19,6 +19,7 @@ import {
   withoutPlayer as withoutPairPlayer,
   type PairRecord,
 } from '@two-down/pair/server';
+import { dayKey, ownKey, type PuzzleKey } from './words.ts';
 
 /** One of a pair's extra games. Its number is its place in the team's list, from 1. */
 export interface ExtraGame {
@@ -29,6 +30,23 @@ export interface ExtraGame {
   /** Who started it, and so goes first. */
   by: Seat;
   over?: true;
+  /**
+   * The game an invite opened with, or one that came from another invite
+   * between the same two people. It counts toward stats, like the day's game,
+   * and not toward the free ones.
+   */
+  invite?: true;
+  /** Set on a day's puzzle that came from another team. It has no `puzzle` number. */
+  day?: IsoDate;
+  /** The game this was on the team it came from, which is what the players' lists know it as. */
+  from?: string;
+}
+
+/** What a pair plays on one day. */
+export interface DayGame {
+  puzzle: PuzzleKey;
+  /** Set when it isn't the day that says who goes first. */
+  first?: Seat;
 }
 
 export interface TeamRecord extends PairRecord {
@@ -41,52 +59,95 @@ export interface TeamRecord extends PairRecord {
   /**
    * Set when the team started with a hint: the day it was played, the hint
    * itself, for the invite to show, and how long the word it's for is. Kept
-   * only while it decides which day the team plays (see `roomDay`).
+   * until the partner joins. Without `game` it's from before invites had words
+   * of their own, and is for that day's puzzle (see `roomDay`).
    */
-  opening?: { date: IsoDate; hint: NonNullable<TeamInfo['hint']>; length: number };
+  opening?: {
+    date: IsoDate;
+    hint: NonNullable<TeamInfo['hint']>;
+    length: number;
+    /** The extra game it's in. */
+    game?: number;
+  };
+  /**
+   * Whose list of puzzles goes with each seat (see player.ts). Missing on a
+   * team from before there were any, until that player's phone next asks for something.
+   */
+  players?: Partial<Record<Seat, string>>;
+  /** What the pair plays on each of the last few days, once either has opened it. */
+  days?: Record<IsoDate, DayGame>;
+  /** The two were on a team already, so this one's games are there now. */
+  moved?: { team: string; flip: boolean };
   /** Every extra game this pair has started, oldest first. Only the last can still be going. */
   extras?: ExtraGame[];
-  /**
-   * The extra puzzles each player has been given, here or on another team
-   * their phone is on, so playing with two partners never repeats one.
-   */
+  /** The extra puzzles each player had been given, on a team from before players had lists. */
   seen?: Partial<Record<Seat, number[]>>;
 }
 
 export function createTeam({
   practice,
   opening,
+  extras,
+  players,
   ...options
-}: Parameters<typeof createPair>[0] & Pick<TeamRecord, 'practice' | 'opening'>): TeamRecord {
+}: Parameters<typeof createPair>[0] &
+  Pick<TeamRecord, 'practice' | 'opening' | 'extras' | 'players'>): TeamRecord {
   return {
     ...(practice && { practice }),
     ...(opening && { opening }),
+    ...(extras && { extras }),
+    ...(players && { players }),
+    days: {},
     version: 1,
     ...createPair(options),
   };
 }
 
-/** Claims the invited seat, as for any pair, and settles which day the team plays first. */
+/** Claims the invited seat, as for any pair, and settles which game the team plays first. */
 export function claimSeat(
   team: TeamRecord,
-  { today, ...options }: Parameters<typeof claimPairSeat>[1] & { today: IsoDate },
+  {
+    today,
+    player,
+    ...options
+  }: Parameters<typeof claimPairSeat>[1] & { today: IsoDate; player?: string },
 ): { team: TeamRecord; seat: Seat } | null {
   const claimed = claimPairSeat(team, options);
   if (!claimed) return null;
-  // Joined the day the hint was for: from here on it's a daily game like any other.
+  const { seat } = claimed;
   const { opening, ...rest } = claimed.team;
-  const late = opening && opening.date !== today;
-  return { seat: claimed.seat, team: { ...rest, ...(late && { opening }) } };
+  // Joined the day the hint was for: from here on it's a daily game like any other.
+  const late = opening && opening.game === undefined && opening.date !== today;
+  // The game in the invite is played from the day it's opened, whenever it was sent.
+  const extras = opening?.game
+    ? rest.extras?.map((g, i) => (i + 1 === opening.game ? { ...g, date: today } : g))
+    : undefined;
+  // A new phone in the same seat is the same player. Their two lists are joined instead.
+  const joining = team.seats[seat] === null && player !== undefined;
+  return {
+    seat,
+    team: {
+      ...rest,
+      ...(late && { opening }),
+      ...(extras && { extras }),
+      ...(joining && { players: { ...team.players, [seat]: player } }),
+    },
+  };
 }
 
 /**
- * Takes a player off the team, along with the extra puzzles they've had. The
+ * Takes a player off the team, along with whose list goes with their seat. The
  * games stay, for the partner.
  */
 export function withoutPlayer(team: TeamRecord, seat: Seat): TeamRecord {
   const other = partnerOf(seat);
   const next = withoutPairPlayer(team, seat);
-  return team.seen ? { ...next, seen: { [other]: team.seen[other] ?? [] } } : next;
+  const player = team.players?.[other];
+  return {
+    ...next,
+    ...(team.players && { players: player ? { [other]: player } : {} }),
+    ...(team.seen && { seen: { [other]: team.seen[other] ?? [] } }),
+  };
 }
 
 /** Drops the opening hint once its game is finished, so the team moves on to today's. */
@@ -105,69 +166,52 @@ export function finishOpening(team: TeamRecord, date: IsoDate): TeamRecord {
 export function roomDay(team: TeamRecord, today: IsoDate): IsoDate {
   if (team.practice) return team.practice.date;
   const { opening } = team;
-  return opening && opening.date >= addDays(today, -1) ? opening.date : today;
+  if (!opening || opening.game !== undefined) return today;
+  return opening.date >= addDays(today, -1) ? opening.date : today;
 }
 
-/** The hint waiting in the team's invite, until the partner joins or its day has passed. */
+/** The hint waiting in the team's invite, until the partner joins. */
 export function waitingHint(team: TeamRecord, today: IsoDate): TeamRecord['opening'] | null {
   const { opening } = team;
+  if (opening?.game !== undefined) return paired(team) ? null : opening;
   return opening && !paired(team) && roomDay(team, today) === opening.date ? opening : null;
 }
 
-/** The number of the extra game being played, or null. */
+/** The number of the extra game being played, the latest one if there are two, or null. */
 export function openExtra(team: TeamRecord): number | null {
-  const last = team.extras?.at(-1);
-  return last && !last.over ? (team.extras?.length ?? null) : null;
+  const last = team.extras?.findLastIndex((g) => !g.over) ?? -1;
+  return last < 0 ? null : last + 1;
 }
 
 /** How many more extra games the pair can start. */
 export const extrasLeft = (team: TeamRecord) =>
-  Math.max(0, FREE_EXTRAS - (team.extras?.length ?? 0));
+  Math.max(0, FREE_EXTRAS - (team.extras ?? []).filter((g) => !g.invite).length);
 
-/** Adds extra puzzles `seat` has been given on other teams. The same team if none are new. */
-export function withSeen(team: TeamRecord, seat: Seat, puzzles: readonly number[]): TeamRecord {
-  const known = team.seen?.[seat] ?? [];
-  const all = [...new Set([...known, ...puzzles])];
-  return all.length === known.length ? team : { ...team, seen: { ...team.seen, [seat]: all } };
-}
+/** Which puzzle an extra game is on. */
+export const extraKey = (game: ExtraGame): PuzzleKey =>
+  game.day === undefined ? ownKey(game.puzzle) : dayKey(game.day);
 
-/**
- * Starts the pair's next extra game, on a puzzle neither has been given, or
- * keeps the one that's going. Null if they've had them all or aren't a pair.
- */
-export function startExtra(
+/** Puts a game at the end of the pair's extra games. */
+export const withExtra = (team: TeamRecord, game: ExtraGame): TeamRecord => ({
+  ...team,
+  extras: [...(team.extras ?? []), game],
+});
+
+/** Changes extra game `n`. */
+export const changeExtra = (
   team: TeamRecord,
-  by: Seat,
-  { date, size }: { date: IsoDate; size: number },
-): TeamRecord | null {
-  if (!paired(team) || team.practice || size < 1) return null;
-  if (openExtra(team) !== null) return team;
-  if (extrasLeft(team) === 0) return null;
-  const puzzle = pickExtra(team, size);
-  const next = { ...team, extras: [...(team.extras ?? []), { puzzle, date, by }] };
-  return withSeen(withSeen(next, 1, [puzzle]), 2, [puzzle]);
-}
-
-/**
- * The first puzzle neither player has been given, looking from a spot in the
- * pool set by the team's id. Teams start in different spots because a player
- * can have a game waiting that their phone hasn't heard about yet.
- */
-function pickExtra(team: TeamRecord, size: number): number {
-  let from = 0;
-  for (const ch of team.id) from = (from * 31 + ch.charCodeAt(0)) % size;
-  const seen = new Set([...(team.seen?.[1] ?? []), ...(team.seen?.[2] ?? [])]);
-  for (let step = 0; step < size; step++) {
-    const index = (from + step) % size;
-    if (!seen.has(index)) return index;
-  }
-  return from;
-}
+  n: number,
+  change: Partial<ExtraGame>,
+): TeamRecord => ({
+  ...team,
+  extras: team.extras?.map((g, i) => (i === n - 1 ? { ...g, ...change } : g)) ?? [],
+});
 
 /** Marks extra game `n` as over, so the pair can start another. */
-export function finishExtra(team: TeamRecord, n: number): TeamRecord {
-  return {
-    ...team,
-    extras: team.extras?.map((g, i) => (i === n - 1 ? { ...g, over: true as const } : g)) ?? [],
-  };
+export const finishExtra = (team: TeamRecord, n: number) => changeExtra(team, n, { over: true });
+
+/** Notes what the pair plays on `date`. Only yesterday's can still be finished, so older ones go. */
+export function withDay(team: TeamRecord, date: IsoDate, game: DayGame): TeamRecord {
+  const kept = Object.entries(team.days ?? {}).filter(([d]) => d >= addDays(date, -2));
+  return { ...team, days: { ...Object.fromEntries(kept), [date]: game } };
 }
