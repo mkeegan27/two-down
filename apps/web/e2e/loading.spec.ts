@@ -174,8 +174,12 @@ test('stats hold every number’s place, and open on the last ones next time', a
     await answered;
     await route.fulfill({ json: { ...teamStats(wins, SAMPLE.date), bestHint: null } });
   });
+  await page.route('**/api/team/games?*', (route) =>
+    route.fulfill({ json: { games: [], more: null } }),
+  );
   await page.goto('/');
   await page.getByRole('button', { name: 'Stats' }).click();
+  await page.getByRole('button', { name: 'All stats' }).click();
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('.blank--on')).toHaveCount(15);
   const table = page.locator('.player-numbers');
@@ -190,6 +194,7 @@ test('stats hold every number’s place, and open on the last ones next time', a
   await page.route('**/api/team/stats?*', () => undefined);
   await page.reload();
   await page.getByRole('button', { name: 'Stats' }).click();
+  await page.getByRole('button', { name: 'All stats' }).click();
   await expect(page.getByText('average 5.3')).toBeVisible();
   await expect(page.locator('.blank--on')).toHaveCount(0);
 });

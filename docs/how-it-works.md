@@ -71,6 +71,12 @@ Once a pair's game for the day is over, they can play again: 5 extra games, on 6
 
 The words are always new to both, from the same lists.
 
+## Games you've finished
+
+**Stats** on the start screen opens "You & Sam": the pair's main numbers, then every game they've finished, newest first, with both words and how many turns they took (`screens/Games.tsx`). Extra games are on the list too, though they stay out of the numbers. Each game opens its results, and **All stats** opens the rest of the numbers.
+
+The team keeps which games are finished, and each game's own room keeps its words and turns, so a list comes from both (`finishedGames` in `apps/server/src/teams.ts`). It's sent 20 games at a time, so a long history doesn't wake every room. A game that's still going is never on it.
+
 ## While something loads
 
 A page takes its final shape at once, with a blank block over each thing that's still on its way. The blocks lie askew and lift one at a time. When the answer comes, each turns straight and pops off, with the number or letter already underneath (`Blank` in `packages/ui`). Where the page's shape depends on the answer, as with an invite, the logo's letters drop down their column instead (`WaitingPage`). `index.html` draws the same thing while the app itself loads.

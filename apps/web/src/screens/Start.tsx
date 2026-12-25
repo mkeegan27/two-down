@@ -35,7 +35,7 @@ import {
   notice,
   onDaysPuzzle,
   openingLink,
-  openStats,
+  openGames,
   partnerJoined,
   pickHomeTeam,
   play,
@@ -258,7 +258,7 @@ function Today() {
                   type="button"
                   class="link-button"
                   onClick={() => {
-                    openStats(t.id);
+                    openGames(t.id);
                   }}
                 >
                   Stats

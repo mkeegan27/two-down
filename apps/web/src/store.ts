@@ -38,6 +38,8 @@ import {
   type Spelling,
   type TeamInfo,
   type LifetimeStats,
+  type PastGame,
+  type PastGames,
   type TeamView,
   type Turn,
 } from '@two-down/game';
@@ -95,6 +97,8 @@ export type Screen =
   | 'code'
   | 'team-settings'
   | 'stats'
+  | 'games'
+  | 'past-game'
   // Practice games, once a practice link has unlocked the phone.
   | 'practice-unlock'
   | 'practice'
@@ -268,6 +272,10 @@ export const revealAsk = signal<Seat | null>(null);
 export const stats = signal<LifetimeStats | null | undefined>(undefined);
 /** The screen the stats screen goes back to. */
 let statsFrom: Screen = 'start';
+/** The team's finished games, as far back as they've been asked for: undefined until loaded, null if they couldn't be. */
+export const pastGames = signal<PastGames | null | undefined>(undefined);
+/** The one of them being looked at. */
+export const pastGame = signal<PastGame | null>(null);
 let socket: RoomSocket | null = null;
 /**
  * The date of the room the socket is in. A reconnect asks for this same room,
@@ -360,9 +368,14 @@ export const names = computed<Names>(() => {
     const from = answering.value?.from;
     return from ? { 1: from, 2: 'You' } : { 1: 'You', 2: 'your friend' };
   }
-  const known = liveTeam.value?.names ?? team.value?.names;
-  return { 1: known?.[1] ?? DEFAULT_NAMES[1], 2: known?.[2] ?? DEFAULT_NAMES[2] };
+  return liveTeam.value ? playerNames(liveTeam.value.names) : teamNames.value;
 });
+const playerNames = (known: TeamInfo['names'] | undefined): Names => ({
+  1: known?.[1] ?? DEFAULT_NAMES[1],
+  2: known?.[2] ?? DEFAULT_NAMES[2],
+});
+/** The two on the current team, whatever is being played. */
+export const teamNames = computed<Names>(() => playerNames(team.value?.names));
 
 /** On two phones, whether the game on screen is yesterday's, being finished today. */
 export const finishingYesterday = computed(
@@ -807,6 +820,63 @@ export function openStats(teamId?: string): void {
 
 export function closeStats(): void {
   screen.value = statsFrom;
+}
+
+/** Opens the list of games finished with one team's partner. */
+export function openGames(teamId: string): void {
+  selectTeam(teamId);
+  if (team.value) stats.value ??= loadSavedStats(team.value.id);
+  pastGames.value = undefined;
+  notice.value = null;
+  screen.value = 'games';
+  void loadStats();
+  void loadGames();
+}
+
+/** Fetches the newest of the team's finished games. */
+export async function loadGames(): Promise<void> {
+  const id = team.value?.id;
+  if (id === undefined) return;
+  pastGames.value = undefined;
+  let fresh: PastGames | null = null;
+  try {
+    fresh = await api.fetchGames(id);
+  } catch {
+    // The screen says so, and offers to try again.
+  }
+  if (team.value?.id === id) pastGames.value = fresh;
+}
+
+/** Adds the next of the team's older games to the list. */
+export async function loadOlderGames(): Promise<void> {
+  const id = team.value?.id;
+  const shown = pastGames.value;
+  if (id === undefined || !shown?.more || busy.value) return;
+  busy.value = true;
+  notice.value = null;
+  try {
+    const older = await api.fetchGames(id, shown.more);
+    // Unless the list was left and opened again meanwhile.
+    if (pastGames.value === shown) {
+      pastGames.value = { games: [...shown.games, ...older.games], more: older.more };
+    }
+  } catch (error) {
+    if (pastGames.value === shown) {
+      notice.value = `Couldn’t load older games. ${whatNext(error)}`;
+    }
+  } finally {
+    busy.value = false;
+  }
+}
+
+export function openPastGame(played: PastGame): void {
+  notice.value = null;
+  pastGame.value = played;
+  screen.value = 'past-game';
+}
+
+export function closePastGame(): void {
+  screen.value = 'games';
 }
 
 /**

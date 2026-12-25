@@ -38,6 +38,17 @@ export function shortDate(date: IsoDate): string {
   }).format(new Date(y, m - 1, d));
 }
 
+/** "Fri, Dec 18", in the phone's own language, with the year if it isn't `today`'s. */
+export function listDate(date: IsoDate, today: IsoDate): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(date.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }),
+  }).format(new Date(y, m - 1, d));
+}
+
 /** "Friday, December 18, 2026", in the phone's own language. */
 export function longDate(date: IsoDate): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];

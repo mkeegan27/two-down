@@ -13,6 +13,8 @@
  *   POST /api/team/leave    leave the team, and delete what it knows about this player
  *   POST /api/team/code     a fresh four-letter code for the open link
  *   GET  /api/team/stats    lifetime stats for the pair and each player
+ *   GET  /api/team/games    the pair's finished games, newest first, a page at a time
+ *                           (?after= the last one of the page before)
  *   GET  /api/team/today    this phone's view of today's game, for the start screen,
  *                           and of yesterday's if it can still be finished
  *   GET  /api/code/:code    the join link a four-letter code stands for
@@ -35,6 +37,7 @@ import {
   currentSeat,
   partnerOf,
   viewFor,
+  type PastGames,
   type PlayerView,
   type Seat,
   type TeamInfo,
@@ -113,6 +116,7 @@ export async function handleLive(
   if (pathname === '/api/team/invite' && method === 'POST') return invite(request, env, now);
   if (pathname === '/api/team/code' && method === 'POST') return shortCode(request, env, now);
   if (pathname === '/api/team/stats' && method === 'GET') return stats(request, env, now);
+  if (pathname === '/api/team/games' && method === 'GET') return pastGames(request, env, now);
   if (pathname === '/api/team/extra' && method === 'POST') return extraGame(request, env, now);
   if (pathname === '/api/team/today' && method === 'GET') return todayGame(request, env, now);
   const short = /^\/api\/code\/([^/]+)$/.exec(pathname)?.[1];
@@ -398,6 +402,26 @@ async function stats(request: Request, env: Env, now: Date): Promise<Response> {
   const result = await env.TEAMS.getByName(found.team.id).stats(today);
   if (!result) return error(401, 'No team on this phone');
   return answer(result);
+}
+
+/** The pair's finished games as this phone may see them, each from its own room. */
+async function pastGames(request: Request, env: Env, now: Date): Promise<Response> {
+  const found = await seated(request, env);
+  if (!found) return error(401, 'No team on this phone');
+  const { team, claim } = found;
+  if (team.practice) return error(404, 'No list for a practice game');
+  const after = new URL(request.url).searchParams.get('after');
+  const page = await env.TEAMS.getByName(team.id).finished(todayIn(team.timeZone, now), after);
+  if (!page) return error(401, 'No team on this phone');
+  const games = await Promise.all(
+    page.games.map(async (game) => {
+      const { date, extra } = game;
+      const name = extra === undefined ? roomName(team.id, date) : extraRoomName(team.id, extra);
+      const view = await env.ROOMS.getByName(name).peek(claim.seat);
+      return view ? [{ ...game, view }] : [];
+    }),
+  );
+  return answer({ games: games.flat(), more: page.more } satisfies PastGames);
 }
 
 /**
