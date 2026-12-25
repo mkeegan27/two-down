@@ -1,6 +1,7 @@
 import { Component, type ComponentChildren } from 'preact';
 import { announcement, goToStart, playMode, restart, screen, type Screen } from './store';
 import { AboutScreen } from './screens/About';
+import { GamesScreen } from './screens/Games';
 import { HandoffScreen } from './screens/Handoff';
 import { CodeScreen } from './screens/Code';
 import { FirstHintScreen } from './screens/FirstHint';
@@ -9,6 +10,7 @@ import { JoinScreen } from './screens/Join';
 import { FirstTurn } from './screens/FirstTurn';
 import { MovedScreen } from './screens/Moved';
 import { NotFoundScreen } from './screens/NotFound';
+import { PastGameScreen } from './screens/PastGame';
 import { PracticeScreen } from './screens/Practice';
 import { PracticeUnlockScreen } from './screens/PracticeUnlock';
 import { PrivacyScreen } from './screens/Privacy';
@@ -39,6 +41,8 @@ const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   code: CodeScreen,
   'team-settings': TeamSettingsScreen,
   stats: StatsScreen,
+  games: GamesScreen,
+  'past-game': PastGameScreen,
   'practice-unlock': PracticeUnlockScreen,
   practice: PracticeScreen,
   turn: TurnScreen,

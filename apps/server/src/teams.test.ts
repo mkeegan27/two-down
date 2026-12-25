@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FREE_EXTRAS, type TileColor } from '@two-down/game';
+import { addDays, FREE_EXTRAS, type TileColor } from '@two-down/game';
 import {
   abandoned,
   inviteForPartner,
@@ -12,9 +12,11 @@ import {
   claimSeat,
   createTeam,
   extrasLeft,
+  finishedGames,
   finishExtra,
   finishOpening,
   openExtra,
+  PAGE_OF_GAMES,
   roomDay,
   withDay,
   withExtra,
@@ -119,4 +121,30 @@ it('remembers what the pair plays for a few days, no more', () => {
     t = withDay(t, day, { puzzle: dayKey(day) });
   }
   expect(Object.keys(t.days ?? {})).toEqual(['2026-12-19', '2026-12-20', '2026-12-21']);
+});
+
+describe('a pair’s finished games', () => {
+  const ids = (page: ReturnType<typeof finishedGames>) => page.games.map((g) => g.id);
+
+  it('are newest first, each day’s in the order they were played, without any still going', () => {
+    const extras: ExtraGame[] = [
+      { puzzle: 0, date: DAY, by: 1, over: true, invite: true },
+      { puzzle: 1, date: DAY, by: 1, over: true },
+      { puzzle: 2, date: DAY, by: 2, over: true },
+      { puzzle: 3, date: '2026-12-20', by: 1 },
+    ];
+    const page = finishedGames({ ...team, extras }, [DAY, '2026-12-19'], null);
+    expect(ids(page)).toEqual(['2026-12-19', 'extra-3', 'extra-2', DAY, 'extra-1']);
+    expect(page.games.at(-1)).toEqual({ id: 'extra-1', date: DAY, extra: 1, invite: true });
+    expect(page.more).toBeNull();
+  });
+
+  it('come a page at a time, with none missed when a new one is finished in between', () => {
+    const days = Array.from({ length: PAGE_OF_GAMES + 3 }, (_, i) => addDays(DAY, i));
+    const first = finishedGames(team, days, null);
+    expect(first.games).toHaveLength(PAGE_OF_GAMES);
+    const rest = finishedGames(team, [...days, addDays(DAY, days.length)], first.more);
+    expect([...ids(first), ...ids(rest)]).toEqual([...days].reverse());
+    expect(rest.more).toBeNull();
+  });
 });

@@ -11,6 +11,7 @@ import {
   partnerOf,
   type IsoDate,
   type Move,
+  type PastGames,
   type PlayerView,
   type Seat,
   type ServerMessage,
@@ -246,6 +247,16 @@ export class Phone {
 
   stats(teamId: string): Promise<TeamStats> {
     return this.read<TeamStats>(`/api/team/stats?team=${teamId}`);
+  }
+
+  /** The games this pair has finished, from the one after `after`. */
+  async past(teamId: string, after?: string): Promise<PastGames> {
+    const query = after === undefined ? '' : `&after=${after}`;
+    const page = await this.read<PastGames>(`/api/team/games?team=${teamId}${query}`);
+    for (const { view, extra, date } of page.games) {
+      this.person.see(view, this.world.gameId(teamId, extra, date), date);
+    }
+    return page;
   }
 
   async start(teamId: string): Promise<Today> {
