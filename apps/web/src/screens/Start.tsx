@@ -21,7 +21,7 @@ import { WaitingPage, WaitingWords } from '../components/Waiting';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import type { TodayGames } from '../lib/api';
-import { isOver } from '../lib/describe';
+import { isOver, unlessFull } from '../lib/describe';
 import { knowledge } from '../lib/knowledge';
 import { nextGame, partnerName } from '../lib/next-game';
 import { findScores } from '../lib/lab';
@@ -221,7 +221,7 @@ function Today() {
                   Try again
                 </button>
                 <p class="today-status muted small">
-                  Couldn’t reach 2 Down. Check your connection.
+                  {unlessFull('Couldn’t reach 2 Down. Check your connection.')}
                 </p>
               </>
             ) : (

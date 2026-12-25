@@ -1,5 +1,6 @@
 import type { RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { unlessFull } from '../lib/describe';
 import { pushOn, pushSupport, turnOffPush, turnOnPush } from '../lib/push';
 import { announce, notice } from '../store';
 import { closeSheet, Sheet } from './Sheet';
@@ -23,7 +24,7 @@ function useNotify(sheet: RefObject<HTMLDialogElement | null>) {
       if (result === 'on') announce('Notifications are on.');
       else if (result === 'blocked')
         notice.value = 'Notifications are blocked. Allow them for 2 Down in your phone’s settings.';
-      else notice.value = 'Couldn’t turn on notifications. Try again.';
+      else notice.value = `Couldn’t turn on notifications. ${unlessFull('Try again.')}`;
     }
     setBusy(false);
   }

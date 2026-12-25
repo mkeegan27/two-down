@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isJoinLink, joinCodeInPath, playLinkTeam, practiceKeyInPath } from './api';
+import { fullIn, isJoinLink, joinCodeInPath, playLinkTeam, practiceKeyInPath } from './api';
 
 describe('links the app opens from', () => {
   it('reads a join link, with or without a slash on the end', () => {
@@ -52,5 +52,21 @@ describe('links the app opens from', () => {
     expect(at('/practice', '?key=abc.def')).toBe('abc.def');
     expect(at('/practice/')).toBe('');
     expect(at('/')).toBeNull();
+  });
+});
+
+describe('an answer that says 2 Down is full', () => {
+  it('reads Cloudflare’s own error 1027, as JSON or a page', () => {
+    const json = '{"title":"Error 1027: Worker exceeded free tier limit","status":429}';
+    expect(fullIn(429, json)).toBe('today');
+    expect(fullIn(429, '<title>Error 1027</title>')).toBe('today');
+  });
+
+  it('reads the server’s, and leaves other failures alone', () => {
+    expect(fullIn(503, '{"error":"2 Down is full","full":"today"}')).toBe('today');
+    expect(fullIn(503, '{"error":"2 Down is full","full":"later"}')).toBe('later');
+    expect(fullIn(503, 'Service unavailable')).toBeNull();
+    expect(fullIn(429, '{"error":"Too many requests. Wait a minute."}')).toBeNull();
+    expect(fullIn(500, '{"error":"Something went wrong"}')).toBeNull();
   });
 });

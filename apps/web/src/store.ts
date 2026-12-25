@@ -48,8 +48,10 @@ import * as compose from './lib/compose';
 import * as motion from './lib/motion';
 import {
   describeError,
+  describeFull,
   NOT_CONNECTED,
   describeTurn,
+  unlessFull,
   upper,
   whatNext,
   type Names,
@@ -1130,7 +1132,7 @@ async function playFirstHint(word: string): Promise<void> {
     screen.value = code ? 'sign-hint' : 'send-hint';
   } catch (error) {
     if (answering.value && linkGone(error)) inviteClosed(answering.value.code);
-    else if (error instanceof api.ApiError) refuse('bad-message');
+    else if (error instanceof api.ApiError && !error.full) refuse('bad-message');
     else refuse('network');
   } finally {
     busy.value = false;
@@ -1245,7 +1247,7 @@ export async function playTogether(teamId?: string, day: string | null = null): 
 
 function openTeam(t: TeamInfo | null | undefined, day: string | null): void {
   if (t === undefined) {
-    notice.value = 'Couldn’t reach 2 Down. Check your connection and try again.';
+    notice.value = unlessFull('Couldn’t reach 2 Down. Check your connection and try again.');
     return;
   }
   if (!t) {
@@ -1605,6 +1607,7 @@ function leaveRoom(): void {
   partnerNotified.value = false;
   partnerSpelling.value = null;
   moveInFlight = false;
+  saidFull = null;
 }
 
 /** A game just won: the tiles celebrate, then the results come up. With Reduce Motion, just the results. */
@@ -1725,7 +1728,10 @@ function onSpelling({ turn, kind, count }: Spelling): void {
 
 function onSocketStatus(next: SocketStatus): void {
   connection.value = next;
-  if (next === 'open' && notice.value === NOT_CONNECTED) notice.value = null;
+  if (next === 'open') {
+    if (notice.value === NOT_CONNECTED || notice.value === saidFull) notice.value = null;
+    saidFull = null;
+  }
   if (next !== 'closed') return;
   if (!liveView.value && busy.value) {
     // Never got in. It keeps trying, and opens the game if it gets through.
@@ -1757,6 +1763,9 @@ function onSeatMoved(): void {
   void checkPractice();
 }
 
+/** The notice up because 2 Down is full, until the game connects again. */
+let saidFull: string | null = null;
+
 /**
  * The room wouldn't connect. That's usually the network, but a phone that was
  * asleep when its seat moved finds out here.
@@ -1767,8 +1776,11 @@ async function onTurnedAway(teamId: string): Promise<void> {
     if (held === true || !socket || team.value?.id !== teamId) return;
     if (held === false) onSeatMoved();
     else await follow(held.moved);
-  } catch {
-    // Offline: the socket keeps trying.
+  } catch (error) {
+    // The socket keeps trying either way. If 2 Down is full, that's worth saying, once.
+    if (!(error instanceof api.ApiError) || !error.full || !socket || saidFull) return;
+    saidFull = describeFull(error.full);
+    notice.value = saidFull;
   }
 }
 

@@ -10,11 +10,13 @@
  * - `updates-live.ts`: the email sign-up for updates.
  * - `practice-live.ts`: practice mode, hidden until a practice link unlocks a phone.
  * - `metrics-live.ts`: the private metrics page.
+ * - `full.ts`: what to say once the plan's daily limits are used up.
  * - `limits.ts`: rate limits, checked before any of them.
  * - `objects.ts`: the Durable Objects those routes reach.
  */
 import { handle } from './api.ts';
 import { handleDownToOne } from './down-to-one.ts';
+import { fullAnswer, fullFrom } from './full.ts';
 import { mayProceed } from './limits.ts';
 import { error, handleLive } from './live.ts';
 import { handleMetrics } from './metrics-live.ts';
@@ -36,7 +38,8 @@ export default {
         : error(429, 'Too many requests. Wait a minute.');
     } catch (cause) {
       console.error('Couldn’t answer a request', cause);
-      response = error(500, 'Something went wrong');
+      const full = fullFrom(cause);
+      response = full ? fullAnswer(full) : error(500, 'Something went wrong');
     }
     return response.status === 404 && wantsPage(request)
       ? notFoundPage(request, env, response)
