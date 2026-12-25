@@ -57,7 +57,7 @@ The day's puzzle is the same for everyone, so once you've played it with one per
 - **If a friend has seen the words in an invite**, it opens without the hint. They go first, on new words.
 - **A link without a hint** has no words until someone joins. Whoever sent it goes first.
 - **Two people are only ever one team.** Inviting each other, or sending a partner a new link, puts the game on the team they have, and phones that were on the other one follow it there.
-- **A used link** says someone got there first and offers to leave its sender a hint. Whoever used it goes straight back to their game.
+- **A used link** says someone got there first. It tells a player who’s opened it somewhere new to ask its sender for another link, which moves their seat there, and offers anyone else to leave the sender a hint. Where the game is already saved, the link goes straight back to it.
 - **One game a day with each partner counts** toward stats and streaks, the day's or an invite's. If they play both, the day's stands. Each saved result notes how long the words were, though stats don't split by it.
 - **When someone has had every puzzle there is**, they get the one they had longest ago.
 

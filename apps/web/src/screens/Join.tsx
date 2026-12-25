@@ -206,16 +206,22 @@ function ExpiredLink({ from }: { from: string }) {
   );
 }
 
-/** Someone else joined with the link first. The way on is an invite back, which makes the two of them a pair. */
+/**
+ * The link's been used. That's someone else who got here first, who can invite its sender back and
+ * make the two of them a pair, or the one who used it, in a browser that doesn't have their game.
+ */
 function Taken({ from }: { from: string }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
-    <main class="screen setup">
+    <main class="screen setup taken-link">
       <BackButton onClick={leaveInvite} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Someone got here first
       </h1>
-      <p class="lede">Leave {from} a hint and you’ll have a game of your own.</p>
+      <p class="lede">
+        Already playing with {from}? Ask {from} for a new link.
+      </p>
+      <p class="lede">If not, leave {from} a hint and you’ll have a game of your own.</p>
       {notice.value && (
         <p class="status status--error" role="alert">
           {notice.value}

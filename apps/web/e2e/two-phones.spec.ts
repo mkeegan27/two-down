@@ -17,7 +17,7 @@ import {
   type PuzzleList,
   type PuzzleWord,
 } from '@two-down/game';
-import { opened, playedBefore, WIN } from './sample';
+import { opened, playedBefore, shortHint, WIN } from './sample';
 
 /**
  * Two phones, two browser contexts with their own cookies, one real Worker
@@ -1237,12 +1237,51 @@ test('refuses a join link the second time', async ({ browser }, info) => {
     other.page.getByRole('heading', { level: 1, name: 'Someone got here first' }),
   ).toBeFocused();
   await expect(other.page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
+  // It could also be the one who joined, in another browser.
+  await expect(
+    other.page.getByText('Already playing with Sam? Ask Sam for a new link.'),
+  ).toBeVisible();
 
   // The one who joined with it goes straight back to their game.
   await m.page.goto(new URL(link).pathname);
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(m.page).toHaveURL(/\/$/);
   await Promise.all([s.close(), m.close(), other.close()]);
+});
+
+test('puts a player who reopens a used link back in their game with a new one', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const elsewhere = await phone(browser, info);
+  const used = await pair(s.page, m.page);
+  await expect(s.page.locator('.turn')).toBeVisible();
+  await s.page.keyboard.type(await shortHint(s.page));
+  await s.page.keyboard.press('Enter');
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText('Your turn');
+  const game = async (page: Page) =>
+    ((await (await page.request.get('/api/team/today')).json()) as { view: unknown }).view;
+  const before = await game(m.page);
+
+  // Maya, in a browser that doesn't have the game.
+  await elsewhere.page.goto(new URL(used).pathname);
+  await expect(
+    elsewhere.page.getByText('Already playing with Sam? Ask Sam for a new link.'),
+  ).toBeVisible();
+
+  // Sam makes one from Your team.
+  await s.page.goto('/');
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: 'Your team' }).click();
+  await s.page.getByRole('button', { name: 'Make a link for Maya' }).click();
+  const link = (await s.page.locator('.invite-link-url').textContent()) ?? '';
+  await elsewhere.page.goto(new URL(link).pathname);
+  await elsewhere.page.getByRole('button', { name: 'Join Sam' }).click();
+  await expect(elsewhere.page.getByRole('heading', { level: 1 })).toHaveText('Your turn');
+  // The same team and the same game, hint and all.
+  expect(await game(elsewhere.page)).toEqual(before);
+  await Promise.all([s.close(), m.close(), elsewhere.close()]);
 });
 
 test('signs the old phone out the moment its seat moves to a new one', async ({
