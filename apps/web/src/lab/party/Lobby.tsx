@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { useFocusOnMount } from '../../lib/focus';
 import { busy, notice } from '../../store';
 import { go } from '../path';
+import { Back, HOME } from './Back';
 import { leave, send } from './connection';
 import { Scores } from './Scores';
 import { describeWinners } from './words';
@@ -13,6 +14,7 @@ export function Lobby({ code, view }: { code: string; view: PartyView }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen setup">
+      <Back />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Your hint party
       </h1>
@@ -39,6 +41,7 @@ export function Over({ code, view }: { code: string; view: PartyView }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen setup">
+      <Back />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {describeWinners(view.players, view.you)}
       </h1>
@@ -89,7 +92,7 @@ function Go({ code, view, button }: { code: string; view: PartyView; button: str
         class="button button--text"
         onClick={() => {
           void leave(code).finally(() => {
-            go('/lab/party');
+            go(HOME);
           });
         }}
       >

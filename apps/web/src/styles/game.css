@@ -2924,6 +2924,11 @@
 
 /* Hint party. */
 
+/* Back stays put from one part of a round to the next. */
+.screen:has(> .party-bar) {
+  padding-top: max(var(--space-2), env(safe-area-inset-top));
+}
+
 .party-rules {
   display: flex;
   flex-direction: column;

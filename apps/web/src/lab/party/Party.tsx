@@ -3,12 +3,12 @@ import { useCallback, useEffect, useState } from 'preact/hooks';
 import { CodeInput } from '../../components/CodeInput';
 import { useFocusOnMount } from '../../lib/focus';
 import { go, path } from '../path';
+import { Back, HOME } from './Back';
 import { connect, dropped, enter, lookIn, party, type PartyDoor } from './connection';
 import { Lobby, Over } from './Lobby';
 import { Round } from './Round';
 import { list } from './words';
 
-const HOME = '/lab/party';
 const CODE = /^[A-Z]{4}$/;
 
 /**
@@ -165,6 +165,7 @@ function Join({
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen setup">
+      <Back />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Join the hint party
       </h1>
@@ -201,6 +202,7 @@ function Inside({ code, onGone }: { code: string; onGone: () => void }) {
 function Wait({ text }: { text: string }) {
   return (
     <main class="screen setup" aria-busy="true">
+      <Back />
       <p class="muted late" role="status">
         {text}
       </p>
@@ -233,6 +235,7 @@ function Offline({ onRetry }: { onRetry: () => void }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen setup">
+      <Back />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Couldn’t open the party
       </h1>

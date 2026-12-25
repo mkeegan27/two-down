@@ -81,8 +81,10 @@ test('three phones play a round, and matching hints cancel', async ({ browser },
   const path = await start(sam.page, 'Sam');
   await expect(sam.page.getByRole('button', { name: 'Start' })).toBeDisabled();
   await join(maya.page, path, 'Maya');
+  // Back keeps Maya's place: the link goes straight in, still as her.
+  await maya.page.getByRole('button', { name: 'Back' }).click();
+  await opened(maya.page, 'Hint party');
   await maya.page.goto(path);
-  // Coming back to the link goes straight in, still as Maya.
   await opened(maya.page, 'Your hint party');
   await join(jo.page, path, 'Jo');
   await expectNoAxeViolations(sam.page);

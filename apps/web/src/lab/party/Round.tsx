@@ -12,6 +12,7 @@ import { straighten } from '../../lib/motion';
 import { useTyping } from '../../lib/typing';
 import { announce, busy, draft, guessDraft, notice, view as table } from '../../store';
 import { clearTyping, useTable } from '../table';
+import { Back } from './Back';
 import { refuse, send } from './connection';
 import { Scores } from './Scores';
 import { capital, describeEnd, describeRefusal, list, nameIn } from './words';
@@ -42,11 +43,15 @@ export function Round({ view, round }: Props) {
   );
 }
 
-function RoundNumber({ view }: { view: PartyView }) {
+/** The way out, and which round this is. */
+function RoundBar({ view }: { view: PartyView }) {
   return (
-    <p class="muted small">
-      Round {view.number} of {view.total}
-    </p>
+    <div class="top-bar party-bar">
+      <Back />
+      <p class="muted small">
+        Round {view.number} of {view.total}
+      </p>
+    </div>
   );
 }
 
@@ -79,7 +84,7 @@ function GiveHint({ view, round, word, hand }: Props & { word: string; hand: str
 
   return (
     <main class="screen turn">
-      <RoundNumber view={view} />
+      <RoundBar view={view} />
       <h1 ref={headingRef} tabIndex={-1} class="turn-title">
         Give {name(round.guesser)} a hint
       </h1>
@@ -140,7 +145,7 @@ function Waiting({ view, round }: Props) {
   const waitingOn = round.hinters.filter((id) => !round.sent.includes(id));
   return (
     <main class="screen">
-      <RoundNumber view={view} />
+      <RoundBar view={view} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {guessing ? 'You’re guessing' : round.yours ? 'Your hint is in' : 'You’re in next round'}
       </h1>
@@ -229,7 +234,7 @@ function Guess({ view, round }: Props) {
 
   return (
     <main class="screen turn">
-      <RoundNumber view={view} />
+      <RoundBar view={view} />
       <h1 ref={headingRef} tabIndex={-1} class="turn-title">
         What’s the word?
       </h1>
@@ -296,7 +301,7 @@ function Watch({ view, round }: Props) {
   const { word, hints, misses, length } = round;
   return (
     <main class="screen turn party-watch">
-      <RoundNumber view={view} />
+      <RoundBar view={view} />
       <h1 ref={headingRef} tabIndex={-1} class="turn-title">
         {name(round.guesser)} is guessing
       </h1>
@@ -349,7 +354,7 @@ function Shown({ view, round }: Props) {
   const more = view.number < view.total;
   return (
     <main class="screen">
-      <RoundNumber view={view} />
+      <RoundBar view={view} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {title}
       </h1>
