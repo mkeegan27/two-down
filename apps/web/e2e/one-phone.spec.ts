@@ -176,6 +176,17 @@ test('spells a hint by tapping tiles, and a refused one costs nothing', async ({
   await expect(tiles).toHaveCount(0);
 });
 
+test('refuses the partner’s word as a guess, at no cost', async ({ page }) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  await page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await page.keyboard.type('harvest');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('That’s Maya’s word. Yours is still hidden.');
+  await expect(page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Turn 1 of 9' })).toBeVisible();
+});
+
 test('holding delete takes the whole hint back; a tap takes one', async ({ page }) => {
   await startSample(page);
   await page.getByRole('button', { name: 'I’m Sam' }).tap();

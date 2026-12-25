@@ -11,6 +11,7 @@
  *   against the partner's word, like a Wordle row. Tiles are never used up:
  *   every turn starts with the full hand.
  * - **guess** their own word. A miss just spends the turn, with no feedback.
+ *   Their partner sees each miss, so the partner's word is refused as a guess.
  * - **pass**, only once one of the two has solved, since hints then help no
  *   one (or the solver may want to wait).
  *
@@ -92,6 +93,8 @@ export type MoveError =
   | 'wrong-length'
   /** The guess was already tried and missed. */
   | 'already-guessed'
+  /** The guess is the partner's secret, and a miss would show it to them. */
+  | 'partners-word'
   /** Passing is only allowed once someone has solved. */
   | 'cannot-pass';
 
@@ -223,6 +226,9 @@ function guess(state: GameState, seat: Seat, raw: string, lexicon: Lexicon): Mov
   if (word.length !== secret.length) return { ok: false, error: 'wrong-length' };
   if (word !== secret && (!/^[a-z]+$/.test(word) || !lexicon.isWord(word))) {
     return { ok: false, error: 'not-a-word', detail: word };
+  }
+  if (word !== secret && word === secretFor(state.puzzle, partnerOf(seat)).word) {
+    return { ok: false, error: 'partners-word' };
   }
   const tried = state.turns.some((t) => t.kind === 'guess' && t.seat === seat && t.guess === word);
   if (tried) return { ok: false, error: 'already-guessed', detail: word };

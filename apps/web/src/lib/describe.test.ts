@@ -56,6 +56,9 @@ describe('describing the game in words', () => {
     expect(describeError('gives-away-secret', 'dolphins', context)).toBe(
       'DOLPHINS gives away Sam’s word. Try another.',
     );
+    expect(describeError('partners-word', undefined, context)).toBe(
+      'That’s Sam’s word. Yours is still hidden.',
+    );
     expect(describeError('too-short', undefined, context)).toBe('A hint needs at least 3 letters.');
   });
 
