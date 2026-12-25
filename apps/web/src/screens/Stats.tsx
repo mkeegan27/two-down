@@ -5,6 +5,7 @@ import { WaitingWords } from '../components/Waiting';
 import { BackButton, Blank } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { longDate } from '../lib/daily';
+import { tryAgain } from '../lib/describe';
 import { closeStats, loadStats, stats, team } from '../store';
 
 const NOBODY: PlayerStats = {
@@ -63,7 +64,7 @@ export function StatsScreen() {
       {s === null && (
         <div class="stats-error">
           <p class="status status--error" role="alert">
-            Couldn’t load your stats. Check your connection and try again.
+            Couldn’t load your stats. {tryAgain()}
           </p>
           <button type="button" class="button" onClick={() => void loadStats()}>
             Try again

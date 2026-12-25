@@ -55,6 +55,18 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/');
     await page.getByRole('button', { name: 'Play on one phone' }).waitFor();
   },
+  // Nothing more to be had from the hosting today, as someone new and an invited friend find out.
+  full: async (page) => {
+    await sayFull(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Start a game with a friend' }).click();
+    await page.getByRole('alert').waitFor();
+  },
+  fullinvite: async (page) => {
+    await sayFull(page);
+    await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'Couldn’t open your invite' }).waitFor();
+  },
   // Loading, with blank blocks over what's still on its way.
   startwait: async (page) => {
     await playedBefore(page);
@@ -845,6 +857,12 @@ async function countDown(page: Page, hints: string[]) {
     await page.waitForTimeout(1500);
   }
 }
+
+/** Answers as the server does once the day's allowance is used up. */
+const sayFull = (page: Page) =>
+  page.route('**/api/**', (route) =>
+    route.fulfill({ status: 503, json: { error: '2 Down is full', full: 'today' } }),
+  );
 
 async function openSolo(page: Page) {
   await page.goto('/');

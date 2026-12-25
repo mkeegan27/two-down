@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Doing } from './GoButton';
 import { fetchUpdatesOpen, signUpForUpdates } from '../lib/api';
+import { unlessFull } from '../lib/describe';
 import { closeSheet, Sheet } from './Sheet';
 import { PageLink } from './PageLink';
 
@@ -55,7 +56,7 @@ export function UpdatesSignUp() {
         ? 'That doesn’t look like an email address. Check it and try again.'
         : result === 'wait'
           ? 'Too many tries. Wait a minute, then try again.'
-          : 'Couldn’t sign you up. Try again.',
+          : `Couldn’t sign you up. ${unlessFull('Try again.')}`,
     );
   }
 

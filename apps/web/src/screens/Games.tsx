@@ -6,7 +6,7 @@ import { PlayButton } from '../components/PlayButton';
 import { PairNumbers } from '../components/StatNumbers';
 import { WaitingWords } from '../components/Waiting';
 import { listDate } from '../lib/daily';
-import { isOver, upper } from '../lib/describe';
+import { isOver, tryAgain, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { nextGame } from '../lib/next-game';
 import {
@@ -75,7 +75,7 @@ export function GamesScreen() {
       {failed ? (
         <div class="stats-error">
           <p class="status status--error" role="alert">
-            Couldn’t load your games. Check your connection and try again.
+            Couldn’t load your games. {tryAgain()}
           </p>
           <button
             type="button"

@@ -4,7 +4,7 @@
  * reads the same whichever way you take it in.
  */
 
-import { ApiError } from './api';
+import { ApiError, full, type Full } from './api';
 import { MAX_TURNS, MIN_HINT_LENGTH } from '@two-down/game';
 import type { BestHint, PlayerView, RefusalReason, Seat, TileColor, Turn } from '@two-down/game';
 
@@ -88,14 +88,39 @@ export function describeTurn(turn: Turn, names: Names): string {
   }
 }
 
+/** "7 PM", or "5:30 AM" where midnight UTC falls on the half hour. */
+function resetTime(now: Date): string {
+  const reset = new Date(now);
+  reset.setUTCHours(24, 0, 0, 0);
+  return reset
+    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    .replace(':00', '');
+}
+
+/** What to say when 2 Down can't take any more players for now. */
+export function describeFull(kind: Full, now = new Date()): string {
+  const when = kind === 'today' ? `after ${resetTime(now)}` : 'later';
+  return `2 Down is full right now. Try again ${when}.`;
+}
+
+/** Why the last request failed, if 2 Down is full, or else `otherwise`. */
+export const unlessFull = (otherwise: string) =>
+  full.value ? describeFull(full.value) : otherwise;
+
+const CHECK_CONNECTION = 'Check your connection and try again.';
+
+/** What to do when something couldn't be reached. */
+export const tryAgain = () => unlessFull(CHECK_CONNECTION);
+
 /** What to do about a request that failed, to follow "Couldn’t join." or the like. */
 export function whatNext(error: unknown): string {
+  if (error instanceof ApiError && error.full) return describeFull(error.full);
   const status = error instanceof ApiError ? error.status : 0;
   if (status === 429) return 'That was a lot of tries. Wait a minute, then try again.';
   if (status === 409) return 'This phone is on too many teams. Leave one first.';
   if (status === 401) return 'This phone is no longer on that team.';
   if (status >= 500) return 'Something went wrong on our end. Try again in a minute.';
-  return 'Check your connection and try again.';
+  return CHECK_CONNECTION;
 }
 
 /** "Sam’s HARE placed 3 letters and found 1 more." `whose` is "Sam’s" or "Your"; with `answer`, "Sam’s HARE for HARVEST placed…". */
@@ -148,7 +173,7 @@ export function describeError(
     case 'game-over':
       return 'This game is over.';
     case 'network':
-      return 'Couldn’t reach the word list. Check your connection and try again.';
+      return `Couldn’t reach the word list. ${tryAgain()}`;
     case 'offline':
       return NOT_CONNECTED;
     case 'stale':

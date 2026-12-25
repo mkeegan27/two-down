@@ -87,6 +87,8 @@ A button that needs the server goes down and stays down until there's an answer 
 
 Quick answers show no words. After 4 seconds a wait says it's still trying, and after 10 a request gives up, so the screen can say what went wrong. The start and stats screens open on what they last showed, kept on the phone. With Reduce Motion on, nothing moves and a short line says it's loading.
 
+When the site has used up what its Cloudflare plan allows in a day, screens say 2 Down is full and when to try again: midnight UTC, in the player's own time. The server says so when its storage stops answering (`apps/server/src/full.ts`), and the app also knows Cloudflare's own error 1027, which arrives in the server's place (`fullIn` in `apps/web/src/lib/api.ts`). At a spending limit on a paid plan it only says to try later, since that has no set end.
+
 ## Down to one
 
 A game for one player (`/down-to-one`). You see a word, and thousands of everyday words are possible. Each hint you give for it rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Every word has at least one hint that does it alone. The words have 6 to 8 letters, and no familiar word inside to give away as a hint. About one in six does have one, and there it's off limits: no START for STARTS. After every second word comes one of the daily's, oldest first, once everyone has had 3 full days since it was played (`/api/played`). The rest are ones the daily never uses (`tools/wordbank/src/solo.ts`).

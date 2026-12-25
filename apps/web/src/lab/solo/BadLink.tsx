@@ -1,4 +1,5 @@
 import { BackButton } from '@two-down/ui';
+import { tryAgain } from '../../lib/describe';
 import { useFocusOnMount } from '../../lib/focus';
 import { go, goHome } from '../path';
 
@@ -19,12 +20,7 @@ export function BadLink({ again }: { again: string }) {
 /** The word has to come from the server, and it didn't. */
 export function Unreachable({ onRetry }: { onRetry: () => void }) {
   return (
-    <Stopped
-      title="Couldn’t get the word"
-      why="Check your connection and try again."
-      action="Try again"
-      onAction={onRetry}
-    />
+    <Stopped title="Couldn’t get the word" why={tryAgain()} action="Try again" onAction={onRetry} />
   );
 }
 
