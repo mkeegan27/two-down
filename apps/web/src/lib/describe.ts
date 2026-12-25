@@ -139,6 +139,8 @@ export function describeError(
       return `Your word has ${context.length} letters.`;
     case 'already-guessed':
       return `You already guessed ${word}.`;
+    case 'partners-word':
+      return `That’s ${context.partner}’s word. Yours is still hidden.`;
     case 'cannot-pass':
       return 'You can pass once one of you has solved.';
     case 'not-your-turn':

@@ -167,6 +167,18 @@ describe('moves', () => {
     expect(result.ok && result.state.solved[1]).toBe(true);
   });
 
+  it('refuses the partner’s word as a guess, since the miss would show it to them', () => {
+    const s = start();
+    for (const word of ['dolphin', ' DOLPHIN ']) {
+      expect(applyMove(s, 1, { kind: 'guess', word }, lexicon)).toEqual({
+        ok: false,
+        error: 'partners-word',
+      });
+    }
+    expect(currentSeat(s)).toBe(1);
+    expect(turnsTaken(s.turns)).toBe(0);
+  });
+
   it('after a solve, the solver hints and the other guesses or passes', () => {
     let s = play(start(), 1, { kind: 'guess', word: 'harvest' });
     expect(applyMove(s, 2, hint('hare'), lexicon)).toEqual({

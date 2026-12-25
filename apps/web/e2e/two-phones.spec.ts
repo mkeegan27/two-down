@@ -325,6 +325,31 @@ test('shows how many letters a partner has down as they type, never which', asyn
   await m.close();
 });
 
+test('never shows a partner their own word when it’s tried as a guess', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(m.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
+
+  await s.page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await s.page.keyboard.type(mayaWord);
+  await s.page.keyboard.press('Enter');
+  await expect(s.page.getByRole('alert')).toHaveText('That’s Maya’s word. Yours is still hidden.');
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+
+  // Taking a letter back reaches Maya's phone after anything the guess could have sent.
+  await s.page.keyboard.press('Backspace');
+  await expect(m.page.locator('.word-row--coming .tile')).toHaveCount(mayaWord.length - 1);
+  await expect(m.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
+  expect(m.received.join('').toLowerCase()).not.toContain(mayaWord);
+
+  await s.close();
+  await m.close();
+});
+
 test('pairs two phones by link and plays a game live, never sending a phone its own word', async ({
   browser,
 }, info) => {

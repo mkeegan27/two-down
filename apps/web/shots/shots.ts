@@ -543,6 +543,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: /^Guess your word/ }).focus();
     await page.keyboard.type('harv');
   },
+  partnersword: async (page) => {
+    await playThreeHints(page);
+    await startTurn(page, 'Maya');
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type('dolphin');
+    await page.keyboard.press('Enter');
+    await page.getByRole('alert').waitFor();
+  },
 };
 
 /** The sample game as Sam opens it. */
