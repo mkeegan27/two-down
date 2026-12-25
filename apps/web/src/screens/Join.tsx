@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { peekInvite, type GoneInvite, type InvitePreview } from '../lib/api';
-import { Tile } from '@two-down/ui';
+import { isJoinLink, peekInvite, type GoneInvite, type InvitePreview } from '../lib/api';
+import { BackButton, Tile } from '@two-down/ui';
 import { GoButton } from '../components/GoButton';
 import { InAppWarning } from '../components/InAppWarning';
 import { WaitingPage } from '../components/Waiting';
@@ -77,11 +77,15 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
   // Someone with a partner already has a name here, so there's nothing to ask them.
   const known = preview.name === null && !!saved?.names[saved.seat];
   const { hint } = preview;
+  // A new friend who tapped a link has nothing here to go back to. Kept from when the screen
+  // opened, as joining changes the address and the form stays until the game opens.
+  const [canLeave] = useState(() => !(newHere() && isJoinLink()));
   // New to the game, with a hint to answer: they play first, and give their name when they send it.
   const playFirst = !!hint && preview.name === null && newHere();
 
   return (
     <main class={`screen setup${hint ? ' hint-invite' : ''}`}>
+      {canLeave && <BackButton onClick={leaveInvite} />}
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {hint ? `${from} left you a hint` : `${from} invited you`}
       </h1>
@@ -190,6 +194,7 @@ function ExpiredLink({ from }: { from: string }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen setup">
+      <BackButton onClick={leaveInvite} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         {from}’s link has expired
       </h1>
@@ -206,6 +211,7 @@ function Taken({ from }: { from: string }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <main class="screen setup">
+      <BackButton onClick={leaveInvite} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Someone got here first
       </h1>
@@ -270,16 +276,15 @@ function CouldntOpen({ why }: { why: string }) {
   );
 }
 
+/** To the start screen. The invite isn't used up, so its link still works. */
+function leaveInvite() {
+  joinCode.value = null;
+  goToStart();
+}
+
 function Leave() {
   return (
-    <button
-      type="button"
-      class="button button--primary button--wide"
-      onClick={() => {
-        joinCode.value = null;
-        goToStart();
-      }}
-    >
+    <button type="button" class="button button--primary button--wide" onClick={leaveInvite}>
       Go to 2 Down
     </button>
   );

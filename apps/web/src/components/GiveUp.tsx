@@ -43,7 +43,7 @@ export function GiveUp({
   if (ask !== null) {
     return (
       <div class="confirm" role="group" aria-labelledby="reveal-asked">
-        <p id="reveal-asked">{them} wants to reveal both words and end today’s game.</p>
+        <p id="reveal-asked">{them} wants to reveal both words and end this game.</p>
         <div class="actions">
           <button type="button" class="button button--quiet" onClick={done(keepPlaying)}>
             Keep playing
@@ -73,8 +73,8 @@ export function GiveUp({
     <div class="confirm" role="group" aria-labelledby="give-up-question">
       <p id="give-up-question">
         {live
-          ? `Ask ${them} to reveal both words and end today’s game?`
-          : 'Reveal both words and end today’s game?'}
+          ? `Ask ${them} to reveal both words and end this game?`
+          : 'Reveal both words and end this game?'}
       </p>
       <div class="actions">
         <button type="button" class="button button--quiet" onClick={done()}>

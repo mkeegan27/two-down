@@ -129,7 +129,9 @@ test("names today's puzzle", async ({ page }) => {
   await playedBefore(page);
   await page.goto('/');
   // Before launch every puzzle is a test puzzle; numbering restarts at No. 1 on launch day.
-  await expect(page.getByText(/^(Test puzzle|No\.) \d+ · [78] letters each$/)).toBeVisible();
+  await expect(
+    page.getByText(/^Daily · (Test puzzle|No\.) \d+ · [78] letters each$/),
+  ).toBeVisible();
 });
 
 test('moves on to the next puzzle at midnight', async ({ page }) => {
@@ -139,7 +141,7 @@ test('moves on to the next puzzle at midnight', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Friday, Dec 18' })).toBeVisible();
   await page.clock.fastForward('02:00');
   await expect(page.getByRole('heading', { name: 'Saturday, Dec 19' })).toBeVisible();
-  await expect(page.getByText(/^Test puzzle 2 · /)).toBeVisible();
+  await expect(page.getByText(/^Daily · Test puzzle 2 · /)).toBeVisible();
 });
 
 test('switches between light and dark from the menu, and remembers it', async ({ page }) => {

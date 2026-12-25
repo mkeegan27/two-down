@@ -49,7 +49,7 @@ async function openStart(page: Page, extra = TEAM.extra) {
     }),
   );
   await page.goto('/');
-  await expect(page.getByText('Solved together in 2 turns.')).toBeVisible();
+  await expect(page.getByText('Solved in 2 turns.')).toBeVisible();
 }
 
 /** Answers sign-ups with each status in turn, and records what was sent. */

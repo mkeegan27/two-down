@@ -651,6 +651,24 @@ test('keeps a hint the server was too busy for', async ({ browser }, info) => {
   await Promise.all([s.close(), m.close()]);
 });
 
+test('leaving right after playing a hint still sends it', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const team = await pair(s.page, m.page);
+  await openGame(s.page, team);
+  await openGame(m.page, team);
+  const [first, second] = await inTurnOrder(s, m);
+  await first.page.keyboard.type(await shortHint(first.page));
+  await first.page.keyboard.press('Enter');
+  await first.page.getByRole('button', { name: 'Back' }).click();
+  await opened(first.page, '2 Down');
+  await expect(heading(second.page)).toHaveText('Your turn');
+  // Nothing on the start screen is left waiting.
+  await first.page.getByRole('button', { name: /^(Play with|See your game)/ }).click();
+  await expect(heading(first.page)).toHaveText(/’s turn$/);
+  await Promise.all([s.close(), m.close()]);
+});
+
 test('leaves a game partway to play with someone else, and comes back to it', async ({
   browser,
 }, info) => {
@@ -679,8 +697,7 @@ test('leaves a game partway to play with someone else, and comes back to it', as
   // Sam tries out a hint, then leaves the game without reloading the page.
   const next = await shortHint(s.page);
   await s.page.keyboard.type(next);
-  await s.page.getByRole('button', { name: 'Menu' }).click();
-  await s.page.getByRole('button', { name: 'Leave for now' }).click();
+  await s.page.getByRole('button', { name: 'Back' }).click();
   await opened(s.page, '2 Down');
   // Maya's phone can tell he isn't looking, and offers to call him back.
   await expect(m.page.getByRole('button', { name: /^(Text|Copy link for) Sam$/ })).toBeVisible();
@@ -690,8 +707,7 @@ test('leaves a game partway to play with someone else, and comes back to it', as
   await expect(heading(s.page)).toHaveText(/^(Your|Zoe’s) turn$/);
   await expect(s.page.getByRole('heading', { name: 'Zoe’s word' })).toBeVisible();
   await expect(s.page.getByRole('list', { name: /^Hints/ })).toHaveCount(0);
-  await s.page.getByRole('button', { name: 'Menu' }).click();
-  await s.page.getByRole('button', { name: 'Leave for now' }).click();
+  await s.page.getByRole('button', { name: 'Back' }).click();
 
   // The game with Maya is as it was, letters and all.
   await s.page.getByRole('radio', { name: 'Maya' }).check();

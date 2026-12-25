@@ -11,6 +11,11 @@ import { bestOf, cleared, letters, scores, scoreText, shortestKnown } from './sc
 
 export const LIBRARY = '/down-to-one/words';
 
+/** Marks a word as opened from the library, so Back returns there. */
+const FROM_WORDS = { from: 'words' };
+export const openedFromWords = () =>
+  (history.state as Partial<typeof FROM_WORDS> | null)?.from === FROM_WORDS.from;
+
 /** Whether an address is the library, or one word in it. */
 export function readLibrary(pathname: string): { word: SoloWord | undefined } | null {
   const [, , page, id = ''] = pathname.split('/');
@@ -33,7 +38,7 @@ export function Library() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // As it was when it opened: words from another phone wait until next time, so nothing moves.
-  const [words] = useState(() => scores.value.words);
+  const [{ words, next }] = useState(() => scores.value);
   const count = (test: (w: SoloWord) => boolean) => words.filter(test).length;
 
   return (
@@ -65,6 +70,11 @@ export function Library() {
               label="Shortest known"
             />
           </dl>
+          {next && (
+            <div class="list-next">
+              <NextWord id={next.id} primary />
+            </div>
+          )}
           <ul class="library-list">
             {words.toReversed().map((w) => (
               <Row key={w.id} entry={w} arrives={from?.id === w.id} />
@@ -73,6 +83,21 @@ export function Library() {
         </>
       )}
     </main>
+  );
+}
+
+/** On to the next word that hasn't been cleared. */
+function NextWord({ id, primary = false }: { id: string; primary?: boolean }) {
+  return (
+    <button
+      type="button"
+      class={`button ${primary ? 'button--primary button--big' : 'button--text'}`}
+      onClick={() => {
+        go(targetAddress(id), FROM_WORDS);
+      }}
+    >
+      Next word
+    </button>
   );
 }
 
@@ -164,6 +189,10 @@ export function WordPage({ word }: { word: SoloWord }) {
   const { id, bests } = entry;
   const best = bestOf(entry);
   const better = aim(id, best);
+  const star = shortestKnown(targetOf(id), best);
+  const next = scores.value.next;
+  // With nothing left to beat, the next word is the main thing to do.
+  const nextFirst = star && next !== null;
   return (
     <main class="screen word-page">
       <BackButton
@@ -189,18 +218,20 @@ export function WordPage({ word }: { word: SoloWord }) {
         ))}
       </ol>
       <div class="first-actions">
-        {(better ?? shortestKnown(targetOf(id), best)) && (
+        {(better ?? star) && (
           <p class="centered">{better ?? '★ That’s the shortest hint we know of.'}</p>
         )}
+        {nextFirst && <NextWord id={next.id} primary />}
         <button
           type="button"
-          class="button button--primary button--big"
+          class={`button ${nextFirst ? 'button--text' : 'button--primary button--big'}`}
           onClick={() => {
             go(targetAddress(id));
           }}
         >
           {better ? 'Beat your best' : 'Play it again'}
         </button>
+        {next && !nextFirst && <NextWord id={next.id} />}
       </div>
     </main>
   );

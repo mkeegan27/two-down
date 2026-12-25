@@ -97,7 +97,7 @@ class Recover extends Component<{ children: ComponentChildren }, { failed: boole
     return (
       <main class="screen handoff">
         <h1 class="screen-title">Something went wrong</h1>
-        <p class="muted">Today’s game couldn’t be opened.</p>
+        <p class="muted">The game couldn’t be opened.</p>
         <button
           type="button"
           class="button button--primary button--wide"
@@ -107,7 +107,7 @@ class Recover extends Component<{ children: ComponentChildren }, { failed: boole
             else goToStart();
           }}
         >
-          {playMode.value === 'local' ? 'Start today’s game over' : 'Back to the start'}
+          {playMode.value === 'local' ? 'Start the daily over' : 'Back to the start'}
         </button>
       </main>
     );

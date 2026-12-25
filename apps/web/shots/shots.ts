@@ -66,7 +66,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   statswait: async (page) => {
     await openWithTeam(page);
     await page.route('**/api/team/stats?*', () => undefined);
-    await page.getByRole('button', { name: 'Stats' }).click();
+    await page.getByRole('button', { name: 'Your games' }).click();
     await page.getByRole('button', { name: 'All stats' }).click();
     await page.locator('.blank--on').first().waitFor();
   },
@@ -89,11 +89,11 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   partnersown: async (page) => {
     await openWithPartners(page);
     await page.getByRole('radio', { name: 'Alex' }).check();
-    await page.getByText('6 letters each', { exact: true }).waitFor();
+    await page.getByText(/6 letters each$/).waitFor();
   },
   extra: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
-    await page.getByRole('button', { name: 'See game' }).waitFor();
+    await page.getByRole('button', { name: 'See the daily' }).waitFor();
   },
   // Another game going, with the way back to the day's results beside it.
   extragoing: async (page) => {
@@ -109,7 +109,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
       }),
     );
     await page.reload();
-    await page.getByRole('button', { name: 'Today’s results' }).waitFor();
+    await page.getByRole('button', { name: 'See the daily' }).waitFor();
     await page.getByText('6 letters each').waitFor();
   },
   extradone: async (page) => {
@@ -140,7 +140,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page);
     await page.route('**/api/team/stats?*', () => undefined);
     await page.route('**/api/team/games?*', () => undefined);
-    await page.getByRole('button', { name: 'Stats' }).click();
+    await page.getByRole('button', { name: 'Your games' }).click();
     await page.locator('.game-card .blank--on').first().waitFor();
   },
   pastgame: async (page) => {
@@ -163,7 +163,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('button', { name: 'Your team' }).click();
-    await page.getByRole('button', { name: 'Leave this team on this phone' }).click();
+    await page.getByRole('button', { name: 'Leave this team' }).click();
   },
   practice: async (page) => {
     await openWithTeam(page);
@@ -315,7 +315,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
         }),
       );
     });
-    await page.getByRole('button', { name: 'See game' }).click();
+    await page.getByRole('button', { name: 'See the daily' }).click();
     await page.getByRole('heading', { name: 'Solved together' }).waitFor();
     await page.getByRole('region', { name: /first tomorrow$/ }).scrollIntoViewIfNeeded();
   },
@@ -338,7 +338,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     });
     await page.getByRole('button', { name: 'Play with Sam' }).click();
     await page.getByRole('heading', { name: 'Solved together' }).waitFor();
-    await page.getByRole('region', { name: 'Today’s puzzle is open' }).scrollIntoViewIfNeeded();
+    await page.getByRole('region', { name: 'The daily is open' }).scrollIntoViewIfNeeded();
     await page.evaluate(() => {
       scrollTo(0, document.body.scrollHeight);
     });
@@ -431,6 +431,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   waiting: async (page) => {
     await openLive(page);
     await page.keyboard.type('polar');
+  },
+  // Long names on the narrowest phone.
+  longnames: async (page) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openLive(page, 'Christopher');
+  },
+  longname: async (page) => {
+    await openLive(page, 'Christopher');
   },
   homescreen: async (page) => {
     await openLive(page);
@@ -620,12 +628,12 @@ const SOLVED_VIEW = viewFor(
 );
 
 /** The start screen on `day`, for a team whose game on the sample day is unfinished. */
-async function startLive(page: Page, day: string) {
+async function startLive(page: Page, day: string, sam = 'Sam') {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
   });
   await page.clock.setFixedTime(new Date(`${day}T08:00:00`));
-  const names = { 1: 'Sam', 2: 'Maya' };
+  const names = { 1: sam, 2: 'Maya' };
   const team = { ...OPENED_TEAM, seat: 2, names, today: day, invite: null, hint: undefined };
   const isToday = day === SAMPLE.date;
   await page.route('**/api/teams', (route) => route.fulfill({ json: [team] }));
@@ -654,10 +662,10 @@ async function startLive(page: Page, day: string) {
   await page.goto('/');
 }
 
-async function openLive(page: Page) {
-  await startLive(page, SAMPLE.date);
-  await page.getByRole('button', { name: 'Play with Sam' }).click();
-  await page.getByRole('heading', { name: 'Sam’s turn' }).waitFor();
+async function openLive(page: Page, sam = 'Sam') {
+  await startLive(page, SAMPLE.date, sam);
+  await page.getByRole('button', { name: `Play with ${sam}` }).click();
+  await page.getByRole('heading', { name: `${sam}’s turn` }).waitFor();
 }
 
 const TEAM: TeamInfo = {
@@ -730,8 +738,8 @@ async function openWithTeam(
 
 /** The list of games with Sam. */
 async function openGames(page: Page) {
-  await openWithTeam(page, {}, SOLVED_VIEW);
-  await page.getByRole('button', { name: 'Stats' }).click();
+  await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
+  await page.getByRole('button', { name: 'Your games' }).click();
   await page.getByRole('button', { name: /^Today, extra game/ }).waitFor();
 }
 

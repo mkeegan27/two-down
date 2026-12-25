@@ -143,7 +143,7 @@ test('plays with a second person the same day, on words neither has seen', async
 
   // Maya has had the day's puzzle, so it isn't offered. Tomorrow is.
   for (const { page } of [maya, alex]) {
-    await expect(page.getByRole('region', { name: 'Today’s puzzle is open' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'The daily is open' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: /first tomorrow$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible();
   }
@@ -250,7 +250,7 @@ test('opens a partner’s new link as a game with them, not a second team', asyn
   await opened(maya.page, 'Your turn');
   await expect(heading(sam.page)).toHaveText('Maya’s turn');
   await solve(sam, maya);
-  await expect(maya.page.getByRole('region', { name: 'Today’s puzzle is open' })).toBeVisible();
+  await expect(maya.page.getByRole('region', { name: 'The daily is open' })).toBeVisible();
   for (const { page } of [sam, maya]) {
     await page.goto('/');
     await expect(page.locator('.button--big')).toHaveText(/^Play with/);
