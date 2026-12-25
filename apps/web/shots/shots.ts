@@ -467,11 +467,6 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await countDown(page, ['thread', 'phone']);
     await page.getByRole('heading', { name: /^Down to one/ }).waitFor();
   },
-  countdownfriend: async (page) => {
-    await page.goto('/lab/down-to-one/1/thread-phone');
-    await page.getByRole('heading', { name: '2 hints. What’s the word?' }).waitFor();
-    await page.keyboard.type('dolp');
-  },
   offlimits: async (page) => {
     await page.goto('/lab/down-to-one/5');
     await page.getByText(/^Off limits/).waitFor();

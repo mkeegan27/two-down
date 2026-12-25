@@ -4,8 +4,7 @@
  *
  *   GET  /api/down-to-one   the words this player has cleared: { words }
  *   POST /api/down-to-one   adds scores: { words: [{ id, bests }] }, and answers the same
- *   POST /api/down-to-one/played   counts someone as playing: { as: 'hint' } once they've given
- *                                  a hint, or { as: 'guess' } from a friend's
+ *   POST /api/down-to-one/played   counts someone as playing, once they've given a hint
  *
  * The hints behind each score are played again here before it's kept, so a
  * made-up one isn't. One that doesn't hold up is left out without an error.
@@ -101,13 +100,11 @@ export async function handleDownToOne(
   return remember(caller, answer(list(kept.scores)));
 }
 
-/** Someone gave their first hint since opening the game, or guessed from a friend's. */
+/** Someone gave their first hint since opening the game. */
 async function countPlayer(request: Request, env: Env, now: Date): Promise<Response> {
   if (!sameOrigin(request)) return error(403, 'Wrong origin');
-  const as = (await readBody(request))?.as;
-  if (as !== 'hint' && as !== 'guess') return error(400, 'Say hint or guess');
   const caller = await callerOf(request, env);
-  await count(request, env, now, caller.id, as === 'hint' ? { played: 1 } : { guessed: 1 });
+  await count(request, env, now, caller.id, { played: 1 });
   return remember(caller, answer({ ok: true }));
 }
 
@@ -123,7 +120,7 @@ async function count(
     // Two phones that are one player count as one.
     const player = await env.PLAYERS.getByName(id).whose(id);
     const date = todayIn(cleanTimeZone(request.cf?.timezone), now);
-    const row: SoloRow = { player, date, played: 0, guessed: 0, cleared: 0, inOne: 0, ...what };
+    const row: SoloRow = { player, date, played: 0, cleared: 0, inOne: 0, ...what };
     await env.METRICS.getByName('all').countSolo(row);
   } catch (cause) {
     console.error('Couldn’t count for metrics', cause);

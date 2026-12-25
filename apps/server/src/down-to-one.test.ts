@@ -81,19 +81,18 @@ describe('Down to one scores', () => {
   });
 
   it('count each word once, and each player for the day', async () => {
-    expect(await sam.phone.countPlay('hint')).toBe(200);
+    expect(await sam.phone.countPlay()).toBe(200);
     await sam.phone.clear(DOLPHIN);
     await sam.phone.clear({ id: '1', bests: [['hold']] });
-    expect(await maya.phone.countPlay('guess')).toBe(200);
-    expect(await maya.phone.countPlay('nothing')).toBe(400);
-    const [hint, cleared, guess, ...more] = world.counted;
-    const none = { date: '2026-12-28', played: 0, guessed: 0, cleared: 0, inOne: 0 };
+    expect(await maya.phone.countPlay()).toBe(200);
+    const [hint, cleared, mayas, ...more] = world.counted;
+    const none = { date: '2026-12-28', played: 0, cleared: 0, inOne: 0 };
     expect(hint).toMatchObject({ ...none, played: 1 });
     expect(cleared).toMatchObject({ ...none, played: 1, cleared: 1, inOne: 1 });
-    expect(guess).toMatchObject({ ...none, guessed: 1 });
+    expect(mayas).toMatchObject({ ...none, played: 1 });
     expect(more).toEqual([]);
     expect(cleared?.player).toBe(hint?.player);
-    expect(guess?.player).not.toBe(hint?.player);
+    expect(mayas?.player).not.toBe(hint?.player);
   });
 
   it('come together when two phones turn out to be one player’s', async () => {

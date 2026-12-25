@@ -51,13 +51,13 @@ export function sendBest(id: string): Promise<void> {
   });
 }
 
-/** The day each kind of play was last counted, so it's only sent once a day. */
-const counted = { hint: '', guess: '' };
+/** The day this player was last counted, so it's only sent once a day. */
+let counted = '';
 
 /** Lets the server count this player for today, whether or not they clear a word. */
-export function countPlay(as: 'hint' | 'guess'): void {
+export function countPlay(): void {
   const today = new Date().toDateString();
-  if (counted[as] === today) return;
-  counted[as] = today;
-  void inTurn(() => countSoloPlay(as));
+  if (counted === today) return;
+  counted = today;
+  void inTurn(countSoloPlay);
 }

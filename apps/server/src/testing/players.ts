@@ -263,9 +263,9 @@ export class Phone {
     return { status: response.status, kept };
   }
 
-  /** Says they've given a hint, or guessed from a friend's. */
-  async countPlay(as: string): Promise<number> {
-    return (await this.ask('/api/down-to-one/played', { as })).status;
+  /** Says they've given a hint. */
+  async countPlay(): Promise<number> {
+    return (await this.ask('/api/down-to-one/played', {})).status;
   }
 
   get hasCookie(): boolean {

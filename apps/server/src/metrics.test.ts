@@ -102,12 +102,10 @@ describe('metricsReport', () => {
       player,
       date,
       played: 1,
-      guessed: 0,
       cleared: 0,
       inOne: 0,
       ...more,
     });
-    const guess = { played: 0, guessed: 1 } as const;
     const report = metricsReport(
       [],
       [],
@@ -116,13 +114,9 @@ describe('metricsReport', () => {
       [
         day('a', '2027-01-10', { cleared: 3, inOne: 2 }),
         day('a', '2027-01-11'),
-        day('a', '2027-01-17', guess), // was playing already
         day('b', '2027-01-11'),
         day('b', TODAY, { cleared: 1 }),
-        // Guessed from a friend's hints, then played. The other hasn't.
-        day('c', '2027-01-18', guess),
         day('c', '2027-01-19'),
-        day('d', '2027-01-19', guess),
       ],
     );
     expect(report.solo).toEqual({
@@ -132,9 +126,8 @@ describe('metricsReport', () => {
       nextDay: { count: 1, of: 2 },
       weekLater: { count: 0, of: 2 },
       inOne: { count: 2, of: 4 },
-      joined: { count: 1, of: 2 },
     });
     expect(report).toMatchObject({ playedThisWeek: 0, nextDay: { count: 0, of: 0 } });
-    expect(metricsPage(report)).toContain('new to it, 1 went on to play');
+    expect(metricsPage(report)).toContain('2 in one hint');
   });
 });

@@ -7,7 +7,7 @@ export function BadLink({ again }: { again: string }) {
   return (
     <Stopped
       title="This link doesn’t work"
-      why="Part of it may be missing. Ask for it again, or play one of your own."
+      why="Part of it may be missing."
       action="Play"
       onAction={() => {
         go(again);

@@ -81,9 +81,9 @@ export async function sendSolo(words: readonly SoloWord[]): Promise<void> {
   await call('/api/down-to-one', { method: 'POST', body });
 }
 
-/** Counts this player for today, for having given a hint or guessed from a friend's. */
-export async function countSoloPlay(as: 'hint' | 'guess'): Promise<void> {
-  await call('/api/down-to-one/played', { method: 'POST', body: { as } });
+/** Counts this player for today, for having given a hint in Down to one. */
+export async function countSoloPlay(): Promise<void> {
+  await call('/api/down-to-one/played', { method: 'POST' });
 }
 
 // Two phones.

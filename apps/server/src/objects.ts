@@ -787,10 +787,9 @@ export class Metrics extends DurableObject<Env> {
         played1 INTEGER NOT NULL, played2 INTEGER NOT NULL, finished INTEGER NOT NULL,
         PRIMARY KEY (team, n)
       ) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS solo (
+      CREATE TABLE IF NOT EXISTS solo_days (
         player TEXT NOT NULL, date TEXT NOT NULL,
-        played INTEGER NOT NULL, guessed INTEGER NOT NULL,
-        cleared INTEGER NOT NULL, inOne INTEGER NOT NULL,
+        played INTEGER NOT NULL, cleared INTEGER NOT NULL, inOne INTEGER NOT NULL,
         PRIMARY KEY (player, date)
       ) WITHOUT ROWID;
     `);
@@ -826,16 +825,15 @@ export class Metrics extends DurableObject<Env> {
   }
 
   /** Adds to a player's day in Down to one. Words cleared add up, so each is only sent once. */
-  countSolo({ player, date, played, guessed, cleared, inOne }: SoloRow): void {
+  countSolo({ player, date, played, cleared, inOne }: SoloRow): void {
     this.ctx.storage.sql.exec(
-      `INSERT INTO solo (player, date, played, guessed, cleared, inOne) VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO solo_days (player, date, played, cleared, inOne) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT DO UPDATE SET played = max(played, excluded.played),
-       guessed = max(guessed, excluded.guessed), cleared = cleared + excluded.cleared,
+       cleared = cleared + excluded.cleared,
        inOne = inOne + excluded.inOne`,
       player,
       date,
       played,
-      guessed,
       cleared,
       inOne,
     );
@@ -850,7 +848,7 @@ export class Metrics extends DurableObject<Env> {
         .exec<Row<ExtraRow>>('SELECT team, n, played1, played2, finished FROM extras')
         .toArray(),
       solo: sql
-        .exec<Row<SoloRow>>('SELECT player, date, played, guessed, cleared, inOne FROM solo')
+        .exec<Row<SoloRow>>('SELECT player, date, played, cleared, inOne FROM solo_days')
         .toArray(),
     };
   }
