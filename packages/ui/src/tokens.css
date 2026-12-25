@@ -72,7 +72,7 @@
   --tile-absent-ink: #5f594e;
   --tile-edge: #d3cab8;
   --tile-empty: #cfc6b5;
-  --tile-ghost-ink: #8f8676;
+  --tile-ghost-ink: #716a5c;
 
   /* Seats, as in the share card: purple for one partner, blue for the other. */
   --seat-1: #7a5fcb;
@@ -90,6 +90,7 @@
   --key-bg: #e6e0d4;
   --key-height: 2.625rem;
   --key-ink: #22201c;
+  --key-absent-ink: #6b6457;
   --color-error: #b3261e;
 
   --motion-fast: 120ms;
@@ -115,7 +116,7 @@
   --tile-edge: #14130f;
   --tile-absent-ink: #b0a898;
   --tile-empty: #4a463e;
-  --tile-ghost-ink: #8f8676;
+  --tile-ghost-ink: #9a9181;
   --button-face: #34312b;
   --button-edge: #0d0c0a;
   --button-main-face: #f2efe8;
@@ -123,6 +124,7 @@
   --input-bg: #262420;
   --key-bg: #3d3a34;
   --key-ink: #f2efe8;
+  --key-absent-ink: #a0978a;
   --color-error: #ff8a80;
   color-scheme: dark;
 }
@@ -132,6 +134,7 @@
   :root {
     --tile-right: #0b4a44;
     --tile-absent-ink: #3d3830;
+    --key-absent-ink: #3d3830;
     --color-ink-muted: #3d3830;
   }
 }

@@ -7,6 +7,7 @@ import { endFlights, reducedMotion, shuffleIn } from '../lib/motion';
 import {
   addLetter,
   addGuessLetter,
+  announce,
   backspace,
   busy,
   clearAll,
@@ -128,22 +129,24 @@ export function Hand({ hand }: { hand: readonly string[] }) {
     >
       {order.map((i) => {
         const letter = hand[i] ?? '';
-        return used[i] ? (
-          <span key={i} class="key-slot" data-spot={i} aria-hidden="true" />
-        ) : (
+        // One button either way, so whoever pressed the tile keeps their place.
+        return (
           <button
             key={i}
             type="button"
-            class="key"
-            data-key={letter}
-            data-slot={i}
+            class={used[i] ? 'key-slot' : 'key'}
+            data-key={used[i] ? undefined : letter}
+            data-slot={used[i] ? undefined : i}
             data-spot={i}
+            aria-label={used[i] ? `${upper(letter)}, used` : undefined}
+            aria-disabled={used[i]}
             disabled={busy.value}
             {...onPress(() => {
-              addLetter(letter, i);
+              if (used[i]) announce(`${upper(letter)} is already in your hint.`);
+              else addLetter(letter, i);
             })}
           >
-            {upper(letter)}
+            {!used[i] && upper(letter)}
           </button>
         );
       })}

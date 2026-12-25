@@ -9,7 +9,7 @@ import { WaitingButton } from '../components/WaitingButton';
 import { WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
-import { useFocusOnMount } from '../lib/focus';
+import { useFocusOnMount, useKeepFocus } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import { useTyping } from '../lib/typing';
 import {
@@ -39,6 +39,7 @@ const NO_LETTERS = new Map<string, never>();
  */
 export function FirstTurn() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  useKeepFocus(headingRef);
   useTyping();
   const v = view.value;
   if (!v) return null;

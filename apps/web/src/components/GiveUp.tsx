@@ -1,5 +1,6 @@
 import { partnerOf } from '@two-down/game';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
+import { useKeepFocus } from '../lib/focus';
 import { giveUp, keepPlaying, names, playMode, revealAsk, seat } from '../store';
 
 /**
@@ -17,6 +18,12 @@ export function GiveUp({
   onDone?: () => void;
 }) {
   const [asking, setAsking] = useState(false);
+  // The button and the question take each other's place, and focus goes along.
+  const groupRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useKeepFocus(
+    asking || (playMode.value === 'live' && revealAsk.value !== null) ? groupRef : buttonRef,
+  );
   const done = (act?: () => void) => () => {
     act?.();
     setAsking(false);
@@ -29,7 +36,7 @@ export function GiveUp({
 
   if (ask === me) {
     return (
-      <div class="confirm" role="group" aria-labelledby="reveal-wait">
+      <div ref={groupRef} tabIndex={-1} class="confirm" role="group" aria-labelledby="reveal-wait">
         <p id="reveal-wait">Waiting for {them} to agree to reveal the words.</p>
         <div class="actions">
           <button type="button" class="button button--quiet" onClick={done(keepPlaying)}>
@@ -42,7 +49,7 @@ export function GiveUp({
 
   if (ask !== null) {
     return (
-      <div class="confirm" role="group" aria-labelledby="reveal-asked">
+      <div ref={groupRef} tabIndex={-1} class="confirm" role="group" aria-labelledby="reveal-asked">
         <p id="reveal-asked">{them} wants to reveal both words and end this game.</p>
         <div class="actions">
           <button type="button" class="button button--quiet" onClick={done(keepPlaying)}>
@@ -59,6 +66,7 @@ export function GiveUp({
   if (!asking) {
     return (
       <button
+        ref={buttonRef}
         type="button"
         class="button button--text"
         onClick={() => {
@@ -70,7 +78,13 @@ export function GiveUp({
     );
   }
   return (
-    <div class="confirm" role="group" aria-labelledby="give-up-question">
+    <div
+      ref={groupRef}
+      tabIndex={-1}
+      class="confirm"
+      role="group"
+      aria-labelledby="give-up-question"
+    >
       <p id="give-up-question">
         {live
           ? `Ask ${them} to reveal both words and end this game?`
