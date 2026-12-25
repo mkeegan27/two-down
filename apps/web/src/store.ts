@@ -71,11 +71,13 @@ import {
   loadDraft,
   loadGame,
   loadGuide,
+  loadLearned,
   loadNames,
   loadPlayed,
   saveDraft,
   saveGame,
   saveGuide,
+  saveLearned,
   saveNames,
   savePlayed,
 } from './lib/storage';
@@ -262,6 +264,12 @@ export const guiding = computed(
     team.value.id === guidedTeam.value &&
     canHint(),
 );
+/** See `loadLearned`. */
+const learned = signal(loadLearned());
+/** One player on two phones; on one phone, each seat is someone new. */
+const learner = () => (playMode.value === 'live' ? 'two-phones' : `seat-${seat.value}`);
+/** Whether this player has yet to play a turn with both words up, so it says what a turn is. */
+export const newToTurns = computed(() => !learned.value.includes(learner()));
 /** The join code this page was opened with, if any. */
 export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
@@ -688,6 +696,12 @@ function setGuide(teamId: string | null): void {
   if (guidedTeam.value === teamId) return;
   guidedTeam.value = teamId;
   saveGuide(teamId);
+}
+
+function learnTurn(): void {
+  if (!newToTurns.value) return;
+  learned.value = [...learned.value, learner()];
+  saveLearned(learned.value);
 }
 
 /** Fresh slate for a turn: empty drafts, keys on whichever word can take a move. */
@@ -1867,7 +1881,9 @@ function onRoomMessage(message: ServerMessage): void {
     draft.value = [];
     guessDraft.value = '';
     notice.value = null;
+    // The guided first turn has one thing to do, so it doesn't count.
     if (guiding.value) setGuide(null);
+    else if (screen.value === 'turn') learnTurn();
     if (screen.value === 'sign-hint') {
       if (team.value && roomKey.value)
         saveDraft(team.value.id, { game: roomKey.value, hint: [], guess: '' });
@@ -2100,6 +2116,7 @@ async function submit(move: Move, words: string[]): Promise<void> {
       }
       return;
     }
+    learnTurn();
     game.value = result.state;
     draft.value = [];
     guessDraft.value = '';

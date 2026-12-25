@@ -385,3 +385,36 @@ test('starts fresh instead of breaking on a game saved by an older version', asy
   await page.reload();
   await expect(page.getByRole('button', { name: 'Same room? One phone' })).toBeVisible();
 });
+
+test('says what a turn is until each player has had one, and keeps How to play in the menu', async ({
+  page,
+}) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  await expect(page.getByText('Give Maya a hint, or guess your word.')).toBeVisible();
+  await page.keyboard.type('hare');
+
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await menu.click();
+  await page.getByRole('button', { name: 'How to play' }).click();
+  const sheet = page.getByRole('dialog', { name: 'How to play' });
+  await expect(sheet).toContainText('Your 11 tiles');
+  await expectNoAxeViolations(page);
+  // The keys aren't the game's while the sheet is up.
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('s');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(menu).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Play HARE' })).toBeVisible();
+  await page.getByRole('button', { name: 'Play HARE' }).click();
+
+  // The second player on this phone is new to it too.
+  await startTurn(page, 'Maya');
+  await expect(page.getByText('Give Sam a hint, or guess your word.')).toBeVisible();
+  await page.keyboard.type('hold');
+  await page.keyboard.press('Enter');
+
+  await startTurn(page, 'Sam');
+  await expect(page.getByText(/or guess your word/)).toHaveCount(0);
+});

@@ -27,6 +27,7 @@ import {
   mode,
   myTurn,
   names,
+  newToTurns,
   notice,
   partnerSpelling,
   practicing,
@@ -118,7 +119,7 @@ function BothWords() {
       <TopBar
         turns={v.turns}
         onBack={leaveGame}
-        menu={<GameMenu reveal={live} />}
+        menu={<GameMenu reveal={live} howTo={mineLength} />}
         tag={
           practicing.value
             ? 'Practice'
@@ -211,10 +212,17 @@ function BothWords() {
       <div class={done ? 'controls controls--done' : 'controls'} inert={done}>
         {/* Your partner asking to reveal is the one thing from the menu that shows here. */}
         {live && revealAsk.value === them && <GiveUp />}
-        {notice.value && (
+        {notice.value ? (
           <p class="notice" role="alert">
             {notice.value}
           </p>
+        ) : (
+          both &&
+          !waiting &&
+          !done &&
+          newToTurns.value && (
+            <p class="notice notice--quiet">Give {n[them]} a hint, or guess your word.</p>
+          )
         )}
         {both && (
           <div class="mode-toggle" role="group" aria-label="Keyboard">
