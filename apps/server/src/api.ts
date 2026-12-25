@@ -1,6 +1,6 @@
 /**
  * The Worker's stateless routes: health, a day's puzzle for the one-phone
- * game, and word checks. The schedule and the play dictionary never ship in
+ * game, words the daily has had, and word checks. The schedule and the play dictionary never ship in
  * the static site, so the one-phone game asks for them here.
  *
  * Two-phone play goes through `live.ts` and the Durable Objects instead.
@@ -78,6 +78,11 @@ export function handle(request: Request, now: Date = new Date()): Response {
   const puzzleDate = /^\/api\/puzzle\/([^/]+)$/.exec(pathname)?.[1];
   if (puzzleDate !== undefined) return puzzle(puzzleDate, now);
 
+  if (pathname === '/api/played') {
+    const words = playedWords(now);
+    return json({ words }, { headers: { 'cache-control': 'private, max-age=3600' } });
+  }
+
   if (pathname === '/api/words') return checkWords(url.searchParams.get('w') ?? '');
 
   return notFound();
@@ -102,6 +107,22 @@ function puzzle(date: string, now: Date): Response {
     // It holds both answers: keep it out of shared caches.
     { headers: { 'cache-control': 'private, no-store' } },
   );
+}
+
+/** How many days after a puzzle's date its words can turn up elsewhere. Always 3 full days, in any time zone. */
+const PLAYED_AFTER_DAYS = 4;
+
+/**
+ * The daily's past words, oldest first, for Down to one. The list only
+ * ever grows at the end.
+ */
+export function playedWords(now: Date): string[] {
+  const last = addDays(now.toISOString().slice(0, 10), -PLAYED_AFTER_DAYS);
+  const words: string[] = [];
+  for (let date = puzzles.schedule.start; date <= last; date = addDays(date, 1)) {
+    for (const { word } of puzzleOn(date)?.words ?? []) words.push(word);
+  }
+  return words;
 }
 
 /**

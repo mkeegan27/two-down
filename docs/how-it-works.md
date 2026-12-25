@@ -85,6 +85,18 @@ A button that needs the server goes down and stays down until there's an answer 
 
 Quick answers show no words. After 4 seconds a wait says it's still trying, and after 10 a request gives up, so the screen can say what went wrong. The start and stats screens open on what they last showed, kept on the phone. With Reduce Motion on, nothing moves and a short line says it's loading.
 
+## Down to one
+
+A game for one player (`/down-to-one`). You see a word, and thousands of everyday words are possible. Each hint you give for it rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Every word has at least one hint that does it alone. The words have 6 to 8 letters, and no familiar word inside to give away as a hint. About one in six does have one, and there it's off limits: no START for STARTS. After every second word comes one of the daily's, oldest first, once everyone has had 3 full days since it was played (`/api/played`). The rest are ones the daily never uses (`tools/wordbank/src/solo.ts`).
+
+Down to one keeps your scores on the server, with your list of puzzles (`apps/server/src/down-to-one.ts`, `player.ts`). They go by the same cookie, so they're on every phone the server knows is yours, and a phone whose cookies are cleared starts over. The server plays the hints behind a score again before keeping it. The phone has a copy (`loadSolo` in `apps/web/src/lib/storage.ts`), so the game never waits: opening it brings the two up to date (`lab/solo/sync.ts`), and a score that couldn't be sent goes along then. Fewer hints is better, and then fewer letters, so a word done in one hint can still be beaten with a shorter one. `/down-to-one/words` lists your words with your best hint for each, and opening one shows every best you've had and what's left to aim for: `fewest` in `solo.json` is the length of the shortest familiar hint. The daily's words don't have one, because working it out on a phone takes too long. The results don't list hints that would do better, since that would spoil another go.
+
+The start screen has a row for the game (`components/SoloRow.tsx`). Once you've cleared a word, it turns into a card with the main button while your partner has the move. Someone who's never played 2 Down doesn't see it: their first screen is about playing with a friend. The game is a separate file, downloaded when it's opened, and it opens in place like any other screen (`lib/lab.ts`).
+
+## The lab
+
+`/lab` holds experiments that aren't part of the app, in the same file as Down to one. Nothing links to it. Each experiment is one entry in `apps/web/src/lab/Lab.tsx`, with its pages under `/lab/<name>`. There's one now, **What fits?** (`/lab/what-fits`): you get a hint and its colors, and find the 1 to 4 words they fit. Nothing is saved from it.
+
 ## Leaving and deleting
 
-Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. So does each player's list of puzzles, until it has gone unused for 400 days. `/privacy` says all this to players.
+Leaving a team deletes that player's name, seat and notifications, in the team and in every game room. The partner keeps the games and can invite someone back. Once both have left, or nobody has opened the team for 400 days, its alarm deletes the rooms and then the team. The metrics rows stay, since they hold no names. So do each player's list of puzzles and Down to one scores, until they've gone unused for 400 days. `/privacy` says all this to players.

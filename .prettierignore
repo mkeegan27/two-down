@@ -5,6 +5,7 @@ playwright-report/
 test-results/
 data/bank.json
 data/puzzles.json
+data/solo.json
 data/puzzles.enc.json
 data/dictionary.txt
 data/familiarity.tsv

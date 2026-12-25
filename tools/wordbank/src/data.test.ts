@@ -7,6 +7,7 @@ import { weekday } from '@two-down/game';
 import { describe, expect, it } from 'vitest';
 import { buildBank, readBank, readReview, serializeBank } from './bank.ts';
 import { schedulable } from './schedule.ts';
+import { buildSolo, serializeSolo, type SoloData } from './solo.ts';
 import { buildSamples, serializeSamples } from './samples.ts';
 import { dataPath, readDictionary, readFamiliarity } from './words.ts';
 
@@ -64,6 +65,33 @@ describe('sample puzzles', () => {
     expect(puzzles.length % 7).toBe(0);
     for (const { date, words } of puzzles) {
       expect(words[0].word.length).toBe(weekday(date) === 0 ? 8 : 7);
+    }
+  });
+});
+
+describe('the lab’s solo puzzles', () => {
+  it('are what is committed', { timeout: 60_000 }, () => {
+    const rebuilt = serializeSolo(buildSolo(bank, readFamiliarity(), readReview().vetoed));
+    expect(rebuilt === read('solo.json')).toBe(true);
+  });
+
+  it('use no word a real puzzle can', () => {
+    const real = new Set(schedulable(bank, false).map((w) => w.word));
+    const { downToOne, whatFits } = JSON.parse(read('solo.json')) as SoloData;
+    const words = [...downToOne.map((t) => t.word), ...whatFits.flatMap((r) => r.fits)];
+    expect(words.filter((w) => real.has(w))).toEqual([]);
+  });
+
+  it('leave no obvious hint inside a word, unless it’s off limits', () => {
+    const { downToOne } = JSON.parse(read('solo.json')) as SoloData;
+    const familiarity = readFamiliarity();
+    const obvious = [...familiarity.keys()].filter(
+      (w) => w.length >= 5 && w.length <= 7 && (familiarity.get(w) ?? 0) >= 3.8,
+    );
+    for (const { word, offLimits, best } of downToOne) {
+      const inside = obvious.filter((w) => w !== word && word.includes(w));
+      expect(inside.filter((w) => !offLimits || !w.includes(offLimits))).toEqual([]);
+      if (offLimits) expect(best.filter((h) => h.includes(offLimits))).toEqual([]);
     }
   });
 });

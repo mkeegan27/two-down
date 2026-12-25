@@ -22,7 +22,7 @@ export interface LimitEnv extends LiveLimitEnv {
 }
 
 /** Routes that never touch a Durable Object. */
-const STATELESS = /^\/api\/(health$|words$)/;
+const STATELESS = /^\/api\/(health$|played$|words$)/;
 
 /** The most one request counts for, so someone with many partners can still open the app. */
 const MOST_AT_ONCE = 6;

@@ -40,4 +40,4 @@ A private page shows how many pairs play, how many come back the next day and a 
 PRACTICE_ADMIN_TOKEN=... pnpm metrics:link
 ```
 
-One `Metrics` Durable Object keeps one row per pair per day: a team id, the date, the turns and the result, never a name or a word. It also keeps one row per extra game: which of the two players has taken a turn in it, and whether it's finished. The daily numbers count two-phone daily games only. The link comes from the same token as practice keys, so changing the token changes the link.
+One `Metrics` Durable Object keeps one row per pair per day: a team id, the date, the turns and the result, never a name or a word. It also keeps one row per extra game: which of the two players has taken a turn in it, and whether it's finished. Down to one has one row per player per day: whether they gave a hint, and how many words they cleared for the first time. Replays aren't counted, and neither is What fits?. The daily numbers count two-phone daily games only. The link comes from the same token as practice keys, so changing the token changes the link.

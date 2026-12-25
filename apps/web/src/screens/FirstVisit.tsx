@@ -5,7 +5,9 @@ import { HowToButton } from '../components/HowToButton';
 import { GoButton } from '../components/GoButton';
 import { InAppWarning } from '../components/InAppWarning';
 import { Mark } from '../components/Mark';
+import { hasSoloWords } from '../components/SoloRow';
 import { useFocusOnMount } from '../lib/focus';
+import { openLab } from '../lib/lab';
 import { inHomeScreenApp } from '../lib/push';
 import { notice, play, playTogether, screen, startSolo, today } from '../store';
 
@@ -53,6 +55,11 @@ export function FirstVisit() {
           <button type="button" class="link-button" onClick={openCode}>
             Already playing in your browser?
           </button>
+        )}
+        {hasSoloWords() && (
+          <GoButton class="link-button" onClick={() => void openLab('/down-to-one/words')}>
+            Your words in Down to one
+          </GoButton>
         )}
         <div class="first-more">
           <button type="button" class="link-button" onClick={play}>

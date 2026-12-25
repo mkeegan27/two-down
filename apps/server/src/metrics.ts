@@ -8,6 +8,9 @@
  * players has taken a turn in it and whether it's finished. They stay out of
  * every number about the daily.
  *
+ * Down to one, the solo game, has a row per player per day, under the same
+ * random number as their scores.
+ *
  * Pure functions over those rows, so the arithmetic is tested without a runtime.
  */
 
@@ -46,6 +49,29 @@ export interface ExtraMetrics {
   finished: number;
 }
 
+/** A player's day in Down to one. */
+export interface SoloRow {
+  player: string;
+  date: IsoDate;
+  /** Gave a hint. */
+  played: 0 | 1;
+  /** Words cleared for the first time, and how many of those took one hint. */
+  cleared: number;
+  inOne: number;
+}
+
+export interface SoloMetrics {
+  /** People who've given a hint. */
+  people: number;
+  playedToday: number;
+  playedThisWeek: number;
+  /** As for pairs. */
+  nextDay: Share;
+  weekLater: Share;
+  /** Words cleared in one hint, of all those cleared. */
+  inOne: Share;
+}
+
 /** `count` out of `of`; the page shows both, since a percentage of a few pairs misleads. */
 export interface Share {
   count: number;
@@ -75,37 +101,44 @@ export interface MetricsReport {
   /** Mean turns over the games solved, or null before the first. */
   averageTurns: number | null;
   extras: ExtraMetrics;
+  solo: SoloMetrics;
   /** The last two weeks, newest first. */
   days: DayMetrics[];
 }
 
 const DAYS_SHOWN = 14;
 
+/** Which days each pair or player played on. */
+function datesBy(rows: readonly { who: string; date: IsoDate }[]): Map<string, Set<IsoDate>> {
+  const dates = new Map<string, Set<IsoDate>>();
+  for (const { who, date } of rows) dates.set(who, (dates.get(who) ?? new Set()).add(date));
+  return dates;
+}
+
+/** How many played exactly `after` days after their first, of those for whom that day is over. */
+function cameBack(played: Map<string, Set<IsoDate>>, after: number, today: IsoDate): Share {
+  const share = { count: 0, of: 0 };
+  for (const dates of played.values()) {
+    const first = [...dates].reduce((a, b) => (a < b ? a : b));
+    const day = addDays(first, after);
+    if (day >= today) continue;
+    share.of++;
+    if (dates.has(day)) share.count++;
+  }
+  return share;
+}
+
 export function metricsReport(
   pairs: readonly PairRow[],
   games: readonly GameRow[],
   today: IsoDate,
   extras: readonly ExtraRow[] = [],
+  solo: readonly SoloRow[] = [],
 ): MetricsReport {
   const weekStart = addDays(today, -6);
   const inWeek = (date: IsoDate) => date >= weekStart && date <= today;
 
-  const datesByTeam = new Map<string, Set<IsoDate>>();
-  for (const { team, date } of games) {
-    const dates = datesByTeam.get(team) ?? new Set();
-    datesByTeam.set(team, dates.add(date));
-  }
-  const cameBack = (after: number): Share => {
-    const share = { count: 0, of: 0 };
-    for (const dates of datesByTeam.values()) {
-      const first = [...dates].reduce((a, b) => (a < b ? a : b));
-      const day = addDays(first, after);
-      if (day >= today) continue;
-      share.of++;
-      if (dates.has(day)) share.count++;
-    }
-    return share;
-  };
+  const byTeam = datesBy(games.map(({ team, date }) => ({ who: team, date })));
 
   const past = games.filter((g) => g.date < today);
   const finished = games.filter((g) => g.result !== null);
@@ -117,12 +150,13 @@ export function metricsReport(
     newThisWeek: pairs.filter((p) => inWeek(p.paired)).length,
     playedToday: games.filter((g) => g.date === today).length,
     playedThisWeek: new Set(games.filter((g) => inWeek(g.date)).map((g) => g.team)).size,
-    nextDay: cameBack(1),
-    weekLater: cameBack(7),
+    nextDay: cameBack(byTeam, 1, today),
+    weekLater: cameBack(byTeam, 7, today),
     finished: { count: past.filter((g) => g.result !== null).length, of: past.length },
     solved: { count: solved.length, of: finished.length },
     averageTurns: solved.length === 0 ? null : solvedTurns / solved.length,
     extras: extraMetrics(extras),
+    solo: soloMetrics(solo, today),
     days: Array.from({ length: DAYS_SHOWN }, (_, i) => {
       const date = addDays(today, -i);
       const played = games.filter((g) => g.date === date);
@@ -149,5 +183,22 @@ function extraMetrics(rows: readonly ExtraRow[]): ExtraMetrics {
     pairs: new Set(played.map((r) => r.team)).size,
     games: played.length,
     finished: played.filter((r) => r.finished).length,
+  };
+}
+
+function soloMetrics(rows: readonly SoloRow[], today: IsoDate): SoloMetrics {
+  const weekStart = addDays(today, -6);
+  const played = rows.filter((r) => r.played);
+  const people = datesBy(played.map(({ player, date }) => ({ who: player, date })));
+  const count = (test: (dates: IsoDate[]) => boolean) =>
+    [...people.values()].filter((dates) => test([...dates])).length;
+  const sum = (key: 'cleared' | 'inOne') => rows.reduce((total, r) => total + r[key], 0);
+  return {
+    people: people.size,
+    playedToday: count((dates) => dates.includes(today)),
+    playedThisWeek: count((dates) => dates.some((d) => d >= weekStart && d <= today)),
+    nextDay: cameBack(people, 1, today),
+    weekLater: cameBack(people, 7, today),
+    inOne: { count: sum('inOne'), of: sum('cleared') },
   };
 }

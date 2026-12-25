@@ -38,6 +38,8 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Notifications:** `apps/server/src/notices.ts` (what they say), `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`
 - **Which words a game gets** (one list per player, so nobody meets the same words twice): `apps/server/src/words.ts`, `player.ts`. Every joining order has a test in `partners.test.ts`; run it after any change to invites, teams or puzzle picking
 - **Extra games** (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
+- **Down to one** (the game for one player, `/down-to-one`): `apps/web/src/lab/solo/`, `components/SoloRow.tsx`, `lib/lab.ts`, `packages/game/src/down-to-one.ts`, and its scores in `apps/server/src/down-to-one.ts`
+- **Lab** (experiments at `/lab`, which nothing links to): `apps/web/src/lab/`
 - **Games a pair has finished:** `finishedGames` in `apps/server/src/teams.ts`, `screens/Games.tsx`, `screens/PastGame.tsx`. Results share `components/GameResult.tsx`
 - **Email sign-up:** `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
 - **Rate limits:** `apps/server/src/limits.ts`. Only `e2e/limits.spec.ts` plays with them on

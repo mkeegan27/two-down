@@ -9,6 +9,7 @@ pnpm wordbank:dictionary   # 1. ENABLE, checked against a pinned SHA-256, minus 
 .venv/bin/python tools/wordbank/freq.py   # 2. familiarity snapshot (the one Python step, rarely rerun)
 pnpm bank:build            # 3. secret-word candidates + decoys (about 40 s)
 pnpm puzzles:samples       # 4. the sample puzzles tests and previews play
+pnpm puzzles:solo          # puzzles for the lab's solo games
 pnpm puzzles:build         # 5. the real puzzles (needs the key)
 pnpm puzzles:preview 2027-03   # read a month of real puzzles, spoilers and all (needs the key)
 pnpm bank:review           # approve or veto words, one keypress each

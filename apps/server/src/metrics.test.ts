@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { metricsReport, type GameRow } from './metrics';
+import { metricsReport, type GameRow, type SoloRow } from './metrics';
 import { metricsPage } from './metrics-page';
 
 const TODAY = '2027-01-20';
@@ -95,5 +95,39 @@ describe('metricsReport', () => {
     ]);
     expect(report.extras).toEqual({ people: 3, pairs: 2, games: 3, finished: 1 });
     expect(report.playedThisWeek).toBe(0);
+  });
+
+  it('counts Down to one by player, apart from the pairs', () => {
+    const day = (player: string, date: string, more: Partial<SoloRow> = {}): SoloRow => ({
+      player,
+      date,
+      played: 1,
+      cleared: 0,
+      inOne: 0,
+      ...more,
+    });
+    const report = metricsReport(
+      [],
+      [],
+      TODAY,
+      [],
+      [
+        day('a', '2027-01-10', { cleared: 3, inOne: 2 }),
+        day('a', '2027-01-11'),
+        day('b', '2027-01-11'),
+        day('b', TODAY, { cleared: 1 }),
+        day('c', '2027-01-19'),
+      ],
+    );
+    expect(report.solo).toEqual({
+      people: 3,
+      playedToday: 1,
+      playedThisWeek: 2,
+      nextDay: { count: 1, of: 2 },
+      weekLater: { count: 0, of: 2 },
+      inOne: { count: 2, of: 4 },
+    });
+    expect(report).toMatchObject({ playedThisWeek: 0, nextDay: { count: 0, of: 0 } });
+    expect(metricsPage(report)).toContain('2 in one hint');
   });
 });

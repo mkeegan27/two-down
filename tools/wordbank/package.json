@@ -12,6 +12,7 @@
     "new-key": "node src/cli/new-key.ts",
     "unlock": "node src/cli/unlock.ts",
     "samples": "node src/cli/samples.ts",
+    "solo": "node src/cli/solo.ts",
     "preview": "node src/cli/preview.ts",
     "typecheck": "tsc -p ."
   },
