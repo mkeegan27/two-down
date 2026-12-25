@@ -80,6 +80,18 @@ describe('a new friend', () => {
     expect(await playOut(team, sam, maya)).toBe(dayKey(TODAY));
   });
 
+  it('counts one game a day with you, and keeps how long its words were', async () => {
+    const team = await pairUp(sam, maya);
+    const counted = async () => {
+      const { pair, latest } = await sam.phone.stats(team);
+      return { played: pair.played, length: latest?.length };
+    };
+    await playOut(team, sam, maya);
+    expect(await counted()).toEqual({ played: 1, length: 6 });
+    await playOut(team, sam, maya);
+    expect(await counted()).toEqual({ played: 1, length: 7 });
+  });
+
   it.each(['the sender', 'the friend'])(
     'gets other words next when %s has had the day’s',
     async (who) => {

@@ -923,7 +923,9 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
   /** The finished game's summary, or null if there's no game or it's still going. */
   summary(): GameSummary | null {
     const room = this.game;
-    return room && counts(room) ? summarize(room.date, room.state, room.gaveUp) : null;
+    if (!room || !counts(room)) return null;
+    const { state } = room;
+    return summarize(room.date, state, room.gaveUp, state.puzzle.words[1].word.length);
   }
 
   protected override async play(

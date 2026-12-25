@@ -31,10 +31,20 @@ export interface GameSummary {
    * Missing from games summed up before this was kept.
    */
   best?: { seat: Seat; steps: number } | null;
+  /**
+   * How long both words were. Missing from games summed up before this was
+   * kept, which were all the day's puzzle: `wordLengthOn` has theirs.
+   */
+  length?: number;
 }
 
 /** A finished game's summary, or null while it's still being played. */
-export function summarize(date: IsoDate, game: Progress, gaveUp: boolean): GameSummary | null {
+export function summarize(
+  date: IsoDate,
+  game: Progress,
+  gaveUp: boolean,
+  length: number,
+): GameSummary | null {
   const status = gameStatus(game);
   if (status === 'playing' && !gaveUp) return null;
   const solvedOn: Record<Seat, number | null> = { 1: null, 2: null };
@@ -55,6 +65,7 @@ export function summarize(date: IsoDate, game: Progress, gaveUp: boolean): GameS
     misses,
     hints,
     best: best && { seat: best.hint.seat, steps: best.steps },
+    length,
   };
 }
 

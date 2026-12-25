@@ -58,7 +58,7 @@ The day's puzzle is the same for everyone, so once you've played it with one per
 - **A link without a hint** has no words until someone joins. Whoever sent it goes first.
 - **Two people are only ever one team.** Inviting each other, or sending a partner a new link, puts the game on the team they have, and phones that were on the other one follow it there.
 - **A used link** says someone got there first and offers to leave its sender a hint. Whoever used it goes straight back to their game.
-- **One game a day with each partner counts** toward stats and streaks, the day's or an invite's. If they play both, the day's stands.
+- **One game a day with each partner counts** toward stats and streaks, the day's or an invite's. If they play both, the day's stands. Each saved result notes how long the words were, though stats don't split by it.
 - **When someone has had every puzzle there is**, they get the one they had longest ago.
 
 `apps/server/src/partners.test.ts` has a test for each order people can join in, and `partners-orders.test.ts` tries every short order, then random long ones with four people acting at once. `ORDER_STEPS` and `ORDER_RUNS` make it look further.

@@ -37,11 +37,11 @@ function game(date: string, turns: number, result: GameSummary['result'] = 'won'
 
 describe('summarize', () => {
   it('waits for the game to end', () => {
-    expect(summarize('2026-12-18', progress(WON.slice(0, 4)), false)).toBeNull();
+    expect(summarize('2026-12-18', progress(WON.slice(0, 4)), false, 7)).toBeNull();
   });
 
   it('counts turns, solves, misses and hints for each seat', () => {
-    expect(summarize('2026-12-18', progress(WON), false)).toEqual({
+    expect(summarize('2026-12-18', progress(WON), false, 7)).toEqual({
       date: '2026-12-18',
       result: 'won',
       turns: 5,
@@ -49,6 +49,7 @@ describe('summarize', () => {
       misses: { 1: 1, 2: 0 },
       hints: { 1: 1, 2: 1 },
       best: { seat: 1, steps: 7 },
+      length: 7,
     });
   });
 
@@ -57,29 +58,29 @@ describe('summarize', () => {
       { kind: 'hint', seat: 1, word: 'coo', colors: ['grey', 'grey', 'grey'] },
       ...WON.slice(3),
     ];
-    expect(summarize('2026-12-18', progress(turns), false)?.best).toBeNull();
+    expect(summarize('2026-12-18', progress(turns), false, 7)?.best).toBeNull();
   });
 
   it('leaves passes out of the turns, and out of the turn each word was solved on', () => {
     const turns: Turn[] = [...WON.slice(0, 4), { kind: 'pass', seat: 1 }];
     turns.push({ kind: 'hint', seat: 2, word: 'hold', colors: [] }, ...WON.slice(4));
-    expect(summarize('2026-12-18', progress(turns), false)).toMatchObject({
+    expect(summarize('2026-12-18', progress(turns), false, 7)).toMatchObject({
       turns: 6,
       solvedOn: { 1: 6, 2: 4 },
     });
   });
 
   it('records a reveal, keeping the word that was solved', () => {
-    const summary = summarize('2026-12-18', progress(WON.slice(0, 4)), true);
+    const summary = summarize('2026-12-18', progress(WON.slice(0, 4)), true, 7);
     expect(summary).toMatchObject({ result: 'revealed', turns: 4, solvedOn: { 1: null, 2: 4 } });
   });
 
   it('records a game lost at the cap', () => {
-    expect(summarize('2026-12-18', progress(WON.slice(0, 3), 3), false)?.result).toBe('lost');
+    expect(summarize('2026-12-18', progress(WON.slice(0, 3), 3), false, 7)?.result).toBe('lost');
   });
 
   it('never holds a letter of the puzzle', () => {
-    expect(JSON.stringify(summarize('2026-12-18', progress(WON), false))).not.toMatch(
+    expect(JSON.stringify(summarize('2026-12-18', progress(WON), false, 7))).not.toMatch(
       /hare|hold|dolph|harvest/i,
     );
   });
@@ -191,6 +192,6 @@ describe('games that finish late', () => {
   });
 
   it('keeps a win a win, even if the words were then revealed', () => {
-    expect(summarize('2026-12-18', progress(WON), true)?.result).toBe('won');
+    expect(summarize('2026-12-18', progress(WON), true, 7)?.result).toBe('won');
   });
 });

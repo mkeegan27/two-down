@@ -15,6 +15,7 @@ import {
   type Seat,
   type ServerMessage,
   type TeamInfo,
+  type TeamStats,
 } from '@two-down/game';
 import { EXTRA_COUNT, puzzleFrom, puzzleOn } from '../api.ts';
 import { handleLive } from '../live.ts';
@@ -241,6 +242,10 @@ export class Phone {
 
   teams(): Promise<TeamInfo[]> {
     return this.read<TeamInfo[]>('/api/teams');
+  }
+
+  stats(teamId: string): Promise<TeamStats> {
+    return this.read<TeamStats>(`/api/team/stats?team=${teamId}`);
   }
 
   async start(teamId: string): Promise<Today> {
