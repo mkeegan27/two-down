@@ -1,18 +1,19 @@
-import { BackButton } from '@two-down/ui';
+import { BackButton, Tile } from '@two-down/ui';
 import { useState } from 'preact/hooks';
+import { GoButton } from '../../components/GoButton';
 import { GuessKeys } from '../../components/Keys';
 import { TileRow } from '../../components/TileRow';
 import { WordPanel } from '../../components/WordPanel';
 import { describeError, upper } from '../../lib/describe';
 import { useFocusOnMount } from '../../lib/focus';
 import { knowledge } from '../../lib/knowledge';
-import { straighten, wave } from '../../lib/motion';
+import { noteBoard, straighten, wave } from '../../lib/motion';
 import { useTyping } from '../../lib/typing';
 import { announce, busy, guessDraft, notice } from '../../store';
-import { go, path } from '../path';
-import { clearTyping, isRealWord, refuse, useLetters } from '../table';
+import { go, over, path } from '../path';
+import { clearTyping, isRealWord, refuse, useLanding, useLetters } from '../table';
 import { BadLink } from './BadLink';
-import { fits, POSSIBLE, readRiddle, riddleAddress, RIDDLES, type Riddle } from './rules';
+import { fits, readRiddle, riddleAddress, RIDDLES, type Riddle } from './rules';
 
 /** /lab/what-fits/3 is a hint, to find every word it could mean. */
 export function WhatFits() {
@@ -23,18 +24,17 @@ export function WhatFits() {
 
 function Play({ riddle }: { riddle: Riddle }) {
   const [found, setFound] = useState<readonly string[]>([]);
-  const [ended, setEnded] = useState(false);
-  if (ended) return <Result riddle={riddle} found={found} />;
+  if (over.value) return <Result riddle={riddle} found={found} />;
   return (
     <Round
       riddle={riddle}
       found={found}
       onFind={(word) => {
         setFound([...found, word]);
-        if (found.length + 1 === riddle.fits.length) setEnded(true);
+        if (found.length + 1 === riddle.fits.length) over.value = true;
       }}
       onEnd={() => {
-        setEnded(true);
+        over.value = true;
       }}
     />
   );
@@ -51,7 +51,7 @@ function Round({
   onFind: (word: string) => void;
   onEnd: () => void;
 }) {
-  const length = POSSIBLE[0]?.length ?? 0;
+  const length = riddle.fits[0]?.length ?? 0;
   useLetters(length);
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const [missed, setMissed] = useState(false);
@@ -60,6 +60,7 @@ function Round({
   const clues = [{ word: hint, colors: [...colors] }];
   const facts = knowledge(length, clues);
   const typed = guessDraft.value;
+  useLanding('.found .step-tiles');
 
   async function guess() {
     if (busy.value) return;
@@ -76,6 +77,7 @@ function Round({
     if (riddle.fits.includes(word)) {
       await straighten(true);
       await wave();
+      noteBoard(true);
       clearTyping();
       announce(`${upper(word)} fits. ${found.length + 1} of ${total} found.`);
       onFind(word);
@@ -113,6 +115,9 @@ function Round({
         length={length}
         facts={facts}
         clues={clues}
+        // Set down as the page opens, not again after a guess.
+        fresh={found.length === 0 && !missed ? 1 : 0}
+        before={knowledge(length, [])}
         cluesLabel="The hint"
         input={{
           word: typed,
@@ -129,8 +134,21 @@ function Round({
       />
       {found.length > 0 && (
         <ul class="found" aria-label="Words you’ve found">
-          {found.map((word) => (
-            <li key={word}>{upper(word)}</li>
+          {found.map((word, i) => (
+            <li key={word}>
+              <span class="visually-hidden">{upper(word)}</span>
+              <span class="step-tiles" aria-hidden="true">
+                {Array.from(word, (letter, n) => (
+                  <Tile
+                    key={n}
+                    letter={letter}
+                    state="right"
+                    small
+                    data-leaves={`found-${i}-${n}`}
+                  />
+                ))}
+              </span>
+            </li>
           ))}
         </ul>
       )}
@@ -154,14 +172,14 @@ function Round({
               Show me
             </button>
           )}
-          <button
-            type="button"
+          <GoButton
             class="button button--primary controls-go"
-            disabled={busy.value}
+            doing="Checking"
+            only
             onClick={() => void guess()}
           >
             Guess
-          </button>
+          </GoButton>
         </div>
       </div>
     </main>
@@ -183,8 +201,14 @@ function Result({ riddle, found }: { riddle: Riddle; found: readonly string[] })
               ? 'You got it'
               : `You got all ${total}`}
         </h1>
-        {found.map((word) => (
-          <TileRow key={word} word={word} label="Found" />
+        {found.map((word, i) => (
+          <TileRow
+            key={word}
+            word={word}
+            label="Found"
+            // The last one comes from the row it was typed in, and the others from the list.
+            travels={missed.length === 0 && i === found.length - 1 ? 'played' : `found-${i}`}
+          />
         ))}
         {missed.length > 0 && (
           <p class="muted">

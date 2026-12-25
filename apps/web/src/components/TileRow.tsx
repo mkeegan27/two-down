@@ -15,7 +15,7 @@ export function TileRow({
   /** Said before the word, e.g. "Your hint". */
   label: string;
   /** Which tiles these are, on their way between screens (`lib/transition.ts`). */
-  travels?: 'played' | 'given';
+  travels?: string;
 }) {
   return (
     <p class="tile-row">

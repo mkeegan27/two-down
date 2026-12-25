@@ -1,7 +1,7 @@
 /**
  * What the one-phone game keeps on the device: today's game, so a reload or
  * a locked phone doesn't lose it, and the two players' names. Nothing leaves
- * the phone. A two-phone game lives on the server; the phone keeps only its
+ * the phone, and neither do its scores in the solo game. A two-phone game lives on the server; the phone keeps only its
  * seat cookie, which no script can read, the hint or guess being tried out, and
  * what the start and stats screens last showed.
  */
@@ -200,6 +200,38 @@ export function loadNames(): Names | null {
 
 export function saveNames(names: Names): void {
   write(NAMES_KEY, [names[1], names[2]]);
+}
+
+/** A word cleared in Down to one, the solo game. */
+export interface SoloWord {
+  id: string;
+  word: string;
+  /** Each best in turn, as the hints that did it. The last one stands. */
+  bests: readonly (readonly string[])[];
+}
+
+/** Down to one's scores. Only this phone has them. */
+export interface SoloScores {
+  /** Bumped whenever the shape changes, like VERSION above. */
+  version: typeof SOLO_VERSION;
+  /** In the order they were first cleared. */
+  words: readonly SoloWord[];
+  /** The word to play next. */
+  next: { id: string; word: string } | null;
+}
+
+const SOLO_VERSION = 1;
+const SOLO_KEY = `${PREFIX}down-to-one`;
+
+export function loadSolo(): SoloScores {
+  const saved = read(SOLO_KEY) as SoloScores | null;
+  return saved?.version === SOLO_VERSION && Array.isArray(saved.words)
+    ? saved
+    : { version: SOLO_VERSION, words: [], next: null };
+}
+
+export function saveSolo(scores: SoloScores): void {
+  write(SOLO_KEY, scores);
 }
 
 /** Whether this phone has ever been on a team or started a one-phone game. */

@@ -1,5 +1,6 @@
 import { Component, type ComponentChildren } from 'preact';
 import { announcement, goToStart, playMode, restart, screen, type Screen } from './store';
+import { labPage } from './lib/lab';
 import { AboutScreen } from './screens/About';
 import { HandoffScreen } from './screens/Handoff';
 import { CodeScreen } from './screens/Code';
@@ -46,9 +47,16 @@ const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   results: ResultsScreen,
   about: AboutScreen,
   privacy: PrivacyScreen,
+  lab: LabScreen,
   moved: MovedScreen,
   'not-found': NotFoundScreen,
 };
+
+/** The lab has its own live region, for when it's opened by its address. */
+function LabScreen() {
+  const Lab = labPage.value;
+  return Lab && <Lab />;
+}
 
 export function App() {
   const Screen = SCREENS[screen.value];
@@ -58,9 +66,11 @@ export function App() {
         <Screen />
       </Recover>
       {/* One polite live region for the whole app. It's always in the page, so changes are read. */}
-      <p class="visually-hidden" role="status" aria-live="polite">
-        {announcement.value}
-      </p>
+      {screen.value !== 'lab' && (
+        <p class="visually-hidden" role="status" aria-live="polite">
+          {announcement.value}
+        </p>
+      )}
     </>
   );
 }

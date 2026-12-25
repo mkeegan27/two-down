@@ -16,6 +16,7 @@ import { GameMenu } from '../components/GameMenu';
 import { GoButton } from '../components/GoButton';
 import { HowToButton } from '../components/HowToButton';
 import { shortDate } from '../lib/daily';
+import { hasSolo, SoloRow } from '../components/SoloRow';
 import { WaitingPage, WaitingWords } from '../components/Waiting';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
@@ -76,7 +77,8 @@ function Opening() {
  * It's always about the game that's next with the partner picked, so nobody
  * has to know why their words aren't the day's. That's the one an invite
  * opened with, then the day's, then as many more as they like. Once they've
- * played, the big button offers another, and the last one becomes a link.
+ * played, the big button offers another, and the last one becomes a link. The
+ * day's results keep a link while another game is going.
  */
 function Today() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -91,6 +93,8 @@ function Today() {
   const n = !isOver(extra) && (isOver(todays) || leadingExtra(t) !== null) ? going : null;
   const view = n === null ? todays : extra;
   const again = isOver(view) && hasExtra(t);
+  // The card is about the extra game while one's going, so the day's needs its own way in.
+  const daysBehind = n !== null && isOver(todays);
   const length = n === null && onDaysPuzzle(t) ? wordLengthOn(todayIso) : EXTRA_LENGTH;
   const yesterday = t ? yesterdayGames.value.get(t.id) : null;
   const before = yesterday?.extra !== undefined && yesterday.extra === n ? null : yesterday;
@@ -99,6 +103,11 @@ function Today() {
   useEffect(() => {
     if (teamId) void loadToday(teamId);
   }, [teamId, todayIso]);
+
+  // Their partner's move: nothing for them to do in this game until it's made.
+  const theirMove = view && !isOver(view) && currentSeat(view) !== view.seat;
+  const waiting = t && theirMove ? partnerName(t) : null;
+  const soloFirst = waiting !== null && hasSolo();
 
   const onePhone = !game.value
     ? 'Play on one phone'
@@ -217,7 +226,7 @@ function Today() {
               </>
             ) : (
               <GoButton
-                class="button button--primary button--big"
+                class={`button button--big ${soloFirst ? 'button--quiet-main' : 'button--primary'}`}
                 doing={partnerJoined(t) ? 'Opening your game' : undefined}
                 onClick={() =>
                   void (again || (n !== null && partnerJoined(t))
@@ -225,7 +234,11 @@ function Today() {
                     : playTogether(t?.id))
                 }
               >
-                {again ? `Play again with ${(t && partnerName(t)) ?? 'them'}` : playLabel(t, view)}
+                {again
+                  ? `Play again with ${(t && partnerName(t)) ?? 'them'}`
+                  : soloFirst
+                    ? 'See your game'
+                    : playLabel(t, view)}
               </GoButton>
             )}
             {t && partnerJoined(t) && (
@@ -238,7 +251,7 @@ function Today() {
                   statusLine(t, view ?? null)
                 )}
                 {' · '}
-                {again && (
+                {(again || daysBehind) && (
                   <>
                     <button
                       type="button"
@@ -246,7 +259,7 @@ function Today() {
                       disabled={busy.value}
                       onClick={() => void playTogether(t.id, t.today)}
                     >
-                      See game
+                      {daysBehind ? 'Today’s results' : 'See game'}
                     </button>
                     {' · '}
                   </>
@@ -272,6 +285,7 @@ function Today() {
       </section>
 
       {isOver(view) && <ExtraGame t={t} />}
+      <SoloRow waitingFor={waiting} />
 
       {label && (
         <div class="home-more">

@@ -82,6 +82,7 @@ export function WordPanel({
   solved,
   clues,
   cluesLabel,
+  cluesBelow = false,
   misses = [],
   coming = 0,
   guesser,
@@ -110,6 +111,8 @@ export function WordPanel({
   clues: readonly Clue[];
   /** The hint list's name, e.g. "Hints from Maya". */
   cluesLabel: string;
+  /** Whether the page lists the hints itself, somewhere under the panel. */
+  cluesBelow?: boolean;
   misses?: readonly string[];
   /**
    * How many blocks the partner has down for this word right now (two phones):
@@ -152,6 +155,11 @@ export function WordPanel({
   const panelRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (fresh === 0 || !panelRef.current) return;
+    if (cluesBelow) {
+      // Its row goes there from the rack, and then the letters rise.
+      liftUp(panelRef.current, 360, panelRef.current.closest('main') ?? undefined);
+      return;
+    }
     let down = fresh * ROW_MS;
     // Played while you watch (two phones): it comes over from your partner instead.
     if (boardChanging()) {
@@ -160,7 +168,7 @@ export function WordPanel({
       holdKeys(down);
     }
     liftUp(panelRef.current, down);
-  }, [clues.length, fresh]);
+  }, [clues.length, fresh, cluesBelow]);
   // A wrong guess made while you watch comes over too.
   const missesRef = useRef(misses.length);
   useLayoutEffect(() => {
@@ -181,10 +189,12 @@ export function WordPanel({
     if (!solved || was || playedHere()) return;
     solveAcross(wordRef.current, (i) => (facts.known[i] ? 'pinned' : 'slot'), ending);
   }, [solved, ending, facts.known]);
+  /** The hints this panel lists itself. */
+  const rows = cluesBelow ? [] : clues;
   const cols = Math.max(
     length,
     coming,
-    ...clues.map((c) => c.word.length),
+    ...rows.map((c) => c.word.length),
     input ? inputCells(input) : 0,
   );
   // Where the row will be once it's played, so the blocks turn into it on the spot.
@@ -268,14 +278,14 @@ export function WordPanel({
         </span>
       </div>
 
-      {!solved && (clues.length > 0 || misses.length > 0 || coming > 0) && (
+      {!solved && (rows.length > 0 || misses.length > 0 || coming > 0) && (
         <ol
           class="clue-rows"
           aria-label={cluesLabel}
           // Blocks with no letters say nothing to a screen reader.
           aria-hidden={clues.length + misses.length === 0}
         >
-          {clues.map((clue, i) => (
+          {rows.map((clue, i) => (
             <li key={i} class="word-row word-row--clue" data-row={i}>
               <span class={`gutter-dot gutter-dot--${giver}`} aria-hidden="true" />
               <span class="word-cells" aria-hidden="true">

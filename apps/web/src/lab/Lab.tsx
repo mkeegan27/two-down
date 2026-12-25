@@ -1,7 +1,7 @@
 /**
- * The lab: experiments that aren't part of the game yet. Nothing in the app
- * links here. `main.tsx` loads it for addresses under /lab, as a file of its
- * own, so players never download it.
+ * The lab: experiments that aren't part of the game yet. `main.tsx` loads it
+ * for addresses under /lab, as a file of its own. Nothing in the app links here
+ * until a phone has cleared a word in Down to one, so players never download it.
  */
 
 import type { ComponentType } from 'preact';

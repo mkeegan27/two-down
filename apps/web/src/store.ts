@@ -104,6 +104,8 @@ export type Screen =
   | 'results'
   | 'about'
   | 'privacy'
+  // The solo game, still an experiment (lib/lab.ts).
+  | 'lab'
   // Dead ends, each with a way back.
   | 'moved'
   | 'not-found';

@@ -2,7 +2,7 @@ import { newGame } from '@two-down/game';
 import { useLayoutEffect } from 'preact/hooks';
 import * as api from '../lib/api';
 import { describeError } from '../lib/describe';
-import { shake } from '../lib/motion';
+import { boardChanging, settleBoard, shake } from '../lib/motion';
 import { YOU } from '../lib/solo';
 import { announce, busy, draft, guessDraft, mode, notice, playMode, soloGame } from '../store';
 
@@ -58,4 +58,15 @@ export async function isRealWord(word: string): Promise<boolean> {
     refuse(describeError('network', undefined, about));
   }
   return false;
+}
+
+/**
+ * After `noteBoard(true)`: the tiles just played go from the row they were
+ * typed in to the last row that matches `rows`, as on the turn screen.
+ */
+export function useLanding(rows: string): void {
+  useLayoutEffect(() => {
+    if (!boardChanging()) return;
+    settleBoard(Array.from(document.querySelectorAll<HTMLElement>(rows)).at(-1) ?? null);
+  });
 }

@@ -2,19 +2,26 @@ import { Tile } from '@two-down/ui';
 import { describeRow } from '../../lib/describe';
 import { STATE_OF } from '../../lib/tile-state';
 import { number } from './Count';
-import { POSSIBLE, type Step } from './rules';
+import { possibleWords, type Step } from './rules';
 
 /** The hints given so far, each with how far it brought the count down. */
 export function Steps({ steps }: { steps: readonly Step[] }) {
   return (
-    <ol class="steps" aria-label="Your hints">
+    <ol class="hint-steps" aria-label="Your hints">
       {steps.map(({ hint, colors, left }, i) => {
-        const before = (steps[i - 1]?.left ?? POSSIBLE).length;
+        const before = (steps[i - 1]?.left ?? possibleWords(left[0]?.length ?? 0)).length;
         return (
-          <li key={hint} class="step">
+          <li key={hint} class="hint-step" data-row={i}>
             <span class="step-tiles" aria-hidden="true">
               {Array.from(hint, (letter, n) => (
-                <Tile key={n} letter={letter} state={STATE_OF[colors[n] ?? 'grey']} small />
+                <Tile
+                  key={n}
+                  letter={letter}
+                  state={STATE_OF[colors[n] ?? 'grey']}
+                  small
+                  data-leaves={`step-${i}-${n}`}
+                  data-arrives={`step-${i}-${n}`}
+                />
               ))}
             </span>
             <span class="visually-hidden">

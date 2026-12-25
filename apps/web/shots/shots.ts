@@ -105,6 +105,23 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
     await page.getByRole('button', { name: 'See game' }).waitFor();
   },
+  // Another game going, with the way back to the day's results beside it.
+  extragoing: async (page) => {
+    const extra = played.ok && {
+      ...viewFor(played.state, 2),
+      lengths: { 1: 6, 2: 6 },
+      turns: [],
+    };
+    await openWithTeam(page, { extra: { open: 1, left: 4 } }, SOLVED_VIEW);
+    await page.route('**/api/team/today?*', (route) =>
+      route.fulfill({
+        json: { date: SAMPLE.date, daily: true, view: SOLVED_VIEW, yesterday: null, extra },
+      }),
+    );
+    await page.reload();
+    await page.getByRole('button', { name: 'Today’s results' }).waitFor();
+    await page.getByText('6 letters each').waitFor();
+  },
   extradone: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 0 } }, SOLVED_VIEW);
   },
@@ -466,6 +483,38 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('heading', { name: '2 hints. What’s the word?' }).waitFor();
     await page.keyboard.type('dolp');
   },
+  offlimits: async (page) => {
+    await page.goto('/lab/down-to-one/5');
+    await page.getByText(/^Off limits/).waitFor();
+  },
+  newbest: async (page) => {
+    await soloScores(page);
+    await page.goto('/lab/down-to-one/1');
+    await page.getByText('To beat: 1 hint, 7 letters.').waitFor();
+    await page.keyboard.type('hold');
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: 'New best!' }).waitFor();
+  },
+  library: async (page) => {
+    await soloScores(page);
+    await page.goto('/lab/down-to-one/words');
+    await page.getByRole('heading', { name: 'Your words' }).waitFor();
+  },
+  libraryword: async (page) => {
+    await soloScores(page);
+    await page.goto('/lab/down-to-one/words/1');
+    await page.getByRole('heading', { name: '1 hint, 7 letters' }).waitFor();
+  },
+  solorow: async (page) => {
+    await soloScores(page);
+    await openWithTeam(page);
+    await page.getByRole('heading', { name: 'Down to one' }).waitFor();
+  },
+  solowait: async (page) => {
+    await soloScores(page);
+    await openWithTeam(page, { waiting: false }, viewFor(opened, 2));
+    await page.getByRole('heading', { name: 'While you wait for Sam' }).waitFor();
+  },
   whatfits: async (page) => {
     await page.goto('/lab/what-fits/2');
     await page.getByRole('heading', { name: '3 words are possible' }).waitFor();
@@ -786,6 +835,22 @@ async function play(page: Page, player: string, word: string) {
   await startTurn(page, player);
   await page.keyboard.type(word);
   await page.keyboard.press('Enter');
+}
+
+/** A phone that has cleared a few words in Down to one. */
+async function soloScores(page: Page) {
+  const words = [
+    { id: '1', word: 'dolphin', bests: [['thread', 'phone'], ['another']] },
+    { id: '2', word: 'harvest', bests: [['have']] },
+    { id: '3', word: 'mystery', bests: [['storm', 'myths']] },
+    { id: '97', word: 'politics', bests: [['split']] },
+  ];
+  await page.addInitScript(
+    (scores) => {
+      localStorage.setItem('2down:down-to-one', scores);
+    },
+    JSON.stringify({ version: 1, words, next: { id: '99', word: 'morning' } }),
+  );
 }
 
 async function playThreeHints(page: Page) {

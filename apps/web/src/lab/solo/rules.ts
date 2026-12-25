@@ -17,8 +17,10 @@ import data from '../../../../../data/solo.json';
 export const LONGEST_HINT = 11;
 export const SHORTEST_HINT = 3;
 
-/** Every word that's possible before the first hint, most familiar first. */
-export const POSSIBLE: readonly string[] = data.everyday;
+/** Every word of a length that's possible before the first hint, most familiar first. */
+export function possibleWords(length: number): readonly string[] {
+  return (data.everyday as Record<string, string[]>)[length] ?? [];
+}
 
 /** Whether `hint` would get these colors if the word were `word`. */
 export function fits(hint: string, colors: readonly TileColor[], word: string): boolean {
@@ -28,14 +30,51 @@ export function fits(hint: string, colors: readonly TileColor[], word: string): 
 // Down to one.
 
 export interface Target {
-  /** From 1, and part of the address. */
-  number: number;
+  /** Part of the address: "3" for the third word kept for this game, "day3" for the daily's third. */
+  id: string;
   word: string;
-  /** The most familiar hints that get down to one alone. */
+  /** An obvious hint, which no hint may have in it. */
+  offLimits?: string;
+  /** Familiar hints that get down to one alone. */
   best: readonly string[];
+  /** How many letters the shortest familiar one has. Not known for the daily's words. */
+  fewest?: number;
 }
 
-export const TARGETS: readonly Target[] = data.downToOne.map((t, i) => ({ number: i + 1, ...t }));
+/** The words kept for this game. The daily's come in between once they've been played. */
+export const TARGETS: readonly Target[] = data.downToOne.map((t, i) => ({ id: `${i + 1}`, ...t }));
+/** How many of them come before each of the daily's. */
+const PER_DAILY = 2;
+const DAILY = 'day';
+
+/** The daily's word number `n`, from 1, if it has been played. `played` is in the order they were. */
+function dailyTarget(played: readonly string[], n: number): Target | undefined {
+  const word = played[n - 1];
+  return word === undefined ? undefined : { id: `${DAILY}${n}`, word, best: [] };
+}
+
+/** The word after `id`. Both lists only ever grow at the end, so an address always means one word. */
+export function nextTarget(id: string, played: readonly string[]): Target | undefined {
+  if (id.startsWith(DAILY)) return TARGETS[Number(id.slice(DAILY.length)) * PER_DAILY];
+  const number = Number(id);
+  const daily = number % PER_DAILY === 0 ? dailyTarget(played, number / PER_DAILY) : undefined;
+  return daily ?? TARGETS[number];
+}
+
+const EXAMPLES = new Set(TARGETS.flatMap((t) => t.best));
+/** Up to `most` hints that get down to one alone. The daily's words don't come with any. */
+export function bestHints({ word, best }: Target, most: number): readonly string[] {
+  if (best.length > 0) return best.slice(0, most);
+  const words = possibleWords(word.length);
+  const found: string[] = [];
+  for (const hint of EXAMPLES) {
+    if (found.length === most) break;
+    if (hint.includes(word)) continue;
+    const colors = colorWord(hint, word);
+    if (!words.some((w) => w !== word && fits(hint, colors, w))) found.push(hint);
+  }
+  return found;
+}
 
 export interface Step {
   hint: string;
@@ -46,7 +85,9 @@ export interface Step {
 
 /** What each hint in turn leaves possible. */
 export function countdown(word: string, hints: readonly string[]): Step[] {
-  let left = POSSIBLE;
+  const everyday = possibleWords(word.length);
+  // The daily has a few words that aren't on the everyday list.
+  let left = everyday.includes(word) ? everyday : [...everyday, word];
   return hints.map((hint) => {
     const colors = colorWord(hint, word);
     left = left.filter((w) => fits(hint, colors, w));
@@ -54,21 +95,32 @@ export function countdown(word: string, hints: readonly string[]): Step[] {
   });
 }
 
+export interface Asked {
+  target: Target;
+  hints: string[];
+}
+
+/** Whether an address asks for one of the daily's words, which come from the server. */
+export const asksForDaily = (pathname: string) => (pathname.split('/')[3] ?? '').startsWith(DAILY);
+
 /** What a Down to one address asks for: a word to play, or a friend's hints to guess it from. */
-export function readTarget(pathname: string): { target: Target; hints: string[] } | null {
-  const [, , , number = '1', sent = ''] = pathname.split('/');
-  const target = TARGETS[Number(number) - 1];
+export function readTarget(pathname: string, played: readonly string[] = []): Asked | null {
+  const [, , , id = '1', sent = ''] = pathname.split('/');
+  const target = asksForDaily(pathname)
+    ? dailyTarget(played, Number(id.slice(DAILY.length)))
+    : TARGETS[Number(id) - 1];
   if (!target) return null;
+  const { word, offLimits = word } = target;
   const hints = sent ? sent.split('-') : [];
   // A link can be edited, so it's held to the same rules as the hints.
   const sound = new RegExp(`^[a-z]{${SHORTEST_HINT},${LONGEST_HINT}}$`);
-  const fair = (h: string) => sound.test(h) && !h.includes(target.word);
+  const fair = (h: string) => sound.test(h) && !h.includes(word) && !h.includes(offLimits);
   return hints.length <= 12 && hints.every(fair) ? { target, hints } : null;
 }
 
-export const targetAddress = (number: number) => `/lab/down-to-one/${number}`;
-export const hintsAddress = (number: number, hints: readonly string[]) =>
-  `${targetAddress(number)}/${hints.join('-')}`;
+export const targetAddress = (id: string) => `/lab/down-to-one/${id}`;
+export const hintsAddress = (id: string, hints: readonly string[]) =>
+  `${targetAddress(id)}/${hints.join('-')}`;
 
 // What fits?
 
