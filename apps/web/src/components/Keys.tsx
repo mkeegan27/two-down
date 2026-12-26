@@ -23,6 +23,21 @@ const STATE_NAME: Record<TileState, string> = {
   absent: COLOR_NAME.grey,
 };
 
+/**
+ * For the mouse: clicking a key leaves no focus behind, so Enter on a computer
+ * plays the word and doesn't press that key again. It also takes focus off
+ * whatever had it, as a click would. Tab still reaches every key, and a key
+ * that's already focused stays so.
+ */
+export function leaveNoFocus(event: TargetedMouseEvent<HTMLButtonElement>) {
+  event.preventDefault();
+  const focused = document.activeElement;
+  if (focused instanceof HTMLButtonElement && focused !== event.currentTarget) {
+    // The word rows stay: Enter on one plays the word already.
+    if (!focused.matches('.word-input')) focused.blur();
+  }
+}
+
 /** The key whose press has already counted, so the click that ends it doesn't count again. */
 let pressed: EventTarget | null = null;
 
@@ -35,6 +50,7 @@ let pressed: EventTarget | null = null;
  */
 function onPress(act: () => void) {
   return {
+    onMouseDown: leaveNoFocus,
     onPointerDown: (event: TargetedPointerEvent<HTMLButtonElement>) => {
       if (event.button !== 0 || busy.value) return;
       pressed = event.currentTarget;
@@ -163,6 +179,7 @@ export function ShuffleButton() {
       class="button button--icon"
       aria-label="Shuffle tiles"
       disabled={busy.value}
+      onMouseDown={leaveNoFocus}
       onClick={shuffleHand}
     >
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">
@@ -194,7 +211,12 @@ export function GuessKeys({
       {ROWS.map((row, r) => (
         <div key={row} class="keys-row">
           {r === 2 && (
-            <button type="button" class="key key--wide key--small-text" onClick={clearGuess}>
+            <button
+              type="button"
+              class="key key--wide key--small-text"
+              onMouseDown={leaveNoFocus}
+              onClick={clearGuess}
+            >
               Clear
             </button>
           )}

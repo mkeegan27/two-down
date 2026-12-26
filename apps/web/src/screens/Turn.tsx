@@ -2,7 +2,7 @@ import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
 import { GoButton, ReconnectingButton } from '../components/GoButton';
 import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
-import { Keyboard, ShuffleButton } from '../components/Keys';
+import { Keyboard, leaveNoFocus, ShuffleButton } from '../components/Keys';
 import { NotifyBell } from '../components/Notify';
 import { TopBar } from '../components/TopBar';
 import { WaitingButton } from '../components/WaitingButton';
@@ -233,6 +233,7 @@ function BothWords() {
             <button
               type="button"
               aria-pressed={!hinting}
+              onMouseDown={leaveNoFocus}
               onClick={() => {
                 setMode('guess');
               }}
@@ -242,6 +243,7 @@ function BothWords() {
             <button
               type="button"
               aria-pressed={hinting}
+              onMouseDown={leaveNoFocus}
               onClick={() => {
                 setMode('hint');
               }}
