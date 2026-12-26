@@ -33,7 +33,12 @@ async function pairUp(page: Page, partnerPage: Page, name: string, partner: stri
 const teamIds = async (page: Page) =>
   ((await (await page.request.get('/api/teams')).json()) as { id: string }[]).map((t) => t.id);
 
+/**
+ * Opens "Your teams" from the start screen. A phone with teams but nothing saved in the browser
+ * shows the first-visit screen until they load, and its menu goes with it, so this waits.
+ */
 async function openTeams(page: Page) {
+  await expect(page.getByRole('group', { name: 'Playing with' })).toBeVisible();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: /^Your teams?$/ }).click();
 }
