@@ -24,6 +24,16 @@ async function listen(page: Page) {
         super();
         heard.contexts += 1;
       }
+      // Slow to wake on every browser, as it is on an iPhone.
+      woken = false;
+      override get state() {
+        return this.woken ? super.state : 'suspended';
+      }
+      override async resume() {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        this.woken = true;
+        await super.resume();
+      }
     };
   });
 }

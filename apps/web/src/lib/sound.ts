@@ -38,7 +38,10 @@ export function setSound(on: boolean): void {
     return;
   }
   // What it sounds like, right away.
-  play(Array.from('down', (letter, i) => ({ midi: noteOf(letter), at: i * 130, strength: 0.3 })));
+  play(
+    Array.from('down', (letter, i) => ({ midi: noteOf(letter), at: i * 130, strength: 0.3 })),
+    true,
+  );
 }
 
 interface Speaker {
@@ -95,8 +98,12 @@ export function watchSound(): void {
 /** How late a note can be and still be worth playing, in ms. */
 const LATE_MS = 40;
 
-/** Plays notes from now on, if sound is on. Call what it returns to stop them early. */
-function play(notes: readonly Note[]): () => void {
+/**
+ * Plays notes from now on, if sound is on. Call what it returns to stop them early.
+ * If sound takes a while to wake, notes keep time with the tiles and the late ones
+ * are dropped, unless there's nothing on screen to keep time with (`whole`).
+ */
+function play(notes: readonly Note[], whole = false): () => void {
   const to = soundOn.value && !document.hidden ? getSpeaker() : null;
   if (!to) return () => undefined;
   const { context, stage } = to;
@@ -107,8 +114,7 @@ function play(notes: readonly Note[]): () => void {
     if (stopped || !soundOn.value) return;
     volume = context.createGain();
     volume.connect(stage);
-    // If sound took a while to wake, it joins in where the tiles are now.
-    const late = performance.now() - began;
+    const late = whole ? 0 : performance.now() - began;
     for (const { midi, at, strength } of notes) {
       if (at - late < -LATE_MS) continue;
       strike(volume, midi, context.currentTime + Math.max(0, at - late) / 1000 + 0.005, strength);
