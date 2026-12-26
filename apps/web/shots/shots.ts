@@ -120,6 +120,22 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.reload();
     await page.getByRole('button', { name: 'See your game' }).waitFor();
   },
+  // Two invites still open, told apart by the hint each went out with.
+  openinvites: async (page) => {
+    await openWithPartners(page);
+    const open = (id: string, word: string) => ({
+      ...TEAM,
+      id,
+      names: { 1: null, 2: 'Maya' },
+      invite: `${id}.invite`,
+      hint: { word, colors: [] },
+    });
+    await page.route('**/api/teams', (route) =>
+      route.fulfill({ json: [TEAM, open('one', 'hare'), open('two', 'hold')] }),
+    );
+    await page.reload();
+    await page.getByRole('radio', { name: 'HOLD invite' }).waitFor();
+  },
   // With today's puzzle already played with someone else, a partner's game has words of its own.
   partnersown: async (page) => {
     await openWithPartners(page);
