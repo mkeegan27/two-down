@@ -4,6 +4,7 @@ import { AppCode } from '../components/AppCode';
 import { InviteLink } from '../components/InviteLink';
 import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
+import { openInviteLabels } from '../lib/invite-labels';
 import { busy, goToStart, leave, makeInvite, notice, teams } from '../store';
 
 /**
@@ -15,6 +16,7 @@ export function TeamSettingsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const all = teams.value ?? [];
   const several = all.length > 1;
+  const invites = openInviteLabels(all);
 
   return (
     <main class="screen setup">
@@ -23,7 +25,11 @@ export function TeamSettingsScreen() {
         {several ? 'Your teams' : 'Your team'}
       </h1>
       {all.map((t, i) => (
-        <TeamSection key={t.id} t={t} heading={several ? sectionTitle(t, i === 0) : null} />
+        <TeamSection
+          key={t.id}
+          t={t}
+          heading={several ? sectionTitle(t, i === 0, invites.get(t.id)) : null}
+        />
       ))}
       {all.length === 0 && <p class="lede">This phone isn’t on a team.</p>}
       {all.length > 0 && <AppCode />}
@@ -36,9 +42,9 @@ export function TeamSettingsScreen() {
   );
 }
 
-function sectionTitle(t: TeamInfo, saved: boolean): string {
+function sectionTitle(t: TeamInfo, saved: boolean, invite: string | undefined): string {
   const name = t.names[partnerOf(t.seat)];
-  const who = name ? `With ${name}` : 'Waiting for a partner';
+  const who = name ? `With ${name}` : (invite ?? 'Waiting for a partner');
   return saved ? `${who} (saved partner)` : who;
 }
 

@@ -25,6 +25,7 @@ import { useFocusOnMount } from '../lib/focus';
 import type { TodayGames } from '../lib/api';
 import { isOver, unlessFull } from '../lib/describe';
 import { knowledge } from '../lib/knowledge';
+import { openInviteLabels } from '../lib/invite-labels';
 import { nextGame, partnerName } from '../lib/next-game';
 import { findScores } from '../lib/lab';
 import { turnsSeen } from '../lib/storage';
@@ -89,6 +90,7 @@ function Today() {
   const todayIso = today.value;
   const label = puzzleLabel(todayIso);
   const all = teams.value ?? [];
+  const invites = openInviteLabels(all);
   const t = homeTeam.value;
   const { n, view, dailyOver, again, theirMove } = nextGame(t);
   // The card is about the extra game while one's going, so the daily needs its own way in.
@@ -176,7 +178,7 @@ function Today() {
                           pickHomeTeam(team.id);
                         }}
                       />
-                      <span>{partnerName(team) ?? 'New partner'}</span>
+                      <span>{partnerName(team) ?? invites.get(team.id) ?? 'New partner'}</span>
                       {team.waiting && team.id !== t?.id && (
                         <span class="who-turn">
                           <span class="visually-hidden">, your turn</span>
