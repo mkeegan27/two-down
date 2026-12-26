@@ -144,7 +144,7 @@ export function saveHome(home: Omit<SavedHome, 'version'>): void {
 }
 
 /** Bumped whenever the shape of the stats changes, like VERSION above. */
-const STATS_VERSION = 1;
+const STATS_VERSION = 2;
 const statsKey = (teamId: string) => `${PREFIX}stats:${teamId}`;
 
 /** A team's stats as this phone last saw them, so their screen opens on numbers. */

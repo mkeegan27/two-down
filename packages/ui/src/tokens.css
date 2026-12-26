@@ -78,7 +78,9 @@
 
   /* Seats, as in the share card: purple for one partner, blue for the other. */
   --seat-1: #7a5fcb;
+  --seat-1-edge: #4b3787;
   --seat-2: #2f6db5;
+  --seat-2-edge: #1d4675;
 
   /* Buttons are blocks too: a face, and the side that shows below it. */
   --button-face: #fffdf8;

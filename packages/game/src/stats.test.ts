@@ -94,6 +94,7 @@ describe('teamStats', () => {
       played: 0,
       solved: 0,
       averageSolvedOn: null,
+      solvedOn: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       firstTry: 0,
       bestHints: 0,
       oneHintSolves: 0,
@@ -145,6 +146,21 @@ describe('teamStats', () => {
     expect(players[1]).toMatchObject({ played: 2, solved: 1, averageSolvedOn: 6, firstTry: 1 });
     expect(players[2]).toMatchObject({ played: 2, solved: 2, averageSolvedOn: 6.5, firstTry: 0 });
     expect(latest?.date).toBe('2026-12-19');
+  });
+});
+
+describe('turns to solve', () => {
+  it('counts the turn each player solved on, with any past the cap last', () => {
+    const games = [game('2026-12-18', 6), game('2026-12-19', 6), game('2026-12-20', 14)];
+    const { players } = teamStats(games, '2026-12-20');
+    expect(players[1].solvedOn).toEqual([0, 0, 0, 0, 0, 2, 0, 0, 0, 1]);
+    expect(players[2].solvedOn).toEqual([0, 0, 0, 0, 2, 0, 0, 0, 0, 1]);
+  });
+
+  it('counts a word solved in a game the pair didn’t win, for whoever solved it', () => {
+    const { players } = teamStats([game('2026-12-18', 8, 'revealed')], '2026-12-18');
+    expect(players[1].solvedOn.every((count) => count === 0)).toBe(true);
+    expect(players[2].solvedOn[7]).toBe(1);
   });
 });
 
