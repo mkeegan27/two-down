@@ -40,11 +40,15 @@ const puzzle = puzzleFor(samples, today);
 const samWord = puzzle?.words[0].word ?? '';
 const mayaWord = puzzle?.words[1].word ?? '';
 
-/** A real word, 4 to 5 letters, spelled from a hand, that doesn't give the secret away. */
+/**
+ * A real word, 4 to 5 letters, spelled from a hand, that doesn't give the secret away.
+ * It places 2 letters at most: more would slam down instead of coming tile by tile.
+ */
 function hintFrom(word: PuzzleWord): string {
   const hand = Array.from(word.word + word.decoys);
   const found = dictionary.find((w) => {
     if (w.length < 4 || w.length > 5 || w.includes(word.word)) return false;
+    if (Array.from(w).filter((letter, i) => letter === word.word[i]).length > 2) return false;
     const left = [...hand];
     for (const letter of w) {
       const i = left.indexOf(letter);
