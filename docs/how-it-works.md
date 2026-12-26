@@ -13,6 +13,8 @@ One Worker serves the built web app as static files and handles `/api/*` itself,
 
 **An invited friend's first turn**, on a phone that has never played, asks for one thing: a hint for their partner (`apps/web/src/screens/FirstTurn.tsx`). The hint they were given stays in view, but they can't guess yet, since one hint is rarely enough. Once they've played it, the screen with both words takes over.
 
+**How to play** replays a sample game in four steps: the two racks, a hint each way, then both words solved (`apps/web/src/components/HowToPlay.tsx`, with the game in `lib/replay.ts`). It opens from the start screen, the About page, the ⋯ menu during a game, and an invite on a phone that has never played, so a new friend can see what they're joining first.
+
 **Help during a game.** The ⋯ menu on the turn screen opens How to play, and the letters already spelled stay where they are. The first time a player has a turn with both words up, a line says what a turn is ("Give Sam a hint, or guess your word."). It goes once they've made a move there, which the phone remembers: once on two phones, and once for each seat on one phone.
 
 When the invite has a hint in it, they play that turn before joining. `GET /api/join/:code/turn` sends their view of the game and checks the hint they spell, without storing anything. They give their name when they send it (`screens/SignHint.tsx`), which takes the seat and then plays the hint. If something goes wrong in between, their turn opens with the letters still on the rack.

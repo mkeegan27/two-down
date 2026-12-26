@@ -16,19 +16,19 @@ export function GameMenu({
   reveal = false,
   nudge,
   teamsLink = false,
-  howTo,
+  howTo = false,
 }: {
   reveal?: boolean;
   /** Offer "Your teams" (and practice games, once unlocked), on screens you can leave for them. */
   teamsLink?: boolean;
   /** The team whose partner "Invite … to play" calls. The one being played, by default. */
   nudge?: TeamInfo | null;
-  /** Offer "How to play", mid-game: the length of the player's word. */
-  howTo?: number;
+  /** Offer "How to play", mid-game. */
+  howTo?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const howToRef = useRef<HTMLDialogElement>(null);
+  const [howToOpen, setHowToOpen] = useState(false);
 
   const close = () => {
     setOpen(false);
@@ -82,14 +82,14 @@ export function GameMenu({
               Practice game
             </button>
           )}
-          {howTo !== undefined && (
+          {howTo && (
             <button
               type="button"
               class="button button--bare menu-item"
               onClick={() => {
                 // Focus is on ⋯ as the sheet opens, so it comes back there.
                 close();
-                howToRef.current?.showModal();
+                setHowToOpen(true);
               }}
             >
               How to play
@@ -98,7 +98,13 @@ export function GameMenu({
           {reveal && <GiveUp label="Reveal the words" onDone={close} />}
         </div>
       )}
-      {howTo !== undefined && <HowToPlay dialogRef={howToRef} length={howTo} />}
+      {howToOpen && (
+        <HowToPlay
+          onClose={() => {
+            setHowToOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

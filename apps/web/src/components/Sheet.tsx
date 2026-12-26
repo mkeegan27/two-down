@@ -27,11 +27,14 @@ export function closeSheet(sheet: HTMLDialogElement | null): void {
 export function Sheet({
   dialogRef,
   labelledBy,
+  onClose,
   children,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>;
   /** The id of the sheet's heading. */
   labelledBy: string;
+  /** Once it's shut and out of sight. */
+  onClose?: () => void;
   children: ComponentChildren;
 }) {
   return (
@@ -39,6 +42,7 @@ export function Sheet({
       ref={dialogRef}
       class="sheet"
       aria-labelledby={labelledBy}
+      onClose={onClose}
       onCancel={(event) => {
         event.preventDefault();
         closeSheet(event.currentTarget);

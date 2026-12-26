@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { playedBefore } from './sample';
+import { playedBefore, settle } from './sample';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -22,44 +22,74 @@ for (const { name, colorScheme, contrast } of themes) {
   });
 }
 
-test('explains how to play in a sheet, and names every tile state in words', async ({ page }) => {
+test('replays a sample game to explain how to play, one step at a time', async ({ page }) => {
   await page.goto('/');
   const open = page.getByRole('button', { name: 'How to play' });
   await open.click();
   const sheet = page.getByRole('dialog', { name: 'How to play' });
   await expect(sheet).toBeVisible();
-  // The accessibility tree is what a screen reader gets: the decorative tiles drop out.
-  await expect(sheet.getByRole('list')).toMatchAriaSnapshot(`
-    - list:
-      - listitem:
-        - heading "You each have a secret word" [level=3]
-        - paragraph: /Same length, [78] letters, but different words\\. You can’t see yours\\./
-      - listitem:
-        - heading "You hold your partner’s letters" [level=3]
-        - paragraph: /Your 1[12] tiles are every letter of their word, mixed with 4 extra decoy letters\\. They hold yours\\./
-      - listitem:
-        - heading "Spell a hint, or guess yours" [level=3]
-        - paragraph: /any length from 3 letters up/
-      - listitem:
-        - heading "Hints light up their word" [level=3]
-        - paragraph: Teal is the right spot, orange is in the word, grey is not. Solve both words within 9 turns.
-  `);
-  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
-  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
-  expect(violations).toEqual([]);
-  // Escape closes it and puts focus back where it was.
+  const step = async (title: string, at: number) => {
+    await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(title);
+    await expect(sheet.getByText(`Step ${at} of 4`)).toBeAttached();
+    await settle(page);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    expect(violations).toEqual([]);
+  };
+  const next = sheet.getByRole('button', { name: 'Next' });
+  const back = sheet.getByRole('button', { name: 'Back' });
+
+  await step('You each have a secret word', 1);
+  await expect(back).toHaveCount(0);
+  await next.click();
+  await step('Sam spells you a hint', 2);
+  // Each tile's color is in words too, since the picture is hidden from screen readers.
+  await expect(sheet).toContainText(
+    'STOVE: S in the word, T in the word, O not in the word, V right spot, E right spot.',
+  );
+  // Back to the start, where Back goes away and the focus moves to Next.
+  await back.click();
+  await step('You each have a secret word', 1);
+  await expect(next).toBeFocused();
+  await next.click();
+  await next.click();
+  await step('You spell one back', 3);
+  await next.click();
+  await step('Solve both words in 9 turns', 4);
+  await expect(next).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Got it' }).click();
+  await expect(sheet).toBeHidden();
+
+  // It starts over the next time. Escape closes it and puts focus back where it was.
+  await open.click();
+  await step('You each have a secret word', 1);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(open).toBeFocused();
 });
 
+test('keeps the buttons of How to play in reach on the smallest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'How to play' }).click();
+  const sheet = page.getByRole('dialog', { name: 'How to play' });
+  await settle(page);
+  const next = sheet.getByRole('button', { name: 'Next' });
+  const place = await next.boundingBox();
+  await expect(next).toBeInViewport({ ratio: 1 });
+  expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  // They're in the same place at the next step, whatever its words.
+  await next.click();
+  await settle(page);
+  expect((await next.boundingBox())?.y).toBe(place?.y);
+});
+
 test('slides the sheet away before it closes, unless motion is off', async ({ page }) => {
   await page.goto('/');
   const sheet = page.getByRole('dialog', { name: 'How to play' });
-  /** Presses Got it, and says whether the sheet was still open right after. */
+  /** Presses Close, and says whether the sheet was still open right after. */
   const lingers = async () => {
     await page.getByRole('button', { name: 'How to play' }).click();
-    return sheet.getByRole('button', { name: 'Got it' }).evaluate((button: HTMLElement) => {
+    return sheet.getByRole('button', { name: 'Close' }).evaluate((button: HTMLElement) => {
       button.click();
       return button.closest('dialog')?.open;
     });

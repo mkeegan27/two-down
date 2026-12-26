@@ -14,6 +14,7 @@ import {
   type PlayerView,
   type RefusalReason,
   type Puzzle,
+  type Seat,
   type TeamInfo,
   type LifetimeStats,
 } from '@two-down/game';
@@ -317,6 +318,8 @@ export interface InvitePreview {
   from: string | null;
   /** The seat's name, when the link moves an existing seat to a new phone. */
   name: string | null;
+  /** The seat the link is for. */
+  seat?: Seat;
   /** Set when the link is to a practice game. */
   practice?: true;
   /** Set when this phone sent the link itself. */

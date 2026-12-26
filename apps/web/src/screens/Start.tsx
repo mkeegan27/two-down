@@ -302,7 +302,7 @@ function Today() {
             </ShelfButton>
           </>
         )}
-        <HowToButton shelf length={label ? wordLengthOn(todayIso) : 7} />
+        <HowToButton shelf />
       </div>
       <div class="foot-links">
         <FootLinks />
