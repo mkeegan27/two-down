@@ -40,11 +40,15 @@ const puzzle = puzzleFor(samples, today);
 const samWord = puzzle?.words[0].word ?? '';
 const mayaWord = puzzle?.words[1].word ?? '';
 
-/** A real word, 4 to 5 letters, spelled from a hand, that doesn't give the secret away. */
+/**
+ * A real word, 4 to 5 letters, spelled from a hand, that doesn't give the secret away.
+ * It places 2 letters at most: more would slam down instead of coming tile by tile.
+ */
 function hintFrom(word: PuzzleWord): string {
   const hand = Array.from(word.word + word.decoys);
   const found = dictionary.find((w) => {
     if (w.length < 4 || w.length > 5 || w.includes(word.word)) return false;
+    if (Array.from(w).filter((letter, i) => letter === word.word[i]).length > 2) return false;
     const left = [...hand];
     for (const letter of w) {
       const i = left.indexOf(letter);
@@ -547,7 +551,7 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   expect(line).toBe('I left you a hint in 2 Down. Your turn.');
   expect(Array.from(squares ?? '')).toHaveLength(hint.length);
 
-  // Or just the link, for pasting into a browser.
+  // Or just the link, for pasting into a browser, where there's no share sheet.
   await s.page.getByRole('button', { name: 'Copy just the link' }).click();
   await expect
     .poll(() => s.page.evaluate(() => (window as unknown as { copied: string }).copied))
@@ -849,6 +853,11 @@ test('plays a solo round while the invite waits, and can take the invite back', 
   await page.getByRole('button', { name: 'Back to your invite' }).click();
 
   const teams = (await (await page.request.get('/api/teams')).json()) as { invite: string }[];
+  // Taking it back is under Your team, not on the waiting screen.
+  await expect(page.getByRole('button', { name: 'Cancel this invite' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Your team' }).click();
   await page.getByRole('button', { name: 'Cancel this invite' }).click();
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Cancel invite', exact: true }).click();
@@ -1334,6 +1343,8 @@ test('copies just the link of a first invite, even where there’s a share sheet
   await expect(s.page.getByRole('button', { name: 'Send to a friend' })).toBeVisible();
   await s.page.getByRole('button', { name: 'Copy just the link' }).click();
   await opened(s.page, 'Copied. Now send it');
+  // The waiting screen leaves copying to the share sheet.
+  await expect(s.page.getByRole('button', { name: 'Copy just the link' })).toHaveCount(0);
   const copied = await s.page.evaluate(() => (window as unknown as { copied: string }).copied);
   expect(copied).toMatch(/^http\S+\/hint\/[\w-]+\.[\w-]+$/);
   await s.close();

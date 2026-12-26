@@ -258,6 +258,18 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Your team' }).click();
     await page.getByRole('button', { name: 'Leave this team' }).click();
   },
+  cancelinvite: async (page) => {
+    await openWithTeam(page, {
+      names: { 1: 'Sam', 2: null },
+      seat: 1,
+      invite: 'sample.invite',
+      hint: OPENING_HINT,
+    });
+    await page.routeWebSocket(/\/api\/room/, () => undefined);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Your team' }).click();
+    await page.getByRole('button', { name: 'Cancel this invite' }).waitFor();
+  },
   practice: async (page) => {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'Menu' }).click();
