@@ -322,6 +322,10 @@ const handOrders = signal<ReadonlyMap<string, readonly number[]>>(new Map());
 export const mode = signal<'hint' | 'guess'>('hint');
 /** A short line above the keys: why a move was refused, or what went wrong. */
 export const notice = signal<string | null>(null);
+/** A notice that's news rather than something wrong: the partner turned down revealing the words. */
+export const keptPlaying = signal<string | null>(null);
+/** This phone took back its own ask to reveal, so the ask going away isn't the partner's answer. */
+let withdrewReveal = false;
 /**
  * True once something has taken long enough to say so. Buttons change their
  * words on this rather than on `busy`, so a quick answer doesn't flash them.
@@ -801,7 +805,9 @@ export function giveUp(): void {
 
 /** Withdraws this player's ask to reveal, or turns down the partner's. */
 export function keepPlaying(): void {
+  const own = revealAsk.value === seat.value;
   if (!socket?.send({ type: 'keep-playing' })) refuse('offline');
+  else if (own) withdrewReveal = true;
 }
 
 /** Throws away today's one-phone game, for playing it again while testing. */
@@ -1615,6 +1621,7 @@ function leaveRoom(): void {
   liveView.value = null;
   liveTeam.value = null;
   revealAsk.value = null;
+  withdrewReveal = false;
   partnerNotified.value = false;
   partnerSpelling.value = null;
   moveInFlight = false;
@@ -1943,9 +1950,15 @@ function onRoomMessage(message: ServerMessage): void {
     announce(`Asked ${them} to reveal the words.`);
   } else if (message.revealAsk === partner.value && askBefore !== partner.value) {
     announce(`${them} wants to reveal the words.`);
-  } else if (askBefore === seat.value && message.revealAsk === null) {
-    announce(`${them} wants to keep playing.`);
+  } else if (askBefore === seat.value && message.revealAsk === null && !withdrewReveal) {
+    keptPlaying.value = `${them} wants to keep playing.`;
+    notice.value = keptPlaying.value;
+    announce(keptPlaying.value);
   }
+  if (message.revealAsk === null) withdrewReveal = false;
+  // It's old news once either of you has moved on.
+  else if (notice.value === keptPlaying.value) notice.value = null;
+  if (newTurns.length > 0 && notice.value === keptPlaying.value) notice.value = null;
   const latest = newTurns.at(-1);
   if (latest) {
     if (over.value && status.value === 'won' && screen.value === 'turn') {

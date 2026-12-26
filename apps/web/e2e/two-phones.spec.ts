@@ -1429,6 +1429,24 @@ test('reveals the words only when both players agree', async ({ browser }, info)
   await expect(m.page.getByRole('status').filter({ hasText: 'wants' })).toHaveText(
     'Sam wants to keep playing.',
   );
+  // It's on screen too, for Maya only, until Maya does something else.
+  const kept = m.page.locator('.notice', { hasText: 'Sam wants to keep playing.' });
+  await expect(kept).toBeVisible();
+  await expect(s.page.locator('.notice', { hasText: 'keep playing' })).toHaveCount(0);
+  await expectNoAxeViolations(m.page);
+  await m.page.keyboard.press('a');
+  await expect(kept).toHaveCount(0);
+
+  // Taking back your own ask isn't your partner turning it down.
+  await m.page.getByRole('button', { name: 'Menu' }).click();
+  await m.page.getByRole('button', { name: 'Reveal the words' }).click();
+  await m.page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(s.page.getByText('Maya wants to reveal both words')).toBeVisible();
+  await m.page.getByRole('button', { name: 'Menu' }).click();
+  await m.page.getByRole('button', { name: 'Menu' }).click();
+  await m.page.getByRole('button', { name: 'Keep playing' }).click();
+  await expect(s.page.getByText('Maya wants to reveal both words')).toHaveCount(0);
+  await expect(m.page.locator('.notice', { hasText: 'keep playing' })).toHaveCount(0);
 
   // Maya asks again; this time Sam agrees.
   await m.page.getByRole('button', { name: 'Menu' }).click();
