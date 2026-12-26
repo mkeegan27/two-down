@@ -49,7 +49,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         {/* A new table each step, so its moves play from the start. */}
-        <Table key={at} step={step} deal={at === 0} />
+        <Table key={at} step={step} />
         <div class="replay-say">
           {/* The longest text sets the height, so the buttons stay put from step to step. */}
           {STEPS.map(({ title, text }) => (
@@ -114,9 +114,11 @@ const LEAVES = 350;
 const FLIGHT = 780;
 
 /** Both sides of the table: Sam's rack and word above, yours below. */
-function Table({ step, deal }: { step: Step; deal: boolean }) {
+function Table({ step }: { step: Step }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { sam, you } = step;
+  const { sam, you, deals } = step;
+  // Each player sees the other's word and the letters that spell it. The rest is blank to them.
+  const samSees = step.seenBy === 'sam';
 
   // Each letter of a hint sets off from its own spot on the rack, wherever the screen's size puts it.
   useLayoutEffect(() => {
@@ -142,21 +144,19 @@ function Table({ step, deal }: { step: Step; deal: boolean }) {
     <div ref={ref} class="replay-table" aria-hidden="true">
       <div class="replay-side replay-side--far">
         <Rack
-          name="Sam’s letters"
-          letters={SAMS_HAND}
-          drop={deal ? 200 : undefined}
+          letters={samSees ? SAMS_HAND : ''}
+          drop={deals ? 200 : undefined}
           out={you.now === 'hint' ? you.hint?.slots : undefined}
         />
         <p class="replay-name seat-mark seat-mark--1">Sam’s word</p>
-        <Word side={sam} from="you" ghost guessedAt={2000} />
+        <Word side={sam} from="you" ghost={!samSees} guessedAt={2000} />
       </div>
       <div class="replay-side replay-side--near">
         <p class="replay-name seat-mark seat-mark--2">Your word</p>
-        <Word side={you} from="sam" guessedAt={300} />
+        <Word side={you} from="sam" ghost={samSees} guessedAt={300} />
         <Rack
-          name="Your letters"
-          letters={YOUR_HAND}
-          drop={deal ? 550 : undefined}
+          letters={samSees ? '' : YOUR_HAND}
+          drop={deals === 'both' ? 550 : undefined}
           out={sam.now === 'hint' ? sam.hint?.slots : undefined}
         />
       </div>
@@ -176,7 +176,7 @@ function Word({
   side: Side;
   /** Whose rack the hint comes from. */
   from: 'sam' | 'you';
-  /** Sam's word, which you can see and Sam can't. */
+  /** Whether it shows faintly, to the player it isn't secret from. */
   ghost?: boolean;
   /** When the word goes down, in the step that solves it. */
   guessedAt: number;

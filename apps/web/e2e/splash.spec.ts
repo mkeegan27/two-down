@@ -30,7 +30,7 @@ test('replays a sample game to explain how to play, one step at a time', async (
   await expect(sheet).toBeVisible();
   const step = async (title: string, at: number) => {
     await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(title);
-    await expect(sheet.getByText(`Step ${at} of 4`)).toBeAttached();
+    await expect(sheet.getByText(`Step ${at} of 5`)).toBeAttached();
     await settle(page);
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
     expect(violations).toEqual([]);
@@ -38,30 +38,34 @@ test('replays a sample game to explain how to play, one step at a time', async (
   const next = sheet.getByRole('button', { name: 'Next' });
   const back = sheet.getByRole('button', { name: 'Back' });
 
-  await step('You each have a secret word', 1);
+  await step('What you see', 1);
   await expect(back).toHaveCount(0);
+  await expect(sheet).toContainText('The word is DOLPHIN.');
   await next.click();
-  await step('Sam spells you a hint', 2);
+  await step('What Sam sees', 2);
+  await expect(sheet).toContainText('The word is HARVEST.');
+  // Back to the start, where Back goes away and the focus moves to Next.
+  await back.click();
+  await step('What you see', 1);
+  await expect(next).toBeFocused();
+  await next.click();
+  await next.click();
+  await step('Sam spells you a hint', 3);
   // Each tile's color is in words too, since the picture is hidden from screen readers.
   await expect(sheet).toContainText(
     'STOVE: S in the word, T in the word, O not in the word, V right spot, E right spot.',
   );
-  // Back to the start, where Back goes away and the focus moves to Next.
-  await back.click();
-  await step('You each have a secret word', 1);
-  await expect(next).toBeFocused();
   await next.click();
+  await step('You spell one back', 4);
   await next.click();
-  await step('You spell one back', 3);
-  await next.click();
-  await step('Solve both words in 9 turns', 4);
+  await step('Solve both words in 9 turns', 5);
   await expect(next).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Got it' }).click();
   await expect(sheet).toBeHidden();
 
   // It starts over the next time. Escape closes it and puts focus back where it was.
   await open.click();
-  await step('You each have a secret word', 1);
+  await step('What you see', 1);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(open).toBeFocused();

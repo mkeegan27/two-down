@@ -212,7 +212,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'How to play' }).click();
   },
   ...Object.fromEntries(
-    [2, 3, 4].map((step) => [
+    [2, 3, 4, 5].map((step) => [
       `howto${step}`,
       async (page: Page) => {
         await openWithTeam(page);

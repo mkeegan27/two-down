@@ -580,7 +580,7 @@ test('says what a turn is until each player has had one, and keeps How to play i
   await menu.click();
   await page.getByRole('button', { name: 'How to play' }).click();
   const sheet = page.getByRole('dialog', { name: 'How to play' });
-  await expect(sheet).toContainText('You each have a secret word');
+  await expect(sheet).toContainText('What you see');
   await expectNoAxeViolations(page);
   // The keys aren't the game's while the sheet is up.
   await page.keyboard.press('Backspace');

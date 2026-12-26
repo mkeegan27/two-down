@@ -4,7 +4,7 @@
  */
 
 import { colorWord, DECOY_COUNT, MAX_TURNS } from '@two-down/game';
-import { describeRow } from './describe';
+import { describeRow, upper } from './describe';
 
 const SAMS_WORD = 'dolphin';
 const YOUR_WORD = 'harvest';
@@ -50,21 +50,39 @@ export interface Step {
   said?: string;
   sam: Side;
   you: Side;
+  /** Whose side of the table it's seen from: yours, unless it says. */
+  seenBy?: 'sam';
+  /** Whose letters are set down as the step opens. */
+  deals?: 'both' | 'sam';
 }
 
 const unknown = (word: string) => Array.from(word, () => null);
+const view = (word: string, hand: string) =>
+  `The word is ${upper(word)}. The letters are ${Array.from(upper(hand)).join(', ')}.`;
+const youAtFirst: Side = { word: YOUR_WORD, known: unknown(YOUR_WORD) };
 const samAtFirst: Side = { word: SAMS_WORD, known: unknown(SAMS_WORD) };
 const youHinted: Side = { word: YOUR_WORD, known: known(YOUR_WORD, TO_YOU), hint: TO_YOU };
 const samHinted: Side = { word: SAMS_WORD, known: known(SAMS_WORD, TO_SAM), hint: TO_SAM };
 
 export const STEPS: readonly Step[] = [
   {
-    title: 'You each have a secret word',
-    text: `Sam holds the letters to yours. You hold the letters to Sam’s, plus ${
-      ['no', 'one', 'two', 'three', 'four', 'five'][DECOY_COUNT] ?? DECOY_COUNT
-    } decoys.`,
+    title: 'What you see',
+    text: `Sam’s secret word, and the letters to spell it. ${
+      ['None', 'One', 'Two', 'Three', 'Four', 'Five'][DECOY_COUNT] ?? DECOY_COUNT
+    } are decoys.`,
+    said: view(SAMS_WORD, YOUR_HAND),
     sam: samAtFirst,
-    you: { word: YOUR_WORD, known: unknown(YOUR_WORD) },
+    you: youAtFirst,
+    deals: 'both',
+  },
+  {
+    title: 'What Sam sees',
+    text: 'Your secret word and its letters. So you trade hints.',
+    said: view(YOUR_WORD, SAMS_HAND),
+    sam: samAtFirst,
+    you: youAtFirst,
+    seenBy: 'sam',
+    deals: 'sam',
   },
   {
     title: 'Sam spells you a hint',
