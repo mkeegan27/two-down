@@ -511,6 +511,49 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   });
 }
 
+/** How many blocks a hint's landing makes jump, counted as the turn opens. */
+const jumping = (page: Page) =>
+  page.evaluate(
+    () =>
+      document.getAnimations().filter((a) => {
+        const effect = a.effect;
+        return (
+          effect instanceof KeyframeEffect &&
+          effect.target?.matches('.key, .tile, .back-block') &&
+          effect.getKeyframes().some((k) => 'translate' in k)
+        );
+      }).length,
+  );
+
+for (const [hint, jumps, reducedMotion] of [
+  ['carve', true, 'no-preference'],
+  ['stove', false, 'no-preference'],
+  ['carve', false, 'reduce'],
+] as const) {
+  test(`lands ${hint.toUpperCase()} ${jumps ? 'hard' : 'softly'}, motion: ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await startSample(page);
+    await startTurn(page, 'Sam');
+    await page.keyboard.type(hint);
+    await page.keyboard.press('Enter');
+    await startTurn(page, 'Maya');
+    const count = await jumping(page);
+    if (jumps) expect(count).toBeGreaterThan(20);
+    else expect(count).toBe(0);
+
+    // Typing doesn't wait for it, and it all ends up in place.
+    await page.keyboard.type('hold');
+    await expect(page.getByRole('button', { name: 'Play HOLD' })).toBeVisible();
+    await settle(page);
+    const row = page.locator('[data-row="0"] .tile');
+    await expect(row).toHaveText(Array.from(hint.toUpperCase()));
+    for (const tile of await row.all()) await expect(tile).toHaveCSS('transform', 'none');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+}
+
 test('starts fresh instead of breaking on a game saved by an older version', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
   await page.goto('/');
