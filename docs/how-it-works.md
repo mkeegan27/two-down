@@ -87,6 +87,8 @@ The words are always new to both, from the same lists.
 
 The team keeps which games are finished, and each game's own room keeps its words and turns, so a list comes from both (`finishedGames` in `apps/server/src/teams.ts`). It's sent 20 games at a time, so a long history doesn't wake every room. A game that's still going is never on it.
 
+**All stats** has the graph of turns to solve (`TurnChart` in `components/StatNumbers.tsx`): the words you solved on each turn build out to the left, and your partner's to the right. It's one tile a word until either of you has more than 15 on one turn, when each row becomes a single block on the same scale. Counts show when a row is tapped, pointed at or focused. A word counts for whoever solved it, even if the pair didn't solve both.
+
 ## While something loads
 
 A page takes its final shape at once, with a blank block over each thing that's still on its way. The blocks lie askew and lift one at a time. When the answer comes, each turns straight and pops off, with the number or letter already underneath (`Blank` in `packages/ui`). Where the page's shape depends on the answer, as with an invite, the logo's letters drop down their column instead (`WaitingPage`). `index.html` draws the same thing while the app itself loads.

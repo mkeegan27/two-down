@@ -243,6 +243,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openStats(page);
     await page.getByRole('heading', { name: 'Sam & Maya' }).waitFor();
   },
+  // One game in, with a row's counts showing.
+  statsfirst: async (page) => {
+    await openStats(page, wins([6]));
+    await page.getByRole('button', { name: /^Turn 5:/ }).tap();
+  },
+  // A year in: each row is one block, on the same scale.
+  statsyear: async (page) => {
+    await openStats(page, yearOfWins());
+    await page.getByRole('button', { name: /^Turn 5:/ }).tap();
+  },
   hintstats: async (page) => {
     await openStats(page);
     await page.getByRole('table', { name: 'Each of you' }).scrollIntoViewIfNeeded();
@@ -905,6 +915,22 @@ const wins = (days: number[]): GameSummary[] =>
     best: { seat: i % 5 < 2 ? 1 : 2, steps: i === 9 ? 7 : 5 },
   }));
 
+/** 365 games, with each player's solves spread around turn 5 or 6. */
+const yearOfWins = (): GameSummary[] => {
+  const spread = (counts: number[]) => counts.flatMap((n, i) => Array<number>(n).fill(i + 2));
+  const mine = spread([9, 31, 68, 104, 80, 45, 18, 6, 4]);
+  const theirs = spread([13, 38, 76, 95, 75, 40, 17, 8, 3]);
+  return mine.map((turn, i) => ({
+    date: addDays('2025-12-19', i),
+    result: 'won',
+    turns: Math.max(turn, theirs[i] ?? 0),
+    solvedOn: { 1: theirs[i] ?? null, 2: turn },
+    misses: { 1: i % 3, 2: i % 4 },
+    hints: { 1: i % 4 === 0 ? 1 : 2, 2: i % 6 === 0 ? 1 : 2 },
+    best: { seat: i % 2 === 0 ? 1 : 2, steps: 5 },
+  }));
+};
+
 const GAMES = [
   finishedGame('2026-12-18', ['jacket', 'wooden'], 7, { extra: 2 }),
   finishedGame('2026-12-18', ['dolphin', 'harvest'], 3),
@@ -960,8 +986,13 @@ async function openGames(page: Page) {
   await page.getByRole('button', { name: /^Today, extra game/ }).waitFor();
 }
 
-async function openStats(page: Page) {
+async function openStats(page: Page, games?: GameSummary[]) {
   await openGames(page);
+  if (games) {
+    await page.route('**/api/team/stats?*', (route) =>
+      route.fulfill({ json: { ...teamStats(games, SAMPLE.date), bestHint: null } }),
+    );
+  }
   await page.getByRole('button', { name: 'All stats' }).click();
 }
 
