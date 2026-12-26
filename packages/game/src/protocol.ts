@@ -30,6 +30,7 @@ export type ClientMessage =
   /** Withdraw your ask to reveal, or turn down your partner's. */
   | { type: 'keep-playing' }
   | Spelling
+  | Knock
   | LookingMessage;
 
 /**
@@ -43,6 +44,18 @@ export interface Spelling {
   turn: number;
   kind: 'hint' | 'guess';
   count: number;
+}
+
+/**
+ * A tap on the table, to say "I'm here" while the partner is looking too.
+ * It's passed on as it comes and never kept.
+ */
+export interface Knock {
+  type: 'knock';
+  /** Where on the screen, from 0 at the left to 100 at the right. */
+  x: number;
+  /** And from 0 at the top to 100 at the bottom. */
+  y: number;
 }
 
 /** What `/api/team` tells a phone about the team it has a seat on. */
@@ -130,6 +143,8 @@ export type ServerMessage =
     }
   /** The partner put a letter down, or took one back. */
   | Spelling
+  /** The partner knocked. */
+  | Knock
   /** A move that wasn't played, and why. It cost nothing. */
   | { type: 'refused'; reason: RefusalReason; detail?: string }
   /** The two of you were partners already, so this game is now extra game `extra` on that team. */
@@ -158,6 +173,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   if (data.type === 'looking' && typeof data.here === 'boolean') {
     return { type: 'looking', here: data.here };
   }
+  if (data.type === 'knock') {
+    const { x, y } = data;
+    return isPercent(x) && isPercent(y) ? { type: 'knock', x, y } : null;
+  }
   if (data.type !== 'move' && data.type !== 'spelling') return null;
 
   const { turn, move } = data;
@@ -176,6 +195,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     return { type: 'move', turn, move: { kind: move.kind, word: move.word.toLowerCase() } };
   }
   return null;
+}
+
+function isPercent(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

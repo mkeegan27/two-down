@@ -144,7 +144,9 @@ export function judge(
   lexicon: Lexicon,
 ): Outcome {
   // Not moves: the room deals with these itself.
-  if (message.type === 'looking' || message.type === 'spelling') return refuse('bad-message');
+  if (message.type === 'looking' || message.type === 'spelling' || message.type === 'knock') {
+    return refuse('bad-message');
+  }
   // A reveal can cross the winning guess on its way here; the win stands.
   if (isOver(room)) return refuse('game-over');
 

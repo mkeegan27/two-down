@@ -403,6 +403,11 @@ html:has(.screen:not(.turn) > .screen-bar) {
   padding: var(--space-2);
 }
 
+/* Tapping the table twice is knocking, not zooming in. */
+.screen.turn {
+  touch-action: manipulation;
+}
+
 .turn-dots {
   display: flex;
   align-items: center;

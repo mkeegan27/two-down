@@ -1215,6 +1215,49 @@ export function solveAcross(row: Element | null, spots: (i: number) => Spot, qui
   );
 }
 
+const JOSTLE_PX = 5;
+
+/**
+ * A knock on the table, at a spot on the screen in percent: the tiles in both
+ * words give a little jump, the nearest first and highest. The keys stay
+ * still, so it never costs anyone a letter. It moves tiles on top of whatever
+ * else they're doing, so one still flying in lands where it should.
+ */
+export function jostle(x: number, y: number, strength = 1): void {
+  if (reducedMotion()) return;
+  const px = (x / 100) * window.innerWidth;
+  const py = (y / 100) * window.innerHeight;
+  const tiles = Array.from(
+    document.querySelectorAll<HTMLElement>('.word-panel .word-cells .tile'),
+    (tile) => {
+      const b = tile.getBoundingClientRect();
+      return { tile, far: Math.hypot(b.left + b.width / 2 - px, b.top + b.height / 2 - py) };
+    },
+  );
+  // A knock from down by the keys is as clear as one right beside the tiles.
+  const nearest = Math.min(...tiles.map((t) => t.far));
+  tiles.forEach(({ tile, far }, i) => {
+    const away = far - nearest;
+    const up = (JOSTLE_PX * strength) / (1 + away / 300);
+    const tip = (i % 2 ? 0.45 : -0.45) * up;
+    tile.animate(
+      [
+        { translate: '0 0', rotate: '0deg', easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' },
+        {
+          translate: `0 ${-up}px`,
+          rotate: `${tip}deg`,
+          offset: 0.35,
+          easing: 'cubic-bezier(0.6, 0, 0.9, 0.5)',
+        },
+        { translate: '0 0', rotate: `${tip * -0.4}deg`, offset: 0.68, easing: 'ease-out' },
+        { translate: `0 ${up * -0.25}px`, rotate: '0deg', offset: 0.84, easing: 'ease-in' },
+        { translate: '0 0', rotate: '0deg' },
+      ],
+      { duration: 340, delay: away * 0.45 },
+    );
+  });
+}
+
 /**
  * Keys a hint changed wait `ms` to show it. They keep the color they had, where
  * there was one, so they don't give the hint's colors away before it does.
