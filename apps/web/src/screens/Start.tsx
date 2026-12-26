@@ -17,6 +17,7 @@ import { Opens } from '../components/Opens';
 import { PlayButton } from '../components/PlayButton';
 import { HowToButton } from '../components/HowToButton';
 import { shortDate } from '../lib/daily';
+import { JoinIcon, PhoneIcon, ShelfButton } from '../components/ShelfButton';
 import { maySoloLead, SoloRow } from '../components/SoloRow';
 import { WaitingPage, WaitingWords } from '../components/Waiting';
 import { InAppWarning } from '../components/InAppWarning';
@@ -72,8 +73,8 @@ function Opening() {
 /**
  * Today's puzzle as one card, with one big button into the
  * game you play most. Chips pick who you're playing with (your saved partner
- * first); one phone and joining with a code sit under the card; how to play
- * is a sheet, a tap away.
+ * first); one phone, joining with a code and how to play are a shelf of small
+ * blocks at the bottom.
  *
  * It's always about the game that's next with the partner picked, so nobody
  * has to know why their words aren't the day's. That's the one an invite
@@ -107,8 +108,9 @@ function Today() {
   const soloFirst = waiting !== null && solo;
   useEffect(() => void findScores(), []);
 
+  // A game that's been started has more to say than the shelf's short name.
   const onePhone = !game.value
-    ? 'Play on one phone'
+    ? null
     : localOver.value
       ? 'See the one-phone game'
       : 'Continue on one phone';
@@ -291,25 +293,29 @@ function Today() {
 
       <SoloRow />
 
-      {label && (
-        <div class="home-more">
-          <button type="button" class="button button--text" onClick={play}>
-            {onePhone}
-          </button>
-          <button
-            type="button"
-            class="button button--text"
-            onClick={() => {
-              notice.value = null;
-              screen.value = 'code';
-            }}
-          >
-            Join with a code
-          </button>
-        </div>
-      )}
-
-      <HowToButton length={label ? wordLengthOn(todayIso) : 7} />
+      <div class="shelf">
+        {label && (
+          <>
+            <ShelfButton
+              icon={<PhoneIcon />}
+              label={onePhone ? undefined : 'Play on one phone'}
+              onClick={play}
+            >
+              {onePhone ?? 'One phone'}
+            </ShelfButton>
+            <ShelfButton
+              icon={<JoinIcon />}
+              onClick={() => {
+                notice.value = null;
+                screen.value = 'code';
+              }}
+            >
+              Join with a code
+            </ShelfButton>
+          </>
+        )}
+        <HowToButton shelf length={label ? wordLengthOn(todayIso) : 7} />
+      </div>
       <div class="foot-links">
         <FootLinks />
       </div>

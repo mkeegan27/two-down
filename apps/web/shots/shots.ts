@@ -55,6 +55,12 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/');
     await page.getByRole('button', { name: 'Play on one phone' }).waitFor();
   },
+  // A one-phone game already going, which has a longer name on the shelf.
+  startgoing: async (page) => {
+    await startSample(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue on one phone' }).waitFor();
+  },
   // Nothing more to be had from the hosting today, as someone new and an invited friend find out.
   full: async (page) => {
     await sayFull(page);

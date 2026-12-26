@@ -2363,11 +2363,71 @@ html:has(.screen:not(.turn) > .screen-bar) {
   color: inherit;
 }
 
-.home-more {
+/* The other ways in, side by side: small blocks, each with its name underneath. */
+.shelf {
   display: flex;
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
+.shelf-button {
+  display: flex;
+  flex: 0 1 calc(100% / 3);
   flex-direction: column;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-wrap: balance;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shelf-block {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 1.5px solid var(--button-edge);
+  border-radius: var(--radius-control);
+  background: var(--button-face);
+  box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+/* Pressed, the block goes down like any other button, and its name stays put. */
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-block {
+    transition:
+      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1),
+      box-shadow 160ms;
+  }
+
+  .shelf-button:active .shelf-block {
+    box-shadow: none;
+    transform: translateY(var(--tile-depth));
+    transition: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .shelf-block {
+    outline: 2px solid var(--color-ink);
+    outline-offset: -2px;
+  }
+}
+
+/* The quiet links go to the bottom of the screen, however tall it is. */
+.home > .foot-links {
+  margin-top: auto;
 }
 
 .home-howto {
