@@ -36,7 +36,7 @@ test('explains how to play in a sheet, and names every tile state in words', asy
         - paragraph: /Same length, [78] letters, but different words\\. You can’t see yours\\./
       - listitem:
         - heading "You hold your partner’s letters" [level=3]
-        - paragraph: Your 11 tiles are every letter of their word, mixed with 4 extra decoy letters. They hold yours.
+        - paragraph: /Your 1[12] tiles are every letter of their word, mixed with 4 extra decoy letters\\. They hold yours\\./
       - listitem:
         - heading "Spell a hint, or guess yours" [level=3]
         - paragraph: /any length from 3 letters up/
