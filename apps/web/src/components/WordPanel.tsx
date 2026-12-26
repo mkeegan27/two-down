@@ -1,12 +1,15 @@
 import type { PlayerView, Seat, TileColor } from '@two-down/game';
+import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import {
+  allStill,
   boardChanging,
   comeAcross,
   holdKeys,
   land,
   liftUp,
   playedHere,
+  reducedMotion,
   settleBoard,
   solveAcross,
   waitToBeSeen,
@@ -31,6 +34,8 @@ export interface PanelInput {
   /** The button's accessible name. */
   label: string;
   active: boolean;
+  /** Whether it's this player's turn, so the row should be in view while it's active. */
+  ready?: boolean;
   onActivate: () => void;
 }
 
@@ -380,12 +385,53 @@ function Chips({
   );
 }
 
-/** Scrolls the page just far enough that `row` clears the keys stuck to the bottom. */
-function showAboveKeys(row: HTMLElement) {
+/**
+ * Scrolls the page just far enough that `row` is in view, above the keys stuck to the bottom.
+ * With `glide`, it moves there smoothly.
+ */
+function showAboveKeys(row: HTMLElement, glide = false) {
   const keys = document.querySelector('.controls');
   if (!keys) return;
-  const hidden = row.getBoundingClientRect().bottom + 8 - keys.getBoundingClientRect().top;
-  if (hidden > 0) window.scrollBy(0, hidden);
+  const { top, bottom } = row.getBoundingClientRect();
+  const hidden = bottom + 8 - keys.getBoundingClientRect().top;
+  const by = hidden > 0 ? hidden : Math.min(0, top - 8);
+  if (by === 0) return;
+  window.scrollBy({ top: by, behavior: glide && !reducedMotion() ? 'smooth' : 'instant' });
+}
+
+/**
+ * Brings the row the keys type into up from behind them: at once when the player
+ * switches to it, and when their turn starts, after any new hint has been set down.
+ */
+function useRowInView(
+  rowRef: RefObject<HTMLElement | null>,
+  { active, ready = false }: PanelInput,
+): void {
+  const wasActiveRef = useRef(active);
+  useLayoutEffect(() => {
+    const switched = active && !wasActiveRef.current && !boardChanging();
+    wasActiveRef.current = active;
+    if (!active || !rowRef.current) return;
+    if (switched) {
+      showAboveKeys(rowRef.current, true);
+      return;
+    }
+    if (!ready) return;
+    let current = true;
+    const show = async () => {
+      // A screen that has just opened puts the page where it starts first.
+      await Promise.resolve();
+      const y = window.scrollY;
+      await allStill();
+      // A player who has scrolled meanwhile is looking at something else.
+      const moved = !reducedMotion() && window.scrollY !== y;
+      if (current && !moved && rowRef.current) showAboveKeys(rowRef.current, true);
+    };
+    void show();
+    return () => {
+      current = false;
+    };
+  }, [rowRef, active, ready]);
 }
 
 /**
@@ -407,6 +453,7 @@ function InputRow({ input }: { input: PanelInput }) {
   const total = inputCells(input);
   const cellsRef = useRef<HTMLSpanElement>(null);
   const lengthRef = useRef(word.length);
+  useRowInView(cellsRef, input);
   // A letter just placed flies in from its key.
   useLayoutEffect(() => {
     const grew = word.length > lengthRef.current;

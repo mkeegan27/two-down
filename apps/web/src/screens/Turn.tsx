@@ -165,6 +165,7 @@ function BothWords() {
           colors: guessColors,
           slots: mineLength,
           active: !hinting,
+          ready: !waiting && !done,
           label: guessing
             ? `Guess your word: ${upper(guessing)}, ${guessing.length} of ${mineLength} letters${
                 pinned.length > 0
@@ -201,6 +202,7 @@ function BothWords() {
           slots: v.hand.length,
           open: true,
           active: hinting,
+          ready: !waiting && !done,
           label: hint
             ? `Hint for ${n[them]}: ${describeRow(hint, hintColors)}`
             : `Hint for ${n[them]}`,
