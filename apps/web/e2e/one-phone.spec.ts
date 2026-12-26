@@ -386,6 +386,27 @@ test('fits a 7-letter hint on one row of the hand-off screen at 320 px', async (
   expect(overflow).toBe(0);
 });
 
+test('keeps a guess in tiles on the hand-off screen', async ({ page }) => {
+  await startSample(page);
+  const tiles = page.locator('.handoff-tiles .tile');
+  const guess = async (player: string, word: string) => {
+    await startTurn(page, player);
+    await press(page, /^Guess your word/);
+    await page.keyboard.type(word);
+    await page.keyboard.press('Enter');
+  };
+
+  await guess('Sam', 'harness');
+  await expect(tiles).toHaveText(Array.from('HARNESS'));
+  await expect(page.locator('.handoff-tiles .tile--empty')).toHaveCount(7);
+  await expect(page.getByText('Sam guessed HARNESS. Not it.')).toBeAttached();
+
+  await guess('Maya', 'harvest');
+  await expect(tiles).toHaveText(Array.from('HARVEST'));
+  await expect(page.locator('.handoff-tiles .tile--right')).toHaveCount(7);
+  await expect(page.getByText('Maya guessed HARVEST. Solved!')).toBeAttached();
+});
+
 test('keeps private things off the hand-off screen', async ({ page }) => {
   await startSample(page);
   const text = (await page.locator('main').textContent()) ?? '';

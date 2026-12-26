@@ -493,6 +493,11 @@ html:has(.screen:not(.turn) > .screen-bar) {
   font-size: var(--text-xl);
 }
 
+.handoff-tiles--miss .tile {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
+}
+
 .handoff-move {
   font-size: var(--text-xl);
   font-weight: 700;

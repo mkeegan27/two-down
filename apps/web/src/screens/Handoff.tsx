@@ -2,7 +2,7 @@ import type { Turn } from '@two-down/game';
 import { GiveUp } from '../components/GiveUp';
 import { GameMenu } from '../components/GameMenu';
 import { TopBar } from '../components/TopBar';
-import { describeTurn, upper } from '../lib/describe';
+import { describeTurn } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { beginTurn, leaveGame, lastTurn, names, seat, view } from '../store';
 import { STATE_OF } from '../lib/tile-state';
@@ -49,24 +49,43 @@ function LastMove({ turn }: { turn: Turn }) {
   return (
     <section class="handoff-last" aria-label="Last move">
       <span class={`seat-dot seat-dot--${turn.seat}`} aria-hidden="true" />
-      {turn.kind === 'hint' ? (
-        <span class="handoff-tiles" aria-hidden="true" style={{ '--n': turn.word.length }}>
-          {Array.from(turn.word).map((letter, i) => (
-            <Tile
-              key={i}
-              letter={letter}
-              state={STATE_OF[turn.colors[i] ?? 'grey']}
-              delay={`${200 + i * 60}ms`}
-              data-arrives={`played-${i}`}
-            />
-          ))}
+      {turn.kind === 'pass' ? (
+        <span class="handoff-move" aria-hidden="true">
+          Passed
         </span>
       ) : (
-        <span class="handoff-move" aria-hidden="true">
-          {turn.kind === 'guess' ? `${upper(turn.guess)} ${turn.correct ? '✓' : '✗'}` : 'Passed'}
+        <MoveTiles turn={turn} />
+      )}
+      {turn.kind === 'guess' && (
+        <span class="muted" aria-hidden="true">
+          {turn.correct ? 'Solved' : 'Not it'}
         </span>
       )}
       <p class="visually-hidden">{text}</p>
     </section>
+  );
+}
+
+/**
+ * The word just played: a hint in its colors, a solved word all in the right
+ * spot, and a miss struck through as it is on the board. They're the tiles it
+ * was typed in, carried over.
+ */
+function MoveTiles({ turn }: { turn: Exclude<Turn, { kind: 'pass' }> }) {
+  const word = turn.kind === 'hint' ? turn.word : turn.guess;
+  const miss = turn.kind === 'guess' && !turn.correct;
+  return (
+    <span
+      class={`handoff-tiles${miss ? ' handoff-tiles--miss' : ''}`}
+      aria-hidden="true"
+      style={{ '--n': word.length }}
+    >
+      {Array.from(word, (letter, i) => {
+        const shared = { letter, delay: `${200 + i * 60}ms`, 'data-arrives': `played-${i}` };
+        if (miss) return <Tile key={i} {...shared} variant="empty" />;
+        const state = turn.kind === 'hint' ? STATE_OF[turn.colors[i] ?? 'grey'] : 'right';
+        return <Tile key={i} {...shared} state={state} />;
+      })}
+    </span>
   );
 }
