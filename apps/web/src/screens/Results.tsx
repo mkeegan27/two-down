@@ -1,8 +1,10 @@
 import { BackButton } from '@two-down/ui';
+import { partnerOf } from '@two-down/game';
 import { useEffect } from 'preact/hooks';
 import { ExtraGame, hasExtra } from '../components/ExtraGame';
 import { GameResult, TurnByTurn } from '../components/GameResult';
 import { NextPuzzle } from '../components/NextPuzzle';
+import { PartnerLeft } from '../components/PartnerLeft';
 import { isOver } from '../lib/describe';
 import {
   checkTeam,
@@ -16,6 +18,7 @@ import {
   onDaysPuzzle,
   openPractice,
   openStats,
+  partnerJoined,
   playExtra,
   playMode,
   playTogether,
@@ -65,6 +68,9 @@ export function ResultsScreen() {
   const todaysLeft = before && !isOver(todays);
   const todaysOpen = todaysLeft && (!live || onDaysPuzzle(team.value) || !!todays?.turns.length);
 
+  // Nobody to play the next one with, until someone takes the seat. A practice game has no next one.
+  const alone = live && !practiceGame && !!team.value && !partnerJoined(team.value);
+
   let tag: string | null = 'Daily';
   if (practiceGame) tag = 'Practice game';
   else if (extraGame) tag = 'Extra game';
@@ -96,8 +102,9 @@ export function ResultsScreen() {
 
       <TurnByTurn turns={v.turns} names={n} />
 
-      {live && !practiceGame && !todaysLeft && <ExtraGame t={team.value} />}
-      {!practiceGame && (daily || todaysOpen) && (
+      {alone && <PartnerLeft name={n[partnerOf(v.seat)]} />}
+      {live && !practiceGame && !alone && !todaysLeft && <ExtraGame t={team.value} />}
+      {!practiceGame && !alone && (daily || todaysOpen) && (
         <NextPuzzle
           today={now}
           open={todaysOpen}
@@ -121,7 +128,7 @@ export function ResultsScreen() {
             Play it again
           </button>
         )}
-        {live && !practiceGame && !todaysOpen && (todaysLeft || hasExtra(team.value)) && (
+        {live && !practiceGame && !alone && !todaysOpen && (todaysLeft || hasExtra(team.value)) && (
           <GoButton
             class="button button--quiet"
             doing="Opening your game"

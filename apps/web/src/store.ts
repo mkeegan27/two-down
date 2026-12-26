@@ -279,6 +279,11 @@ export const newToTurns = computed(() => !learned.value.includes(learner()));
 export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
 export const liveTeam = signal<TeamView | null>(null);
+/**
+ * What the partner was called, if they left the team while this phone had the game open. The
+ * server has forgotten the name, but the game on screen was still played with them.
+ */
+const leaverName = signal<string | null>(null);
 export const connection = signal<SocketStatus>('closed');
 /** Whether the partner, whose turn it is, has been sent a notification about it. */
 export const partnerNotified = signal(false);
@@ -391,8 +396,8 @@ export const names = computed<Names>(() => {
   return liveTeam.value ? playerNames(liveTeam.value.names) : teamNames.value;
 });
 const playerNames = (known: TeamInfo['names'] | undefined): Names => ({
-  1: known?.[1] ?? DEFAULT_NAMES[1],
-  2: known?.[2] ?? DEFAULT_NAMES[2],
+  1: known?.[1] ?? leaverName.value ?? DEFAULT_NAMES[1],
+  2: known?.[2] ?? leaverName.value ?? DEFAULT_NAMES[2],
 });
 /** The two on the current team, whatever is being played. */
 export const teamNames = computed<Names>(() => playerNames(team.value?.names));
@@ -1521,6 +1526,12 @@ export async function join(
   }
 }
 
+/** From the results of a game whose partner has left: the way to a link that brings them back. */
+export function invitePartnerBack(): void {
+  notice.value = null;
+  screen.value = 'invite';
+}
+
 export function partnerJoined(t: TeamInfo | null | undefined = team.value): boolean {
   return !!t && t.names[partnerOf(t.seat)] !== null;
 }
@@ -1614,9 +1625,13 @@ export async function playExtra(teamId = team.value?.id): Promise<void> {
       keepTeam(t);
       openExtra(t, t.extra.open);
     } else {
-      // The partner started the last one while this was open.
-      await checkTeam();
-      notice.value = 'You’ve played every extra game together.';
+      // While this was open, the partner started the last one, or left the team.
+      const them = known?.names[partnerOf(known.seat)] ?? 'Your partner';
+      const now = await checkTeam();
+      notice.value =
+        now?.id === teamId && !partnerJoined(now)
+          ? `${them} left the team.`
+          : 'You’ve played every extra game together.';
     }
   } catch (error) {
     busy.value = false;
@@ -1672,6 +1687,7 @@ function leaveRoom(): void {
   inviteGame.value = false;
   liveView.value = null;
   liveTeam.value = null;
+  leaverName.value = null;
   revealAsk.value = null;
   withdrewReveal = false;
   partnerNotified.value = false;
@@ -1908,12 +1924,15 @@ function onRoomMessage(message: ServerMessage): void {
   revealAsk.value = message.revealAsk;
   partnerNotified.value = message.notified;
   const wasPaired = liveTeam.value !== null && bothSeated(liveTeam.value);
+  const nameBefore = liveTeam.value?.names[partner.value] ?? null;
   // Without a hint in the invite, there's no game to see until they're here.
   const wasWaiting = before !== null || !partnerJoined();
   // Together, so nothing sees one day's view under another's date.
   batch(() => {
     liveView.value = message.view;
     liveTeam.value = message.team;
+    if (bothSeated(message.team)) leaverName.value = null;
+    else if (wasPaired) leaverName.value = nameBefore;
     inviteGame.value = message.invite ?? false;
     roomDate.value = message.date;
     // Played, so what they had down is on the board now.
@@ -1958,12 +1977,14 @@ function onRoomMessage(message: ServerMessage): void {
     return;
   }
 
-  // They left the team mid-game, so there's nobody to play until someone joins.
+  // They left the team, so there's nobody to play until someone joins. A finished game stays up.
   if (wasPaired && !bothSeated(message.team)) {
     busy.value = false;
     moveInFlight = false;
     if (screen.value === 'turn') screen.value = 'invite';
-    announce('Your partner left the team.');
+    announce(`${nameBefore ?? 'Your partner'} left the team.`);
+    // There are no extra games to start without them.
+    void checkTeam();
     return;
   }
 

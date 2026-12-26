@@ -47,7 +47,7 @@ Once one of you has solved, either of you can pass (`canPass` in `packages/game/
 
 When the last word goes in, the letters each player has been holding burst into the words they've solved, and the two words meet with a bump (`screens/Win.tsx`). Then the results come up. It plays by itself, takes about three seconds, and a tap skips it. On two phones, the letters you held leap off the top of your screen and your own word drops in from the top, so it reads the same wherever the two of you sit. Then your partner's word comes in to meet yours, and both phones end on both words. Each phone works the flights out from the words alone (`lib/burst.ts`), so nothing extra is sent. A partner who was away sees it the first time they open the game. With Reduce Motion on, the results come up right away.
 
-The results end on tomorrow: who goes first, and when the puzzle opens. If that's your partner, a button turns on notifications for when they've played (`components/NextPuzzle.tsx`). A game finished after midnight points to today's puzzle instead.
+The results end on tomorrow: who goes first, and when the puzzle opens. If that's your partner, a button turns on notifications for when they've played (`components/NextPuzzle.tsx`). A game finished after midnight points to today's puzzle instead. If your partner leaves the team while you're looking, their name stays on the game, and the end of the results offers a link to invite them back (`components/PartnerLeft.tsx`).
 
 ## Playing with several people
 
