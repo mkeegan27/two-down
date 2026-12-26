@@ -1494,21 +1494,25 @@ html:has(.screen:not(.turn) > .screen-bar) {
   min-width: 0;
 }
 
-.game-card-tiles {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-}
-
 .game-card-word .share-dot {
   flex: none;
 }
 
-/* A little smaller when an 8-letter word meets a narrow phone. */
-.game-card-tiles > .blank,
-.game-card-tiles .tile {
-  flex: 0 1 1.375rem;
-  min-width: 0;
+/* A word in spaced capitals. Tiles for all of them made the list one wall of color. */
+.game-card-name {
+  display: block;
+  min-width: 6.5em;
+  height: 1.375rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.375rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.game-card-name--missed {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
 }
 
 .game-card-score {
@@ -1538,15 +1542,6 @@ html:has(.screen:not(.turn) > .screen-bar) {
   --blank-rim: var(--button-edge);
 
   max-width: 100%;
-}
-
-/* A block a letter, the shape of a small tile, lying one way and then the other. */
-.game-card-tiles > .blank {
-  --tile-radius: 0.25rem;
-}
-
-.game-card-tiles > .blank:nth-child(odd) {
-  --blank-tilt: -3deg;
 }
 
 .game-card .blank-under {
