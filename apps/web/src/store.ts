@@ -59,6 +59,7 @@ import {
 import { canShare, copyInviteLink, sendInvite } from './lib/invite';
 import { closeNotices, inHomeScreenApp, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
+import { playTune } from './lib/sound';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
   clearGame,
@@ -1703,9 +1704,15 @@ function leaveRoom(): void {
   saidFull = null;
 }
 
-/** A game just won: the tiles celebrate, then the results come up. With Reduce Motion, just the results. */
+/**
+ * A game just won: the tiles celebrate, then the results come up. With Reduce
+ * Motion, just the results, and the tune over them if sound is on.
+ */
 function celebrate(): void {
-  screen.value = motion.reducedMotion() ? 'results' : 'win';
+  const still = motion.reducedMotion();
+  const words = view.value?.words;
+  if (still && words?.[1] && words[2]) playTune({ 1: words[1], 2: words[2] });
+  screen.value = still ? 'results' : 'win';
 }
 
 /** The celebration is over, or was tapped past. */

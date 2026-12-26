@@ -1,19 +1,19 @@
 import { turnsTaken } from '@two-down/game';
 import { Tile } from '@two-down/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { burstMs, burstTileSize, layBurst, meetMs, spotAt } from '../lib/burst';
+import { burstMs, burstTileSize, FIRST_NOTE_MS, layBurst, meetMs, spotAt } from '../lib/burst';
 import { useFocusOnMount } from '../lib/focus';
+import { playTune } from '../lib/sound';
 import { finishWin, names, partner, playMode, view } from '../store';
 
-/** The loose letters are seen for a moment before they go. */
-const LOOSE_MS = 320;
-/** Then both words, and who solved them, before the results come up by themselves. */
-const READ_MS = 1050;
+/** Both words, and who solved them, before the results come up by themselves. */
+const READ_MS = 850;
 
 /**
  * The win, between the last guess and the results: the letters you've been
- * holding burst into the words you've solved, and the two words meet with a
- * bump. It plays by itself, and a tap anywhere goes straight to the results.
+ * holding land in the words you've solved, one note at a time, and the two
+ * words meet with a bump on the last chord. With sound off it keeps the same
+ * time. It plays by itself, and a tap anywhere goes straight to the results.
  */
 export function WinScreen() {
   const v = view.value;
@@ -22,6 +22,7 @@ export function WinScreen() {
   const two = v?.words[2] ?? '';
   const seat = live && v ? v.seat : null;
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const stopTuneRef = useRef<() => void>(undefined);
   const tilesRef = useRef<HTMLDivElement>(null);
   const [met, setMet] = useState(false);
   const [size] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
@@ -34,17 +35,19 @@ export function WinScreen() {
     const began = performance.now();
     let frame = 0;
     const draw = () => {
-      const ms = performance.now() - began - LOOSE_MS;
+      const ms = performance.now() - began;
       moving.forEach((tile, n) => {
         const el = all[n];
         if (!(el instanceof HTMLElement)) return;
         const { x, y, angle, lift } = spotAt(tile, ms);
         el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) rotate(${angle.toFixed(1)}deg) scale(${lift.toFixed(3)})`;
         el.style.zIndex = lift > 1 ? '1' : '0';
+        if (ms >= tile.landAt) el.classList.add('win-tile--home');
       });
       if (ms < burstMs(moving)) frame = requestAnimationFrame(draw);
     };
     draw();
+    stopTuneRef.current = playTune({ 1: one, 2: two }, FIRST_NOTE_MS);
     return () => {
       cancelAnimationFrame(frame);
     };
@@ -52,7 +55,7 @@ export function WinScreen() {
 
   // Timers rather than frames, so a phone that's put away mid-burst still gets to the results.
   useEffect(() => {
-    const bump = LOOSE_MS + meetMs(layBurst({ 1: one, 2: two }, seat, size));
+    const bump = meetMs(layBurst({ 1: one, 2: two }, seat, size));
     const meet = setTimeout(() => {
       setMet(true);
     }, bump);
@@ -64,6 +67,11 @@ export function WinScreen() {
   }, [one, two, seat, size]);
 
   if (!v) return null;
+  // Left to itself, the last chord rings on over the results.
+  const skip = () => {
+    stopTuneRef.current?.();
+    finishWin();
+  };
   const n = names.value;
   const who = live ? `You and ${n[partner.value]}` : `${n[1]} and ${n[2]}`;
   return (
@@ -87,13 +95,13 @@ export function WinScreen() {
             <Tile
               letter={letter}
               state="right"
-              delay={`${(i % 7) * 25}ms`}
+              delay={`${(i % 7) * 12}ms`}
               data-leaves={`won-${i}`}
             />
           </span>
         ))}
       </div>
-      <button type="button" class="win-skip" aria-label="See the results" onClick={finishWin} />
+      <button type="button" class="win-skip" aria-label="See the results" onClick={skip} />
     </main>
   );
 }

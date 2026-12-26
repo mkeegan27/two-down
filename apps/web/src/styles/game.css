@@ -349,13 +349,13 @@ html:has(.screen:not(.turn) > .screen-bar) {
   font-weight: 400;
 }
 
-.theme-picker {
+.menu-choice {
   margin: 0;
   padding: var(--space-2) var(--space-2) var(--space-3);
   border: 0;
 }
 
-.theme-picker legend {
+.menu-choice legend {
   padding: 0 0 var(--space-2);
 }
 
@@ -2940,7 +2940,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
   margin-top: auto;
 }
 
-/* The win: loose letters burst into the solved words, then the results come up by themselves. */
+/* The win: loose letters land in the solved words, note by note, then the results come up by themselves. */
 
 .win {
   position: fixed;
@@ -2984,6 +2984,13 @@ html:has(.screen:not(.turn) > .screen-bar) {
 
 .win-tile .tile {
   display: grid;
+}
+
+/* A plain block until it lands on its note. */
+.win-tile:not(.win-tile--home) .tile {
+  --edge: var(--tile-edge);
+  background: var(--color-surface);
+  color: var(--color-ink);
 }
 
 /* The whole screen skips ahead. */

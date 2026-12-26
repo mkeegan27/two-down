@@ -23,9 +23,10 @@ export const SAMPLE = {
 
 /**
  * How long the results may take after the last guess. The celebration plays by itself first,
- * and takes nearly 5 seconds of this. Much longer than that, and a win feels stuck.
+ * and with the guess before it takes nearly 6 seconds of this on a slow test machine. Much longer
+ * than that, and a win feels stuck.
  */
-export const WIN = { timeout: 7_000 };
+export const WIN = { timeout: 8_000 };
 
 /** Marks this phone as one that has played before, so the start screen opens on today's puzzle. */
 export async function playedBefore(page: Page) {

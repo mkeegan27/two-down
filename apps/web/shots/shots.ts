@@ -391,6 +391,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await play(page, 'Sam', 'dolphin');
     await page.getByRole('heading', { name: 'Solved together' }).waitFor();
   },
+  // Halfway through the tune: one word is down, and the other is on its way.
+  wintune: async (page) => {
+    await playThreeHints(page);
+    await startTurn(page, 'Maya');
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type('harvest');
+    await page.keyboard.press('Enter');
+    await play(page, 'Sam', 'dolphin');
+    await page.locator('.win-tile--home').nth(8).waitFor();
+  },
   win: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Maya');

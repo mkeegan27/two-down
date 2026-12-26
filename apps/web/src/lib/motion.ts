@@ -7,6 +7,8 @@
  * the screen mid-motion. With Reduce Motion on, every one is a no-op.
  */
 
+import { playLetters } from './sound';
+
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
 export function reducedMotion(): boolean {
@@ -459,14 +461,18 @@ function greenLook(): Keyframe {
   };
 }
 
+/** How long a letter takes to its spot, and how far apart they set off. */
+const LIFT_MS = 480;
+const LIFT_GAP = 80;
+
 /**
  * Letters a new hint just placed: once its row is down, each lifts out of its
  * hint tile, which dips as it lets go, and slides up into its spot in the
  * word, or into the chips if its spot isn't known yet. `hints` is what holds
- * the hint rows, when that isn't the word's own panel.
+ * the hint rows, when that isn't the word's own panel. With sound on, each
+ * letter plays its note as it gets to its spot.
  */
 export function liftUp(panel: HTMLElement, after: number, hints: Element = panel): void {
-  if (reducedMotion()) return;
   // In the order the hint spells them, left to right.
   const risen = Array.from(panel.querySelectorAll<HTMLElement>('[data-from]'), (tile) => ({
     tile,
@@ -476,6 +482,16 @@ export function liftUp(panel: HTMLElement, after: number, hints: Element = panel
         ? Number(tile.dataset.col)
         : Array.prototype.indexOf.call(tile.parentElement?.children ?? [], tile),
   })).sort((x, y) => x.row - y.row || x.col - y.col);
+  const still = reducedMotion();
+  playLetters(
+    risen.flatMap(({ tile }, n) =>
+      // Chips are for letters with no spot yet.
+      tile.dataset.col === undefined
+        ? [{ letter: tile.textContent, at: still ? n * 130 : after + n * LIFT_GAP + LIFT_MS }]
+        : [],
+    ),
+  );
+  if (still) return;
   risen.forEach(({ tile, row, col }, n) => {
     const source = hints.querySelector(
       `[data-row="${row}"] .word-cells, [data-row="${row}"] .step-tiles, [data-row="${row}"].hint-for-you-row`,
@@ -488,7 +504,7 @@ export function liftUp(panel: HTMLElement, after: number, hints: Element = panel
     const lifted = '0 var(--tile-depth) 0 var(--edge), 0 10px 10px rgb(0 0 0 / 20%)';
     const k = a.width / b.width;
     const o = 'top left';
-    const delay = after + n * 80;
+    const delay = after + n * LIFT_GAP;
     tile.animate(
       [
         {
@@ -516,7 +532,7 @@ export function liftUp(panel: HTMLElement, after: number, hints: Element = panel
         },
         { transformOrigin: o, transform: 'none' },
       ],
-      { duration: 480, delay, easing: 'ease-in-out', fill: 'backwards' },
+      { duration: LIFT_MS, delay, easing: 'ease-in-out', fill: 'backwards' },
     );
     // Its spot in the word stays marked until it gets there. Chips have none.
     if (tile.dataset.col === undefined) {
