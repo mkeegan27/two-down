@@ -6,7 +6,7 @@ import { BackButton, Blank } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { longDate } from '../lib/daily';
 import { tryAgain } from '../lib/describe';
-import { closeStats, loadStats, stats, team } from '../store';
+import { closeStats, loadStats, stats, team, teamNames } from '../store';
 
 const NOBODY: PlayerStats = {
   played: 0,
@@ -114,7 +114,7 @@ export function StatsScreen() {
               <PlayerNumbers
                 players={s.players}
                 seats={seats}
-                names={{ 1: names[1] ?? 'Player 1', 2: names[2] ?? 'Player 2' }}
+                names={teamNames.value}
                 labelledBy="players-title"
                 waiting={waiting}
               />

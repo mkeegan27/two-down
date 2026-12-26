@@ -4,6 +4,7 @@ import {
   applyMove,
   colorWord,
   newGame,
+  partnerOf,
   bestHint,
   teamStats,
   viewFor,
@@ -400,6 +401,32 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'See the daily' }).click();
     await page.getByRole('heading', { name: 'Solved together' }).waitFor();
     await page.getByRole('region', { name: /first tomorrow$/ }).scrollIntoViewIfNeeded();
+  },
+  // The partner leaves the team while the results are up.
+  resultsleft: async (page) => {
+    await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
+    const alone = { ...TEAM, names: { ...TEAM.names, [partnerOf(TEAM.seat)]: null } };
+    await page.route('**/api/teams', (route) => route.fulfill({ json: [alone] }));
+    await page.routeWebSocket(/\/api\/room/, (ws) => {
+      const tell = (names: TeamInfo['names']) => {
+        ws.send(
+          JSON.stringify({
+            type: 'view',
+            date: SAMPLE.date,
+            view: SOLVED_VIEW,
+            team: { names, online: { 1: true, 2: true } },
+            revealAsk: null,
+            notified: false,
+          }),
+        );
+      };
+      tell(TEAM.names);
+      setTimeout(() => {
+        tell(alone.names);
+      }, 1000);
+    });
+    await page.getByRole('button', { name: 'See the daily' }).click();
+    await page.getByRole('region', { name: /left the team$/ }).scrollIntoViewIfNeeded();
   },
   // An invite's game, over, with today's puzzle still to play.
   resultsinvite: async (page) => {
