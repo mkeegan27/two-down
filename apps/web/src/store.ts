@@ -1270,6 +1270,8 @@ export async function sendAgain(): Promise<void> {
   notice.value = null;
   sentLink.value = { invite: t.invite, how: canShare() ? 'shared' : 'copied' };
   announce(canShare() ? 'Invite sent.' : 'Invite copied.');
+  // Copied, it hasn't gone anywhere yet.
+  if (canShare()) void motion.sendOff();
 }
 
 /** Copies just the open invite's link, to paste anywhere. */

@@ -533,6 +533,9 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   await s.page.getByRole('button', { name: 'Back' }).click();
   await s.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }).click();
   await opened(s.page, 'Now send it');
+  // The hint stays in view while they sign it.
+  await expect(s.page.getByText(`Your hint: ${hint.toUpperCase()}`)).toBeAttached();
+  await expect(s.page.locator('.tile-row .tile')).toHaveText(Array.from(hint.toUpperCase()));
   await s.page.getByLabel('Your name').fill('Sam');
   await expectNoAxeViolations(s.page);
   await s.page.getByRole('button', { name: 'Copy the invite' }).click();
@@ -634,6 +637,68 @@ async function inviteWithHint(sam: Page): Promise<string> {
   });
   return ((await started.json()) as { invite: string }).invite;
 }
+
+/** Counts the tiles that fly on a page from here on. */
+async function countFlights(page: Page): Promise<() => Promise<number>> {
+  await page.addInitScript(() => {
+    const seen = window as unknown as { flights: number };
+    seen.flights = 0;
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes)
+        for (const node of addedNodes)
+          if (node instanceof Element && node.matches('.tile-flying')) seen.flights++;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { flights: number }).flights);
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`lands the hint as an invite opens, only the first time, motion: ${reducedMotion}`, async ({
+    browser,
+  }, info) => {
+    const s = await phone(browser, info);
+    const m = await phone(browser, info);
+    const invite = await inviteWithHint(s.page);
+    await m.page.emulateMedia({ reducedMotion });
+    const flights = await countFlights(m.page);
+    await m.page.goto(`/hint/${invite}`);
+    await opened(m.page, 'Sam left you a hint');
+    const tiles = await m.page.locator('[data-row] .tile').count();
+    const landed = reducedMotion === 'reduce' ? 0 : tiles;
+    expect(await flights()).toBe(landed);
+
+    // There's no need to wait for it.
+    await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+    await opened(m.page, 'Now give Sam a hint');
+    await m.page.getByRole('button', { name: 'Back' }).click();
+    await opened(m.page, 'Sam left you a hint');
+    await expect(m.page.locator('.tile-flying')).toHaveCount(0);
+    expect(await flights()).toBe(landed);
+    await Promise.all([s.close(), m.close()]);
+  });
+}
+
+test('sends the hint’s tiles off once the invite is shared', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  await s.page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+  });
+  const flights = await countFlights(s.page);
+  await s.page.goto('/');
+  const hint = await startWithHint(s.page);
+  await s.page.keyboard.type(hint);
+  await s.page.keyboard.press('Enter');
+  await opened(s.page, 'Now send it');
+  await s.page.getByLabel('Your name').fill('Sam');
+  const before = await flights();
+  await s.page.getByRole('button', { name: 'Send to a friend' }).click();
+  await opened(s.page, 'Your hint is on its way');
+  await expect.poll(flights).toBe(before + hint.length);
+  // Copies go, and the hint stays.
+  await expect(s.page.locator('.tile-flying')).toHaveCount(0);
+  await expect(s.page.locator('.tile-row .tile')).toHaveText(Array.from(hint.toUpperCase()));
+  await s.close();
+});
 
 test('keeps a new friend’s hint when the connection drops as they send it', async ({
   browser,
