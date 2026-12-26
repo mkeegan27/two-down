@@ -1288,14 +1288,6 @@ export async function copyLink(): Promise<void> {
   announce('Link copied.');
 }
 
-/** Takes back an invite nobody has used: its link stops working. */
-export async function cancelInvite(): Promise<void> {
-  const t = team.value;
-  if (!t) return;
-  await leave(t.id);
-  if (!notice.value) goToStart();
-}
-
 /**
  * Opens the two-phone game for one team (the saved partner's, unless told
  * otherwise): starting a team, inviting, or straight into the game that's
