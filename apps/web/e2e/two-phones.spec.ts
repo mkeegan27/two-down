@@ -393,7 +393,7 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   // A reload picks the game back up from the server.
   await second.page.reload();
   // The start screen says where the game stands before you go in.
-  await expect(second.page.getByText(`${firstName} played. Your turn.`)).toBeVisible();
+  await expect(second.page.getByRole('heading', { name: 'Your turn' })).toBeVisible();
   await expect(
     second.page.getByText(/^Your word so far: \d of \d letters found\.$/),
   ).toBeAttached();
@@ -1581,7 +1581,7 @@ test('stays on the start screen when a partner joins, and says they did', async 
   await m.page.getByLabel('Your name').fill('Maya');
   await m.page.getByRole('button', { name: 'Join Sam' }).click();
 
-  await expect(s.page.getByText('Maya joined and goes first.')).toBeVisible();
+  await expect(s.page.getByRole('heading', { name: 'Maya goes first' })).toBeVisible();
   await expect(s.page.getByRole('radio', { name: 'Maya' })).toBeChecked();
   await expect(s.page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
   await expectNoAxeViolations(s.page);
@@ -1591,7 +1591,7 @@ test('stays on the start screen when a partner joins, and says they did', async 
   await opened(s.page, 'Maya’s turn');
   await s.page.getByRole('button', { name: 'Back' }).click();
   await opened(s.page, '2 Down');
-  await expect(s.page.getByText('Maya goes first.')).toBeVisible();
+  await expect(s.page.getByRole('heading', { name: 'Maya goes first' })).toBeVisible();
   await Promise.all([s.close(), m.close()]);
 });
 
@@ -1621,7 +1621,7 @@ test('leaves you in Down to one when a partner joins', async ({ browser }, info)
 
   await s.page.getByRole('button', { name: 'Back' }).click();
   await opened(s.page, '2 Down');
-  await expect(s.page.getByText('Maya joined and goes first.')).toBeVisible();
+  await expect(s.page.getByRole('heading', { name: 'Maya goes first' })).toBeVisible();
 
   await Promise.all([s.close(), m.close()]);
 });

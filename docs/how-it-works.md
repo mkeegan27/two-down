@@ -51,7 +51,7 @@ The results end on tomorrow: who goes first, and when the puzzle opens. If that'
 
 ## Playing with several people
 
-The day's puzzle is the same for everyone, so once you've played it with one person it's spoiled for the next. Seeing it at all is enough, since your partner's word is in front of you from the start. So nobody is ever given a puzzle twice, with anyone, and the app never has to explain why: the button is the same, and the start screen has the date for a title, with the puzzle's number only when it's the day's.
+The day's puzzle is the same for everyone, so once you've played it with one person it's spoiled for the next. Seeing it at all is enough, since your partner's word is in front of you from the start. So nobody is ever given a puzzle twice, with anyone, and the app never has to explain why: the button is the same, and today's card is headed by whose turn it is, with the date over it and the puzzle's number only when it's the day's.
 
 - **Each player has one list** of the puzzles they've been given, in a `Player` Durable Object (`apps/server/src/player.ts`) found by a random token in an httpOnly cookie. Words are held on both players' lists before either sees them (`apps/server/src/words.ts`). An iPhone's Home Screen app joins the list its player already has. A new phone that takes over a seat by link gets a copy of it instead, without the Down to one scores, because anyone could have opened that link.
 - **An invite never has the day's puzzle in it.** Its hint is for 6-letter words from a third of the pool that's kept for invites, because nobody knows yet who will open it or what they've played. The day's puzzle comes next, if it's still new to both.

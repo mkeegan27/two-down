@@ -51,7 +51,7 @@ async function openStart(page: Page, yesterdays: PlayerView) {
     });
   });
   await page.goto('/');
-  await expect(page.getByText('Not started yet.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Not started' })).toBeVisible();
   return {
     answer: () => {
       answer?.();
@@ -122,12 +122,12 @@ test('keeps the start screen still when the turn changes, with one partner', asy
   const under = page.getByRole('button', { name: 'Play on one phone' });
 
   await page.goto('/');
-  await expect(page.getByText('You go first.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'You go first' })).toBeVisible();
   const before = await top(under);
 
   view = begun(1);
   await page.reload();
-  await expect(page.getByText('Sam goes first.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sam goes first' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'See your game' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Down to one' })).toBeVisible();
   await expect.poll(() => top(under)).toBe(before);

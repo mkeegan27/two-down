@@ -2178,6 +2178,38 @@ html:has(.screen:not(.turn) > .screen-bar) {
   line-height: var(--leading-tight);
 }
 
+/* The title keeps to the card's width, however long a partner's name is. */
+.today-title,
+.today-title .blank,
+.today-title .blank-under {
+  grid-template-columns: minmax(0, auto);
+  justify-content: center;
+  max-width: 100%;
+}
+
+.today-title {
+  display: grid;
+}
+
+@media (width < 360px) {
+  .today-title {
+    font-size: var(--text-xl);
+  }
+}
+
+/* One line whoever it is, so picking a partner with a long name doesn't move the card. */
+.today-turn {
+  display: flex;
+  justify-content: center;
+  white-space: pre;
+}
+
+.today-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .word-so-far {
   display: flex;
   flex-direction: column;
@@ -2308,8 +2340,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
   flex-direction: column;
   justify-content: flex-start;
   margin-top: 0;
-  min-height: calc(1.5em + 2.75rem - var(--space-2));
-  line-height: 1.5;
+  min-height: calc(2.75rem - var(--space-2));
 }
 
 .today-links {

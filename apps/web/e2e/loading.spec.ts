@@ -62,12 +62,13 @@ async function serve(page: Page, view: typeof FINISHED | null, team: TeamInfo = 
 test('opens on the finished game at once, before the server answers', async ({ page }) => {
   const server = await serve(page, FINISHED);
   await page.goto('/');
-  await expect(page.getByText('Solved in 2 turns.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solved in 2 turns' })).toBeVisible();
 
   server.hold();
   await page.reload();
-  await expect(page.getByText('Solved in 2 turns.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solved in 2 turns' })).toBeVisible();
   await expect(page.getByText('Your word: HARVEST.')).toBeAttached();
+  await expect(page.getByText('Your word', { exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Sam' })).toBeChecked();
 
   // The copy on the phone leaves out the code that lets someone take a seat.
@@ -91,7 +92,7 @@ test('leads with the extra games at once when today’s is over', async ({ page 
 test('a new day never opens on yesterday’s words', async ({ page }) => {
   const server = await serve(page, FINISHED);
   await page.goto('/');
-  await expect(page.getByText('Solved in 2 turns.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solved in 2 turns' })).toBeVisible();
 
   server.hold();
   await page.clock.setFixedTime(new Date('2026-12-19T08:00:00'));
@@ -136,7 +137,7 @@ test('covers what it’s waiting for, then shows it without moving the page', as
   const belowBefore = await below.boundingBox();
 
   answer();
-  await expect(page.getByText('Solved in 2 turns.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solved in 2 turns' })).toBeVisible();
   await expect(row.locator('.blank--on')).toHaveCount(0);
   expect(await row.boundingBox()).toEqual(before);
   expect(await below.boundingBox()).toEqual(belowBefore);

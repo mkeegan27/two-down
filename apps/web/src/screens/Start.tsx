@@ -72,7 +72,7 @@ function Opening() {
 }
 
 /**
- * Today's puzzle as one card, with one big button into the
+ * Today's puzzle as one card, headed by whose turn it is, with one big button into the
  * game you play most. Chips pick who you're playing with (your saved partner
  * first); one phone, joining with a code and how to play are a shelf of small
  * blocks at the bottom.
@@ -132,9 +132,7 @@ function Today() {
       <InAppWarning />
       <section class="today-card" aria-labelledby="today-title">
         <div class="today-head">
-          <h2 id="today-title" class="today-title">
-            {shortDate(todayIso)}
-          </h2>
+          <CardTitle t={label ? t : null} view={view ?? null} date={shortDate(todayIso)} />
           <p class="muted">
             {!label
               ? 'The first puzzle isn’t ready yet.'
@@ -233,26 +231,14 @@ function Today() {
               open={teamsLoading.value || teamsUnknown.value || (!!t && partnerJoined(t))}
               class="opens--status"
             >
-              {teamsLoading.value ? (
-                <p class="today-status muted small">
-                  <WaitingWords first="Loading…" />
-                </p>
-              ) : teamsUnknown.value ? (
+              {teamsUnknown.value ? (
                 <p class="today-status muted small">
                   {unlessFull('Couldn’t reach 2 Down. Check your connection.')}
                 </p>
               ) : (
-                t && (
-                  <div class="today-status muted small">
-                    <p>
-                      {todayLoading.value ? (
-                        <WaitingWords first="Checking your game…" shown />
-                      ) : todayUnknown.value ? (
-                        'Couldn’t check your game.'
-                      ) : (
-                        statusLine(t, view ?? null)
-                      )}
-                    </p>
+                // Empty while loading, so it's already the height of its links.
+                <div class="today-status muted small">
+                  {!teamsLoading.value && t && (
                     <p class="today-links">
                       {seeDaily && (
                         <button
@@ -274,8 +260,8 @@ function Today() {
                         Your games
                       </button>
                     </p>
-                  </div>
-                )
+                  )}
+                </div>
               )}
             </Opens>
             <Opens open={!!before} waiting={todayLoading.value}>
@@ -341,24 +327,75 @@ function Yesterday({ t, game }: { t: TeamInfo; game: NonNullable<TodayGames['yes
 
 type Hint = Extract<Turn, { kind: 'hint' }>;
 
-/** Where today's game stands: "Your turn.", "Sam's turn.", "Solved in 6 turns." */
-function statusLine(t: TeamInfo, view: PlayerView | null): string {
-  const name = partnerName(t) ?? 'Your partner';
+/**
+ * The top of the card: whose turn it is, in the biggest type on the screen, with
+ * the day over it. With nobody to take turns with, the day is the title.
+ */
+function CardTitle({
+  t,
+  view,
+  date,
+}: {
+  t: TeamInfo | null;
+  view: PlayerView | null;
+  date: string;
+}) {
+  const loading = teamsLoading.value || todayLoading.value;
+  const unknown = !loading && todayUnknown.value;
+  const turn = t && !loading && !unknown ? turnTitle(t, view) : null;
+  const joined = t && (justJoined.value === t.id ? partnerName(t) : null);
+  return (
+    <>
+      {(t !== null || loading) && (
+        <p class="today-over muted small">
+          {loading ? (
+            <WaitingWords
+              key="wait"
+              first={todayLoading.value ? 'Checking your game…' : 'Loading…'}
+              shown
+            />
+          ) : unknown ? (
+            'Couldn’t check your game.'
+          ) : joined ? (
+            `${joined} joined`
+          ) : (
+            date
+          )}
+        </p>
+      )}
+      <h2 id="today-title" class={`today-title ${turn?.theirs ? 'muted' : ''}`}>
+        <Blank waiting={loading}>
+          {turn ? (
+            <span class="today-turn">
+              {turn.name && <span class="today-name">{turn.name}</span>}
+              {turn.words}
+            </span>
+          ) : loading ? (
+            'Your turn'
+          ) : (
+            date
+          )}
+        </Blank>
+      </h2>
+    </>
+  );
+}
+
+/** Where the game stands, as a title: "Your turn", "Sam’s turn", "Solved in 6 turns". */
+function turnTitle(
+  t: TeamInfo,
+  view: PlayerView | null,
+): { name?: string; words: string; theirs?: boolean } {
+  if (!partnerJoined(t)) return { words: 'Not joined yet', theirs: true };
+  const name = partnerName(t) ?? 'Partner';
+  const yours = !!view && currentSeat(view) === view.seat;
   if (!view || view.turns.length === 0) {
-    if (justJoined.value === t.id) {
-      if (!view) return `${name} joined.`;
-      return currentSeat(view) === view.seat
-        ? `${name} joined. You go first.`
-        : `${name} joined and goes first.`;
-    }
-    if (!view) return 'Not started yet.';
-    return currentSeat(view) === view.seat ? 'You go first.' : `${name} goes first.`;
+    if (!view) return { words: 'Not started' };
+    return yours ? { words: 'You go first' } : { name, words: ' goes first', theirs: true };
   }
-  if (view.status === 'won') return `Solved in ${turnsTaken(view.turns)} turns.`;
-  if (view.gaveUp) return 'The words were revealed.';
-  if (currentSeat(view) !== view.seat) return `${name}’s turn.`;
-  const last = view.turns.at(-1);
-  return last?.seat === view.seat ? 'Your turn.' : `${name} played. Your turn.`;
+  if (view.status === 'won') return { words: `Solved in ${turnsTaken(view.turns)} turns` };
+  if (view.gaveUp) return { words: 'Words revealed' };
+  return yours ? { words: 'Your turn' } : { name, words: '’s turn', theirs: true };
 }
 
 /**
@@ -404,7 +441,7 @@ function WordSoFar({
   return (
     <div class="word-so-far">
       <p class="section-label muted" aria-hidden="true">
-        Your word so far
+        {solved ? 'Your word' : 'Your word so far'}
       </p>
       {!waiting && <p class="visually-hidden">{spoken}</p>}
       <div class="word-so-far-row" aria-hidden="true">
