@@ -123,7 +123,7 @@ test('plays with a second person the same day, on words neither has seen', async
   await pair(sam, maya);
   for (const p of [sam, maya]) {
     await p.page.goto('/');
-    await expect(card(p.page)).toContainText(/(Test puzzle|No\.) \d+ · [78] letters each/);
+    await expect(card(p.page)).toContainText(/(Test puzzle|No\.) \d+, [78] letters each/);
   }
   await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
   await maya.page.getByRole('button', { name: 'Play with Sam' }).click();

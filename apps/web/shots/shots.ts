@@ -97,6 +97,23 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithPartners(page);
     await page.locator('.who-turn').waitFor();
   },
+  // It's Sam's move, on a phone that has played Down to one. With two partners it stays a slim row.
+  partnerstheirs: async (page) => {
+    await soloScores(page);
+    await openWithPartners(page);
+    await page.route('**/api/team/today?*', (route) =>
+      route.fulfill({
+        json: {
+          date: SAMPLE.date,
+          view: route.request().url().includes('team=other') ? viewFor(opened, 2) : LIVE_VIEW,
+          yesterday: null,
+          extra: null,
+        },
+      }),
+    );
+    await page.reload();
+    await page.getByRole('button', { name: 'See your game' }).waitFor();
+  },
   // With today's puzzle already played with someone else, a partner's game has words of its own.
   partnersown: async (page) => {
     await openWithPartners(page);
@@ -147,6 +164,18 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   // Every game with Sam, and one of them opened.
   games: async (page) => {
     await openGames(page);
+  },
+  // The same list while it's Sam's move, so the button above it is the plain one.
+  gamestheirs: async (page) => {
+    await openWithTeam(page, {}, LIVE_VIEW);
+    await page.getByRole('button', { name: 'Your games' }).click();
+    await page.getByRole('button', { name: 'See your game' }).waitFor();
+  },
+  // Scrolled down, with the way back still there over what's gone under it.
+  gamesscrolled: async (page) => {
+    await openGames(page);
+    await page.mouse.wheel(0, 320);
+    await page.locator('.screen-bar[data-scrolled]').waitFor();
   },
   gameswait: async (page) => {
     await openWithTeam(page);

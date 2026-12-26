@@ -44,7 +44,8 @@ export function SoloRow({ waitingFor }: { waitingFor: string | null }) {
       'A word game for one'
     ) : (
       <>
-        {count} · {library}
+        <span>{count}</span>
+        {library}
       </>
     );
 

@@ -205,6 +205,33 @@
   padding-top: max(var(--space-2), env(safe-area-inset-top));
 }
 
+/*
+ * Off the game itself, the way back stays put while the page scrolls, on a
+ * strip of the page's color with a line under it once something is beneath.
+ */
+.screen:not(.turn):has(> .screen-bar) {
+  padding-top: 0;
+}
+
+.screen:not(.turn) > .screen-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+  padding: max(var(--space-2), env(safe-area-inset-top)) var(--space-4) var(--space-2);
+  border-bottom: 1px solid transparent;
+  background: var(--color-bg);
+}
+
+.screen:not(.turn) > .screen-bar[data-scrolled] {
+  border-bottom-color: var(--color-rule);
+}
+
+/* What's focused or scrolled to stops below the strip, not under it. */
+html:has(.screen:not(.turn) > .screen-bar) {
+  scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
+}
+
 /* Setup. */
 
 /* Two short thoughts, neither leaving a word on a line of its own. */
@@ -1081,6 +1108,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-5);
+  margin-top: calc(-1 * var(--space-2));
 }
 
 /* A key to the dots, not something to tap, so no box around it. */
@@ -1466,21 +1494,25 @@
   min-width: 0;
 }
 
-.game-card-tiles {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-}
-
 .game-card-word .share-dot {
   flex: none;
 }
 
-/* A little smaller when an 8-letter word meets a narrow phone. */
-.game-card-tiles > .blank,
-.game-card-tiles .tile {
-  flex: 0 1 1.375rem;
-  min-width: 0;
+/* A word in spaced capitals. Tiles for all of them made the list one wall of color. */
+.game-card-name {
+  display: block;
+  min-width: 6.5em;
+  height: 1.375rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.375rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.game-card-name--missed {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
 }
 
 .game-card-score {
@@ -1510,15 +1542,6 @@
   --blank-rim: var(--button-edge);
 
   max-width: 100%;
-}
-
-/* A block a letter, the shape of a small tile, lying one way and then the other. */
-.game-card-tiles > .blank {
-  --tile-radius: 0.25rem;
-}
-
-.game-card-tiles > .blank:nth-child(odd) {
-  --blank-tilt: -3deg;
 }
 
 .game-card .blank-under {
@@ -1799,6 +1822,13 @@
   animation-delay: 50ms;
 }
 
+/* Staying on the screen (another partner picked): in step, so the unchanged parts don't flicker. */
+.swapping::view-transition-old(root),
+.swapping::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-delay: 0s;
+}
+
 @keyframes turn-in {
   from {
     transform: translateY(6px);
@@ -2024,6 +2054,11 @@
   text-align: center;
 }
 
+/* The card is as light as a plain block, so its own are the page's color. */
+.today-card .button:not(.button--primary, .button--blank, .button--going) {
+  background: var(--color-bg);
+}
+
 /* A game beside today's, in a quiet row: yesterday's unfinished one, or an extra one. */
 .yesterday {
   display: flex;
@@ -2136,13 +2171,16 @@
   cursor: pointer;
 }
 
-/* It's your turn with them. */
+/* It's your turn with them. On the corner, so picking a chip doesn't change its width. */
 .who-turn {
-  width: 0.55rem;
-  height: 0.55rem;
-  margin-left: 2px;
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 0.65rem;
+  height: 0.65rem;
   border-radius: 50%;
   background: var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-surface);
 }
 
 /* Picked: outlined, so it doesn't read as another dark button beside Play. */
@@ -2158,7 +2196,12 @@
 
 .who-new {
   background: none;
-  color: var(--color-ink-muted);
+  font-weight: 400;
+}
+
+.who-new span {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .today-status {
@@ -2166,10 +2209,33 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0 0.3em;
+  gap: 0 var(--space-3);
   /* The link's 44 px tap area already makes room above and below. */
   margin-block: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
   min-height: 2.75rem;
+}
+
+/* Today's card: where the game stands, with its links on a line of their own under it. */
+.today-card:not(.solo-card) .today-status {
+  flex-direction: column;
+  justify-content: flex-start;
+  margin-top: 0;
+  min-height: calc(1.5em + 2.75rem - var(--space-2));
+  line-height: 1.5;
+}
+
+.today-links {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-5);
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.results-stats {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .link-button {
@@ -2222,9 +2288,6 @@
 }
 
 .home-howto {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
   align-self: center;
   min-height: 2.75rem;
   margin-top: auto;
@@ -2233,18 +2296,9 @@
   background: none;
   color: var(--color-ink);
   font: inherit;
-  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
   cursor: pointer;
-}
-
-.home-howto-mark {
-  display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font-size: var(--text-sm);
 }
 
 /* A sheet: a modal dialog at the bottom edge, over a dimmed page. */
@@ -2824,15 +2878,27 @@
   font-weight: 600;
 }
 
-/* Down to one on the start screen: a row, or a card while a partner has the move. */
+/*
+ * Down to one on the start screen: a row, or more while a partner has the move.
+ * Only a line sets it off, so today's game is the one card.
+ */
+.solo-row,
+.solo-card {
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
 .solo-row {
   margin-top: 0;
+  padding-inline: 0;
 }
 
 .solo-row-more {
   display: flex;
   align-items: center;
-  gap: 0.3em;
+  gap: var(--space-3);
   /* The link's 44 px tap area already makes room above and below. */
   margin-block: calc(-1 * var(--space-2));
 }
@@ -2841,7 +2907,7 @@
   /* Tight, so its button is in view without scrolling on most phones. */
   gap: var(--space-3);
   margin-top: 0;
-  padding-block: var(--space-4);
+  padding: var(--space-4) 0 0;
 }
 
 .solo-card .word-so-far-row {
@@ -2855,11 +2921,6 @@
 .solo-card-title {
   font-family: var(--font-serif);
   font-size: var(--text-xl);
-}
-
-/* The game with a partner, while it's their move: still here, but not the main thing to do. */
-.button--quiet-main {
-  background: var(--color-bg);
 }
 
 /* The next thing to play, over a list of what's been played. */
