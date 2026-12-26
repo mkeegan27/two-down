@@ -871,6 +871,18 @@ export function waitToBeSeen(): void {
   );
 }
 
+/** Resolves once everything moving on the page has come to rest. With Reduce Motion on, that's now. */
+export async function allStill(): Promise<void> {
+  if (reducedMotion()) return;
+  // Two frames in, what was just drawn has started moving, and so has a change of screen.
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  // What's still loading moves for as long as it takes, so it isn't waited for.
+  const ending = document
+    .getAnimations()
+    .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+  await Promise.allSettled(ending.map((a) => a.finished));
+}
+
 let places: Map<string, DOMRect> | null = null;
 
 function handSpots(): HTMLElement[] {

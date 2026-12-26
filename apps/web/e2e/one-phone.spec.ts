@@ -414,6 +414,55 @@ test('fits a turn on a 320 px screen without sideways scrolling', async ({ page 
   expect(tile?.width).toBeGreaterThanOrEqual(44);
 });
 
+/** How far the hint row sits above the keys. Below zero, it's behind them. */
+const hintRowClear = (page: Page) =>
+  page.evaluate(() => {
+    const row = document.querySelector('.word-input--open .word-cells');
+    const keys = document.querySelector('.controls');
+    if (!row || !keys) throw new Error('No hint row');
+    return keys.getBoundingClientRect().top - row.getBoundingClientRect().bottom;
+  });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`brings the hint row up from behind the keys late in a game, motion: ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    // An iPhone 15 in Safari, with its bars showing.
+    await page.setViewportSize({ width: 393, height: 659 });
+    await startSample(page);
+    for (const [player, word] of [
+      ['Sam', 'hare'],
+      ['Maya', 'hold'],
+      ['Sam', 'stove'],
+      ['Maya', 'polar'],
+      ['Sam', 'vest'],
+    ] as const) {
+      await startTurn(page, player);
+      await page.keyboard.type(word);
+      await page.keyboard.press('Enter');
+    }
+    await startTurn(page, 'Maya');
+    await expect.poll(() => hintRowClear(page)).toBeGreaterThan(7.4);
+    await settle(page);
+
+    // So the first letter moves nothing.
+    const y = await page.evaluate(() => scrollY);
+    expect(y).toBeGreaterThan(0);
+    await page.keyboard.type('l');
+    await expect(page.getByRole('button', { name: /^Hint for Sam: / })).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBeCloseTo(y, 0);
+
+    // It comes up when you switch to it, too.
+    await page.getByRole('button', { name: 'Guess yours' }).click();
+    await page.evaluate(() => {
+      scrollTo(0, 0);
+    });
+    await page.getByRole('button', { name: 'Hint for Sam', exact: true }).click();
+    await expect.poll(() => hintRowClear(page)).toBeGreaterThan(7.4);
+  });
+}
+
 test('starts fresh instead of breaking on a game saved by an older version', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
   await page.goto('/');
