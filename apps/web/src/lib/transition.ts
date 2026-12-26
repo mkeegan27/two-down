@@ -27,14 +27,6 @@ const ASIDES: ReadonlySet<string> = new Set([
   'team-settings',
 ]);
 
-/** Set for a change on the same screen that should dissolve too. */
-let swapping = false;
-
-/** Dissolves the next redraw, though it stays on the same screen. */
-export function dissolveNext(): void {
-  swapping = true;
-}
-
 /**
  * Starts watching. `place` says which screen the app is on. `hold`, while a
  * game is being fetched, is a promise to wait for before drawing the next one.
@@ -64,12 +56,9 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
     function redraw() {
       const next = place();
       if (next === shown) {
-        if (swapping) swap(draw);
-        else draw();
-        swapping = false;
+        draw();
         return;
       }
-      swapping = false;
       const at = ASIDES.has(shown) ? behind.findIndex((b) => b.place === next) : -1;
       const back = behind[at];
       // One can open another, as the list of games does with a game.
@@ -93,23 +82,11 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
   };
 }
 
-/** The same screen with other things on it, so what hasn't changed holds perfectly still. */
-function swap(draw: () => void): void {
-  const root = document.documentElement;
-  root.classList.add('swapping');
-  const done = () => {
-    root.classList.remove('swapping');
-  };
-  const transition = change(false, draw);
-  if (transition) transition.finished.then(done, done);
-  else done();
-}
-
-function change(still: boolean, draw: () => void): ViewTransition | null {
+function change(still: boolean, draw: () => void): void {
   // Older browsers don't have it, whatever the types say.
   if (!('startViewTransition' in document) || reducedMotion() || still) {
     draw();
-    return null;
+    return;
   }
   const leaving = marked('leaves');
   for (const [name, tile] of leaving) tile.style.viewTransitionName = `tile-${name}`;
@@ -139,7 +116,6 @@ function change(still: boolean, draw: () => void): ViewTransition | null {
   // Skipped, when the page is in the background or another screen comes at once, is fine.
   transition.ready.catch(() => undefined);
   transition.finished.then(done, done);
-  return transition;
 }
 
 /** Hands a tap that hit no element to the button under it. */

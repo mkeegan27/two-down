@@ -1096,7 +1096,9 @@ test('opens today’s game from a notice about one that has closed', async ({ br
   await Promise.all([s.close(), m.close()]);
 });
 
-test('offers yesterday’s unfinished game above today’s', async ({ browser }, info) => {
+test('offers yesterday’s unfinished game in the same card as today’s', async ({
+  browser,
+}, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
@@ -1109,11 +1111,12 @@ test('offers yesterday’s unfinished game above today’s', async ({ browser },
     });
   });
   await s.page.goto('/');
-  await expect(s.page.getByRole('heading', { name: 'Yesterday’s with Maya' })).toBeVisible();
-  await expect(s.page.getByRole('button', { name: 'Play with Maya' })).toBeVisible();
+  const card = s.page.getByRole('region').filter({ hasText: 'Playing with' });
+  await expect(card.getByRole('button', { name: 'Play with Maya' })).toBeVisible();
+  await expect(card.getByRole('button', { name: /yesterday’s game$/ })).toBeVisible();
   await expectNoAxeViolations(s.page);
   const room = s.page.waitForEvent('websocket');
-  await s.page.getByRole('button', { name: 'Finish yesterday’s game' }).click();
+  await card.getByRole('button', { name: /yesterday’s game$/ }).click();
   expect((await room).url()).toContain(`date=${addDays(today, -1)}`);
   await Promise.all([s.close(), m.close()]);
 });

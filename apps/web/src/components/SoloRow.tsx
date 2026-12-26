@@ -52,9 +52,9 @@ export function SoloRow({ waitingFor }: { waitingFor: string | null }) {
   // Until they've tried it, the game with their partner stays the main one.
   if (waitingFor === null || !next || words.length === 0) {
     return (
-      <section class="yesterday solo-row" aria-labelledby="solo-title">
+      <section class="side-row solo-row" aria-labelledby="solo-title">
         <div>
-          <h2 id="solo-title" class="yesterday-title">
+          <h2 id="solo-title" class="side-row-title">
             Down to one
           </h2>
           <p class={`muted small ${words.length > 0 ? 'solo-row-more' : ''}`}>{more}</p>

@@ -120,6 +120,25 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('radio', { name: 'Alex' }).check();
     await page.getByText(/6 letters each$/).waitFor();
   },
+  // Alex's game from yesterday can still be finished, so the card opens up with a way into it.
+  partnersyesterday: async (page) => {
+    await openWithPartners(page);
+    await page.route('**/api/team/today?team=other', (route) =>
+      route.fulfill({
+        json: {
+          date: SAMPLE.date,
+          view: null,
+          yesterday: played.ok
+            ? { date: addDays(SAMPLE.date, -1), view: viewFor(played.state, 2) }
+            : null,
+          extra: null,
+        },
+      }),
+    );
+    await page.getByRole('radio', { name: 'Alex' }).check();
+    await page.getByRole('button', { name: 'Finish yesterday’s game' }).waitFor();
+    await page.waitForTimeout(500);
+  },
   extra: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
     await page.getByRole('button', { name: 'See the daily' }).waitFor();
@@ -510,7 +529,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   },
   yesterday: async (page) => {
     await startLive(page, addDays(SAMPLE.date, 1));
-    await page.getByRole('heading', { name: 'Yesterday’s with Sam' }).waitFor();
+    await page.getByRole('button', { name: /yesterday’s game$/ }).waitFor();
   },
   about: async (page) => {
     await page.goto('/about');
