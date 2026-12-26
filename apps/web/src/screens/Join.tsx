@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isJoinLink, peekInvite, type GoneInvite, type InvitePreview } from '../lib/api';
 import { BackButton, Tile } from '@two-down/ui';
 import { GoButton } from '../components/GoButton';
@@ -7,6 +7,7 @@ import { WaitingPage } from '../components/Waiting';
 import { describeKnowledge, describeRow, whatNext } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
+import { openHint } from '../lib/motion';
 import { useNameField } from '../lib/name';
 import { STATE_OF } from '../lib/tile-state';
 import {
@@ -33,6 +34,8 @@ export function JoinScreen() {
   const [preview, setPreview] = useState<InvitePreview | GoneInvite | undefined>(
     lastPeek?.code === code && closedInvite.value !== code ? lastPeek.preview : undefined,
   );
+  // Coming back from the first turn, the hint is here already.
+  const [known] = useState(preview);
   const closed = closedInvite.value === code;
   const [failure, setFailure] = useState<string>();
 
@@ -65,10 +68,19 @@ export function JoinScreen() {
     return preview.taken ? <Taken from={preview.from} /> : <ExpiredLink from={preview.from} />;
   }
   if (preview.own) return <OwnInvite />;
-  return <JoinForm code={code} preview={preview} />;
+  return <JoinForm code={code} preview={preview} landing={preview !== known} />;
 }
 
-function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
+function JoinForm({
+  code,
+  preview,
+  landing,
+}: {
+  code: string;
+  preview: InvitePreview;
+  /** Whether the invite has just been opened, so its hint is still to land. */
+  landing: boolean;
+}) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   // A phone that's already on a team keeps it: this adds a second.
   const saved = savedTeam.value;
@@ -91,7 +103,12 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
       </h1>
       {hint ? (
         <>
-          <HintForYou hint={hint} length={preview.length ?? hint.word.length} from={from} />
+          <HintForYou
+            hint={hint}
+            length={preview.length ?? hint.word.length}
+            from={from}
+            landing={landing}
+          />
           <p class="muted">
             Teal is in the right spot. Orange is in your word, but somewhere else. Grey isn’t in it.
           </p>
@@ -146,44 +163,64 @@ function JoinForm({ code, preview }: { code: string; preview: InvitePreview }) {
   );
 }
 
-/** Their secret word so far, with the hint lined up under it, letter for letter. */
+/**
+ * Their secret word so far, with the hint lined up under it, letter for letter.
+ * `landing`, when the invite has just been opened, brings the hint over from its sender.
+ */
 function HintForYou({
   hint,
   length,
   from,
+  landing,
 }: {
   hint: NonNullable<InvitePreview['hint']>;
   length: number;
   from: string;
+  landing: boolean;
 }) {
   const facts = knowledge(length, [hint]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (landing && panelRef.current) openHint(panelRef.current);
+  }, [landing]);
   return (
-    <div class="hint-for-you" style={{ '--cols': Math.max(length, hint.word.length) }}>
+    <div
+      ref={panelRef}
+      class="hint-for-you"
+      style={{ '--cols': Math.max(length, hint.word.length) }}
+    >
       <h2 class="hint-for-you-label">Your secret word</h2>
-      <p class="hint-for-you-row">
+      <p>
         <span class="visually-hidden">
           {length} letters. {describeKnowledge(facts)}
         </span>
-        {facts.known.map((letter, i) => (
-          <Tile
-            key={i}
-            letter={letter ?? ''}
-            {...(letter ? { state: 'right' } : { variant: 'open' })}
-          />
-        ))}
+        <span class="hint-for-you-row" aria-hidden="true">
+          {facts.known.map((letter, i) =>
+            letter ? (
+              <span key={i} class="hint-for-you-spot">
+                <Tile letter="" variant="open" />
+                <Tile letter={letter} state="right" data-from={0} data-col={i} />
+              </span>
+            ) : (
+              <Tile key={i} letter="" variant="open" />
+            ),
+          )}
+        </span>
       </p>
       <h2 class="hint-for-you-label">{from}’s hint</h2>
-      <p class="hint-for-you-row">
+      <p>
         <span class="visually-hidden">{describeRow(hint.word, hint.colors)}</span>
-        {Array.from(hint.word, (letter, i) => (
-          <Tile
-            key={i}
-            letter={letter}
-            state={STATE_OF[hint.colors[i] ?? 'grey']}
-            data-leaves={`given-${i}`}
-            data-arrives={`given-${i}`}
-          />
-        ))}
+        <span class="hint-for-you-row" aria-hidden="true" data-row={0}>
+          {Array.from(hint.word, (letter, i) => (
+            <Tile
+              key={i}
+              letter={letter}
+              state={STATE_OF[hint.colors[i] ?? 'grey']}
+              data-leaves={`given-${i}`}
+              data-arrives={`given-${i}`}
+            />
+          ))}
+        </span>
       </p>
     </div>
   );

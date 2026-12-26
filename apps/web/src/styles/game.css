@@ -2852,7 +2852,20 @@ html:has(.screen:not(.turn) > .screen-bar) {
   gap: 6px;
 }
 
-.hint-for-you-row + .hint-for-you-label {
+/* A known letter, and the open slot that shows while it's on its way there. */
+.hint-for-you-spot {
+  display: grid;
+}
+
+.hint-for-you-spot .tile {
+  grid-area: 1 / 1;
+}
+
+.hint-for-you-spot .tile--open {
+  visibility: hidden;
+}
+
+.hint-for-you-label:not(:first-child) {
   margin-top: var(--space-2);
 }
 
@@ -2863,7 +2876,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
   font-size: var(--text-xl);
 }
 
-/* The hint they spelled, ready to sign. */
+/* The hint just spelled, ready to send. */
 .signed-hint {
   margin-block: var(--space-3);
 }
@@ -2871,6 +2884,20 @@ html:has(.screen:not(.turn) > .screen-bar) {
 .signed-hint .tile-row {
   --tile-size: 3.125rem;
   justify-content: flex-start;
+}
+
+/* Closer together where there's a message as well, so it all fits on a phone. */
+.send-hint .signed-hint {
+  margin-block: 0;
+}
+
+.send-hint .send-form {
+  gap: var(--space-4);
+}
+
+.send-hint .message-bubble {
+  gap: var(--space-1);
+  padding-block: var(--space-3);
 }
 
 .hint-invite .setup-form {

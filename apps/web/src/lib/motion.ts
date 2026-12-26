@@ -478,7 +478,7 @@ export function liftUp(panel: HTMLElement, after: number, hints: Element = panel
   })).sort((x, y) => x.row - y.row || x.col - y.col);
   risen.forEach(({ tile, row, col }, n) => {
     const source = hints.querySelector(
-      `[data-row="${row}"] .word-cells, [data-row="${row}"] .step-tiles`,
+      `[data-row="${row}"] .word-cells, [data-row="${row}"] .step-tiles, [data-row="${row}"].hint-for-you-row`,
     )?.children[col];
     if (!(source instanceof HTMLElement)) return;
     const a = source.getBoundingClientRect();
@@ -561,7 +561,7 @@ function spotLook(spot: Spot): Keyframe {
   return { ...NO_TILE, color: 'var(--tile-ghost-ink)', transform: 'none' };
 }
 
-/** Your partner's blocks on their way across, and what each does once it's down. */
+/** Blocks on their way across, from your partner or to a friend, and what each does once it's down. */
 let arriving: { flights: Flight[]; settling: Animation[] } | null = null;
 /** Blocks coming over while your partner is still spelling, by the tile each will be. */
 const incoming = new Map<HTMLElement, Flight>();
@@ -829,6 +829,78 @@ function setAcross(
   if (wrong) settling.push(shakeNo(row, down + 60));
   arriving = { flights, settling };
   return turn + (tiles.length - 1) * 70 + 240;
+}
+
+/**
+ * An invite, just opened: the hint comes over from whoever sent it, takes on
+ * its colors, and the letters it pins lift out into the secret word above.
+ */
+export function openHint(panel: HTMLElement): void {
+  if (reducedMotion()) return;
+  const down = comeAcross(panel.querySelector('[data-row]'));
+  liftUp(panel, down);
+  // Each spot shows an open slot until its letter is there.
+  for (const spot of panel.querySelectorAll('.hint-for-you-spot')) {
+    const [slot, letter] = spot.children;
+    const shown = { visibility: 'visible' };
+    const cover = slot?.animate([shown, shown], { duration: 60_000 });
+    const lifts = letter?.getAnimations() ?? [];
+    void Promise.allSettled(lifts.map((a) => a.finished)).then(() => cover?.cancel());
+  }
+  waitToBeSeen();
+}
+
+/**
+ * An invite, just sent: a copy of each of the hint's tiles lifts off it and
+ * goes over the top of the screen, the way it will come down on the friend's.
+ */
+export async function sendOff(): Promise<void> {
+  if (reducedMotion()) return;
+  // The page may still be opening, or behind the share sheet.
+  await allStill();
+  const tiles = document.querySelectorAll<HTMLElement>('.hint-waiting .tile-row .tile');
+  if (!tiles.length) return;
+  endArrival();
+  const flights: Flight[] = [];
+  const settling: Animation[] = [];
+  tiles.forEach((tile, i) => {
+    const pose = poseOf(tile);
+    const { x, y, look } = pose;
+    const angle = i % 2 ? 2.5 : -3;
+    const delay = i * 70;
+    const resting = { ...look, boxShadow: `${look.boxShadow}, 0 0 0 transparent` };
+    const lifted = { ...look, boxShadow: `${look.boxShadow}, 0 14px 12px rgb(0 0 0 / 18%)` };
+    flights.push(
+      flyOverPage(
+        tile.textContent,
+        [
+          { ...resting, transform: onPage(x, y, 'rotate(0deg)'), easing: EASE },
+          {
+            ...lifted,
+            transform: onPage(x, y - 14, `scale(1.12) rotate(${angle}deg)`),
+            offset: 0.35,
+            easing: 'cubic-bezier(0.5, 0, 0.8, 0.5)',
+          },
+          { ...lifted, transform: overTheTop(pose, angle) },
+        ],
+        { duration: 520, delay },
+        null,
+        {},
+      ),
+    );
+    // The tile it came off gives a little.
+    settling.push(
+      tile.animate(
+        [
+          { transform: 'none' },
+          { transform: 'translateY(2px) scale(0.94)', offset: 0.4 },
+          { transform: 'none' },
+        ],
+        { duration: 260, delay, easing: 'ease-out' },
+      ),
+    );
+  });
+  arriving = { flights, settling };
 }
 
 /** Your partner solved their word while you watch: it lands, then does a little wave. */

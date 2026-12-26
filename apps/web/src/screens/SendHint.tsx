@@ -1,5 +1,6 @@
 import { inviteText, partnerOf } from '@two-down/game';
 import { InAppWarning } from '../components/InAppWarning';
+import { TileRow } from '../components/TileRow';
 import { COLOR_NAME } from '../lib/describe';
 import { BackButton } from '@two-down/ui';
 import { GoButton } from '../components/GoButton';
@@ -19,7 +20,7 @@ export function SendHintScreen() {
   const [line, squares] = inviteText(hint.colors).split('\n');
 
   return (
-    <main class="screen setup">
+    <main class="screen setup send-hint">
       <BackButton onClick={backToHint} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Now send it
@@ -29,6 +30,9 @@ export function SendHintScreen() {
           ? `You’ll still play with ${savedName} too.`
           : 'Pick a friend you’d like to play with every day.'}
       </p>
+      <div class="signed-hint">
+        <TileRow word={hint.word} colors={hint.colors} label="Your hint" />
+      </div>
       <InAppWarning />
       <form
         class="setup-form send-form"
