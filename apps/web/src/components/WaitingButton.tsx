@@ -1,9 +1,12 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { canShare } from '../lib/invite';
 import { sendPlayLink, turnText } from '../lib/nudge';
+import { leaveNoFocus } from './Keys';
 import {
   announce,
   extraNumber,
+  knock,
+  KNOCK_GAP_MS,
   lastTurn,
   partnerNotified,
   partnerOnline,
@@ -12,23 +15,49 @@ import {
   viewDate,
 } from '../store';
 
+/** Knocks for a partner who's looking. A tap on the table does the same (`useKnocking`). */
+function KnockButton({ partner }: { partner: string }) {
+  // Says so for as long as the next one has to wait.
+  const [knocked, setKnocked] = useState(false);
+  useEffect(() => {
+    if (!knocked) return;
+    const timer = setTimeout(() => {
+      setKnocked(false);
+    }, KNOCK_GAP_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [knocked]);
+  return (
+    <button
+      type="button"
+      class="button controls-go"
+      onMouseDown={leaveNoFocus}
+      onClick={() => {
+        // From this side of the table: the tiles nearest the keys go first.
+        if (knock(50, 100)) setKnocked(true);
+      }}
+    >
+      {knocked ? 'Knock knock' : `${partner}’s here. Knock!`}
+    </button>
+  );
+}
+
 /**
- * Where the Play button goes while it's the partner's turn. If they aren't
- * looking and haven't had a notification, it texts them instead.
+ * Where the Play button goes while it's the partner's turn. While they're
+ * looking, it knocks. If they aren't and haven't had a notification, it texts
+ * them instead.
  */
 export function WaitingButton({ partner }: { partner: string }) {
   const [copied, setCopied] = useState(false);
   const t = team.value;
   const away = !partnerOnline.value;
 
-  if (!t || !away || partnerNotified.value || practicing.value) {
+  if (t && !away) return <KnockButton partner={partner} />;
+  if (!t || partnerNotified.value || practicing.value) {
     return (
       <button type="button" class="button button--primary controls-go" disabled>
-        {!away
-          ? `${partner} is playing…`
-          : partnerNotified.value
-            ? `${partner} was notified`
-            : `Waiting for ${partner}`}
+        {partnerNotified.value ? `${partner} was notified` : `Waiting for ${partner}`}
       </button>
     );
   }

@@ -18,7 +18,7 @@ import { practiceSeatsFromRequest } from './practice-seats.ts';
 
 export interface LimitEnv extends LiveLimitEnv {
   START_LIMIT: RateLimit;
-  /** Letters going down and coming back up, passed to a partner who's watching. */
+  /** Letters going down and coming back up, and knocks, passed to a partner who's watching. */
   TYPING_LIMIT: RateLimit;
 }
 

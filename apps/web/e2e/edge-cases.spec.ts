@@ -697,7 +697,7 @@ test('leaves a game partway to play with someone else, and comes back to it', as
     await play(m.page);
   }
   await expect(heading(s.page)).toHaveText('Your turn');
-  await expect(m.page.getByRole('button', { name: 'Sam is playing…' })).toBeVisible();
+  await expect(m.page.getByRole('button', { name: 'Sam’s here. Knock!' })).toBeVisible();
 
   // Sam tries out a hint, then leaves the game without reloading the page.
   const next = await shortHint(s.page);
