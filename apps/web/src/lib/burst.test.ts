@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { composeTune } from './tune';
 import { burstMs, burstTileSize, layBurst, meetMs, spotAt } from './burst';
 
 const words = { 1: 'dolphin', 2: 'harvest' };
@@ -55,6 +56,15 @@ describe('the burst when a game is won', () => {
       const size = burstTileSize(words, SCREEN.width);
       const heights = tiles.map((t) => spotAt(t, meetMs(tiles)).y);
       expect(Math.max(...heights) - Math.min(...heights)).toBeCloseTo(size);
+    }
+  });
+
+  it('leaves time for the whole tune before they bump, at any length', () => {
+    for (const word of ['velvet', 'harvest', 'dolphins']) {
+      const pair = { 1: word, 2: word };
+      for (const seat of [1, 2, null] as const) {
+        expect(meetMs(layBurst(pair, seat, SCREEN))).toBeGreaterThan(composeTune(pair).end);
+      }
     }
   });
 

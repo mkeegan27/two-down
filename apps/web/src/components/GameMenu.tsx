@@ -4,11 +4,12 @@ import { GiveUp } from './GiveUp';
 import { HowToPlay } from './HowToPlay';
 import { openPractice, practiceVisible, showTeams, teams } from '../store';
 import { NudgePartner } from './NudgePartner';
+import { SoundPicker } from './SoundPicker';
 import { ThemePicker } from './ThemePicker';
 
 /**
  * The quiet ⋯ button in the top bar, for the things you rarely need: light or
- * dark, a link that calls your partner to today's game, and,
+ * dark, sound, a link that calls your partner to today's game, and,
  * mid-game, how to play and, on two phones, asking to reveal the words, kept out of the way so it
  * isn't the first thing you see when a word is hard. Escape closes it.
  */
@@ -71,6 +72,7 @@ export function GameMenu({
       {open && (
         <div id="game-menu-panel" class="game-menu-panel">
           <ThemePicker />
+          <SoundPicker />
           <NudgePartner of={nudge} />
           {teamsLink && (teams.value?.length ?? 0) > 0 && (
             <button type="button" class="button button--bare menu-item" onClick={showTeams}>

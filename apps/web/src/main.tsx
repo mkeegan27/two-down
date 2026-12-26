@@ -3,6 +3,7 @@ import '@two-down/ui/styles.css';
 import { App } from './App';
 import { inLab, labPlace } from './lab/path';
 import { watchLab } from './lib/lab';
+import { watchSound } from './lib/sound';
 import { watchTheme } from './lib/theme';
 import { smoothScreens } from './lib/transition';
 import { gameOpened, init, place } from './store';
@@ -12,6 +13,7 @@ const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app root element');
 
 watchTheme();
+watchSound();
 // The logo that stood in while this loaded.
 const clearBoot = () => document.getElementById('boot')?.remove();
 if (inLab()) {
