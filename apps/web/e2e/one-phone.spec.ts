@@ -273,6 +273,33 @@ test('counts every press, even when the next finger lands before the last one li
   await expect(page.getByRole('button', { name: 'Play H', exact: true })).toBeVisible();
 });
 
+test('Enter plays the word after clicking the keys on screen', async ({ page }) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+
+  const tiles = page.getByRole('group', { name: 'Your tiles' });
+  for (const name of ['H', 'A', 'R'])
+    await tiles.getByRole('button', { name, exact: true }).click();
+  await page.getByRole('button', { name: 'Shuffle tiles' }).click();
+  // Focus from the keyboard moves off too, once something else is clicked.
+  await page.getByRole('button', { name: 'Shuffle tiles' }).focus();
+  await tiles.getByRole('button', { name: 'E', exact: true }).click();
+  await page.keyboard.press('Enter');
+
+  await startTurn(page, 'Maya');
+  await page.getByRole('button', { name: 'Guess yours' }).click();
+  const letters = page.getByRole('group', { name: 'Letters' });
+  await letters.getByRole('button', { name: /^Z/ }).click();
+  await letters.getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.keyboard.type('harvesz');
+  await letters.getByRole('button', { name: /^Delete/ }).click();
+  await letters.getByRole('button', { name: /^T/ }).click();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Sam' }),
+  ).toBeVisible();
+});
+
 /** How many rows the hand's keys sit on. */
 async function handRows(page: Page) {
   await settle(page);
