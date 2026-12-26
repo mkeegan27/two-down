@@ -348,14 +348,19 @@ test('puts partners in different time zones in the same game', async ({ browser 
   await Promise.all([s.close(), m.close()]);
 });
 
-test('ignores a play link on a phone that is not on the team', async ({ browser }, info) => {
+test('says how to get back in when a play link opens on a phone that is not on the team', async ({
+  browser,
+}, info) => {
   const s = await phone(browser, info);
   const n = await phone(browser, info);
   const team = await startTeam(s.page);
   await n.page.goto(`/play/${team.id}`);
-  await expect(n.page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
+  await opened(n.page, 'Your game isn’t saved here');
+  await expect(n.page.getByText('It’s under Your team, in the menu')).toBeVisible();
   await expect(n.page).toHaveURL(/\/$/);
   await expect(n.page.locator('.turn')).toHaveCount(0);
+  await n.page.getByRole('button', { name: 'Go to 2 Down' }).click();
+  await expect(n.page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
   await Promise.all([s.close(), n.close()]);
 });
 

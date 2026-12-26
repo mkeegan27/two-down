@@ -11,6 +11,7 @@ import { JoinScreen } from './screens/Join';
 import { FirstTurn } from './screens/FirstTurn';
 import { MovedScreen } from './screens/Moved';
 import { NotFoundScreen } from './screens/NotFound';
+import { NotHereScreen } from './screens/NotHere';
 import { PastGameScreen } from './screens/PastGame';
 import { PracticeScreen } from './screens/Practice';
 import { PracticeUnlockScreen } from './screens/PracticeUnlock';
@@ -53,6 +54,7 @@ const SCREENS: Record<Screen, () => preact.JSX.Element | null> = {
   privacy: PrivacyScreen,
   lab: LabScreen,
   moved: MovedScreen,
+  'not-here': NotHereScreen,
   'not-found': NotFoundScreen,
 };
 
