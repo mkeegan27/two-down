@@ -154,6 +154,43 @@ for (const width of [320, 412]) {
   });
 }
 
+test('adds a game that finished while the phone was away', async ({ page }) => {
+  // The server's pages are a fixed length, so a new game moves the oldest to the next one.
+  const before = RECENT.slice(1);
+  const after = RECENT.slice(0, before.length);
+  let games = before;
+  let offline = false;
+  await openHome(page, (from) => {
+    if (offline) return Promise.resolve(null);
+    if (from !== null) return Promise.resolve({ games: OLDER, more: null });
+    return Promise.resolve({ games, more: games.at(-1)?.id ?? null });
+  });
+  /** As when the app is opened again, with the list still on screen. */
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await openList(page);
+  await page.getByRole('button', { name: 'Show older games' }).click();
+  const cards = page.locator('.game-card');
+  await expect(cards).toHaveCount(before.length + OLDER.length);
+  const first = card(page, /^Today\./);
+  await first.focus();
+
+  games = after;
+  await comeBack();
+  // Every game once, the new one on top, the older ones still there, and focus where it was.
+  await expect(cards).toHaveCount(RECENT.length + OLDER.length);
+  await expect(cards.first()).toHaveAccessibleName(/^Today, extra game\./);
+  await expect(first).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Show older games' })).toHaveCount(0);
+
+  // With no connection, what's there stays.
+  offline = true;
+  const failed = page.waitForEvent('requestfailed', (r) => r.url().includes('/api/team/games'));
+  await comeBack();
+  await failed;
+  await expect(cards).toHaveCount(RECENT.length + OLDER.length);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('says so when there are no games yet, or they can’t be loaded', async ({ page }) => {
   let offline = true;
   await openHome(page, () => Promise.resolve(offline ? null : { games: [], more: null }));

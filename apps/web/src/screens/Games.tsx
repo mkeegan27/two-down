@@ -53,15 +53,32 @@ export function GamesScreen() {
   const [olderFailed, setOlderFailed] = useState(false);
 
   // Older games take the place of the button that asked for them, so focus goes to the first.
-  const shownRef = useRef(games.length);
+  // A game that finishes also makes the list longer, and leaves focus alone.
+  const olderFromRef = useRef(0);
   useEffect(() => {
-    const before = shownRef.current;
-    shownRef.current = games.length;
-    if (before === 0 || games.length <= before) return;
-    listRef.current?.children[before]
+    const from = olderFromRef.current;
+    if (from === 0 || games.length <= from) return;
+    olderFromRef.current = 0;
+    listRef.current?.children[from]
       ?.querySelector<HTMLElement>('button')
       ?.focus({ preventScroll: true });
   }, [games.length]);
+
+  // The cards that fill the placeholders keep their places' keys, so their blocks can lift. Any
+  // other goes by its game, so focus stays with it when a new one goes on top.
+  const [placed, setPlaced] = useState<readonly string[]>([]);
+  const inPlaces = waiting
+    ? []
+    : placed.length > 0
+      ? placed
+      : games.slice(0, PLACES.length).map((g) => g.id);
+  if (inPlaces.join() !== placed.join()) setPlaced(inPlaces);
+  const keyOf = (i: number) => {
+    const id = games[i]?.id;
+    if (id === undefined) return i;
+    const place = inPlaces.indexOf(id);
+    return place < 0 ? id : place;
+  };
 
   return (
     <main class="screen stats games" aria-busy={waiting && !failed}>
@@ -132,7 +149,7 @@ export function GamesScreen() {
             ) : (
               <ul ref={listRef} class="games-list" aria-hidden={waiting}>
                 {(waiting ? PLACES : games).map((_, i) => (
-                  <li key={i}>
+                  <li key={keyOf(i)}>
                     <GameCard played={games[i]} me={me} them={them} order={4 + i * 4} />
                   </li>
                 ))}
@@ -145,8 +162,11 @@ export function GamesScreen() {
                 doing="Loading"
                 onClick={() => {
                   setOlderFailed(false);
+                  olderFromRef.current = games.length;
                   void loadOlderGames().then(() => {
-                    setOlderFailed(notice.value !== null);
+                    if (notice.value === null) return;
+                    olderFromRef.current = 0;
+                    setOlderFailed(true);
                   });
                 }}
               >

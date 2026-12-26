@@ -529,6 +529,7 @@ export function init(): void {
   } else void checkTeam();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    refreshGames();
     void closeNotices();
     void rollOver();
     // The partner may have moved while this was in the background.
@@ -897,6 +898,44 @@ export async function loadGames(): Promise<void> {
   if (team.value?.id === id) pastGames.value = fresh;
 }
 
+/**
+ * The phone is back with the list up, or a screen opened from it: a game may
+ * have finished meanwhile. What's showing stays until the answer is in, and
+ * stays for good if there isn't one.
+ */
+function refreshGames(): void {
+  const at = screen.value;
+  const listOpen =
+    at === 'games' || at === 'past-game' || (at === 'stats' && statsFrom === 'games');
+  const id = team.value?.id;
+  // Not loaded yet means a load is already on its way.
+  if (!listOpen || id === undefined || pastGames.value === undefined) return;
+  // The numbers above the list, and the button that starts the next game.
+  void loadStats();
+  void loadToday(id);
+  void checkTeam();
+  if (pastGames.value === null) {
+    void loadGames();
+    return;
+  }
+  void api.fetchGames(id).then(
+    (fresh) => {
+      const shown = pastGames.value;
+      if (team.value?.id === id && shown) pastGames.value = withNewest(shown, fresh);
+    },
+    () => undefined,
+  );
+}
+
+/** The list with its newest page fetched again. Older games already asked for stay on the end. */
+function withNewest(shown: PastGames, fresh: PastGames): PastGames {
+  const last = fresh.games.at(-1)?.id;
+  const overlap = shown.games.findIndex((g) => g.id === last);
+  // Nothing in common, or nothing past what's fresh: the new page is the list.
+  if (overlap < 0 || overlap === shown.games.length - 1) return fresh;
+  return { games: [...fresh.games, ...shown.games.slice(overlap + 1)], more: shown.more };
+}
+
 /** Adds the next of the team's older games to the list. */
 export async function loadOlderGames(): Promise<void> {
   const id = team.value?.id;
@@ -906,12 +945,13 @@ export async function loadOlderGames(): Promise<void> {
   notice.value = null;
   try {
     const older = await api.fetchGames(id, shown.more);
-    // Unless the list was left and opened again meanwhile.
-    if (pastGames.value === shown) {
-      pastGames.value = { games: [...shown.games, ...older.games], more: older.more };
+    // The list may have taken in a new game meanwhile. Unless it no longer ends where it did.
+    const now = pastGames.value;
+    if (team.value?.id === id && now?.more === shown.more) {
+      pastGames.value = { games: [...now.games, ...older.games], more: older.more };
     }
   } catch (error) {
-    if (pastGames.value === shown) {
+    if (team.value?.id === id && pastGames.value?.more === shown.more) {
       notice.value = `Couldn’t load older games. ${whatNext(error)}`;
     }
   } finally {
