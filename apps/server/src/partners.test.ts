@@ -268,17 +268,18 @@ describe('a new friend', () => {
     expect(await playOut(id, sam, maya)).toBe(dayKey('2026-12-29'));
   });
 
-  it('gets the day’s puzzle from a code or a link without a hint, and the sender goes first', async () => {
+  it('gets the day’s puzzle from a code or a link without a hint, and the one who joins goes first', async () => {
     const { id, shortCode } = await sam.phone.invite(false);
     const waiting = await sam.phone.play(id);
     expect(waiting.view).toBeNull();
     const link = await maya.phone.enter(shortCode?.code ?? '');
     expect((await maya.phone.open(link)).hint).toBeUndefined();
     await maya.phone.join(link);
-    expect(waiting.mine).toBe(true);
+    expect(waiting.mine).toBe(false);
     const room = await maya.phone.play(id);
+    expect(room.mine).toBe(true);
     expect(waiting.puzzle).toBe(dayKey(TODAY));
-    await finish(waiting, room);
+    await finish(room, waiting);
   });
 
   it('gets other words from a link without a hint when either has had the day’s', async () => {

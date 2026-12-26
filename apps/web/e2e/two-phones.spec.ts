@@ -35,7 +35,8 @@ const dictionary = data('dictionary.txt').split('\n');
 // The teams below start in UTC, so the server's "today" is the UTC date.
 const today = new Date().toISOString().slice(0, 10);
 const puzzle = puzzleFor(samples, today);
-// Sam starts the team (seat 1), goes first in its first game, and solves the first word; Maya solves the second.
+// Sam starts the team (seat 1) and solves the first word; Maya solves the second. From a link
+// without a hint, Maya goes first in its first game, having just joined.
 const samWord = puzzle?.words[0].word ?? '';
 const mayaWord = puzzle?.words[1].word ?? '';
 
@@ -183,8 +184,8 @@ test('shows a partner’s move landing tile by tile, without holding anyone up',
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
-  const [first, second] = [s.page, m.page];
-  const [forFirst, forSecond] = [0, 1];
+  const [first, second] = [m.page, s.page];
+  const [forFirst, forSecond] = [1, 0];
   const hintFor = (n: number) => hintFrom(puzzle?.words[n] ?? { word: '', decoys: '' });
   await expect(first.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(second.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
@@ -237,8 +238,8 @@ test('shows how many letters a partner has down as they type, never which', asyn
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
-  const [first, second] = [s, m];
-  const hint = hintFrom(puzzle?.words[1] ?? { word: '', decoys: '' });
+  const [first, second] = [m, s];
+  const hint = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
   await expect(first.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(second.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
   const blocks = second.page.locator('.word-row--coming .tile');
@@ -331,20 +332,20 @@ test('never shows a partner their own word when it’s tried as a guess', async 
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
-  await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
-  await expect(m.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
+  await expect(m.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(s.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
 
-  await s.page.getByRole('button', { name: /^Guess your word/ }).focus();
-  await s.page.keyboard.type(mayaWord);
-  await s.page.keyboard.press('Enter');
-  await expect(s.page.getByRole('alert')).toHaveText('That’s Maya’s word. Yours is still hidden.');
-  await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await m.page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await m.page.keyboard.type(samWord);
+  await m.page.keyboard.press('Enter');
+  await expect(m.page.getByRole('alert')).toHaveText('That’s Sam’s word. Yours is still hidden.');
+  await expect(m.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
 
-  // Taking a letter back reaches Maya's phone after anything the guess could have sent.
-  await s.page.keyboard.press('Backspace');
-  await expect(m.page.locator('.word-row--coming .tile')).toHaveCount(mayaWord.length - 1);
-  await expect(m.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
-  expect(m.received.join('').toLowerCase()).not.toContain(mayaWord);
+  // Taking a letter back reaches Sam's phone after anything the guess could have sent.
+  await m.page.keyboard.press('Backspace');
+  await expect(s.page.locator('.word-row--coming .tile')).toHaveCount(samWord.length - 1);
+  await expect(s.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
+  expect(s.received.join('').toLowerCase()).not.toContain(samWord);
 
   await s.close();
   await m.close();
@@ -357,9 +358,9 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   const m = await phone(browser, info);
   await pair(s.page, m.page);
 
-  const [first, second] = [s, m];
-  const [firstName, secondName] = ['Sam', 'Maya'];
-  const [firstWord, secondWord] = [samWord, mayaWord];
+  const [first, second] = [m, s];
+  const [firstName, secondName] = ['Maya', 'Sam'];
+  const [firstWord, secondWord] = [mayaWord, samWord];
 
   // Both phones open the game: one to move, one to wait.
   await expect(first.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
@@ -373,7 +374,7 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await expectNoAxeViolations(second.page);
 
   // Turn 1: a hint for the second player's word, from the first player's tiles.
-  const hint = hintFrom(puzzle?.words[1] ?? { word: '', decoys: '' });
+  const hint = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
   await first.page.keyboard.type(hint);
   await first.page.keyboard.press('Enter');
   await expect(
@@ -799,8 +800,8 @@ test('celebrates for a partner who opens the win later, once', async ({ browser 
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
-  const first = { ...s, word: samWord };
-  const second = { ...m, word: mayaWord };
+  const first = { ...m, word: mayaWord };
+  const second = { ...s, word: samWord };
   await first.page.getByRole('button', { name: /^Guess your word/ }).focus();
   await first.page.keyboard.type(first.word);
   await first.page.keyboard.press('Enter');
@@ -923,9 +924,9 @@ test('plays through the day: text them, try out a hint, and find it still there'
   await copyInsteadOfShare(s.page);
   await copyInsteadOfShare(m.page);
   await pair(s.page, m.page);
-  const [first, second] = [s.page, m.page];
-  const [firstName, secondName] = ['Sam', 'Maya'];
-  const [forFirst, forSecond] = (puzzle?.words ?? []).toReversed().map(hintFrom);
+  const [first, second] = [m.page, s.page];
+  const [firstName, secondName] = ['Maya', 'Sam'];
+  const [forFirst, forSecond] = (puzzle?.words ?? []).map(hintFrom);
   const hints = [forFirst, forSecond];
   const [firstHint = '', secondHint = ''] = hints;
 
@@ -1002,7 +1003,7 @@ test('explains the Home Screen on an iPhone, and never on Android', async ({ bro
     });
   }
   await pair(s.page, m.page);
-  const [waiting, playing] = [m.page, 'Sam'];
+  const [waiting, playing] = [s.page, 'Maya'];
   const bell = waiting.getByRole('button', { name: `Notify me when ${playing} plays` });
   const steps = waiting.locator('dialog', { hasText: 'Add to Home Screen' });
   if (info.project.name === 'iphone') {
@@ -1054,7 +1055,7 @@ test('says how to allow notifications once they’re declined, and turns them of
     });
   }
   await pair(s.page, m.page);
-  const [waiting, playing] = [m.page, 'Sam'];
+  const [waiting, playing] = [s.page, 'Maya'];
   const bell = waiting.getByRole('button', { name: `Notify me when ${playing} plays` });
   await bell.click();
   await expect(waiting.getByRole('alert')).toHaveText(
@@ -1153,8 +1154,9 @@ test('joins side by side with a four-letter code', async ({ browser }, info) => 
   await m.page.getByLabel('Your name').fill('Maya');
   await m.page.getByRole('button', { name: 'Join Sam' }).click();
 
-  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
-  await opened(m.page, 'Sam goes first');
+  // Maya has just joined, so goes first, and Sam waits.
+  await opened(m.page, 'You go first. Give Sam a hint');
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText('Maya’s turn');
   await Promise.all([s.close(), m.close()]);
 });
 

@@ -95,10 +95,10 @@ async function guess(page: Page, word: string) {
   await page.keyboard.press('Enter');
 }
 
-/** The pair solves the day's game, a guess each. */
+/** The pair solves the day's game, a guess each. Maya joined, so goes first. */
 async function solveDays(sam: Page, maya: Page) {
-  await guess(sam, samsDaily?.word ?? '');
   await guess(maya, mayasDaily?.word ?? '');
+  await guess(sam, samsDaily?.word ?? '');
   for (const p of [sam, maya]) {
     await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible({
       ...WIN,

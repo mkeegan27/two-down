@@ -297,7 +297,8 @@ export class Team extends PairTeam<Env, TeamRecord> {
    * A new player has just taken `seat`. Holds the words of every game that's
    * going for them too. Any they've seen with someone else are swapped for
    * words new to both, and the newcomer goes first. A team with nothing going
-   * gets its game for the day, with whoever sent the link going first.
+   * gets its game for the day, with the newcomer going first: they have a hint
+   * to give, and the sender may not be around.
    */
   async welcome(seat: Seat, today: IsoDate): Promise<TeamRecord | null> {
     return this.inTurn(async () => {
@@ -344,7 +345,7 @@ export class Team extends PairTeam<Env, TeamRecord> {
 
       const unplayed = !team.extras?.length && Object.keys(team.days ?? {}).length === 0;
       if (openExtra(team) === null && !team.opening && puzzleFrom(dayKey(today))) {
-        const game = await this.settleDay(today, unplayed ? partnerOf(seat) : undefined);
+        const game = await this.settleDay(today, unplayed ? seat : undefined);
         const words = game && puzzleFrom(game.puzzle);
         const room = words && newRoom(team.id, today, words, { first: game.first });
         if (room) {

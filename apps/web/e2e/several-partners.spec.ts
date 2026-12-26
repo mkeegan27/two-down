@@ -157,8 +157,9 @@ test('has a game ready with every partner, and marks who’s waiting', async ({ 
     Phone,
     Phone,
   ];
-  await pair(sam, maya);
-  await pair(alex, maya);
+  // Maya sends both links, so Sam and Alex go first.
+  await pair(maya, sam);
+  await pair(maya, alex);
   await sam.page.goto('/');
   await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
   await opened(sam.page, 'Your turn');
