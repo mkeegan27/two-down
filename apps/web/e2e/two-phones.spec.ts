@@ -332,8 +332,11 @@ test('knocks for a partner who’s looking, and only then', async ({ browser }, 
   await pair(s.page, m.page);
   const [first, second] = [m, s];
   await expect(first.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
-  const button = second.page.getByRole('button', { name: 'Maya’s here. Knock!' });
-  await expect(button).toBeVisible();
+  const tiles = second.page.locator('.word-panel--small .word-cells').first();
+  const title = '.word-panel--big .word-panel-title';
+  /** Long enough for the next knock to count. */
+  const gap = () => second.page.waitForTimeout(1300);
+  await expect(second.page.getByRole('button', { name: 'Maya is playing…' })).toBeDisabled();
   const knocks = (to: typeof s) => to.received.filter((message) => message.includes('"knock"'));
   // How far any tile, and any key, is moved up at the most.
   const watch = (page: Page) =>
@@ -358,10 +361,9 @@ test('knocks for a partner who’s looking, and only then', async ({ browser }, 
   const moved = (page: Page) =>
     page.evaluate(() => (window as unknown as { most: { tiles: number; keys: number } }).most);
 
-  // The button knocks. Their tiles jump a little, their keys don't, and it's said aloud.
+  // A tap on the tiles knocks. Their tiles jump a little, their keys don't, and it's said aloud.
   await watch(first.page);
-  await button.click();
-  await expect(second.page.getByRole('button', { name: 'Knock knock' })).toBeVisible();
+  await tiles.click();
   await expect.poll(() => knocks(first).length).toBe(1);
   await expect(first.page.getByText('Sam knocked.')).toBeAttached();
   await expect.poll(async () => (await moved(first.page)).tiles).toBeGreaterThan(1);
@@ -369,45 +371,57 @@ test('knocks for a partner who’s looking, and only then', async ({ browser }, 
   expect((await moved(first.page)).keys).toBe(0);
 
   // Knocking again straight away does nothing, so it can't nag.
-  await second.page.getByRole('button', { name: 'Knock knock' }).click();
-  await expect(button).toBeVisible();
+  await tiles.click();
+  await second.page.waitForTimeout(300);
   expect(knocks(first)).toHaveLength(1);
 
   // A tap on the open table knocks too, right there, whoever's turn it is.
-  await first.page.locator('.word-panel--big .word-panel-title').click();
+  await first.page.locator(title).click();
   await expect.poll(() => knocks(second).length).toBe(1);
   const { x, y } = JSON.parse(knocks(second)[0] ?? '{}') as { x: number; y: number };
   expect(x).toBeLessThan(60);
   expect(y).toBeLessThan(40);
 
-  // Closing the menu, or missing a key, isn't a knock.
-  await first.page.waitForTimeout(1300);
+  // Tapping beside an open menu, or missing a key, isn't a knock.
+  await gap();
   await first.page.getByRole('button', { name: 'Menu' }).click();
-  await first.page.locator('.word-panel--small .word-panel-title').click();
+  await first.page.locator(title).click({ position: { x: 2, y: 5 } });
+  await first.page.keyboard.press('Escape');
   await first.page.locator('.controls').click({ position: { x: 2, y: 2 } });
-  // Nor does it get in the way of the letters.
+  // Nor is tapping a row to type in it. Tapping the one already in use is.
+  const guess = first.page.getByRole('button', { name: /^Guess your word/ });
+  await guess.click();
+  await first.page.waitForTimeout(300);
+  expect(knocks(second)).toHaveLength(1);
+  await guess.click();
+  await expect.poll(() => knocks(second).length).toBe(2);
+  await first.page
+    .getByRole('button', { name: /^Hint for/ })
+    .first()
+    .click();
+  // It never gets in the way of the letters.
   const hint = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
   await first.page.keyboard.type(hint);
-  await button.click();
+  await tiles.click();
   await expect(
     first.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }),
   ).toBeEnabled();
-  expect(knocks(second)).toHaveLength(1);
+  expect(knocks(second)).toHaveLength(2);
 
   // With Reduce Motion on, nothing moves, and it's still said.
   await first.page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(button).toBeVisible();
+  await gap();
   await watch(first.page);
   const heard = knocks(first).length;
-  await button.click();
+  await tiles.click();
   await expect.poll(() => knocks(first).length).toBe(heard + 1);
   await first.page.waitForTimeout(400);
   expect((await moved(first.page)).tiles).toBe(0);
 
   // Nobody's there to hear it once they look away.
   await setVisible(first.page, false);
-  await expect(button).toHaveCount(0);
-  await second.page.locator('.word-panel--big .word-panel-title').click();
+  await gap();
+  await tiles.click();
   await second.page.waitForTimeout(300);
   expect(knocks(first)).toHaveLength(heard + 1);
 
@@ -457,8 +471,8 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
     second.page.getByRole('heading', { level: 1, name: `${firstName}’s turn` }),
   ).toBeVisible();
   await expect(
-    second.page.getByRole('button', { name: `${firstName}’s here. Knock!` }),
-  ).toBeEnabled();
+    second.page.getByRole('button', { name: `${firstName} is playing…` }),
+  ).toBeDisabled();
   await expectNoAxeViolations(first.page);
   await expectNoAxeViolations(second.page);
 
@@ -1088,7 +1102,7 @@ test('plays through the day: text them, try out a hint, and find it still there'
   const hints = [forFirst, forSecond];
   const [firstHint = '', secondHint = ''] = hints;
 
-  await expect(second.getByRole('button', { name: `${firstName}’s here. Knock!` })).toBeEnabled();
+  await expect(second.getByRole('button', { name: `${firstName} is playing…` })).toBeDisabled();
   await setVisible(second, false);
   await first.keyboard.type(firstHint);
   await first.keyboard.press('Enter');
@@ -1112,7 +1126,7 @@ test('plays through the day: text them, try out a hint, and find it still there'
   ).toHaveCount(1);
 
   await setVisible(second, true);
-  await expect(first.getByRole('button', { name: `${secondName}’s here. Knock!` })).toBeEnabled();
+  await expect(first.getByRole('button', { name: `${secondName} is playing…` })).toBeDisabled();
   await second.keyboard.type(secondHint);
   await second.keyboard.press('Enter');
   await expect(

@@ -1825,7 +1825,7 @@ function onSpelling({ turn, kind, count }: Spelling): void {
 }
 
 /** How long before the next knock counts, so it says hello and never nags. */
-export const KNOCK_GAP_MS = 1200;
+const KNOCK_GAP_MS = 1200;
 let knockedAt = -Infinity;
 let heardAt = -Infinity;
 
@@ -1838,14 +1838,16 @@ const canKnock = () =>
   !over.value &&
   !guiding.value;
 
-/** Knocks at a spot on the screen, in percent: the partner's tiles jostle, and a little less, these. */
-export function knock(x: number, y: number): boolean {
+/**
+ * Knocks at a spot on the screen, in percent: the partner's tiles jostle, and a little less, these.
+ * It's an Easter egg, so nothing on screen says it's there.
+ */
+export function knock(x: number, y: number): void {
   const now = performance.now();
-  if (!canKnock() || now - knockedAt < KNOCK_GAP_MS) return false;
-  if (!socket?.send({ type: 'knock', x: Math.round(x), y: Math.round(y) })) return false;
+  if (!canKnock() || now - knockedAt < KNOCK_GAP_MS) return;
+  if (!socket?.send({ type: 'knock', x: Math.round(x), y: Math.round(y) })) return;
   knockedAt = now;
   motion.jostle(x, y, 0.4);
-  return true;
 }
 
 /** The partner knocked. The same gap holds here, whatever their phone sends. */
