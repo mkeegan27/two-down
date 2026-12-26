@@ -171,6 +171,12 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Your games' }).click();
     await page.getByRole('button', { name: 'See your game' }).waitFor();
   },
+  // Scrolled down, with the way back still there over what's gone under it.
+  gamesscrolled: async (page) => {
+    await openGames(page);
+    await page.mouse.wheel(0, 320);
+    await page.locator('.screen-bar[data-scrolled]').waitFor();
+  },
   gameswait: async (page) => {
     await openWithTeam(page);
     await page.route('**/api/team/stats?*', () => undefined);

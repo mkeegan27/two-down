@@ -205,6 +205,33 @@
   padding-top: max(var(--space-2), env(safe-area-inset-top));
 }
 
+/*
+ * Off the game itself, the way back stays put while the page scrolls, on a
+ * strip of the page's color with a line under it once something is beneath.
+ */
+.screen:not(.turn):has(> .screen-bar) {
+  padding-top: 0;
+}
+
+.screen:not(.turn) > .screen-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+  padding: max(var(--space-2), env(safe-area-inset-top)) var(--space-4) var(--space-2);
+  border-bottom: 1px solid transparent;
+  background: var(--color-bg);
+}
+
+.screen:not(.turn) > .screen-bar[data-scrolled] {
+  border-bottom-color: var(--color-rule);
+}
+
+/* What's focused or scrolled to stops below the strip, not under it. */
+html:has(.screen:not(.turn) > .screen-bar) {
+  scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
+}
+
 /* Setup. */
 
 /* Two short thoughts, neither leaving a word on a line of its own. */
