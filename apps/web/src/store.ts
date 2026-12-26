@@ -30,6 +30,7 @@ import {
   viewFor,
   type GameState,
   type IsoDate,
+  type Knock,
   type Move,
   type PlayerView,
   type RefusalReason,
@@ -1822,6 +1823,42 @@ function onSpelling({ turn, kind, count }: Spelling): void {
   partnerSpelling.value = count > 0 ? { kind, count } : null;
 }
 
+/** How long before the next knock counts, so it says hello and never nags. */
+const KNOCK_GAP_MS = 1200;
+let knockedAt = -Infinity;
+let heardAt = -Infinity;
+
+/** Whether there's a partner on the other side of the table to knock for. */
+const canKnock = () =>
+  playMode.value === 'live' &&
+  connection.value === 'open' &&
+  partnerOnline.value &&
+  liveView.value !== null &&
+  !over.value &&
+  !guiding.value;
+
+/**
+ * Knocks at a spot on the screen, in percent: the partner's tiles jostle, and a little less, these.
+ * It's an Easter egg, so nothing on screen says it's there.
+ */
+export function knock(x: number, y: number): void {
+  const now = performance.now();
+  if (!canKnock() || now - knockedAt < KNOCK_GAP_MS) return;
+  if (!socket?.send({ type: 'knock', x: Math.round(x), y: Math.round(y) })) return;
+  knockedAt = now;
+  motion.jostle(x, y, 0.4);
+}
+
+/** The partner knocked. The same gap holds here, whatever their phone sends. */
+function onKnock({ x, y }: Knock): void {
+  const now = performance.now();
+  if (screen.value !== 'turn' || guiding.value || document.hidden) return;
+  if (now - heardAt < KNOCK_GAP_MS / 2) return;
+  heardAt = now;
+  motion.jostle(x, y);
+  announce(`${names.value[partner.value]} knocked.`);
+}
+
 function onSocketStatus(next: SocketStatus): void {
   connection.value = next;
   if (next === 'open') {
@@ -1917,6 +1954,10 @@ function onRoomMessage(message: ServerMessage): void {
 
   if (message.type === 'spelling') {
     onSpelling(message);
+    return;
+  }
+  if (message.type === 'knock') {
+    onKnock(message);
     return;
   }
 

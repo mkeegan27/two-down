@@ -11,6 +11,7 @@ import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
 import { useFocusOnMount, useKeepFocus } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
+import { useKnocking } from '../lib/knocking';
 import { useTyping } from '../lib/typing';
 import { FirstTurn } from './FirstTurn';
 import {
@@ -63,6 +64,7 @@ function BothWords() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   useKeepFocus(headingRef);
   useTyping();
+  useKnocking();
   const v = view.value;
   useBoardMotion(v);
   if (!v) return null;

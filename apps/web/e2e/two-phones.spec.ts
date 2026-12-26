@@ -330,6 +330,109 @@ test('shows how many letters a partner has down as they type, never which', asyn
   await m.close();
 });
 
+test('knocks for a partner who’s looking, and only then', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  const [first, second] = [m, s];
+  await expect(first.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  const tiles = second.page.locator('.word-panel--small .word-cells').first();
+  const title = '.word-panel--big .word-panel-title';
+  /** Long enough for the next knock to count. */
+  const gap = () => second.page.waitForTimeout(1300);
+  await expect(second.page.getByRole('button', { name: 'Maya is playing…' })).toBeDisabled();
+  const knocks = (to: typeof s) => to.received.filter((message) => message.includes('"knock"'));
+  // How far any tile, and any key, is moved up at the most.
+  const watch = (page: Page) =>
+    page.evaluate(() => {
+      const most = { tiles: 0, keys: 0 };
+      (window as unknown as { most: typeof most }).most = most;
+      const up = (all: string) =>
+        Math.max(
+          0,
+          ...Array.from(document.querySelectorAll(all), (el) => {
+            const [, y = '0'] = getComputedStyle(el).translate.split(' ');
+            return -parseFloat(y);
+          }),
+        );
+      const look = () => {
+        most.tiles = Math.max(most.tiles, up('.word-panel .tile'));
+        most.keys = Math.max(most.keys, up('.key'));
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+  const moved = (page: Page) =>
+    page.evaluate(() => (window as unknown as { most: { tiles: number; keys: number } }).most);
+
+  // A tap on the tiles knocks. Their tiles jump a little, their keys don't, and it's said aloud.
+  await watch(first.page);
+  await tiles.click();
+  await expect.poll(() => knocks(first).length).toBe(1);
+  await expect(first.page.getByText('Sam knocked.')).toBeAttached();
+  await expect.poll(async () => (await moved(first.page)).tiles).toBeGreaterThan(1);
+  expect((await moved(first.page)).tiles).toBeLessThanOrEqual(5);
+  expect((await moved(first.page)).keys).toBe(0);
+
+  // Knocking again straight away does nothing, so it can't nag.
+  await tiles.click();
+  await second.page.waitForTimeout(300);
+  expect(knocks(first)).toHaveLength(1);
+
+  // A tap on the open table knocks too, right there, whoever's turn it is.
+  await first.page.locator(title).click();
+  await expect.poll(() => knocks(second).length).toBe(1);
+  const { x, y } = JSON.parse(knocks(second)[0] ?? '{}') as { x: number; y: number };
+  expect(x).toBeLessThan(60);
+  expect(y).toBeLessThan(40);
+
+  // Tapping beside an open menu, or missing a key, isn't a knock.
+  await gap();
+  await first.page.getByRole('button', { name: 'Menu' }).click();
+  await first.page.locator(title).click({ position: { x: 2, y: 5 } });
+  await first.page.keyboard.press('Escape');
+  await first.page.locator('.controls').click({ position: { x: 2, y: 2 } });
+  // Nor is tapping a row to type in it. Tapping the one already in use is.
+  const guess = first.page.getByRole('button', { name: /^Guess your word/ });
+  await guess.click();
+  await first.page.waitForTimeout(300);
+  expect(knocks(second)).toHaveLength(1);
+  await guess.click();
+  await expect.poll(() => knocks(second).length).toBe(2);
+  await first.page
+    .getByRole('button', { name: /^Hint for/ })
+    .first()
+    .click();
+  // It never gets in the way of the letters.
+  const hint = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
+  await first.page.keyboard.type(hint);
+  await tiles.click();
+  await expect(
+    first.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }),
+  ).toBeEnabled();
+  expect(knocks(second)).toHaveLength(2);
+
+  // With Reduce Motion on, nothing moves, and it's still said.
+  await first.page.emulateMedia({ reducedMotion: 'reduce' });
+  await gap();
+  await watch(first.page);
+  const heard = knocks(first).length;
+  await tiles.click();
+  await expect.poll(() => knocks(first).length).toBe(heard + 1);
+  await first.page.waitForTimeout(400);
+  expect((await moved(first.page)).tiles).toBe(0);
+
+  // Nobody's there to hear it once they look away.
+  await setVisible(first.page, false);
+  await gap();
+  await tiles.click();
+  await second.page.waitForTimeout(300);
+  expect(knocks(first)).toHaveLength(heard + 1);
+
+  await s.close();
+  await m.close();
+});
+
 test('never shows a partner their own word when it’s tried as a guess', async ({
   browser,
 }, info) => {
