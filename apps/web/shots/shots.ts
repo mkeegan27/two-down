@@ -335,6 +335,17 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await play(page, 'Sam', 'hare');
     await page.getByRole('heading', { name: 'Pass the phone to Maya' }).waitFor();
   },
+  // Passing the phone after a guess, right and wrong.
+  handoffsolved: async (page) => {
+    await playThreeHints(page);
+    await guess(page, 'Maya', 'harvest');
+    await page.getByRole('heading', { name: 'Pass the phone to Sam' }).waitFor();
+  },
+  handoffmiss: async (page) => {
+    await playThreeHints(page);
+    await guess(page, 'Maya', 'harness');
+    await page.getByRole('heading', { name: 'Pass the phone to Sam' }).waitFor();
+  },
   hint: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Maya');
@@ -995,6 +1006,13 @@ async function openSolo(page: Page) {
 
 async function play(page: Page, player: string, word: string) {
   await startTurn(page, player);
+  await page.keyboard.type(word);
+  await page.keyboard.press('Enter');
+}
+
+async function guess(page: Page, player: string, word: string) {
+  await startTurn(page, player);
+  await page.getByRole('button', { name: /^Guess your word/ }).focus();
   await page.keyboard.type(word);
   await page.keyboard.press('Enter');
 }
