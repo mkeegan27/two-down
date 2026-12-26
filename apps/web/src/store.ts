@@ -646,6 +646,12 @@ function atEachMidnight(run: () => void): void {
 /** Screens that show one day's game. Midnight never pulls a game out from under them. */
 const GAME_SCREENS: ReadonlySet<Screen> = new Set(['handoff', 'turn', 'win', 'results']);
 
+/** Whether a game is on screen, or waiting under About, Privacy or its stats for Back. */
+function gameShowing(): boolean {
+  const at = shownUnderPage();
+  return GAME_SCREENS.has(at === 'stats' ? statsFrom : at);
+}
+
 /**
  * Moves to a new day's puzzle once the date has changed. A game on screen
  * when midnight passes stays until it's left, so it can be finished;
@@ -664,7 +670,7 @@ export async function rollOver(): Promise<void> {
       justJoined.value = null;
     });
   }
-  if (GAME_SCREENS.has(shownUnderPage())) return;
+  if (gameShowing()) return;
 
   if (localDate.value !== today.value) {
     localDate.value = today.value;
@@ -676,12 +682,7 @@ export async function rollOver(): Promise<void> {
   // Two phones: the team's day, in its own time zone, is the server's to say.
   if (!socket || roomDate.value === null) return;
   const t = await checkTeam();
-  if (
-    !t ||
-    (extraNumber.value === null && t.today === roomDate.value) ||
-    GAME_SCREENS.has(shownUnderPage())
-  )
-    return;
+  if (!t || (extraNumber.value === null && t.today === roomDate.value) || gameShowing()) return;
   const waiting = screen.value === 'invite';
   leaveRoom();
   if (waiting && t.hasPuzzle) enterCurrent(t);
