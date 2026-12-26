@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { PlayerView, ServerMessage, TeamInfo } from '@two-down/game';
-import { opened, playedBefore, realWord, WIN } from './sample';
+import { knowsTurns, opened, playedBefore, realWord, WIN } from './sample';
 
 /**
  * Playing with more than one person in a day, on real phones and a real
@@ -30,6 +30,7 @@ async function phone(browser: Browser, info: TestInfo, name: string): Promise<Ph
     timezoneId: 'UTC',
   });
   const page = await context.newPage();
+  await knowsTurns(page);
   await playedBefore(page);
   let last: PlayerView | undefined;
   const words = new Set<string>();

@@ -273,8 +273,25 @@ export const guiding = computed(
 const learned = signal(loadLearned());
 /** One player on two phones; on one phone, each seat is someone new. */
 const learner = () => (playMode.value === 'live' ? 'two-phones' : `seat-${seat.value}`);
-/** Whether this player has yet to play a turn with both words up, so it says what a turn is. */
+/** Whether this player has yet to choose between a hint and a guess, so it says what a turn is. */
 export const newToTurns = computed(() => !learned.value.includes(learner()));
+/** A new player's answer on their guided second turn. `both` if they'd started on both words already. */
+const chosen = signal<'hint' | 'guess' | 'both' | null>(null);
+/** Whether they've come back to the question, so what's on the screen isn't news. */
+export const askedAgain = signal(false);
+/**
+ * The step of a new player's guided second turn on screen, or null on any other turn. It's their
+ * first turn with a hint for them, when there's a choice between giving one and guessing.
+ */
+export const turnStep = computed<'ask' | 'hint' | 'guess' | null>(() => {
+  const v = view.value;
+  if (playMode.value !== 'live' || guiding.value || !newToTurns.value || !v) return null;
+  if (!myTurn.value || !canHint() || !canGuess() || !hinted(v) || chosen.value === 'both')
+    return null;
+  return chosen.value ?? 'ask';
+});
+/** Whether the player has been given a hint. */
+const hinted = (v: PlayerView) => v.turns.some((t) => t.kind === 'hint' && t.seat !== v.seat);
 /** The join code this page was opened with, if any. */
 export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
@@ -446,6 +463,9 @@ export const partnerSpelling = signal<Pick<Spelling, 'kind' | 'count'> | null>(n
 export const place = computed(() => {
   if (screen.value === 'solo' && view.value) return `solo-${soloStep(view.value)}`;
   if (screen.value === 'turn' && guiding.value) return 'first-turn';
+  // Guessing counts as the turn itself, so a guess lands on the board as it always does.
+  if (screen.value === 'turn' && (turnStep.value === 'ask' || turnStep.value === 'hint'))
+    return `turn-${turnStep.value}`;
   return screen.value;
 });
 
@@ -739,6 +759,26 @@ function resetTurn(): void {
   guessDraft.value = '';
   notice.value = null;
   mode.value = canHint() ? 'hint' : 'guess';
+  chosen.value = null;
+  askedAgain.value = false;
+}
+
+/** On the guided second turn: gives another hint, or guesses. */
+export function chooseMove(move: 'hint' | 'guess'): void {
+  batch(() => {
+    chosen.value = move;
+    mode.value = move;
+    notice.value = null;
+  });
+}
+
+/** Back to the question, to choose again. Letters already down stay where they are. */
+export function backToChoice(): void {
+  batch(() => {
+    chosen.value = null;
+    askedAgain.value = true;
+    notice.value = null;
+  });
 }
 
 // The solo round.
@@ -1737,6 +1777,8 @@ function restoreDraft(): void {
   if (canHint() && saved.hint.every((d) => hand()[d.slot] === d.letter)) draft.value = saved.hint;
   if (canGuess()) guessDraft.value = saved.guess.slice(0, secretLength());
   if (!draft.value.length && guessDraft.value) mode.value = 'guess';
+  // Straight back to what they'd chosen on a guided turn.
+  if (myTurn.value && (draft.value.length || guessDraft.value)) chosen.value = mode.value;
 }
 
 // A phone in a pocket often drops the page, so what's being tried out is kept as it's typed.
@@ -1996,15 +2038,20 @@ function onRoomMessage(message: ServerMessage): void {
     draft.value = [];
     guessDraft.value = '';
     notice.value = null;
-    // The guided first turn has one thing to do, so it doesn't count.
+    // Only a turn with a choice counts: not the guided first one, nor one before any hint.
     if (guiding.value) setGuide(null);
-    else if (screen.value === 'turn') learnTurn();
+    else if (screen.value === 'turn' && hinted(before)) learnTurn();
+    chosen.value = null;
+    askedAgain.value = false;
     if (screen.value === 'sign-hint') {
       if (team.value && roomKey.value)
         saveDraft(team.value.id, { game: roomKey.value, hint: [], guess: '' });
       showRoom();
     }
   }
+  // Someone already spelling when their turn comes isn't interrupted with a question.
+  else if (newTurns.length > 0 && myTurn.value && (draft.value.length || guessDraft.value))
+    chosen.value = 'both';
   // Keys follow what's still possible: no hints once the partner has solved. After the last
   // guess there's nothing to type, so they stay as they are.
   if (!over.value) {

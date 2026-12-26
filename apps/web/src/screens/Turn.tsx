@@ -13,6 +13,7 @@ import { useFocusOnMount, useKeepFocus } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
 import { useTyping } from '../lib/typing';
 import { FirstTurn } from './FirstTurn';
+import { SecondTurn } from './SecondTurn';
 import {
   busy,
   canGuess,
@@ -38,15 +39,20 @@ import {
   setMode,
   reconnecting,
   submitMode,
+  turnStep,
   view,
 } from '../store';
 
 type Hint = Extract<Turn, { kind: 'hint' }>;
 type Guess = Extract<Turn, { kind: 'guess' }>;
 
-/** A turn. An invited friend's very first is just a hint to give; after that, it's both words at once. */
+/**
+ * A turn. An invited friend's very first is just a hint to give, and a new player's first choice
+ * between a hint and a guess is taken a step at a time. After that, it's both words at once.
+ */
 export function TurnScreen() {
-  return guiding.value ? <FirstTurn /> : <BothWords />;
+  if (guiding.value) return <FirstTurn />;
+  return turnStep.value ? <SecondTurn /> : <BothWords />;
 }
 
 /**
