@@ -8,12 +8,15 @@ import { HAND_SIZE } from '../lib/replay';
 export function Rack({
   letters = '',
   empty = false,
+  name,
   drop,
   out = [],
 }: {
   /** What's on the tiles, on a rack you can see the front of. */
   letters?: string;
   empty?: boolean;
+  /** Whose letters they are, on the front of the ledge. */
+  name?: string;
   /** Sets the tiles down one by one, starting after this many ms. */
   drop?: number | undefined;
   /** The spots whose letters go to spell a hint. */
@@ -33,6 +36,7 @@ export function Rack({
           />
         ))}
       </div>
+      {name && <p class="rack-name">{name}</p>}
     </div>
   );
 }

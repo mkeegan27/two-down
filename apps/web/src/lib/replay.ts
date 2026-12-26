@@ -8,8 +8,8 @@ import { describeRow } from './describe';
 
 const SAMS_WORD = 'dolphin';
 const YOUR_WORD = 'harvest';
-/** Sam's letters are never seen, only where each one comes from. */
-const SAMS_HAND = 'nvahercsuto';
+/** Each rack reads as the other's word, then the decoys, so it's plain whose word it can spell. */
+export const SAMS_HAND = 'harvestounc';
 export const YOUR_HAND = 'dolphinears';
 
 export const HAND_SIZE = YOUR_HAND.length;

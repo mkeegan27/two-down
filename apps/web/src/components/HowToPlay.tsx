@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Tile } from '@two-down/ui';
-import { STEPS, YOUR_HAND, type Side, type Step } from '../lib/replay';
+import { SAMS_HAND, STEPS, YOUR_HAND, type Side, type Step } from '../lib/replay';
 import { STATE_OF } from '../lib/tile-state';
 import { Rack } from './Rack';
 import { closeSheet, Sheet } from './Sheet';
@@ -142,6 +142,8 @@ function Table({ step, deal }: { step: Step; deal: boolean }) {
     <div ref={ref} class="replay-table" aria-hidden="true">
       <div class="replay-side replay-side--far">
         <Rack
+          name="Sam’s letters"
+          letters={SAMS_HAND}
           drop={deal ? 200 : undefined}
           out={you.now === 'hint' ? you.hint?.slots : undefined}
         />
@@ -152,6 +154,7 @@ function Table({ step, deal }: { step: Step; deal: boolean }) {
         <p class="replay-name seat-mark seat-mark--2">Your word</p>
         <Word side={you} from="sam" guessedAt={300} />
         <Rack
+          name="Your letters"
           letters={YOUR_HAND}
           drop={deal ? 550 : undefined}
           out={sam.now === 'hint' ? sam.hint?.slots : undefined}

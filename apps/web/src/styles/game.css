@@ -2631,6 +2631,17 @@ html:has(.screen:not(.turn) > .screen-bar) {
   margin-bottom: -3px;
 }
 
+/* Written on the front of the ledge. */
+.rack-name {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: var(--ledge-height);
+  text-align: center;
+}
+
 /* Set down by hand, so none stands quite straight. */
 .rack .tile {
   --rest: rotate(var(--tilt, -2deg));
@@ -2793,9 +2804,14 @@ html:has(.screen:not(.turn) > .screen-bar) {
 }
 
 .replay .rack {
-  --tile-size: min(1.75rem, (100cqw - 2 * var(--space-4) - 10 * 4px - 4px) / 11);
+  --tile-size: min(1.75rem, (100cqw - 2 * var(--space-4) - 10 * 4px - 0.5rem - 4px) / 11);
   --tile-radius: 0.3125rem;
   --rack-gap: 4px;
+}
+
+/* Seven letters of a word, then the decoys. */
+.replay .rack .tile:nth-child(8) {
+  margin-left: 0.5rem;
 }
 
 .replay-side--near .rack {
@@ -2924,10 +2940,6 @@ html:has(.screen:not(.turn) > .screen-bar) {
     --tile-size: min(1.875rem, (100cqw - 2 * var(--space-4) - 6 * 5px) / 7);
   }
 
-  .replay .rack {
-    --ledge-height: 0.75rem;
-  }
-
   .replay-say {
     padding-top: var(--space-3);
   }
@@ -3009,10 +3021,6 @@ html:has(.screen:not(.turn) > .screen-bar) {
     animation: replay-color 780ms var(--delay) backwards;
   }
 
-  .replay-side--near .replay-fly .tile {
-    animation-name: replay-turn-over;
-  }
-
   .replay-lift {
     animation: replay-lift 380ms var(--delay) cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
   }
@@ -3059,23 +3067,6 @@ html:has(.screen:not(.turn) > .screen-bar) {
 /* A letter has no color until it's down. */
 @keyframes replay-color {
   0%,
-  75% {
-    background: var(--button-face);
-    box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
-    color: var(--color-ink);
-  }
-}
-
-/* The same for one of Sam's, which is blank until it's on your side. */
-@keyframes replay-turn-over {
-  0%,
-  30% {
-    background: var(--button-face);
-    box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
-    color: transparent;
-  }
-
-  50%,
   75% {
     background: var(--button-face);
     box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
