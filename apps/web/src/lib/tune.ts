@@ -1,8 +1,8 @@
 /**
  * The tune a game ends on. Every letter has its own wooden note, always the
- * same one, so a word is a short melody and two words are a tune. The first
- * player's word goes first and the second player's answers it, over four
- * chords picked to suit them, and it ends on a chord of its own.
+ * same one, so a word is a short melody and two words are a tune. They
+ * play together, over four chords picked to suit them, and end on a chord of
+ * their own.
  *
  * Nothing is random, so both phones play the same tune with nothing sent
  * between them. And since a note comes from its letter alone, hearing one
@@ -61,7 +61,7 @@ export interface Tune {
   end: number;
 }
 
-/** Half a beat. Each word gets eight. */
+/** Half a beat. The words get eight. */
 const STEP_MS = 145;
 const STEPS = 8;
 /** Every other note comes a touch late, so it swings. */
@@ -79,7 +79,7 @@ const CHORDS = {
 } as const;
 type Chord = keyof typeof CHORDS;
 
-/** The ways the low notes can go: a chord for each half of each word, on the way home to C. */
+/** The ways the low notes can go: a chord for each beat, on the way home to C. */
 const ROADS: readonly (readonly Chord[])[] = [
   ['C', 'Am', 'F', 'G'],
   ['C', 'F', 'Am', 'G'],
@@ -106,13 +106,13 @@ export function composeTune(words: Record<Seat, string>): Tune {
     return Array.from(words[seat], (letter, i) => ({
       seat,
       midi: noteOf(letter),
-      step: (steps[i] ?? i) + (seat - 1) * STEPS,
+      step: steps[i] ?? i,
     }));
   });
   // How many notes on the beat are also in the chord under them.
   const fit = (road: readonly Chord[]) =>
     line.filter(({ midi, step }) => {
-      const chord = road[Math.floor(step / 4)];
+      const chord = road[Math.floor(step / 2)];
       return step % 2 === 0 && chord && CHORDS[chord].some((c) => c === midi % 12);
     }).length;
   const road = ROADS.reduce((best, next) => (fit(next) > fit(best) ? next : best));
@@ -122,18 +122,14 @@ export function composeTune(words: Record<Seat, string>): Tune {
       .map(({ midi, step }) => ({
         midi,
         at: step * STEP_MS + (step % 2) * SWING_MS,
-        strength: step % 2 ? 0.25 : 0.34,
+        strength: step % 2 ? 0.17 : 0.24,
       }));
-  const end = 2 * STEPS * STEP_MS + BREATH_MS;
+  const end = STEPS * STEP_MS + BREATH_MS;
   return {
     words: { 1: notes(1), 2: notes(2) },
-    bass: road.flatMap((name, k) => {
+    bass: road.map((name, k) => {
       const [root] = CHORDS[name];
-      const low = root > 7 ? 36 + root : 48 + root;
-      return [
-        { midi: low, at: k * 4 * STEP_MS, strength: 0.3 },
-        { midi: low + 7, at: (k * 4 + 2) * STEP_MS, strength: 0.15 },
-      ];
+      return { midi: root > 7 ? 36 + root : 48 + root, at: k * 2 * STEP_MS, strength: 0.24 };
     }),
     // Struck from the bottom up, close enough together to be one chord.
     chord: LAST_CHORD.map((midi, i) => ({ midi, at: end + i * 14, strength: i < 2 ? 0.3 : 0.2 })),

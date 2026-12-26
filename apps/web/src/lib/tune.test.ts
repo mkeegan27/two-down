@@ -16,16 +16,18 @@ describe('the tune a game ends on', () => {
     }
   });
 
-  it('plays one word, then the other, then the chord, at any length', () => {
+  it('plays both words together, then the chord, at any length', () => {
     for (const pair of [words, { 1: 'velvet', 2: 'dolphins' }, { 1: 'dolphins', 2: 'velvet' }]) {
       const { words: line, end } = composeTune(pair);
-      const times = [...line[1], ...line[2]].map((n) => n.at);
-      expect(times).toHaveLength(pair[1].length + pair[2].length);
-      times.slice(1).forEach((at, i) => {
-        expect(at).toBeGreaterThan(times[i] ?? 0);
-      });
-      expect(times[0]).toBe(0);
-      expect(end).toBeGreaterThan(times.at(-1) ?? 0);
+      for (const seat of [1, 2] as const) {
+        const times = line[seat].map((n) => n.at);
+        expect(times).toHaveLength(pair[seat].length);
+        expect(times[0]).toBe(0);
+        // Each letter after the one before it, and the chord after them all.
+        [...times.slice(1), end].forEach((at, i) => {
+          expect(at).toBeGreaterThan(times[i] ?? 0);
+        });
+      }
     }
   });
 

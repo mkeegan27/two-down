@@ -122,10 +122,11 @@ function play(notes: readonly Note[]): () => void {
   };
 }
 
-/** Plays the tune the two words make, its first note `after` ms from now. */
-export function playTune(words: Record<Seat, string>, after = 0): () => void {
+/** Plays the tune the two words make, now, or so that its last chord comes `endAt` ms from now. */
+export function playTune(words: Record<Seat, string>, endAt?: number): () => void {
   if (!soundOn.value) return () => undefined;
-  const { words: line, bass, chord } = composeTune(words);
+  const { words: line, bass, chord, end } = composeTune(words);
+  const after = endAt === undefined ? 0 : Math.max(0, endAt - end);
   return play([...line[1], ...line[2], ...bass, ...chord].map((n) => ({ ...n, at: n.at + after })));
 }
 

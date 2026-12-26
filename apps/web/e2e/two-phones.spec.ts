@@ -538,7 +538,7 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
     ),
   );
   for (const p of [first.page, second.page]) {
-    await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
+    await expect(p.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
     await expect(p.getByText('3 of 9 turns.')).toBeVisible();
     await expect(p.getByRole('button', { name: 'Play it again' })).toHaveCount(0);
   }
@@ -999,7 +999,7 @@ test('celebrates for a partner who opens the win later, once', async ({ browser 
 
   await first.page.goto('/play');
   await expect(first.page.getByRole('heading', cheer)).toBeVisible();
-  await expect(first.page.getByRole('heading', results)).toBeVisible(WIN);
+  await expect(first.page.getByRole('heading', results)).toBeVisible();
   await first.page.goto('/play');
   await expect(first.page.getByRole('heading', { level: 1 })).toHaveText('Solved together');
   await s.close();
@@ -1069,7 +1069,7 @@ test('goes from an invite’s game to today’s puzzle, with no blank page betwe
   await s.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await s.page.waitForTimeout(500);
   await s.page.getByRole('button', { name: 'Back' }).click();
-  await expect(s.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible(WIN);
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
 
   // Then it's on to today's. There's no blank page while it opens.
   holding = true;

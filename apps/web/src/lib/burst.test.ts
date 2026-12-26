@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { burstMs, burstTileSize, FIRST_NOTE_MS, layBurst, meetMs, spotAt } from './burst';
 import { composeTune } from './tune';
+import { burstMs, burstTileSize, layBurst, meetMs, spotAt } from './burst';
 
 const words = { 1: 'dolphin', 2: 'harvest' };
 const SCREEN = { width: 320, height: 568 };
@@ -28,7 +28,7 @@ function rows(seat: 1 | 2 | null, ms: number): string[] {
 const lay = (seat: 1 | 2 | null) => layBurst(words, seat, SCREEN);
 
 describe('the burst when a game is won', () => {
-  it('starts with the letters you held, and has both words down before they meet', () => {
+  it('starts with the letters you held, and trades them for the word you solved', () => {
     for (const [seat, held, solved] of [
       [1, words[2], words[1]],
       [2, words[1], words[2]],
@@ -38,17 +38,8 @@ describe('the burst when a game is won', () => {
           .map((t) => t.letter)
           .sort(),
       ).toEqual(Array.from(held).sort());
-      expect(rows(seat, meetMs(lay(seat)) - 1)).toEqual([held, solved]);
-    }
-  });
-
-  it('lands each letter on its note, at the same moment on every phone', () => {
-    const tune = composeTune(words);
-    for (const seat of [1, 2, null] as const) {
-      expect(lay(seat).map((t) => t.landAt - FIRST_NOTE_MS)).toEqual(
-        [...tune.words[1], ...tune.words[2]].map((n) => n.at),
-      );
-      expect(meetMs(lay(seat)) - FIRST_NOTE_MS).toBe(tune.end);
+      const traded = lay(seat)[0]?.meetAt ?? 0;
+      expect(rows(seat, traded - 1)).toEqual([solved]);
     }
   });
 
@@ -65,6 +56,15 @@ describe('the burst when a game is won', () => {
       const size = burstTileSize(words, SCREEN.width);
       const heights = tiles.map((t) => spotAt(t, meetMs(tiles)).y);
       expect(Math.max(...heights) - Math.min(...heights)).toBeCloseTo(size);
+    }
+  });
+
+  it('leaves time for the whole tune before they bump, at any length', () => {
+    for (const word of ['velvet', 'harvest', 'dolphins']) {
+      const pair = { 1: word, 2: word };
+      for (const seat of [1, 2, null] as const) {
+        expect(meetMs(layBurst(pair, seat, SCREEN))).toBeGreaterThan(composeTune(pair).end);
+      }
     }
   });
 
