@@ -1,10 +1,13 @@
-import type { TeamInfo } from '@two-down/game';
-import { InviteLink } from '../components/InviteLink';
-import { ShortCode } from '../components/ShortCode';
+import { partnerOf, type TeamInfo } from '@two-down/game';
 import { BackButton } from '@two-down/ui';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { CodeTiles, useLiveCode } from '../components/CodeTiles';
+import { GoButton } from '../components/GoButton';
+import { InviteLink } from '../components/InviteLink';
+import { FarSide, NearSide } from '../components/Table';
 import { useFocusOnMount } from '../lib/focus';
 import { HintWaiting } from './HintWaiting';
-import { busy, goToStart, makeInvite, notice, team } from '../store';
+import { goToStart, makeInvite, makeShortCode, notice, team } from '../store';
 
 /**
  * Waiting for the partner to open the link. This phone is already in today's
@@ -18,44 +21,82 @@ export function InviteScreen() {
 
 function LinkWaiting({ t }: { t: TeamInfo }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const live = useLiveCode(t.shortCode ?? null);
+  const [sameRoom, setSameRoom] = useState(false);
+  const code = sameRoom && t.invite ? live : null;
 
   return (
-    <main class="screen setup">
+    <main class="screen setup table">
       <BackButton onClick={goToStart} />
-      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        {t.practice ? 'Invite someone to practice' : 'Invite your partner'}
-      </h1>
-      {t.invite ? (
-        <>
-          <p class="lede">
-            {t.practice
-              ? 'Send them this link. It works once, for a day, and only for this game.'
-              : 'Send them this link. It works once, for a day.'}
+      <FarSide seat={partnerOf(t.seat)} rack="empty" />
+      <div class="table-middle">
+        <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+          {t.practice ? 'Invite someone to practice' : 'Invite your partner'}
+        </h1>
+        {code ? (
+          <SameRoom code={code.code} />
+        ) : (
+          <p class="muted">
+            {!t.invite
+              ? 'They’ll need a new link to join.'
+              : t.practice
+                ? 'The link works once, for a day, and only for this game.'
+                : 'The link works once, for a day.'}
           </p>
-          <InviteLink t={t} code={t.invite} />
-          <ShortCode />
-          <p class="muted centered" role="status">
-            Waiting for them to join…
+        )}
+      </div>
+      <NearSide seat={t.seat} rack="full" />
+      <div class="table-actions">
+        {notice.value && (
+          <p class="status status--error" role="alert">
+            {notice.value}
           </p>
-        </>
-      ) : (
-        <>
-          <p class="lede">They’ll need a new link to join.</p>
-          <button
-            type="button"
-            class="button button--primary button--wide"
-            disabled={busy.value}
+        )}
+        {t.invite ? (
+          <>
+            <InviteLink t={t} code={t.invite} />
+            {!code && (
+              <GoButton
+                class="button button--text"
+                doing="Making a code"
+                onClick={() => {
+                  setSameRoom(true);
+                  if (!live) void makeShortCode();
+                }}
+              >
+                Same room? Use a code
+              </GoButton>
+            )}
+          </>
+        ) : (
+          <GoButton
+            class="button button--primary button--big"
+            doing="Making a link"
             onClick={() => void makeInvite()}
           >
             Make a new link
-          </button>
-        </>
-      )}
-      {notice.value && (
-        <p class="status status--error" role="alert">
-          {notice.value}
-        </p>
-      )}
+          </GoButton>
+        )}
+      </div>
     </main>
+  );
+}
+
+/**
+ * The open link's four-letter code, for a partner sitting next to you. It
+ * works for 10 minutes; after that, the button that shows it is back.
+ */
+function SameRoom({ code }: { code: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // The button that opened this is gone, so the focus comes here, and it's read out.
+  useLayoutEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <div ref={ref} tabIndex={-1} class="short-code">
+      <p class="muted">On their phone, tap Join with a code and type</p>
+      <CodeTiles code={code} />
+      <p class="muted small">Works for 10 minutes.</p>
+    </div>
   );
 }

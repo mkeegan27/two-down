@@ -1,19 +1,17 @@
-import { useRef } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { HowToPlay } from './HowToPlay';
 import { ShelfButton } from './ShelfButton';
 
 /** "How to play", and the sheet it opens. */
 export function HowToButton({
-  length,
   shelf = false,
 }: {
-  length: number;
   /** As a block on the start screen's shelf, not a link. */
   shelf?: boolean;
 }) {
-  const sheet = useRef<HTMLDialogElement>(null);
+  const [shown, setShown] = useState(false);
   const open = () => {
-    sheet.current?.showModal();
+    setShown(true);
   };
   return (
     <>
@@ -26,7 +24,13 @@ export function HowToButton({
           How to play
         </button>
       )}
-      <HowToPlay dialogRef={sheet} length={length} />
+      {shown && (
+        <HowToPlay
+          onClose={() => {
+            setShown(false);
+          }}
+        />
+      )}
     </>
   );
 }

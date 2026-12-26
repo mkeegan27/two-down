@@ -647,6 +647,7 @@ async function peek(request: Request, code: string, env: Env, now: Date): Promis
     from: team.seats[partnerOf(seat)]?.name ?? null,
     // A seat moving to a new phone keeps its name.
     name: team.seats[seat]?.name ?? null,
+    seat,
   };
   if (await isOwnInvite(request, env, found)) return answer({ ...about, own: true });
   if (team.practice) return answer({ ...about, practice: true });

@@ -1,8 +1,7 @@
-import { wordLengthOn } from '@two-down/game';
 import { BackButton } from '@two-down/ui';
 import { HowToButton } from '../components/HowToButton';
 import { useFocusOnMount } from '../lib/focus';
-import { closePage, today } from '../store';
+import { closePage } from '../store';
 
 const CONTACT = '2down@mikekeegan.com';
 
@@ -43,7 +42,7 @@ export function AboutScreen() {
       <p>
         Questions or ideas? Write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
       </p>
-      <HowToButton length={wordLengthOn(today.value)} />
+      <HowToButton />
     </main>
   );
 }

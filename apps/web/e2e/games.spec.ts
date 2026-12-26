@@ -222,6 +222,7 @@ test('an invite can be backed out of by someone who already plays, and still wor
   await page.goto('/join/sample.invite');
   await opened(page, 'Alex invited you');
   await expectNoAxeViolations(page);
+  await expect(page.getByRole('button', { name: 'How to play' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back' }).click();
   await opened(page, '2 Down');
   await expect(page).toHaveURL('/');
@@ -253,8 +254,13 @@ test('a new friend’s invite has no way back, and none appears while they join'
   await page.routeWebSocket(/\/api\/room/, () => undefined);
   await page.goto('/join/sample.invite');
   await opened(page, 'Sam invited you');
-  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+  // The game is new to them, so they can see how it's played before they join, and lose nothing.
   await page.getByLabel('Your name').fill('Maya');
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.getByRole('dialog', { name: 'How to play' }).getByLabel('Close').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByLabel('Your name')).toHaveValue('Maya');
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Join Sam' }).click();
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('heading', { name: 'Sam invited you' })).toBeVisible();

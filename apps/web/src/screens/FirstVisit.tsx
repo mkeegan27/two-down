@@ -1,4 +1,3 @@
-import { wordLengthOn } from '@two-down/game';
 import { FootLinks } from '../components/FootLinks';
 import { GameMenu } from '../components/GameMenu';
 import { HowToButton } from '../components/HowToButton';
@@ -9,7 +8,7 @@ import { hasSoloWords } from '../components/SoloRow';
 import { useFocusOnMount } from '../lib/focus';
 import { openLab } from '../lib/lab';
 import { inHomeScreenApp } from '../lib/push';
-import { notice, play, playTogether, screen, startSolo, today } from '../store';
+import { notice, play, playTogether, screen, startSolo } from '../store';
 
 /**
  * The start screen for someone new, who has usually tapped a shared result
@@ -33,7 +32,7 @@ export function FirstVisit() {
         <p class="first-lede muted">
           You hold the letters to your friend’s word. They hold the letters to yours.
         </p>
-        <HowToButton length={wordLengthOn(today.value)} />
+        <HowToButton />
       </div>
       <div class="first-actions">
         {notice.value && (

@@ -211,6 +211,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'How to play' }).click();
   },
+  ...Object.fromEntries(
+    [2, 3, 4, 5].map((step) => [
+      `howto${step}`,
+      async (page: Page) => {
+        await openWithTeam(page);
+        await page.getByRole('button', { name: 'How to play' }).click();
+        for (let at = 1; at < step; at++) await page.getByRole('button', { name: 'Next' }).click();
+      },
+    ]),
+  ),
   // Every game with Sam, and one of them opened.
   games: async (page) => {
     await openGames(page);
@@ -294,6 +304,21 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.routeWebSocket(/\/api\/room/, () => undefined);
     await page.getByRole('button', { name: 'Invite your partner' }).click();
     await page.getByRole('heading', { name: 'Invite your partner' }).waitFor();
+  },
+  // The same with the code for someone in the room, and as it is on a phone with a share sheet.
+  invitecode: async (page) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+    });
+    await screens.invite?.(page);
+    await page.getByRole('button', { name: 'Same room? Use a code' }).click();
+    await page.getByText('Works for 10 minutes.').waitFor();
+  },
+  inviteshare: async (page) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+    });
+    await screens.invite?.(page);
   },
   code: async (page) => {
     await page.goto('/');
@@ -565,6 +590,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     );
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'Sam left you a hint' }).waitFor();
+  },
+  // A link with no hint in it, opened by someone new.
+  linkinvite: async (page) => {
+    await page.route('**/api/join/*', (route) =>
+      route.fulfill({ json: { from: 'Alex', name: null, seat: 2 } }),
+    );
+    await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'Alex invited you' }).waitFor();
   },
   // Invites opened by someone who has a partner already, with a hint and without.
   partnerinvite: async (page) => {

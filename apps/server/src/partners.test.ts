@@ -136,7 +136,7 @@ describe('a new friend', () => {
     await world.env.PLAYERS.getByName(other.players?.[1] ?? '').hold(ownKey(seen), 'that game');
 
     const peeked = await maya.phone.open(link);
-    expect(peeked).toMatchObject({ status: 200, from: 'Sam' });
+    expect(peeked).toMatchObject({ status: 200, from: 'Sam', seat: 2 });
     expect(peeked.hint).toBeUndefined();
     const waiting = await sam.phone.play(id);
     await maya.phone.join(link);
