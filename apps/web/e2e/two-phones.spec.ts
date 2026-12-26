@@ -888,7 +888,11 @@ test('goes from an invite’s game to today’s puzzle, with no blank page betwe
   await s.page.getByRole('button', { name: 'All stats' }).click();
   await expect(stat(s.page, 'Played')).toHaveText('1');
   await expect(stat(s.page, 'Streak')).toHaveText('1');
+  // Sam looks at another app and comes back. The results are still there under the stats.
+  await s.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await s.page.waitForTimeout(500);
   await s.page.getByRole('button', { name: 'Back' }).click();
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
 
   // Then it's on to today's. There's no blank page while it opens.
   holding = true;
