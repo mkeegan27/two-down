@@ -117,15 +117,28 @@ describe('metricsReport', () => {
         day('b', '2027-01-11'),
         day('b', TODAY, { cleared: 1 }),
         day('c', '2027-01-19'),
+        // First played today, so not yet someone who could have come back.
+        day('d', TODAY),
       ],
     );
-    expect(report.solo).toEqual({
-      people: 3,
-      playedToday: 1,
-      playedThisWeek: 2,
+    expect(report.solo).toMatchObject({
+      people: 4,
+      playedToday: 2,
+      playedThisWeek: 3,
       nextDay: { count: 1, of: 2 },
       weekLater: { count: 0, of: 2 },
+      anotherDay: { count: 2, of: 3 },
+      clearedAny: { count: 2, of: 4 },
+      wordsPerDay: 4 / 6,
       inOne: { count: 2, of: 4 },
+    });
+    expect(report.solo.days).toHaveLength(14);
+    expect(report.solo.days[0]).toEqual({ date: TODAY, newPeople: 1, played: 2, cleared: 1 });
+    expect(report.solo.days[9]).toEqual({
+      date: '2027-01-11',
+      newPeople: 1,
+      played: 2,
+      cleared: 0,
     });
     expect(report).toMatchObject({ playedThisWeek: 0, nextDay: { count: 0, of: 0 } });
     expect(metricsPage(report)).toContain('2 in one hint');
