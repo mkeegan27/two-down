@@ -2259,7 +2259,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
 }
 
 /* Today's card: where the game stands, with its links on a line of their own under it. */
-.today-card:not(.solo-card) .today-status {
+.today-card .today-status {
   flex-direction: column;
   justify-content: flex-start;
   margin-top: 0;
@@ -2922,20 +2922,15 @@ html:has(.screen:not(.turn) > .screen-bar) {
 }
 
 /*
- * Down to one on the start screen: a row, or more while a partner has the move.
+ * Down to one on the start screen: a row.
  * Only a line sets it off, so today's game is the one card.
  */
-.solo-row,
-.solo-card {
-  border-width: 1px 0 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
 .solo-row {
   margin-top: 0;
   padding-inline: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: none;
 }
 
 .solo-row-more {
@@ -2944,26 +2939,6 @@ html:has(.screen:not(.turn) > .screen-bar) {
   gap: var(--space-3);
   /* The link's 44 px tap area already makes room above and below. */
   margin-block: calc(-1 * var(--space-2));
-}
-
-.solo-card {
-  /* Tight, so its button is in view without scrolling on most phones. */
-  gap: var(--space-3);
-  margin-top: 0;
-  padding: var(--space-4) 0 0;
-}
-
-.solo-card .word-so-far-row {
-  --tile-size: 1.75rem;
-}
-
-.solo-card .tile {
-  font-size: var(--text-sm);
-}
-
-.solo-card-title {
-  font-family: var(--font-serif);
-  font-size: var(--text-xl);
 }
 
 /* The next thing to play, over a list of what's been played. */

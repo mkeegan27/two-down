@@ -97,3 +97,38 @@ test('says when yesterday’s game is waiting for the partner', async ({ page })
   await page.getByRole('radio', { name: 'Sam' }).check();
   await expect(page.getByRole('button', { name: /yesterday’s game$/ })).toHaveCount(0);
 });
+
+test('keeps the start screen still when the turn changes, with one partner', async ({ page }) => {
+  let view = begun(2);
+  await playedBefore(page);
+  // A phone that has cleared a word in Down to one.
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      '2down:down-to-one',
+      JSON.stringify({
+        version: 1,
+        words: [{ id: '1', word: 'dolphin', bests: [['hold']] }],
+        next: { id: '2', word: 'harvest' },
+      }),
+    );
+  });
+  await page.clock.setFixedTime(new Date(`${SAMPLE.date}T08:00:00`));
+  await page.route('**/api/teams', (route) => route.fulfill({ json: [SAM] }));
+  await page.route('**/api/team/today?*', (route) =>
+    route.fulfill({
+      json: { date: SAMPLE.date, daily: true, view, yesterday: null, extra: null },
+    }),
+  );
+  const under = page.getByRole('button', { name: 'Play on one phone' });
+
+  await page.goto('/');
+  await expect(page.getByText('You go first.')).toBeVisible();
+  const before = await top(under);
+
+  view = begun(1);
+  await page.reload();
+  await expect(page.getByText('Sam goes first.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'See your game' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Down to one' })).toBeVisible();
+  await expect.poll(() => top(under)).toBe(before);
+});
