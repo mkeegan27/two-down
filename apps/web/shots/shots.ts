@@ -12,7 +12,15 @@ import {
   type Puzzle,
   type TeamInfo,
 } from '@two-down/game';
-import { finishedGame, playedBefore, SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
+import {
+  finishedGame,
+  opened as focused,
+  playedBefore,
+  SAMPLE,
+  settle,
+  startSample,
+  startTurn,
+} from '../e2e/sample';
 
 /**
  * Screenshots of the main screens, light and dark, saved to `shots/out/`.
@@ -625,6 +633,22 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('heading', { name: 'Send it to Sam' }).waitFor();
     await page.getByLabel('Your name').fill('Maya');
   },
+  // A new player's second turn: the question, then each answer to it.
+  secondturn: async (page) => {
+    await openSecondTurn(page);
+  },
+  secondturnhint: async (page) => {
+    await openSecondTurn(page);
+    await page.getByRole('button', { name: 'Give Sam another hint' }).click();
+    await focused(page, 'Give Sam another hint');
+    await page.keyboard.type('polar');
+  },
+  secondturnguess: async (page) => {
+    await openSecondTurn(page);
+    await page.getByRole('button', { name: 'Guess my word' }).click();
+    await focused(page, 'What’s your word?');
+    await page.keyboard.type('harves');
+  },
   firstturnwait: async (page) => {
     await joinFromLink(page);
   },
@@ -784,6 +808,17 @@ const answered =
   played.ok && applyMove(played.state, 2, { kind: 'hint', word: 'hold' }, { isWord: () => true });
 const LIVE_VIEW = viewFor(answered && answered.ok ? answered.state : opened, 2);
 
+/** The same a turn later, with a second hint from Sam, on a phone where Maya hasn't chosen yet. */
+async function openSecondTurn(page: Page) {
+  const next =
+    answered &&
+    answered.ok &&
+    applyMove(answered.state, 1, { kind: 'hint', word: 'hare' }, { isWord: () => true });
+  await startLive(page, SAMPLE.date, 'Sam', next && next.ok ? viewFor(next.state, 2) : LIVE_VIEW);
+  await page.getByRole('button', { name: 'Play with Sam' }).click();
+  await page.getByRole('heading', { name: 'Do you know your word?' }).waitFor();
+}
+
 /** Sam's invite as a friend who has never played answers it, before they join. */
 async function openFirstTurn(page: Page) {
   await page.route('**/api/join/*', (route) =>
@@ -843,7 +878,7 @@ const SOLVED_VIEW = viewFor(
 );
 
 /** The start screen on `day`, for a team whose game on the sample day is unfinished. */
-async function startLive(page: Page, day: string, sam = 'Sam') {
+async function startLive(page: Page, day: string, sam = 'Sam', today = LIVE_VIEW) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
   });
@@ -856,7 +891,7 @@ async function startLive(page: Page, day: string, sam = 'Sam') {
     route.fulfill({
       json: {
         date: day,
-        view: isToday ? LIVE_VIEW : null,
+        view: isToday ? today : null,
         yesterday: isToday ? null : { date: SAMPLE.date, view: LIVE_VIEW },
         extra: null,
       },
@@ -867,7 +902,7 @@ async function startLive(page: Page, day: string, sam = 'Sam') {
       JSON.stringify({
         type: 'view',
         date: SAMPLE.date,
-        view: LIVE_VIEW,
+        view: isToday ? today : LIVE_VIEW,
         team: { names, online: { 1: false, 2: true } },
         revealAsk: null,
         notified: false,

@@ -1820,6 +1820,12 @@ html:has(.screen:not(.turn) > .screen-bar) {
   height: 100%;
 }
 
+/* A new player's own word gets a row to type in as it moves, so it keeps its size. */
+::view-transition-old(own-word),
+::view-transition-new(own-word) {
+  height: auto;
+}
+
 /* The old screen is mostly gone before the new one is readable, so words never pile up. */
 ::view-transition-old(root) {
   animation-duration: 130ms;
@@ -3280,6 +3286,23 @@ html:has(.screen:not(.turn) > .screen-bar) {
 
 .given-hint .tile-row {
   justify-content: flex-start;
+}
+
+/* A new player's second turn: what they know, then what they'd like to do about it. */
+.second-turn-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Their word is on the question and on the guess, so it moves from one to the other. */
+.second-turn .word-panel {
+  view-transition-name: own-word;
+}
+
+.second-turn .first-actions {
+  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
 }
 
 /* A played word on its own, centered. A long one shrinks to fit. */

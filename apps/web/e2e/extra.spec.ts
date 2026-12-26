@@ -9,7 +9,7 @@ import {
   type TeamInfo,
 } from '@two-down/game';
 import { PRACTICE_ADMIN_TOKEN } from '../playwright.config.ts';
-import { opened, playedBefore, WIN } from './sample';
+import { knowsTurns, opened, playedBefore, WIN } from './sample';
 
 /**
  * Playing again, end to end on the real Worker: once a pair has finished the
@@ -37,6 +37,7 @@ async function phone(browser: Browser, info: TestInfo) {
     timezoneId: 'UTC',
   });
   const page = await context.newPage();
+  await knowsTurns(page);
   const views: PlayerView[] = [];
   page.on('websocket', (ws) => {
     ws.on('framereceived', (frame) => {

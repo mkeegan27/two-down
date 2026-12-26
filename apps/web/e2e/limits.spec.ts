@@ -1,6 +1,6 @@
 import { expect, test, type Browser } from '@playwright/test';
 import type { TeamInfo } from '@two-down/game';
-import { shortHint } from './sample';
+import { knowsTurns, shortHint } from './sample';
 
 /**
  * The rate limits as they're set on the live site. The other tests turn them
@@ -11,7 +11,9 @@ import { shortHint } from './sample';
 
 async function phone(browser: Browser) {
   const context = await browser.newContext();
-  return { page: await context.newPage(), close: () => context.close() };
+  const page = await context.newPage();
+  await knowsTurns(page);
+  return { page, close: () => context.close() };
 }
 
 test('typing never uses up the moves a pair can make', async ({ browser }) => {

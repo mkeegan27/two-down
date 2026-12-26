@@ -28,7 +28,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 
 - **Rules**, shared by the app and the server: `packages/game/src/game.ts`
 - **App state and moves:** `apps/web/src/store.ts`
-- **Turn screen:** `screens/Turn.tsx`, `components/WordPanel.tsx`, `components/Keys.tsx`
+- **Turn screen:** `screens/Turn.tsx` (a new player's first two are guided: `FirstTurn.tsx`, `SecondTurn.tsx`), `components/WordPanel.tsx`, `components/Keys.tsx`
 - **The look every game shares** (tiles, block buttons, Back, colors and type): `packages/ui/`. It never imports a game, and changing it changes every game
 - **Game layout and keys:** `styles/game.css`
 - **How to play:** `components/HowToPlay.tsx` replays the sample game in `lib/replay.ts`

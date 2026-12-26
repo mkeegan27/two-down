@@ -8,7 +8,7 @@ import {
   type WebSocketRoute,
 } from '@playwright/test';
 import type { ClientMessage, ServerMessage, TeamInfo } from '@two-down/game';
-import { opened, realWord, shortHint } from './sample';
+import { knowsTurns, opened, realWord, shortHint } from './sample';
 
 /**
  * What happens when two phones don't behave: connections that drop at the
@@ -26,7 +26,9 @@ async function phone(browser: Browser, info: TestInfo, timezoneId = 'UTC') {
     baseURL: info.project.use.baseURL ?? 'http://localhost:4173',
     timezoneId,
   });
-  return { page: await context.newPage(), close: () => context.close() };
+  const page = await context.newPage();
+  await knowsTurns(page);
+  return { page, close: () => context.close() };
 }
 
 async function startTeam(page: Page, name = NAMES.sam): Promise<TeamInfo> {
