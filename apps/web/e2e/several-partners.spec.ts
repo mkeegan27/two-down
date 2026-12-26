@@ -197,6 +197,53 @@ test('has a game ready with every partner, and marks who’s waiting', async ({ 
   await Promise.all([sam, maya, alex].map((p) => p.page.context().close()));
 });
 
+test('marks who’s waiting once a second partner is added, without a reload', async ({
+  browser,
+}, info) => {
+  const [sam, maya, alex] = (await phones(browser, info, 'Sam', 'Maya', 'Alex')) as [
+    Phone,
+    Phone,
+    Phone,
+  ];
+  // Maya sends the link, so Sam goes first, and leaves a hint.
+  await pair(maya, sam);
+  await sam.page.goto('/');
+  await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
+  await opened(sam.page, 'Your turn');
+  await sam.page.keyboard.type(await realWord(sam.page, [...(sam.view()?.hand ?? [])]));
+  await sam.page.keyboard.press('Enter');
+  await expect(heading(sam.page)).toHaveText('Maya’s turn');
+
+  // Maya opens the app with Sam as the only partner, then invites Alex, who answers the hint.
+  await maya.page.goto('/');
+  const link = await inviteFromStart(maya, 'New');
+  await alex.page.goto(link);
+  await opened(alex.page, 'Maya left you a hint');
+  await alex.page.getByLabel('Your name').fill('Alex');
+  await alex.page.getByRole('button', { name: 'Play with Maya' }).click();
+  await opened(alex.page, 'Your turn');
+  await alex.page.keyboard.type(await realWord(alex.page, [...(alex.view()?.hand ?? [])]));
+  await alex.page.keyboard.press('Enter');
+  await expect(heading(alex.page)).toHaveText('Maya’s turn');
+
+  // Maya goes back to the start screen. Each partner is marked while the other is picked.
+  await expect(heading(maya.page)).toHaveText('Your turn');
+  await maya.page.getByRole('button', { name: 'Back' }).click();
+  for (const [picked, marked] of [
+    ['Sam', 'Alex'],
+    ['Alex', 'Sam'],
+  ] as const) {
+    await partners(maya.page)
+      .getByRole('radio', { name: new RegExp(`^${picked}`) })
+      .check();
+    await expect(
+      partners(maya.page).getByRole('radio', { name: new RegExp(`^${marked} ?, your turn$`) }),
+    ).toBeVisible();
+    await expect(partners(maya.page).locator('.who-turn')).toHaveCount(1);
+  }
+  await Promise.all([sam, maya, alex].map((p) => p.page.context().close()));
+});
+
 test('makes one partner of two people who invite each other', async ({ browser }, info) => {
   const [sam, maya] = (await phones(browser, info, 'Sam', 'Maya')) as [Phone, Phone];
   // Both send before either has met the other, so now and then they're given the

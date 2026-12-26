@@ -991,11 +991,12 @@ function keepTeam(t: TeamInfo): void {
     return;
   }
   const all = teams.value ?? [];
-  teams.value = all.some((x) => x.id === t.id)
-    ? all.map((x) => (x.id === t.id ? t : x))
-    : [...all, t];
+  const known = all.some((x) => x.id === t.id);
+  teams.value = known ? all.map((x) => (x.id === t.id ? t : x)) : [...all, t];
   team.value = t;
   markPlayed();
+  // The server only says whose turn it is once there's a second partner, so ask about the first.
+  if (!known && all.length === 1) void checkTeam();
 }
 
 /** Starts a team with someone new. The saved partner, and any other team, stays. */
@@ -1368,6 +1369,8 @@ async function bringTeams(code: string): Promise<void> {
       notice.value = 'All your teams are here already.';
     } else {
       keepTeams(brought.teams);
+      // These don't say whose turn it is.
+      void checkTeam();
       // The browser's scores in Down to one are this phone's too now.
       forgetEmptySolo();
       goToStart();
@@ -1871,13 +1874,12 @@ function onRoomMessage(message: ServerMessage): void {
   });
   if (!sameDay && screen.value === 'turn') resetTurn();
   if (team.value) {
-    const { waiting } = team.value;
     const filled = !partnerJoined(team.value) && bothSeated(message.team);
     keepTeam({
       ...(filled ? inviteUsed(team.value) : team.value),
       names: message.team.names,
-      // Only kept where there's another partner's game to come from.
-      ...(waiting !== undefined && { waiting: myTurn.value && message.view.turns.length > 0 }),
+      // For their dot on the start screen, once another partner is picked there.
+      waiting: bothSeated(message.team) && myTurn.value && message.view.turns.length > 0,
     });
   }
 
