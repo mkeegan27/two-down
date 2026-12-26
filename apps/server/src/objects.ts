@@ -975,14 +975,14 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
     address: string,
     message: ClientMessage | null,
   ): Promise<boolean> {
-    // Counted apart, so typing never uses up what moves need.
-    if (message?.type !== 'spelling') return spend(this.env, address);
+    // Counted apart, so typing and knocking never use up what moves need.
+    if (!message || !this.passing(message)) return spend(this.env, address);
     if (this.env.RATE_LIMITS === 'off') return true;
     return (await this.env.TYPING_LIMIT.limit({ key: address })).success;
   }
 
   protected override passing(message: ClientMessage): boolean {
-    return message.type === 'spelling';
+    return message.type === 'spelling' || message.type === 'knock';
   }
 
   /** `seat`'s view of the game, for the start screen, or null if nobody has opened it yet. */
@@ -1016,6 +1016,11 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
   ): Promise<void> {
     if (message.type === 'spelling') {
       if (mayShowSpelling(room, seat, message)) this.sendTo(partnerOf(seat), message);
+      return;
+    }
+    if (message.type === 'knock') {
+      const to = partnerOf(seat);
+      if (!isOver(room) && this.looking(to)) this.sendTo(to, message);
       return;
     }
     // It goes on in another room, and the phone is on its way there.
