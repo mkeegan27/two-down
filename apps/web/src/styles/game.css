@@ -2857,11 +2857,6 @@
   font-size: var(--text-xl);
 }
 
-/* The game with a partner, while it's their move: still here, but not the main thing to do. */
-.button--quiet-main {
-  background: var(--color-bg);
-}
-
 /* The next thing to play, over a list of what's been played. */
 .list-next {
   display: flex;

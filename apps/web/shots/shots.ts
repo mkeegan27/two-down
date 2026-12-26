@@ -148,6 +148,12 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   games: async (page) => {
     await openGames(page);
   },
+  // The same list while it's Sam's move, so the button above it is the plain one.
+  gamestheirs: async (page) => {
+    await openWithTeam(page, {}, LIVE_VIEW);
+    await page.getByRole('button', { name: 'Your games' }).click();
+    await page.getByRole('button', { name: 'See your game' }).waitFor();
+  },
   gameswait: async (page) => {
     await openWithTeam(page);
     await page.route('**/api/team/stats?*', () => undefined);
