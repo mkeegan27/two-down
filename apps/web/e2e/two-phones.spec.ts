@@ -1283,7 +1283,9 @@ test('refuses a join link the second time', async ({ browser }, info) => {
   await expect(other.page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
   // It could also be the one who joined, in another browser.
   await expect(
-    other.page.getByText('Already playing with Sam? Ask Sam for a new link.'),
+    other.page.getByText(
+      'Ask Sam for a new link. It’s under Your team, in the menu on Sam’s start screen.',
+    ),
   ).toBeVisible();
 
   // The one who joined with it goes straight back to their game.
@@ -1311,7 +1313,9 @@ test('puts a player who reopens a used link back in their game with a new one', 
   // Maya, in a browser that doesn't have the game.
   await elsewhere.page.goto(new URL(used).pathname);
   await expect(
-    elsewhere.page.getByText('Already playing with Sam? Ask Sam for a new link.'),
+    elsewhere.page.getByText(
+      'Ask Sam for a new link. It’s under Your team, in the menu on Sam’s start screen.',
+    ),
   ).toBeVisible();
 
   // Sam makes one from Your team.

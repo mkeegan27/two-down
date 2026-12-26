@@ -117,6 +117,7 @@ export type Screen =
   | 'lab'
   // Dead ends, each with a way back.
   | 'moved'
+  | 'not-here'
   | 'not-found';
 
 /** Today's date on this phone. It moves on at midnight (see `rollOver`). */
@@ -508,6 +509,11 @@ export function init(): void {
       if (t && partnerJoined(t) && screen.value === 'start') {
         if (extra > 0) openExtra(t, extra);
         else await playTogether(t.id, day);
+      } else if (playFor && !t && teamsChecked) {
+        // Practice games aren't among the teams, and wait on their own screen.
+        await checkPractice();
+        const practicing = practice.value?.games.some((x) => x.id === playFor);
+        if (!practicing && screen.value === 'start') screen.value = 'not-here';
       }
       // Entering the room: done once it opens, or says it can't.
       const stop = effect(() => {

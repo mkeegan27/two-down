@@ -432,6 +432,12 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'Someone got here first' }).waitFor();
   },
+  // A partner's link into a game, in a browser that isn't on the team.
+  nothere: async (page) => {
+    await page.route('**/api/teams', (route) => route.fulfill({ json: [] }));
+    await page.goto('/play/sample');
+    await page.getByRole('heading', { name: 'Your game isn’t saved here' }).waitFor();
+  },
   firstturn: async (page) => {
     await openFirstTurn(page);
   },

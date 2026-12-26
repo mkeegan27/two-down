@@ -219,7 +219,8 @@ function Taken({ from }: { from: string }) {
         Someone got here first
       </h1>
       <p class="lede">
-        Already playing with {from}? Ask {from} for a new link.
+        Already playing with {from}? Ask {from} for a new link. It’s under Your team, in the menu on{' '}
+        {from}’s start screen.
       </p>
       <p class="lede">If not, leave {from} a hint and you’ll have a game of your own.</p>
       {notice.value && (
