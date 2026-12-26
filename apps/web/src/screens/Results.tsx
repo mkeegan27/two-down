@@ -79,10 +79,9 @@ export function ResultsScreen() {
       {live && daily && (
         // Its line is there from the start, so nothing moves when the numbers come.
         <p class={`results-stats muted small${stats.value ? '' : ' results-stats--loading'}`}>
-          {won &&
-            stats.value &&
-            stats.value.pair.streak > 1 &&
-            `${stats.value.pair.streak} days in a row · `}
+          {won && stats.value && stats.value.pair.streak > 1 && (
+            <span>{stats.value.pair.streak} days in a row</span>
+          )}
           <button
             type="button"
             class="link-button"
@@ -138,7 +137,12 @@ export function ResultsScreen() {
             Practice again
           </button>
         )}
-        <button type="button" class="button button--primary" onClick={goToStart}>
+        {/* Share is the main button where there is one. */}
+        <button
+          type="button"
+          class={`button ${daily ? '' : 'button--primary'}`}
+          onClick={goToStart}
+        >
           Done
         </button>
       </div>

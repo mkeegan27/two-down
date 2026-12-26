@@ -130,7 +130,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   const hint = hintFrom(view?.hand ?? [], samWord);
   await maya.page.keyboard.type(hint);
   await maya.page.reload();
-  await expect(maya.page.getByText('Extra game · 6 letters each', { exact: true })).toBeVisible();
+  await expect(maya.page.getByText('Extra game, 6 letters each', { exact: true })).toBeVisible();
 
   // The day's results are still a tap away, and looking at them leaves the extra game going.
   await maya.page.getByRole('button', { name: 'See the daily' }).click();
@@ -139,7 +139,7 @@ test('a pair plays an extra game that leaves the daily alone', async ({ browser 
   await expect(maya.page.getByRole('region', { name: 'Share your result' })).toBeVisible();
   await expect(maya.page.getByText('Extra game', { exact: true })).toHaveCount(0);
   await maya.page.getByRole('button', { name: 'Back' }).click();
-  await expect(maya.page.getByText('Extra game · 6 letters each', { exact: true })).toBeVisible();
+  await expect(maya.page.getByText('Extra game, 6 letters each', { exact: true })).toBeVisible();
   await maya.page.getByRole('button', { name: 'Play with Sam' }).click();
   await maya.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }).click();
   await expect(maya.page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeVisible();

@@ -10,7 +10,7 @@
   gap: var(--space-1);
   min-height: 2.75rem;
   padding: var(--space-2) var(--space-5);
-  border: 0;
+  border: 1.5px solid var(--button-edge);
   border-radius: var(--radius-control);
   background: var(--button-face);
   box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
@@ -22,12 +22,14 @@
 }
 
 .button--primary {
+  border-color: var(--button-main-edge);
   background: var(--button-main-face);
   box-shadow: 0 var(--tile-depth) 0 var(--button-main-edge);
   color: var(--color-bg);
 }
 
 .button:is(:disabled, [aria-disabled='true']) {
+  border-color: transparent;
   background: var(--color-rule);
   box-shadow: none;
   color: var(--color-ink-muted);
@@ -111,6 +113,7 @@ a:active {
 
 .button--text,
 .button--text:is(:disabled, [aria-disabled='true']) {
+  border-color: transparent;
   background: none;
   box-shadow: none;
 }
@@ -124,6 +127,7 @@ a:active {
 
 /* No face or side of its own, for a row in a menu. */
 .button--bare {
+  border-color: transparent;
   background: none;
   box-shadow: none;
 }
@@ -153,6 +157,7 @@ a:active {
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
+  border: 1.5px solid var(--button-edge);
   border-radius: var(--tile-radius);
   background: var(--button-face);
   box-shadow: 0 var(--tile-depth) 0 var(--button-edge);

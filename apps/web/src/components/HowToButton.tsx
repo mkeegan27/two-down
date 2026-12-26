@@ -13,9 +13,6 @@ export function HowToButton({ length }: { length: number }) {
           sheet.current?.showModal();
         }}
       >
-        <span class="home-howto-mark" aria-hidden="true">
-          ?
-        </span>
         How to play
       </button>
       <HowToPlay dialogRef={sheet} length={length} />

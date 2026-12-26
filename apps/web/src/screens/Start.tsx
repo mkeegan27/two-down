@@ -100,8 +100,9 @@ function Today() {
   const waiting = t && theirMove ? partnerName(t) : null;
   // As it was when the screen opened, like the row itself.
   const solo = useMemo(maySoloLead, []);
-  // Only with one partner: with more, switching between them would reshape the whole screen.
-  const soloFirst = waiting !== null && solo && all.length === 1;
+  const soloFirst = waiting !== null && solo;
+  // The card only with one partner: with more, switching between them would reshape the screen.
+  const soloCard = soloFirst && all.length === 1;
   useEffect(() => void findScores(), []);
 
   const onePhone = !game.value
@@ -139,7 +140,7 @@ function Today() {
                   `${length} letters each`,
                 ]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join(', ')}
           </p>
         </div>
 
@@ -199,7 +200,7 @@ function Today() {
                     >
                       <path d="M12 5v14M5 12h14" />
                     </svg>
-                    New
+                    <span>New</span>
                   </button>
                 </div>
               </fieldset>
@@ -228,20 +229,21 @@ function Today() {
                 </p>
               </>
             ) : (
-              <PlayButton t={t} quiet={soloFirst || (all.length > 1 && theirMove)} />
+              <PlayButton t={t} quiet={soloFirst} />
             )}
             {t && partnerJoined(t) && (
-              <p class="today-status muted small">
-                {todayLoading.value ? (
-                  <WaitingWords first="Checking your game…" shown />
-                ) : todayUnknown.value ? (
-                  'Couldn’t check your game.'
-                ) : (
-                  statusLine(t, view ?? null)
-                )}
-                {' · '}
-                {seeDaily && (
-                  <>
+              <div class="today-status muted small">
+                <p>
+                  {todayLoading.value ? (
+                    <WaitingWords first="Checking your game…" shown />
+                  ) : todayUnknown.value ? (
+                    'Couldn’t check your game.'
+                  ) : (
+                    statusLine(t, view ?? null)
+                  )}
+                </p>
+                <p class="today-links">
+                  {seeDaily && (
                     <button
                       type="button"
                       class="link-button"
@@ -250,19 +252,18 @@ function Today() {
                     >
                       See the daily
                     </button>
-                    {' · '}
-                  </>
-                )}
-                <button
-                  type="button"
-                  class="link-button"
-                  onClick={() => {
-                    openGames(t.id);
-                  }}
-                >
-                  Your games
-                </button>
-              </p>
+                  )}
+                  <button
+                    type="button"
+                    class="link-button"
+                    onClick={() => {
+                      openGames(t.id);
+                    }}
+                  >
+                    Your games
+                  </button>
+                </p>
+              </div>
             )}
             {notice.value && (
               <p class="status status--error" role="alert">
@@ -274,11 +275,11 @@ function Today() {
       </section>
 
       {isOver(view) && <ExtraGame t={t} />}
-      <SoloRow waitingFor={soloFirst ? waiting : null} />
+      <SoloRow waitingFor={soloCard ? waiting : null} />
 
       {label && (
         <div class="home-more">
-          <button type="button" class="button button--quiet button--wide" onClick={play}>
+          <button type="button" class="button button--text" onClick={play}>
             {onePhone}
           </button>
           <button
