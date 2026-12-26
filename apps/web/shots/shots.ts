@@ -11,6 +11,17 @@ import {
   type Puzzle,
   type TeamInfo,
 } from '@two-down/game';
+import {
+  addPlayer,
+  guessWord,
+  newParty,
+  partyView,
+  sendHint,
+  startGame,
+  type PartyGame,
+  type PartyReply,
+  type PartyResult,
+} from '@two-down/game/party';
 import { finishedGame, playedBefore, SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
 
 /**
@@ -579,6 +590,49 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.keyboard.press('Enter');
     await page.getByRole('alert').waitFor();
   },
+  lab: async (page) => {
+    await page.goto('/lab');
+    await page.getByRole('heading', { name: 'Lab' }).waitFor();
+  },
+  party: async (page) => {
+    await page.goto('/lab/party');
+    await page.getByRole('heading', { name: 'Hint party' }).waitFor();
+  },
+  partylobby: async (page) => {
+    await openParty(page, PARTY, 1);
+  },
+  partyhint: async (page) => {
+    await openParty(page, partyHints(), 2);
+    await page.getByRole('heading', { name: 'Give Sam a hint' }).waitFor();
+    await page.keyboard.type('polish');
+  },
+  partywait: async (page) => {
+    await openParty(page, partyHints('polish', 'hold'), 2);
+  },
+  partyguess: async (page) => {
+    await openParty(page, partyMissed(), 1);
+    await page.getByRole('heading', { name: 'What’s the word?' }).waitFor();
+    await page.keyboard.type('dolp');
+  },
+  partywatch: async (page) => {
+    await openParty(page, partyMissed(), 4);
+  },
+  partyround: async (page) => {
+    await openParty(page, moved(guessWord(partyMissed(), 1, 'dolphin', PARTY_WORDS)), 2);
+  },
+  partyover: async (page) => {
+    const { players } = PARTY;
+    const scores = [2, 4, 1, 3, 2];
+    await openParty(
+      page,
+      {
+        ...PARTY,
+        phase: 'over',
+        players: players.map((p, i) => ({ ...p, score: scores[i] ?? 0 })),
+      },
+      2,
+    );
+  },
 };
 
 /** The sample game as Sam opens it. */
@@ -897,6 +951,48 @@ async function playThreeHints(page: Page) {
   await play(page, 'Sam', 'hare');
   await play(page, 'Maya', 'hold');
   await play(page, 'Sam', 'stove');
+}
+
+const PARTY_WORDS = { isWord: () => true };
+
+function moved(result: PartyResult): PartyGame {
+  if (!result.ok) throw new Error(result.error);
+  return result.game;
+}
+
+/** A hint party of four people and a robot, before it starts. */
+const PARTY = ['Sam', 'Maya', 'Jo', 'Kit', null].reduce<PartyGame>(
+  (game, name) => moved(addPlayer(game, name)),
+  newParty(),
+);
+
+/** Its first round, with Sam guessing DOLPHIN and these hints in, from Maya, Jo, Kit and Bolt. */
+function partyHints(...hints: string[]): PartyGame {
+  const here = new Set(PARTY.players.map((p) => p.id));
+  const [secret] = SAMPLE.words;
+  if (!secret) throw new Error('No sample word');
+  return hints.reduce(
+    (game, word, i) => moved(sendHint(game, i + 2, word, PARTY_WORDS)),
+    moved(startGame(PARTY, here, secret)),
+  );
+}
+
+/** Two hints cancelled, and Sam has missed at the first of the other two. */
+const partyMissed = () =>
+  moved(guessWord(partyHints('hold', 'polish', 'hold', 'send'), 1, 'despite', PARTY_WORDS));
+
+/** Opens a hint party as player `you` sees it. */
+async function openParty(page: Page, game: PartyGame, you: number) {
+  const here = new Set(game.players.map((p) => p.id));
+  const reply: PartyReply = { type: 'view', view: partyView(game, you, here) };
+  await page.route('**/api/lab/party/*', (route) =>
+    route.fulfill({ json: { names: [], joined: true } }),
+  );
+  await page.routeWebSocket(/\/api\/lab\/party/, (ws) => {
+    ws.send(JSON.stringify(reply));
+  });
+  await page.goto('/lab/party/HRTD');
+  await page.locator('h1').waitFor();
 }
 
 for (const [name, open] of Object.entries(screens)) {

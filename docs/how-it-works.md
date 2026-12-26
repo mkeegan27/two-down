@@ -99,7 +99,18 @@ The start screen has a row for the game (`components/SoloRow.tsx`). Once you've 
 
 ## The lab
 
-`/lab` holds experiments that aren't part of the app, in the same file as Down to one. Nothing links to it. Each experiment is one entry in `apps/web/src/lab/Lab.tsx`, with its pages under `/lab/<name>`. There's one now, **What fits?** (`/lab/what-fits`): you get a hint and its colors, and find the 1 to 4 words they fit. Nothing is saved from it.
+`/lab` holds experiments that aren't part of the app, in the same file as Down to one. Nothing links to it. Each experiment is one entry in `apps/web/src/lab/Lab.tsx`, with its pages under `/lab/<name>`. There are two now:
+
+- **What fits?** (`/lab/what-fits`): you get a hint and its colors, and find the 1 to 4 words they fit. Nothing is saved from it.
+- **Hint party** (`/lab/party`), below.
+
+## The hint party (prototype)
+
+A game for 3 to 8 phones at `/lab/party`, which nothing in the app links to. One player can't see the word, and everyone else secretly spells a hint from the same tiles. Matching hints cancel out, the rest show one at a time, shortest first, and the guesser gets one guess at each. The guesser scores for getting it, and so does whoever's hint was showing.
+
+The rules are in `packages/game/src/party.ts`. A `Party` Durable Object per party (`apps/server/src/party-object.ts`) holds the game and sends each phone its own view, so the guesser's phone never receives the word. It also plays for the robots, which fill empty places so one person can try it. A party is deleted once everyone leaves, or a day after its last move.
+
+Its words (`data/party.json`, rebuilt with `pnpm party:words`) are ones the daily scheduler always refuses, so a round can't spoil a real answer.
 
 ## Leaving and deleting
 

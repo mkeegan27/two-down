@@ -57,6 +57,12 @@ export function PrivacyScreen() {
           players have tried an extra game, under a random team number with no names. For Down to
           one, which days you played and how many words you cleared, under your random number.
         </li>
+        <li>
+          <strong>Group games we’re still trying out:</strong> the name you type, your moves and
+          your score, which everyone in the game sees. They’re deleted when everyone leaves, or a
+          day after the last move. A cookie remembers which game your phone is in, for up to 400
+          days.
+        </li>
       </ul>
 
       <h2 class="section-title">Cookies and IP addresses</h2>

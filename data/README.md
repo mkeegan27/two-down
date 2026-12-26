@@ -11,6 +11,7 @@ Outputs of [`tools/wordbank`](../tools/wordbank/), committed so the site always 
 | `puzzles.enc.json` | The real puzzles, encrypted: every daily puzzle, past and coming, practice and extra games. | `pnpm puzzles:build`           |
 | `solo.json`        | Puzzles for the lab's solo games. Never real answers.                                       | `pnpm puzzles:solo`            |
 | `puzzles.json`     | Sample puzzles for tests, PR previews and local servers. Never real answers.                | `pnpm puzzles:samples`         |
+| `party.json`       | Words for the hint party prototype. None can ever be a real daily answer.                   | `pnpm party:words`             |
 
 The live site's deploy unlocks the real puzzles and bundles them into the Worker, never the static site. See [the word bank's README](../tools/wordbank/README.md#the-real-puzzles).
 

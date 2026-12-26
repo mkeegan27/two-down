@@ -5,7 +5,7 @@
  *
  * - `LIVE_LIMIT`: everything that reaches a Durable Object, including messages
  *   sent into a game room.
- * - `START_LIMIT`: starting a team or a practice game, which stores the most, and
+ * - `START_LIMIT`: starting a team, a practice game or a party, which stores the most, and
  *   signing up for updates, which sends an email.
  *
  * The counts are approximate and kept per Cloudflare location, which is fine
@@ -44,7 +44,9 @@ export async function mayProceed(request: Request, env: LimitEnv): Promise<boole
   if (STATELESS.test(pathname)) return true;
   const key = requestKey(request);
 
-  const starting = ['/api/team', '/api/practice/game', '/api/updates'].includes(pathname);
+  const starting = ['/api/team', '/api/practice/game', '/api/updates', '/api/lab/party'].includes(
+    pathname,
+  );
   if (starting && request.method === 'POST') {
     if (!(await env.START_LIMIT.limit({ key })).success) return false;
   }

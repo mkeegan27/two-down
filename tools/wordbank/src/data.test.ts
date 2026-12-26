@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { weekday } from '@two-down/game';
 import { describe, expect, it } from 'vitest';
 import { buildBank, readBank, readReview, serializeBank } from './bank.ts';
+import { buildParty, serializeParty } from './party.ts';
 import { schedulable } from './schedule.ts';
 import { buildSolo, serializeSolo, type SoloData } from './solo.ts';
 import { buildSamples, serializeSamples } from './samples.ts';
@@ -93,5 +94,20 @@ describe('the lab’s solo puzzles', () => {
       expect(inside.filter((w) => !offLimits || !w.includes(offLimits))).toEqual([]);
       if (offLimits) expect(best.filter((h) => h.includes(offLimits))).toEqual([]);
     }
+  });
+});
+
+describe('hint party words', () => {
+  const party = buildParty(bank, readFamiliarity());
+
+  it('are what is committed', () => {
+    expect(serializeParty(party) === read('party.json')).toBe(true);
+  });
+
+  it('use no word a real puzzle can, and robots know them all', () => {
+    const real = new Set(schedulable(bank, false).map((w) => w.word));
+    const robots = new Set(party.robots.split(' '));
+    expect(party.secrets.filter((s) => real.has(s.word)).length).toBe(0);
+    expect(party.secrets.filter((s) => !robots.has(s.word)).length).toBe(0);
   });
 });
