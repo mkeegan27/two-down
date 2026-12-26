@@ -52,8 +52,15 @@ export function GoButton({
       type={type}
       class={going ? `${look} button--going` : look}
       aria-label={label}
-      disabled={busy.value || disabled}
-      onClick={() => {
+      // Not `disabled` while it works: that would drop a screen reader's place.
+      aria-disabled={busy.value || undefined}
+      disabled={disabled}
+      onClick={(event) => {
+        if (busy.value) {
+          // Nor does it send its form again.
+          event.preventDefault();
+          return;
+        }
         setPressed(true);
         onClick?.();
       }}

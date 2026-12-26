@@ -463,9 +463,14 @@ function greenLook(): Keyframe {
  * Letters a new hint just placed: once its row is down, each lifts out of its
  * hint tile, which dips as it lets go, and slides up into its spot in the
  * word, or into the chips if its spot isn't known yet. `hints` is what holds
- * the hint rows, when that isn't the word's own panel.
+ * the hint rows, when that isn't the word's own panel. With `thrown`, the hit
+ * throws the ones it placed up into the word, and the chips follow.
  */
-export function liftUp(panel: HTMLElement, after: number, hints: Element = panel): void {
+export function liftUp(
+  panel: HTMLElement,
+  after: number,
+  { hints = panel, thrown = false }: { hints?: Element | undefined; thrown?: boolean } = {},
+): void {
   if (reducedMotion()) return;
   // In the order the hint spells them, left to right.
   const risen = Array.from(panel.querySelectorAll<HTMLElement>('[data-from]'), (tile) => ({
@@ -475,13 +480,16 @@ export function liftUp(panel: HTMLElement, after: number, hints: Element = panel
       tile.dataset.col !== undefined
         ? Number(tile.dataset.col)
         : Array.prototype.indexOf.call(tile.parentElement?.children ?? [], tile),
-  })).sort((x, y) => x.row - y.row || x.col - y.col);
-  risen.forEach(({ tile, row, col }, n) => {
+    chip: tile.dataset.col !== undefined,
+  })).sort(
+    (x, y) => (thrown ? Number(x.chip) - Number(y.chip) : 0) || x.row - y.row || x.col - y.col,
+  );
+  risen.forEach(({ tile, row, col, chip }, n) => {
     const source = hints.querySelector(
-      `[data-row="${row}"] .word-cells, [data-row="${row}"] .step-tiles`,
+      `[data-row="${row}"] .word-cells, [data-row="${row}"] .step-tiles, [data-row="${row}"].hint-for-you-row`,
     )?.children[col];
     if (!(source instanceof HTMLElement)) return;
-    const a = source.getBoundingClientRect();
+    const a = restingBox(source);
     const b = tile.getBoundingClientRect();
     const dx = a.left - b.left;
     const dy = a.top - b.top;
@@ -489,6 +497,11 @@ export function liftUp(panel: HTMLElement, after: number, hints: Element = panel
     const k = a.width / b.width;
     const o = 'top left';
     const delay = after + n * 80;
+    if (thrown && !chip) {
+      throwUp(tile, { dx, dy, k }, n % 2 ? 1 : -1, delay);
+      markSpot(tile, delay);
+      return;
+    }
     tile.animate(
       [
         {
@@ -519,10 +532,7 @@ export function liftUp(panel: HTMLElement, after: number, hints: Element = panel
       { duration: 480, delay, easing: 'ease-in-out', fill: 'backwards' },
     );
     // Its spot in the word stays marked until it gets there. Chips have none.
-    if (tile.dataset.col === undefined) {
-      const slot = { ...NO_TILE, color: 'transparent', transform: 'none', visibility: 'visible' };
-      tile.animate([slot, slot], { duration: delay });
-    }
+    if (!chip) markSpot(tile, delay);
     // The hint tile gives a little as its letter is pulled off it.
     source.animate(
       [
@@ -533,6 +543,70 @@ export function liftUp(panel: HTMLElement, after: number, hints: Element = panel
       { duration: 220, delay, easing: 'ease-out' },
     );
   });
+}
+
+/** Shows a tile as an open spot for `ms`, until its letter sets off for it. */
+function markSpot(tile: HTMLElement, ms: number): void {
+  const slot = {
+    ...NO_TILE,
+    color: 'transparent',
+    transform: 'none',
+    visibility: 'visible',
+    // Under whatever is hanging over it.
+    zIndex: 'auto',
+  };
+  tile.animate([slot, slot], { duration: ms });
+}
+
+/** Where a tile is once it's at rest, whatever is moving it now. */
+function restingBox(el: HTMLElement): { left: number; top: number; width: number } {
+  const css = getComputedStyle(el);
+  const box = el.getBoundingClientRect();
+  // Turned or scaled, a block's middle stays put.
+  const m = new DOMMatrixReadOnly(css.transform);
+  const width = parseFloat(css.width);
+  return {
+    left: box.left + box.width / 2 - m.e - width / 2,
+    top: box.top + box.height / 2 - m.f - parseFloat(css.height) / 2,
+    width,
+  };
+}
+
+const THROW_MS = 400;
+
+/** A letter thrown off its hint by the hit: it goes up in an arc, spinning a little, and smacks into its spot. */
+function throwUp(
+  tile: HTMLElement,
+  { dx, dy, k }: { dx: number; dy: number; k: number },
+  way: 1 | -1,
+  delay: number,
+): void {
+  const whole = THROW_MS + 200;
+  // Drawn from its middle, so it spins in place.
+  const { width, height } = tile.getBoundingClientRect();
+  const x = dx - (width * (1 - k)) / 2;
+  const y = dy - (height * (1 - k)) / 2;
+  const steps = 8;
+  const arc = Array.from({ length: steps + 1 }, (_, i): Keyframe => {
+    const p = i / steps;
+    const up = 62 * 4 * p * (1 - p);
+    return {
+      transform: `translate(${x * (1 - p)}px, ${y * (1 - p) - up}px) rotate(${way * 32 * Math.sin(p * Math.PI)}deg) scale(${k + (1 - k) * p})`,
+      zIndex: 3,
+      offset: (p * THROW_MS) / whole,
+    };
+  });
+  tile.animate(
+    [
+      { ...arc[0], visibility: 'hidden' },
+      { ...arc[0], visibility: 'visible', offset: 0.001 },
+      ...arc.slice(1),
+      { transform: 'translateY(2px) scale(1.12, 0.82)', offset: (THROW_MS + 50) / whole },
+      { transform: 'scale(0.97, 1.05)', offset: (THROW_MS + 120) / whole },
+      { transform: 'none' },
+    ],
+    { duration: whole, delay, fill: 'backwards' },
+  );
 }
 
 /** What shows in a tile's place until your partner's block lands there. */
@@ -561,7 +635,7 @@ function spotLook(spot: Spot): Keyframe {
   return { ...NO_TILE, color: 'var(--tile-ghost-ink)', transform: 'none' };
 }
 
-/** Your partner's blocks on their way across, and what each does once it's down. */
+/** Blocks on their way across, from your partner or to a friend, and what each does once it's down. */
 let arriving: { flights: Flight[]; settling: Animation[] } | null = null;
 /** Blocks coming over while your partner is still spelling, by the tile each will be. */
 const incoming = new Map<HTMLElement, Flight>();
@@ -799,6 +873,227 @@ function uncover(
   return last + (wrong ? 700 : 180);
 }
 
+/**
+ * How hard a hint that places this many letters lands: how high it goes first,
+ * for how long it hangs there, how flat the hit squashes it, and how much that
+ * shakes the table. Three come straight down. From four, the word hangs, then slams.
+ */
+function weight(placed: number) {
+  if (placed <= 3) return { height: 40, hang: 0, flat: 0.84, power: 1.8 };
+  return { height: 74, hang: 250, flat: 0.74, power: Math.min(4.4, 1.6 + placed * 0.4) };
+}
+
+/**
+ * A hint that places several letters: the whole word goes up over its row,
+ * slams down, and the blocks around it jump, all of it by `weight`. If you
+ * watched your partner spell it, it's their blank blocks that rise and slam,
+ * and the hit knocks them off the letters. Otherwise the word comes over the
+ * top of the screen, `wait` ms from now. Returns how long until it hits, in ms.
+ */
+export function slam(row: Element | null | undefined, placed: number, wait = 0): number {
+  if (!row || reducedMotion()) return 0;
+  endArrival();
+  const tiles = Array.from(row.children).filter((t): t is HTMLElement => t instanceof HTMLElement);
+  const rests = tiles.map(poseOf);
+  const first = rests[0];
+  const last = rests.at(-1);
+  if (!first || !last) return 0;
+  const blocks = board?.blocks.length === tiles.length ? board.blocks : null;
+  if (board && blocks) board.blocks = [];
+
+  const { height: high, hang, flat, power } = weight(placed);
+  const up = 320;
+  const drop = up + hang;
+  const lands = drop + 40 + high;
+  // It moves as one piece, over the middle of the screen and never wider than it.
+  const mid = (first.x + last.x) / 2;
+  const toMiddle = document.documentElement.clientWidth / 2 - mid;
+  const wide = last.x - first.x + parseFloat(first.look.width);
+  const big = Math.max(1, Math.min(1.18, (document.documentElement.clientWidth - 12) / wide));
+  const held = (x: number, up: number, scale: number, angle: number) => ({
+    x: (x - mid) * (scale - 1) + toMiddle,
+    y: (x - mid) * Math.sin((angle * Math.PI) / 180) - up,
+    rest: `scale(${scale}) rotate(${angle}deg)`,
+  });
+  const hit = wait + lands;
+  const whole = hit + 300;
+  const at = (ms: number) => (wait + ms) / whole;
+  const shade = '0 40px 14px rgb(0 0 0 / 20%)';
+  const flights: Flight[] = [];
+  const settling: Animation[] = [];
+
+  tiles.forEach((tile, i) => {
+    const to = rests[i];
+    if (!to) return;
+    const above = held(to.x, high, big, 0);
+    // It winds up a little further as it hangs.
+    const poised = hang ? held(to.x, high + 9, big, -1.8) : above;
+    const landing: Keyframe[] = [
+      {
+        transform: `translateY(3px) scale(${1 + (1 - flat) / 2}, ${flat})`,
+        offset: at(lands + 45),
+      },
+      { transform: 'translateY(-2px) scale(0.96, 1.07)', offset: at(lands + 150) },
+      { transform: 'none' },
+    ];
+    const block = blocks?.[i];
+    if (block) {
+      incoming.get(block.tile)?.end();
+      incoming.delete(block.tile);
+      const { pose } = block;
+      const { width, height, borderRadius } = to.look;
+      const over = { ...pose.look, ...PLAIN, width, height, borderRadius };
+      const lifted = { ...over, boxShadow: `${PLAIN.boxShadow}, ${shade}` };
+      const resting = { ...over, ...RESTING };
+      flights.push(
+        flyOverPage(
+          '',
+          [
+            {
+              ...pose.look,
+              ...RESTING,
+              transform: onPage(pose.x, pose.y, `scale(1) rotate(${pose.angle}deg)`),
+              easing: EASE,
+            },
+            {
+              ...lifted,
+              transform: onPage(to.x + above.x, to.y + above.y, above.rest),
+              offset: up / whole,
+              easing: 'ease-out',
+            },
+            {
+              ...lifted,
+              transform: onPage(to.x + poised.x, to.y + poised.y, poised.rest),
+              offset: drop / whole,
+              easing: 'ease-in',
+            },
+            {
+              ...resting,
+              opacity: 1,
+              transform: onPage(to.x, to.y, 'scale(1) rotate(0deg)'),
+              offset: lands / whole,
+              easing: 'cubic-bezier(0.15, 0.7, 0.4, 1)',
+            },
+            {
+              ...resting,
+              opacity: 0,
+              transform: onPage(to.x, to.y - 44, `scale(0.9) rotate(${i % 2 ? 14 : -14}deg)`),
+            },
+          ],
+          { duration: whole },
+          null,
+          {},
+        ),
+      );
+      const unseen = { opacity: 0 };
+      settling.push(
+        tile.animate([unseen, unseen], { duration: hit }),
+        tile.animate([{ transform: 'none', offset: at(lands) }, ...landing], {
+          duration: whole,
+        }),
+      );
+      return;
+    }
+    const far = held(to.x, 300, big, -5);
+    const lifted = { boxShadow: `0 var(--tile-depth) 0 var(--edge), ${shade}`, zIndex: 2 };
+    const move = ({ x, y, rest }: typeof far) => `translate(${x}px, ${y}px) ${rest}`;
+    settling.push(
+      tile.animate(
+        [
+          { ...lifted, opacity: 0, transform: move(far), offset: 0 },
+          {
+            ...lifted,
+            opacity: 0,
+            transform: move(far),
+            offset: at(0),
+            easing: 'cubic-bezier(0.33, 1, 0.68, 1)',
+          },
+          {
+            ...lifted,
+            opacity: 1,
+            transform: move(above),
+            offset: at(up),
+            easing: 'ease-out',
+          },
+          { ...lifted, transform: move(poised), offset: at(drop), easing: 'ease-in' },
+          {
+            boxShadow: '0 var(--tile-depth) 0 var(--edge), 0 0 0 transparent',
+            transform: 'translate(0px, 0px) scale(1) rotate(0deg)',
+            zIndex: 2,
+            offset: at(lands),
+          },
+          ...landing,
+        ],
+        { duration: whole },
+      ),
+    );
+  });
+  settling.push(...jolt({ x: mid, y: first.y }, power, hit, tiles));
+  arriving = { flights, settling };
+  return hit;
+}
+
+/** How fast a block falls, in px a second, each second. */
+const GRAVITY = 3400;
+
+/**
+ * Something hits the table at a point on the screen, `after` ms from now. The
+ * blocks on the turn screen jump, the nearest first and highest, all but
+ * `skip`. Uses `translate` and `rotate`, so it adds to whatever else moves them.
+ */
+function jolt(
+  from: { x: number; y: number },
+  power: number,
+  after: number,
+  skip: readonly Element[],
+): Animation[] {
+  const blocks = [
+    ...document.querySelectorAll('.word-panel .word-cells > .tile, .chips > .tile, .back-block'),
+    ...(liveKeys()?.querySelectorAll('.key') ?? []),
+  ].filter((el) => !skip.includes(el));
+  const jumps = blocks.flatMap((el, i) => {
+    const b = el.getBoundingClientRect();
+    const far = Math.hypot(b.left + b.width / 2 - from.x, b.top + b.height / 2 - from.y);
+    const speed = (power * 105) / (1 + far / 230);
+    if (speed < 34) return [];
+    const height = speed ** 2 / (2 * GRAVITY);
+    // Up and down, then a bounce a quarter as fast.
+    const rise = (speed / GRAVITY) * 1000;
+    const whole = rise * 2.5;
+    const up = 'cubic-bezier(0.33, 0.67, 0.67, 1)';
+    const down = 'cubic-bezier(0.33, 0, 0.67, 0.33)';
+    return el.animate(
+      [
+        { translate: '0 0', rotate: '0deg', easing: up },
+        {
+          translate: `0 ${-height}px`,
+          rotate: `${(i % 2 ? 1 : -1) * speed * 0.016}deg`,
+          offset: 0.4,
+          easing: down,
+        },
+        { translate: '0 0', rotate: '0deg', offset: 0.8, easing: up },
+        { translate: `0 ${-height / 16}px`, offset: 0.9, easing: down },
+        { translate: '0 0', rotate: '0deg' },
+      ],
+      { duration: whole, delay: after + far / 1.9 },
+    );
+  });
+  // The table itself gives.
+  const give = power * 0.8;
+  const table = Array.from(document.querySelectorAll('.word-panel'), (panel) =>
+    panel.animate(
+      [
+        { translate: '0 0', easing: 'ease-out' },
+        { translate: `0 ${give}px`, offset: 0.25, easing: 'ease-in-out' },
+        { translate: `0 ${-give / 4}px`, offset: 0.65, easing: 'ease-in-out' },
+        { translate: '0 0' },
+      ],
+      { duration: 220, delay: after },
+    ),
+  );
+  return [...jumps, ...table];
+}
+
 /** Brings the whole word over at once, letters showing. */
 function setAcross(
   row: Element,
@@ -831,6 +1126,78 @@ function setAcross(
   return turn + (tiles.length - 1) * 70 + 240;
 }
 
+/**
+ * An invite, just opened: the hint comes over from whoever sent it, takes on
+ * its colors, and the letters it pins lift out into the secret word above.
+ */
+export function openHint(panel: HTMLElement): void {
+  if (reducedMotion()) return;
+  const down = comeAcross(panel.querySelector('[data-row]'));
+  liftUp(panel, down);
+  // Each spot shows an open slot until its letter is there.
+  for (const spot of panel.querySelectorAll('.hint-for-you-spot')) {
+    const [slot, letter] = spot.children;
+    const shown = { visibility: 'visible' };
+    const cover = slot?.animate([shown, shown], { duration: 60_000 });
+    const lifts = letter?.getAnimations() ?? [];
+    void Promise.allSettled(lifts.map((a) => a.finished)).then(() => cover?.cancel());
+  }
+  waitToBeSeen();
+}
+
+/**
+ * An invite, just sent: a copy of each of the hint's tiles lifts off it and
+ * goes over the top of the screen, the way it will come down on the friend's.
+ */
+export async function sendOff(): Promise<void> {
+  if (reducedMotion()) return;
+  // The page may still be opening, or behind the share sheet.
+  await allStill();
+  const tiles = document.querySelectorAll<HTMLElement>('.hint-waiting .tile-row .tile');
+  if (!tiles.length) return;
+  endArrival();
+  const flights: Flight[] = [];
+  const settling: Animation[] = [];
+  tiles.forEach((tile, i) => {
+    const pose = poseOf(tile);
+    const { x, y, look } = pose;
+    const angle = i % 2 ? 2.5 : -3;
+    const delay = i * 70;
+    const resting = { ...look, boxShadow: `${look.boxShadow}, 0 0 0 transparent` };
+    const lifted = { ...look, boxShadow: `${look.boxShadow}, 0 14px 12px rgb(0 0 0 / 18%)` };
+    flights.push(
+      flyOverPage(
+        tile.textContent,
+        [
+          { ...resting, transform: onPage(x, y, 'rotate(0deg)'), easing: EASE },
+          {
+            ...lifted,
+            transform: onPage(x, y - 14, `scale(1.12) rotate(${angle}deg)`),
+            offset: 0.35,
+            easing: 'cubic-bezier(0.5, 0, 0.8, 0.5)',
+          },
+          { ...lifted, transform: overTheTop(pose, angle) },
+        ],
+        { duration: 520, delay },
+        null,
+        {},
+      ),
+    );
+    // The tile it came off gives a little.
+    settling.push(
+      tile.animate(
+        [
+          { transform: 'none' },
+          { transform: 'translateY(2px) scale(0.94)', offset: 0.4 },
+          { transform: 'none' },
+        ],
+        { duration: 260, delay, easing: 'ease-out' },
+      ),
+    );
+  });
+  arriving = { flights, settling };
+}
+
 /** Your partner solved their word while you watch: it lands, then does a little wave. */
 export function solveAcross(row: Element | null, spots: (i: number) => Spot, quick: boolean): void {
   if (reducedMotion()) return;
@@ -848,12 +1215,58 @@ export function solveAcross(row: Element | null, spots: (i: number) => Spot, qui
   );
 }
 
-/** Keys keep the color they had for `ms`, so they don't give a hint's colors away before it does. */
+const JOSTLE_PX = 5;
+
+/**
+ * A knock on the table, at a spot on the screen in percent: the tiles in both
+ * words give a little jump, the nearest first and highest. The keys stay
+ * still, so it never costs anyone a letter. It moves tiles on top of whatever
+ * else they're doing, so one still flying in lands where it should.
+ */
+export function jostle(x: number, y: number, strength = 1): void {
+  if (reducedMotion()) return;
+  const px = (x / 100) * window.innerWidth;
+  const py = (y / 100) * window.innerHeight;
+  const tiles = Array.from(
+    document.querySelectorAll<HTMLElement>('.word-panel .word-cells .tile'),
+    (tile) => {
+      const b = tile.getBoundingClientRect();
+      return { tile, far: Math.hypot(b.left + b.width / 2 - px, b.top + b.height / 2 - py) };
+    },
+  );
+  // A knock from down by the keys is as clear as one right beside the tiles.
+  const nearest = Math.min(...tiles.map((t) => t.far));
+  tiles.forEach(({ tile, far }, i) => {
+    const away = far - nearest;
+    const up = (JOSTLE_PX * strength) / (1 + away / 300);
+    const tip = (i % 2 ? 0.45 : -0.45) * up;
+    tile.animate(
+      [
+        { translate: '0 0', rotate: '0deg', easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' },
+        {
+          translate: `0 ${-up}px`,
+          rotate: `${tip}deg`,
+          offset: 0.35,
+          easing: 'cubic-bezier(0.6, 0, 0.9, 0.5)',
+        },
+        { translate: '0 0', rotate: `${tip * -0.4}deg`, offset: 0.68, easing: 'ease-out' },
+        { translate: `0 ${up * -0.25}px`, rotate: '0deg', offset: 0.84, easing: 'ease-in' },
+        { translate: '0 0', rotate: '0deg' },
+      ],
+      { duration: 340, delay: away * 0.45 },
+    );
+  });
+}
+
+/**
+ * Keys a hint changed wait `ms` to show it. They keep the color they had, where
+ * there was one, so they don't give the hint's colors away before it does.
+ */
 export function holdKeys(ms: number): void {
-  for (const [key, was] of board?.keys ?? []) {
-    if (!key.isConnected || !key.classList.contains('key--fresh')) continue;
+  for (const key of liveKeys()?.querySelectorAll<HTMLElement>('.key--fresh') ?? []) {
     for (const a of key.getAnimations()) a.effect?.updateTiming({ delay: ms });
-    key.animate([was, was], { duration: ms });
+    const was = board?.keys.get(key);
+    if (was) key.animate([was, was], { duration: ms });
   }
 }
 
@@ -869,6 +1282,18 @@ export function waitToBeSeen(): void {
     },
     { once: true },
   );
+}
+
+/** Resolves once everything moving on the page has come to rest. With Reduce Motion on, that's now. */
+export async function allStill(): Promise<void> {
+  if (reducedMotion()) return;
+  // Two frames in, what was just drawn has started moving, and so has a change of screen.
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  // What's still loading moves for as long as it takes, so it isn't waited for.
+  const ending = document
+    .getAnimations()
+    .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+  await Promise.allSettled(ending.map((a) => a.finished));
 }
 
 let places: Map<string, DOMRect> | null = null;

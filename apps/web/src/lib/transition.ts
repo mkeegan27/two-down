@@ -7,6 +7,8 @@
  * one that changes the screen is made inside a transition. Browsers without
  * them, and anyone with Reduce Motion on, just get the new screen.
  *
+ * Switching between light and dark is one too: see `recolor`.
+ *
  * A tile that leaves a screen has a `data-leaves` name, and one that takes its
  * place on the next has the same name in `data-arrives`.
  */
@@ -82,9 +84,47 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
   };
 }
 
+/**
+ * Changes the colors of the whole page at once. With `from`, the option that
+ * was tapped, the new colors open out from it, block-shaped, until they fill
+ * the screen. Without it, one set of colors fades into the other.
+ */
+export function recolor(draw: () => void, from?: HTMLElement): void {
+  if (!canDissolve()) {
+    draw();
+    return;
+  }
+  const root = document.documentElement;
+  if (from) {
+    const { top, right, bottom, left } = from.getBoundingClientRect();
+    const sides = [top, root.clientWidth - right, window.innerHeight - bottom, left];
+    root.style.setProperty('--recolor-from', sides.map((side) => `${side}px`).join(' '));
+  }
+  root.dataset.recolor = from ? 'open' : 'fade';
+  const transition = document.startViewTransition(draw);
+  recoloring = transition;
+  const passed = passTouches(transition);
+  const done = () => {
+    passed();
+    // Another choice can come before this one has finished.
+    if (recoloring !== transition) return;
+    delete root.dataset.recolor;
+    root.style.removeProperty('--recolor-from');
+  };
+  transition.ready.catch(() => undefined);
+  transition.finished.then(done, done);
+}
+
+/** The latest change of colors. */
+let recoloring: ViewTransition | null = null;
+
+/** Older browsers don't have View Transitions, whatever the types say. */
+function canDissolve(): boolean {
+  return 'startViewTransition' in document && !reducedMotion();
+}
+
 function change(still: boolean, draw: () => void): void {
-  // Older browsers don't have it, whatever the types say.
-  if (!('startViewTransition' in document) || reducedMotion() || still) {
+  if (!canDissolve() || still) {
     draw();
     return;
   }
@@ -102,20 +142,30 @@ function change(still: boolean, draw: () => void): void {
       return [tile];
     });
   });
-  // The browser gives taps in the middle of this to nothing at all. So a touch ends it, and its
-  // tap goes to whatever is there.
-  const touched = () => {
-    transition.skipTransition();
-    window.addEventListener('click', passOn, { capture: true, once: true });
-  };
-  window.addEventListener('pointerdown', touched, { capture: true, once: true });
+  const passed = passTouches(transition);
   const done = () => {
-    window.removeEventListener('pointerdown', touched, { capture: true });
+    passed();
     for (const tile of arriving) tile.style.viewTransitionName = '';
   };
   // Skipped, when the page is in the background or another screen comes at once, is fine.
   transition.ready.catch(() => undefined);
   transition.finished.then(done, done);
+}
+
+/**
+ * The browser gives taps in the middle of a transition to nothing at all. So a
+ * touch ends it, and its tap goes to whatever is there. Call what this returns
+ * once the transition is over.
+ */
+function passTouches(transition: ViewTransition): () => void {
+  const touched = () => {
+    transition.skipTransition();
+    window.addEventListener('click', passOn, { capture: true, once: true });
+  };
+  window.addEventListener('pointerdown', touched, { capture: true, once: true });
+  return () => {
+    window.removeEventListener('pointerdown', touched, { capture: true });
+  };
 }
 
 /** Hands a tap that hit no element to the button under it. */

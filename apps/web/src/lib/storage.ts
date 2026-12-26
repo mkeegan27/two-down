@@ -16,6 +16,7 @@ const PREFIX = '2down:';
 const NAMES_KEY = `${PREFIX}names`;
 const PLAYED_KEY = `${PREFIX}played`;
 const GUIDE_KEY = `${PREFIX}guide`;
+const LEARNED_KEY = `${PREFIX}learned`;
 const GAME_PREFIX = `${PREFIX}game:`;
 
 /**
@@ -262,4 +263,16 @@ export function loadGuide(): string | null {
 
 export function saveGuide(teamId: string | null): void {
   write(GUIDE_KEY, teamId);
+}
+
+/** Who on this phone has played a turn with both words up, and needs no more telling how. */
+export function loadLearned(): readonly string[] {
+  const saved = read(LEARNED_KEY);
+  return Array.isArray(saved) && saved.every((s): s is string => typeof s === 'string')
+    ? saved
+    : [];
+}
+
+export function saveLearned(learned: readonly string[]): void {
+  write(LEARNED_KEY, learned);
 }

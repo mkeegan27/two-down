@@ -30,6 +30,7 @@ import {
   viewFor,
   type GameState,
   type IsoDate,
+  type Knock,
   type Move,
   type PlayerView,
   type RefusalReason,
@@ -48,8 +49,10 @@ import * as compose from './lib/compose';
 import * as motion from './lib/motion';
 import {
   describeError,
+  describeFull,
   NOT_CONNECTED,
   describeTurn,
+  unlessFull,
   upper,
   whatNext,
   type Names,
@@ -71,11 +74,13 @@ import {
   loadDraft,
   loadGame,
   loadGuide,
+  loadLearned,
   loadNames,
   loadPlayed,
   saveDraft,
   saveGame,
   saveGuide,
+  saveLearned,
   saveNames,
   savePlayed,
 } from './lib/storage';
@@ -113,6 +118,7 @@ export type Screen =
   | 'lab'
   // Dead ends, each with a way back.
   | 'moved'
+  | 'not-here'
   | 'not-found';
 
 /** Today's date on this phone. It moves on at midnight (see `rollOver`). */
@@ -188,6 +194,8 @@ export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(
 export const extraViews = signal<ReadonlyMap<string, PlayerView | null>>(
   new Map(lastGames.map(([id, g]) => [id, g.extra])),
 );
+/** The team whose partner joined while this phone was doing something else, until its game is opened. */
+export const justJoined = signal<string | null>(null);
 /** Whether each team has the day's puzzle today, or words of its own because one of them has had it. */
 const dailies = signal<ReadonlyMap<string, boolean>>(
   new Map(lastGames.map(([id, g]) => [id, g.daily])),
@@ -262,10 +270,38 @@ export const guiding = computed(
     team.value.id === guidedTeam.value &&
     canHint(),
 );
+/** See `loadLearned`. */
+const learned = signal(loadLearned());
+/** One player on two phones; on one phone, each seat is someone new. */
+const learner = () => (playMode.value === 'live' ? 'two-phones' : `seat-${seat.value}`);
+/** Whether this player has yet to choose between a hint and a guess, so it says what a turn is. */
+export const newToTurns = computed(() => !learned.value.includes(learner()));
+/** A new player's answer on their guided second turn. `both` if they'd started on both words already. */
+const chosen = signal<'hint' | 'guess' | 'both' | null>(null);
+/** Whether they've come back to the question, so what's on the screen isn't news. */
+export const askedAgain = signal(false);
+/**
+ * The step of a new player's guided second turn on screen, or null on any other turn. It's their
+ * first turn with a hint for them, when there's a choice between giving one and guessing.
+ */
+export const turnStep = computed<'ask' | 'hint' | 'guess' | null>(() => {
+  const v = view.value;
+  if (playMode.value !== 'live' || guiding.value || !newToTurns.value || !v) return null;
+  if (!myTurn.value || !canHint() || !canGuess() || !hinted(v) || chosen.value === 'both')
+    return null;
+  return chosen.value ?? 'ask';
+});
+/** Whether the player has been given a hint. */
+const hinted = (v: PlayerView) => v.turns.some((t) => t.kind === 'hint' && t.seat !== v.seat);
 /** The join code this page was opened with, if any. */
 export const joinCode = signal<string | null>(api.joinCodeInPath());
 export const liveView = signal<PlayerView | null>(null);
 export const liveTeam = signal<TeamView | null>(null);
+/**
+ * What the partner was called, if they left the team while this phone had the game open. The
+ * server has forgotten the name, but the game on screen was still played with them.
+ */
+const leaverName = signal<string | null>(null);
 export const connection = signal<SocketStatus>('closed');
 /** Whether the partner, whose turn it is, has been sent a notification about it. */
 export const partnerNotified = signal(false);
@@ -309,6 +345,10 @@ const handOrders = signal<ReadonlyMap<string, readonly number[]>>(new Map());
 export const mode = signal<'hint' | 'guess'>('hint');
 /** A short line above the keys: why a move was refused, or what went wrong. */
 export const notice = signal<string | null>(null);
+/** A notice that's news rather than something wrong: the partner turned down revealing the words. */
+export const keptPlaying = signal<string | null>(null);
+/** This phone took back its own ask to reveal, so the ask going away isn't the partner's answer. */
+let withdrewReveal = false;
 /**
  * True once something has taken long enough to say so. Buttons change their
  * words on this rather than on `busy`, so a quick answer doesn't flash them.
@@ -317,9 +357,14 @@ export const slow = signal(false);
 /** Text for the polite live region. Set it to announce; it's read once. */
 export const announcement = signal('');
 export const busy = signal(false);
+/**
+ * A move still busy only because its tiles are turning straight. Nothing is being waited
+ * on then, so there's nothing to say: not once the answer is already showing.
+ */
+const landing = signal(false);
 
 effect(() => {
-  if (!busy.value) {
+  if (!busy.value || landing.value) {
     slow.value = false;
     return;
   }
@@ -374,8 +419,8 @@ export const names = computed<Names>(() => {
   return liveTeam.value ? playerNames(liveTeam.value.names) : teamNames.value;
 });
 const playerNames = (known: TeamInfo['names'] | undefined): Names => ({
-  1: known?.[1] ?? DEFAULT_NAMES[1],
-  2: known?.[2] ?? DEFAULT_NAMES[2],
+  1: known?.[1] ?? leaverName.value ?? DEFAULT_NAMES[1],
+  2: known?.[2] ?? leaverName.value ?? DEFAULT_NAMES[2],
 });
 /** The two on the current team, whatever is being played. */
 export const teamNames = computed<Names>(() => playerNames(team.value?.names));
@@ -419,6 +464,9 @@ export const partnerSpelling = signal<Pick<Spelling, 'kind' | 'count'> | null>(n
 export const place = computed(() => {
   if (screen.value === 'solo' && view.value) return `solo-${soloStep(view.value)}`;
   if (screen.value === 'turn' && guiding.value) return 'first-turn';
+  // Guessing counts as the turn itself, so a guess lands on the board as it always does.
+  if (screen.value === 'turn' && (turnStep.value === 'ask' || turnStep.value === 'hint'))
+    return `turn-${turnStep.value}`;
   return screen.value;
 });
 
@@ -498,6 +546,11 @@ export function init(): void {
       if (t && partnerJoined(t) && screen.value === 'start') {
         if (extra > 0) openExtra(t, extra);
         else await playTogether(t.id, day);
+      } else if (playFor && !t && teamsChecked) {
+        // Practice games aren't among the teams, and wait on their own screen.
+        await checkPractice();
+        const practicing = practice.value?.games.some((x) => x.id === playFor);
+        if (!practicing && screen.value === 'start') screen.value = 'not-here';
       }
       // Entering the room: done once it opens, or says it can't.
       const stop = effect(() => {
@@ -511,8 +564,11 @@ export function init(): void {
   } else void checkTeam();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    refreshGames();
     void closeNotices();
     void rollOver();
+    // A link shown there may have been used while this was away.
+    if (screen.value === 'team-settings') void checkTeam();
     // The partner may have moved while this was in the background.
     if (screen.value !== 'start') return;
     void loadToday();
@@ -628,6 +684,12 @@ function atEachMidnight(run: () => void): void {
 /** Screens that show one day's game. Midnight never pulls a game out from under them. */
 const GAME_SCREENS: ReadonlySet<Screen> = new Set(['handoff', 'turn', 'win', 'results']);
 
+/** Whether a game is on screen, or waiting under About, Privacy or its stats for Back. */
+function gameShowing(): boolean {
+  const at = shownUnderPage();
+  return GAME_SCREENS.has(at === 'stats' ? statsFrom : at);
+}
+
 /**
  * Moves to a new day's puzzle once the date has changed. A game on screen
  * when midnight passes stays until it's left, so it can be finished;
@@ -643,9 +705,10 @@ export async function rollOver(): Promise<void> {
       extraViews.value = new Map();
       dailies.value = new Map();
       yesterdayGames.value = new Map();
+      justJoined.value = null;
     });
   }
-  if (GAME_SCREENS.has(shownUnderPage())) return;
+  if (gameShowing()) return;
 
   if (localDate.value !== today.value) {
     localDate.value = today.value;
@@ -657,12 +720,7 @@ export async function rollOver(): Promise<void> {
   // Two phones: the team's day, in its own time zone, is the server's to say.
   if (!socket || roomDate.value === null) return;
   const t = await checkTeam();
-  if (
-    !t ||
-    (extraNumber.value === null && t.today === roomDate.value) ||
-    GAME_SCREENS.has(shownUnderPage())
-  )
-    return;
+  if (!t || (extraNumber.value === null && t.today === roomDate.value) || gameShowing()) return;
   const waiting = screen.value === 'invite';
   leaveRoom();
   if (waiting && t.hasPuzzle) enterCurrent(t);
@@ -690,12 +748,38 @@ function setGuide(teamId: string | null): void {
   saveGuide(teamId);
 }
 
+function learnTurn(): void {
+  if (!newToTurns.value) return;
+  learned.value = [...learned.value, learner()];
+  saveLearned(learned.value);
+}
+
 /** Fresh slate for a turn: empty drafts, keys on whichever word can take a move. */
 function resetTurn(): void {
   draft.value = [];
   guessDraft.value = '';
   notice.value = null;
   mode.value = canHint() ? 'hint' : 'guess';
+  chosen.value = null;
+  askedAgain.value = false;
+}
+
+/** On the guided second turn: gives another hint, or guesses. */
+export function chooseMove(move: 'hint' | 'guess'): void {
+  batch(() => {
+    chosen.value = move;
+    mode.value = move;
+    notice.value = null;
+  });
+}
+
+/** Back to the question, to choose again. Letters already down stay where they are. */
+export function backToChoice(): void {
+  batch(() => {
+    chosen.value = null;
+    askedAgain.value = true;
+    notice.value = null;
+  });
 }
 
 // The solo round.
@@ -775,7 +859,9 @@ export function giveUp(): void {
 
 /** Withdraws this player's ask to reveal, or turns down the partner's. */
 export function keepPlaying(): void {
+  const own = revealAsk.value === seat.value;
   if (!socket?.send({ type: 'keep-playing' })) refuse('offline');
+  else if (own) withdrewReveal = true;
 }
 
 /** Throws away today's one-phone game, for playing it again while testing. */
@@ -871,6 +957,44 @@ export async function loadGames(): Promise<void> {
   if (team.value?.id === id) pastGames.value = fresh;
 }
 
+/**
+ * The phone is back with the list up, or a screen opened from it: a game may
+ * have finished meanwhile. What's showing stays until the answer is in, and
+ * stays for good if there isn't one.
+ */
+function refreshGames(): void {
+  const at = screen.value;
+  const listOpen =
+    at === 'games' || at === 'past-game' || (at === 'stats' && statsFrom === 'games');
+  const id = team.value?.id;
+  // Not loaded yet means a load is already on its way.
+  if (!listOpen || id === undefined || pastGames.value === undefined) return;
+  // The numbers above the list, and the button that starts the next game.
+  void loadStats();
+  void loadToday(id);
+  void checkTeam();
+  if (pastGames.value === null) {
+    void loadGames();
+    return;
+  }
+  void api.fetchGames(id).then(
+    (fresh) => {
+      const shown = pastGames.value;
+      if (team.value?.id === id && shown) pastGames.value = withNewest(shown, fresh);
+    },
+    () => undefined,
+  );
+}
+
+/** The list with its newest page fetched again. Older games already asked for stay on the end. */
+function withNewest(shown: PastGames, fresh: PastGames): PastGames {
+  const last = fresh.games.at(-1)?.id;
+  const overlap = shown.games.findIndex((g) => g.id === last);
+  // Nothing in common, or nothing past what's fresh: the new page is the list.
+  if (overlap < 0 || overlap === shown.games.length - 1) return fresh;
+  return { games: [...fresh.games, ...shown.games.slice(overlap + 1)], more: shown.more };
+}
+
 /** Adds the next of the team's older games to the list. */
 export async function loadOlderGames(): Promise<void> {
   const id = team.value?.id;
@@ -880,12 +1004,13 @@ export async function loadOlderGames(): Promise<void> {
   notice.value = null;
   try {
     const older = await api.fetchGames(id, shown.more);
-    // Unless the list was left and opened again meanwhile.
-    if (pastGames.value === shown) {
-      pastGames.value = { games: [...shown.games, ...older.games], more: older.more };
+    // The list may have taken in a new game meanwhile. Unless it no longer ends where it did.
+    const now = pastGames.value;
+    if (team.value?.id === id && now?.more === shown.more) {
+      pastGames.value = { games: [...now.games, ...older.games], more: older.more };
     }
   } catch (error) {
-    if (pastGames.value === shown) {
+    if (team.value?.id === id && pastGames.value?.more === shown.more) {
       notice.value = `Couldn’t load older games. ${whatNext(error)}`;
     }
   } finally {
@@ -963,11 +1088,12 @@ function keepTeam(t: TeamInfo): void {
     return;
   }
   const all = teams.value ?? [];
-  teams.value = all.some((x) => x.id === t.id)
-    ? all.map((x) => (x.id === t.id ? t : x))
-    : [...all, t];
+  const known = all.some((x) => x.id === t.id);
+  teams.value = known ? all.map((x) => (x.id === t.id ? t : x)) : [...all, t];
   team.value = t;
   markPlayed();
+  // The server only says whose turn it is once there's a second partner, so ask about the first.
+  if (!known && all.length === 1) void checkTeam();
 }
 
 /** Starts a team with someone new. The saved partner, and any other team, stays. */
@@ -1116,11 +1242,18 @@ async function playFirstHint(word: string): Promise<void> {
     screen.value = code ? 'sign-hint' : 'send-hint';
   } catch (error) {
     if (answering.value && linkGone(error)) inviteClosed(answering.value.code);
-    else if (error instanceof api.ApiError) refuse('bad-message');
+    else if (error instanceof api.ApiError && !error.full) refuse('bad-message');
     else refuse('network');
   } finally {
     busy.value = false;
   }
+}
+
+/** Your teams, asked for afresh: a link to a new phone may have been used since. */
+export function showTeams(): void {
+  notice.value = null;
+  screen.value = 'team-settings';
+  void checkTeam();
 }
 
 /** Back from sending, to change the hint. Its letters are still on the rack. */
@@ -1178,6 +1311,8 @@ export async function sendAgain(): Promise<void> {
   notice.value = null;
   sentLink.value = { invite: t.invite, how: canShare() ? 'shared' : 'copied' };
   announce(canShare() ? 'Invite sent.' : 'Invite copied.');
+  // Copied, it hasn't gone anywhere yet.
+  if (canShare()) void motion.sendOff();
 }
 
 /** Copies just the open invite's link, to paste anywhere. */
@@ -1192,14 +1327,6 @@ export async function copyLink(): Promise<void> {
   notice.value = null;
   sentLink.value = { invite: t.invite, how: 'copied' };
   announce('Link copied.');
-}
-
-/** Takes back an invite nobody has used: its link stops working. */
-export async function cancelInvite(): Promise<void> {
-  const t = team.value;
-  if (!t) return;
-  await leave(t.id);
-  if (!notice.value) goToStart();
 }
 
 /**
@@ -1231,7 +1358,7 @@ export async function playTogether(teamId?: string, day: string | null = null): 
 
 function openTeam(t: TeamInfo | null | undefined, day: string | null): void {
   if (t === undefined) {
-    notice.value = 'Couldn’t reach 2 Down. Check your connection and try again.';
+    notice.value = unlessFull('Couldn’t reach 2 Down. Check your connection and try again.');
     return;
   }
   if (!t) {
@@ -1333,6 +1460,8 @@ async function bringTeams(code: string): Promise<void> {
       notice.value = 'All your teams are here already.';
     } else {
       keepTeams(brought.teams);
+      // These don't say whose turn it is.
+      void checkTeam();
       // The browser's scores in Down to one are this phone's too now.
       forgetEmptySolo();
       goToStart();
@@ -1437,6 +1566,12 @@ export async function join(
   }
 }
 
+/** From the results of a game whose partner has left: the way to a link that brings them back. */
+export function invitePartnerBack(): void {
+  notice.value = null;
+  screen.value = 'invite';
+}
+
 export function partnerJoined(t: TeamInfo | null | undefined = team.value): boolean {
   return !!t && t.names[partnerOf(t.seat)] !== null;
 }
@@ -1530,9 +1665,13 @@ export async function playExtra(teamId = team.value?.id): Promise<void> {
       keepTeam(t);
       openExtra(t, t.extra.open);
     } else {
-      // The partner started the last one while this was open.
-      await checkTeam();
-      notice.value = 'You’ve played every extra game together.';
+      // While this was open, the partner started the last one, or left the team.
+      const them = known?.names[partnerOf(known.seat)] ?? 'Your partner';
+      const now = await checkTeam();
+      notice.value =
+        now?.id === teamId && !partnerJoined(now)
+          ? `${them} left the team.`
+          : 'You’ve played every extra game together.';
     }
   } catch (error) {
     busy.value = false;
@@ -1554,6 +1693,7 @@ function openExtra(t: TeamInfo, n: number): void {
  */
 function enterRoom(t: TeamInfo, day = t.today, extra: number | null = null): void {
   playMode.value = 'live';
+  if (justJoined.value === t.id) justJoined.value = null;
   if (!partnerJoined(t)) screen.value = 'invite';
   if (socket && extraNumber.value === extra && (extra !== null || roomDate.value === day)) {
     // Already connected: show what we have.
@@ -1587,10 +1727,13 @@ function leaveRoom(): void {
   inviteGame.value = false;
   liveView.value = null;
   liveTeam.value = null;
+  leaverName.value = null;
   revealAsk.value = null;
+  withdrewReveal = false;
   partnerNotified.value = false;
   partnerSpelling.value = null;
   moveInFlight = false;
+  saidFull = null;
 }
 
 /** A game just won: the tiles celebrate, then the results come up. With Reduce Motion, just the results. */
@@ -1603,14 +1746,15 @@ export function finishWin(): void {
   if (screen.value === 'win') screen.value = 'results';
 }
 
-function showRoom(): void {
+/** Opens the game on this phone, saying what the partner played last. `news` is said first. */
+function showRoom(news = ''): void {
   // A reconnect doesn't pull someone off a page they're reading.
   if (screen.value !== shownUnderPage()) return;
   if (over.value) {
     // Won while this phone was away: it gets to celebrate too, the first time it looks.
     const seen = team.value && roomKey.value && turnsSeen(team.value.id, roomKey.value);
-    const news = typeof seen === 'number' && seen < (view.value?.turns.length ?? 0);
-    if (news && status.value === 'won') celebrate();
+    const unseen = typeof seen === 'number' && seen < (view.value?.turns.length ?? 0);
+    if (unseen && status.value === 'won') celebrate();
     else if (screen.value !== 'win') screen.value = 'results';
     return;
   }
@@ -1620,6 +1764,9 @@ function showRoom(): void {
     resetTurn();
     restoreDraft();
     screen.value = 'turn';
+    const last = lastTurn.value;
+    if (last && last.seat !== seat.value)
+      announce(`${news}${describeTurn(last, names.value)} ${turnLine()}`);
   }
 }
 
@@ -1631,6 +1778,8 @@ function restoreDraft(): void {
   if (canHint() && saved.hint.every((d) => hand()[d.slot] === d.letter)) draft.value = saved.hint;
   if (canGuess()) guessDraft.value = saved.guess.slice(0, secretLength());
   if (!draft.value.length && guessDraft.value) mode.value = 'guess';
+  // Straight back to what they'd chosen on a guided turn.
+  if (myTurn.value && (draft.value.length || guessDraft.value)) chosen.value = mode.value;
 }
 
 // A phone in a pocket often drops the page, so what's being tried out is kept as it's typed.
@@ -1709,9 +1858,48 @@ function onSpelling({ turn, kind, count }: Spelling): void {
   partnerSpelling.value = count > 0 ? { kind, count } : null;
 }
 
+/** How long before the next knock counts, so it says hello and never nags. */
+const KNOCK_GAP_MS = 1200;
+let knockedAt = -Infinity;
+let heardAt = -Infinity;
+
+/** Whether there's a partner on the other side of the table to knock for. */
+const canKnock = () =>
+  playMode.value === 'live' &&
+  connection.value === 'open' &&
+  partnerOnline.value &&
+  liveView.value !== null &&
+  !over.value &&
+  !guiding.value;
+
+/**
+ * Knocks at a spot on the screen, in percent: the partner's tiles jostle, and a little less, these.
+ * It's an Easter egg, so nothing on screen says it's there.
+ */
+export function knock(x: number, y: number): void {
+  const now = performance.now();
+  if (!canKnock() || now - knockedAt < KNOCK_GAP_MS) return;
+  if (!socket?.send({ type: 'knock', x: Math.round(x), y: Math.round(y) })) return;
+  knockedAt = now;
+  motion.jostle(x, y, 0.4);
+}
+
+/** The partner knocked. The same gap holds here, whatever their phone sends. */
+function onKnock({ x, y }: Knock): void {
+  const now = performance.now();
+  if (screen.value !== 'turn' || guiding.value || document.hidden) return;
+  if (now - heardAt < KNOCK_GAP_MS / 2) return;
+  heardAt = now;
+  motion.jostle(x, y);
+  announce(`${names.value[partner.value]} knocked.`);
+}
+
 function onSocketStatus(next: SocketStatus): void {
   connection.value = next;
-  if (next === 'open' && notice.value === NOT_CONNECTED) notice.value = null;
+  if (next === 'open') {
+    if (notice.value === NOT_CONNECTED || notice.value === saidFull) notice.value = null;
+    saidFull = null;
+  }
   if (next !== 'closed') return;
   if (!liveView.value && busy.value) {
     // Never got in. It keeps trying, and opens the game if it gets through.
@@ -1743,6 +1931,9 @@ function onSeatMoved(): void {
   void checkPractice();
 }
 
+/** The notice up because 2 Down is full, until the game connects again. */
+let saidFull: string | null = null;
+
 /**
  * The room wouldn't connect. That's usually the network, but a phone that was
  * asleep when its seat moved finds out here.
@@ -1753,8 +1944,11 @@ async function onTurnedAway(teamId: string): Promise<void> {
     if (held === true || !socket || team.value?.id !== teamId) return;
     if (held === false) onSeatMoved();
     else await follow(held.moved);
-  } catch {
-    // Offline: the socket keeps trying.
+  } catch (error) {
+    // The socket keeps trying either way. If 2 Down is full, that's worth saying, once.
+    if (!(error instanceof api.ApiError) || !error.full || !socket || saidFull) return;
+    saidFull = describeFull(error.full);
+    notice.value = saidFull;
   }
 }
 
@@ -1797,6 +1991,10 @@ function onRoomMessage(message: ServerMessage): void {
     onSpelling(message);
     return;
   }
+  if (message.type === 'knock') {
+    onKnock(message);
+    return;
+  }
 
   // A view from another day's room (the server moved us on) starts afresh.
   const sameDay = extraNumber.value !== null || message.date === roomDate.value;
@@ -1808,12 +2006,15 @@ function onRoomMessage(message: ServerMessage): void {
   revealAsk.value = message.revealAsk;
   partnerNotified.value = message.notified;
   const wasPaired = liveTeam.value !== null && bothSeated(liveTeam.value);
+  const nameBefore = liveTeam.value?.names[partner.value] ?? null;
   // Without a hint in the invite, there's no game to see until they're here.
   const wasWaiting = before !== null || !partnerJoined();
   // Together, so nothing sees one day's view under another's date.
   batch(() => {
     liveView.value = message.view;
     liveTeam.value = message.team;
+    if (bothSeated(message.team)) leaverName.value = null;
+    else if (wasPaired) leaverName.value = nameBefore;
     inviteGame.value = message.invite ?? false;
     roomDate.value = message.date;
     // Played, so what they had down is on the board now.
@@ -1821,40 +2022,51 @@ function onRoomMessage(message: ServerMessage): void {
   });
   if (!sameDay && screen.value === 'turn') resetTurn();
   if (team.value) {
-    const { waiting } = team.value;
+    const filled = !partnerJoined(team.value) && bothSeated(message.team);
     keepTeam({
-      ...team.value,
+      ...(filled ? inviteUsed(team.value) : team.value),
       names: message.team.names,
-      // Only kept where there's another partner's game to come from.
-      ...(waiting !== undefined && { waiting: myTurn.value && message.view.turns.length > 0 }),
+      // For their dot on the start screen, once another partner is picked there.
+      waiting: bothSeated(message.team) && myTurn.value && message.view.turns.length > 0,
     });
   }
 
   // The first view, or the partner just joined: open the game.
   if (!before || (!wasPaired && bothSeated(message.team))) {
     busy.value = false;
-    // Joining another game by code: don't pull them out of it. This one waits on the home screen.
+    // Only the invite screen waits for the partner. Anywhere else, don't pull them out of what
+    // they're doing: the game waits on the start screen.
     // (`join` clears the code before opening the room, so a friend who just joined is still taken in.)
+    const at = shownUnderPage();
     const elsewhere =
-      screen.value === 'code' || (screen.value === 'join' && joinCode.value !== null);
+      at === 'code' ||
+      (at === 'join' && joinCode.value !== null) ||
+      (wasWaiting && at !== 'invite' && !GAME_SCREENS.has(at));
     if (!bothSeated(message.team)) {
       if (!elsewhere) screen.value = 'invite';
       return;
     }
-    if (wasWaiting) announce(`${names.value[partner.value]} joined. ${turnLine()}`);
+    if (elsewhere && wasWaiting) {
+      joinedElsewhere(message.team);
+      return;
+    }
+    const joined = wasWaiting ? `${names.value[partner.value]} joined. ` : '';
+    if (joined) announce(`${joined}${turnLine()}`);
     if (elsewhere) return;
     // They spelled their first hint before joining, so it's played before anything else shows.
     if (playAnswer()) return;
-    showRoom();
+    showRoom(joined);
     return;
   }
 
-  // They left the team mid-game, so there's nobody to play until someone joins.
+  // They left the team, so there's nobody to play until someone joins. A finished game stays up.
   if (wasPaired && !bothSeated(message.team)) {
     busy.value = false;
     moveInFlight = false;
     if (screen.value === 'turn') screen.value = 'invite';
-    announce('Your partner left the team.');
+    announce(`${nameBefore ?? 'Your partner'} left the team.`);
+    // There are no extra games to start without them.
+    void checkTeam();
     return;
   }
 
@@ -1867,13 +2079,20 @@ function onRoomMessage(message: ServerMessage): void {
     draft.value = [];
     guessDraft.value = '';
     notice.value = null;
+    // Only a turn with a choice counts: not the guided first one, nor one before any hint.
     if (guiding.value) setGuide(null);
+    else if (screen.value === 'turn' && hinted(before)) learnTurn();
+    chosen.value = null;
+    askedAgain.value = false;
     if (screen.value === 'sign-hint') {
       if (team.value && roomKey.value)
         saveDraft(team.value.id, { game: roomKey.value, hint: [], guess: '' });
       showRoom();
     }
   }
+  // Someone already spelling when their turn comes isn't interrupted with a question.
+  else if (newTurns.length > 0 && myTurn.value && (draft.value.length || guessDraft.value))
+    chosen.value = 'both';
   // Keys follow what's still possible: no hints once the partner has solved. After the last
   // guess there's nothing to type, so they stay as they are.
   if (!over.value) {
@@ -1891,9 +2110,15 @@ function onRoomMessage(message: ServerMessage): void {
     announce(`Asked ${them} to reveal the words.`);
   } else if (message.revealAsk === partner.value && askBefore !== partner.value) {
     announce(`${them} wants to reveal the words.`);
-  } else if (askBefore === seat.value && message.revealAsk === null) {
-    announce(`${them} wants to keep playing.`);
+  } else if (askBefore === seat.value && message.revealAsk === null && !withdrewReveal) {
+    keptPlaying.value = `${them} wants to keep playing.`;
+    notice.value = keptPlaying.value;
+    announce(keptPlaying.value);
   }
+  if (message.revealAsk === null) withdrewReveal = false;
+  // It's old news once either of you has moved on.
+  else if (notice.value === keptPlaying.value) notice.value = null;
+  if (newTurns.length > 0 && notice.value === keptPlaying.value) notice.value = null;
   const latest = newTurns.at(-1);
   if (latest) {
     if (over.value && status.value === 'won' && screen.value === 'turn') {
@@ -1904,6 +2129,28 @@ function onRoomMessage(message: ServerMessage): void {
     } else if (over.value) screen.value = 'results';
     else announce(`${describeTurn(latest, names.value)} ${turnLine()}`);
   }
+}
+
+/**
+ * The partner joined while this phone was doing something else. The start
+ * screen says so, and the phone leaves the room, as in `leaveGame`.
+ */
+function joinedElsewhere({ names: known }: TeamView): void {
+  const t = team.value;
+  if (!t) return;
+  announce(`${known[partnerOf(t.seat)] ?? 'Your partner'} joined.`);
+  if (!t.practice) {
+    justJoined.value = t.id;
+    void loadToday(t.id);
+  }
+  leaveRoom();
+}
+
+/** A team whose partner has just joined: its link, code and waiting hint are used up. */
+function inviteUsed(t: TeamInfo): TeamInfo {
+  const used = { ...t, invite: null, shortCode: null };
+  delete used.hint;
+  return used;
 }
 
 function bothSeated(t: TeamView): boolean {
@@ -2064,10 +2311,16 @@ async function submit(move: Move, words: string[]): Promise<void> {
       refuse('not-your-turn');
       return;
     }
-    // The server checks the word; the tiles straighten while it's on its way.
-    busy.value = true;
+    // The tiles straighten, and then the server checks the word.
+    batch(() => {
+      busy.value = true;
+      landing.value = true;
+    });
     await motion.straighten();
-    busy.value = false;
+    batch(() => {
+      busy.value = false;
+      landing.value = false;
+    });
     sendMove(move);
     return;
   }
@@ -2087,7 +2340,8 @@ async function submit(move: Move, words: string[]): Promise<void> {
       refuse(result.error, result.detail);
       return;
     }
-    // Let the move land before the phone is passed on.
+    // The word is checked. Let the move land before the phone is passed on.
+    landing.value = true;
     await motion.straighten(result.turn.kind === 'guess' && result.turn.correct);
     // The last guess of the game goes straight on to the celebration.
     if (result.turn.kind === 'guess' && result.turn.correct && gameStatus(result.state) !== 'won')
@@ -2100,6 +2354,7 @@ async function submit(move: Move, words: string[]): Promise<void> {
       }
       return;
     }
+    learnTurn();
     game.value = result.state;
     draft.value = [];
     guessDraft.value = '';
@@ -2109,7 +2364,10 @@ async function submit(move: Move, words: string[]): Promise<void> {
   } catch {
     refuse('network');
   } finally {
-    busy.value = false;
+    batch(() => {
+      busy.value = false;
+      landing.value = false;
+    });
   }
 }
 

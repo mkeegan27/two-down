@@ -5,7 +5,8 @@ import { WaitingWords } from '../components/Waiting';
 import { BackButton, Blank } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { longDate } from '../lib/daily';
-import { closeStats, loadStats, stats, team } from '../store';
+import { tryAgain } from '../lib/describe';
+import { closeStats, loadStats, stats, team, teamNames } from '../store';
 
 const NOBODY: PlayerStats = {
   played: 0,
@@ -63,7 +64,7 @@ export function StatsScreen() {
       {s === null && (
         <div class="stats-error">
           <p class="status status--error" role="alert">
-            Couldn’t load your stats. Check your connection and try again.
+            Couldn’t load your stats. {tryAgain()}
           </p>
           <button type="button" class="button" onClick={() => void loadStats()}>
             Try again
@@ -113,7 +114,7 @@ export function StatsScreen() {
               <PlayerNumbers
                 players={s.players}
                 seats={seats}
-                names={{ 1: names[1] ?? 'Player 1', 2: names[2] ?? 'Player 2' }}
+                names={teamNames.value}
                 labelledBy="players-title"
                 waiting={waiting}
               />

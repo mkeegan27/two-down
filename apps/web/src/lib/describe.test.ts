@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describeBestHint,
   describeError,
+  describeFull,
   describeKnowledge,
   describeRow,
   describeTurn,
@@ -89,5 +90,19 @@ describe('describing the game in words', () => {
     expect(describeKnowledge({ known: [null, null], elsewhere: [], absent: [] })).toBe(
       'Nothing known yet.',
     );
+  });
+});
+
+describe('when 2 Down is full', () => {
+  it('says when to come back, in the player’s own time', () => {
+    const now = new Date('2026-12-28T20:15:00Z');
+    const reset = new Date('2026-12-29T00:00:00Z');
+    const said = describeFull('today', now);
+    expect(said).toMatch(/^2 Down is full right now\. Try again after \d{1,2}(:\d\d)? [AP]M\.$/);
+    expect(said).toContain(`after ${reset.getHours() % 12 || 12}`);
+  });
+
+  it('makes no promise about a spending limit', () => {
+    expect(describeFull('later')).toBe('2 Down is full right now. Try again later.');
   });
 });

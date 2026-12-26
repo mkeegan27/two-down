@@ -1,12 +1,12 @@
 import { partnerOf, turnsTaken, type PastGame, type Seat } from '@two-down/game';
-import { BackButton, Blank, Tile, useCover } from '@two-down/ui';
+import { BackButton, Blank } from '@two-down/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GoButton } from '../components/GoButton';
 import { PlayButton } from '../components/PlayButton';
 import { PairNumbers } from '../components/StatNumbers';
 import { WaitingWords } from '../components/Waiting';
 import { listDate } from '../lib/daily';
-import { isOver, upper } from '../lib/describe';
+import { isOver, tryAgain, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { nextGame } from '../lib/next-game';
 import {
@@ -32,8 +32,6 @@ const NO_NUMBERS = {
   averageTurns: null,
   distribution: [],
 };
-/** As long as most words are. */
-const NO_WORD = ' '.repeat(7);
 /** Cards to hold a place for while the games load. */
 const PLACES = [0, 1, 2];
 
@@ -55,15 +53,32 @@ export function GamesScreen() {
   const [olderFailed, setOlderFailed] = useState(false);
 
   // Older games take the place of the button that asked for them, so focus goes to the first.
-  const shownRef = useRef(games.length);
+  // A game that finishes also makes the list longer, and leaves focus alone.
+  const olderFromRef = useRef(0);
   useEffect(() => {
-    const before = shownRef.current;
-    shownRef.current = games.length;
-    if (before === 0 || games.length <= before) return;
-    listRef.current?.children[before]
+    const from = olderFromRef.current;
+    if (from === 0 || games.length <= from) return;
+    olderFromRef.current = 0;
+    listRef.current?.children[from]
       ?.querySelector<HTMLElement>('button')
       ?.focus({ preventScroll: true });
   }, [games.length]);
+
+  // The cards that fill the placeholders keep their places' keys, so their blocks can lift. Any
+  // other goes by its game, so focus stays with it when a new one goes on top.
+  const [placed, setPlaced] = useState<readonly string[]>([]);
+  const inPlaces = waiting
+    ? []
+    : placed.length > 0
+      ? placed
+      : games.slice(0, PLACES.length).map((g) => g.id);
+  if (inPlaces.join() !== placed.join()) setPlaced(inPlaces);
+  const keyOf = (i: number) => {
+    const id = games[i]?.id;
+    if (id === undefined) return i;
+    const place = inPlaces.indexOf(id);
+    return place < 0 ? id : place;
+  };
 
   return (
     <main class="screen stats games" aria-busy={waiting && !failed}>
@@ -75,7 +90,7 @@ export function GamesScreen() {
       {failed ? (
         <div class="stats-error">
           <p class="status status--error" role="alert">
-            Couldn’t load your games. Check your connection and try again.
+            Couldn’t load your games. {tryAgain()}
           </p>
           <button
             type="button"
@@ -134,7 +149,7 @@ export function GamesScreen() {
             ) : (
               <ul ref={listRef} class="games-list" aria-hidden={waiting}>
                 {(waiting ? PLACES : games).map((_, i) => (
-                  <li key={i}>
+                  <li key={keyOf(i)}>
                     <GameCard played={games[i]} me={me} them={them} order={4 + i * 4} />
                   </li>
                 ))}
@@ -147,8 +162,11 @@ export function GamesScreen() {
                 doing="Loading"
                 onClick={() => {
                   setOlderFailed(false);
+                  olderFromRef.current = games.length;
                   void loadOlderGames().then(() => {
-                    setOlderFailed(notice.value !== null);
+                    if (notice.value === null) return;
+                    olderFromRef.current = 0;
+                    setOlderFailed(true);
                   });
                 }}
               >
@@ -185,8 +203,6 @@ function GameCard({
   order: number;
 }) {
   const waiting = !played;
-  // An eighth letter has no block while it loads, so it gets one to pop off with the rest.
-  const covered = useCover(waiting) !== null;
   const view = played?.view;
   const won = !view || view.status === 'won';
   const turns = view ? turnsTaken(view.turns) : 0;
@@ -224,18 +240,13 @@ function GameCard({
           {([me, partnerOf(me)] as const).map((s, row) => (
             <span key={s} class="game-card-word">
               <span class={`share-dot share-dot--${s}`} />
-              <span class="game-card-tiles">
-                {Array.from(word(s) || NO_WORD, (letter, i) => (
-                  <Blank key={i} waiting={waiting} covered={covered} order={order + 1 + row + i}>
-                    <Tile
-                      letter={letter}
-                      state={!view || view.solved[s] ? 'right' : undefined}
-                      variant={!view || view.solved[s] ? undefined : 'plain'}
-                      small
-                    />
-                  </Blank>
-                ))}
-              </span>
+              <Blank waiting={waiting} order={order + 1 + row}>
+                <span
+                  class={`game-card-name${view && !view.solved[s] ? ' game-card-name--missed' : ''}`}
+                >
+                  {upper(word(s))}
+                </span>
+              </Blank>
             </span>
           ))}
         </span>

@@ -35,6 +35,14 @@ describe('parseClientMessage', () => {
     expect(parse({ ...spelling, count: 0 })).toEqual({ ...spelling, count: 0 });
   });
 
+  it('reads a knock, and where it was', () => {
+    expect(parse({ type: 'knock', x: 0, y: 100, text: 'hi' })).toEqual({
+      type: 'knock',
+      x: 0,
+      y: 100,
+    });
+  });
+
   it('refuses anything else', () => {
     for (const bad of [
       JSON.stringify({ type: 'spelling', turn: 1, kind: 'hint', count: 16 }),
@@ -42,6 +50,10 @@ describe('parseClientMessage', () => {
       JSON.stringify({ type: 'spelling', turn: 1, kind: 'hint', count: 1.5 }),
       JSON.stringify({ type: 'spelling', turn: 1, kind: 'pass', count: 1 }),
       JSON.stringify({ type: 'spelling', kind: 'hint', count: 1 }),
+      JSON.stringify({ type: 'knock' }),
+      JSON.stringify({ type: 'knock', x: 101, y: 5 }),
+      JSON.stringify({ type: 'knock', x: 5, y: -1 }),
+      JSON.stringify({ type: 'knock', x: 5.5, y: 5 }),
       'not json',
       '[]',
       'null',

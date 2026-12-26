@@ -1,10 +1,22 @@
+import { useEffect, useRef } from 'preact/hooks';
+
 /**
  * The way back, as a small block in the top left corner: the same spot on
- * every screen that has one, level with the ⋯ menu on the others.
+ * every screen that has one, level with the ⋯ menu on the others. Its bar
+ * says `data-scrolled` once the page has moved, for a game that pins it.
  */
 export function BackButton({ onClick }: { onClick: () => void }) {
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const mark = () => bar.current?.toggleAttribute('data-scrolled', window.scrollY > 0);
+    mark();
+    window.addEventListener('scroll', mark, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', mark);
+    };
+  }, []);
   return (
-    <div class="screen-bar">
+    <div ref={bar} class="screen-bar">
       <button type="button" class="back" aria-label="Back" onClick={onClick}>
         <span class="back-block">
           <svg

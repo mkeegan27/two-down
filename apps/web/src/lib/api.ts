@@ -4,6 +4,7 @@
  * phone's seat travels in an httpOnly cookie that no script here can read.
  */
 
+import { signal } from '@preact/signals';
 import {
   setLexicon,
   type IsoDate,
@@ -17,12 +18,29 @@ import {
   type LifetimeStats,
 } from '@two-down/game';
 
+/**
+ * 2 Down has used up what its hosting allows: until midnight UTC (`today`), or
+ * until its spending limit is raised (`later`).
+ */
+export type Full = 'today' | 'later';
+
+/** Whether that's why the last request that failed did. */
+export const full = signal<Full | null>(null);
+
+/** Reads it from an answer: the server's own, or Cloudflare's error 1027 in its place. */
+export function fullIn(status: number, text: string): Full | null {
+  const told = status === 503 && /"full":"(today|later)"/.exec(text)?.[1];
+  if (told) return told as Full;
+  return status === 429 && /\b1027\b/.test(text) ? 'today' : null;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
     /** What the server said about it, if it was JSON. */
     readonly body: unknown = null,
+    readonly full: Full | null = null,
   ) {
     super(message);
   }
@@ -31,8 +49,18 @@ export class ApiError extends Error {
 /** How long to wait to be told something before saying it can't be reached. */
 export const GIVE_UP_MS = 10_000;
 
+/** `fetch`, noting that a request that got no answer says nothing about being full. */
+async function reach(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(path, init);
+  } catch (error) {
+    full.value = null;
+    throw error;
+  }
+}
+
 async function call(path: string, init?: { method: 'POST'; body?: unknown }): Promise<unknown> {
-  const res = await fetch(path, {
+  const res = await reach(path, {
     method: init?.method ?? 'GET',
     // Only when asking. A change may have been made even if the answer never comes.
     ...(init ? {} : { signal: AbortSignal.timeout(GIVE_UP_MS) }),
@@ -43,10 +71,21 @@ async function call(path: string, init?: { method: 'POST'; body?: unknown }): Pr
     ...(init?.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   if (!res.ok) {
-    const body: unknown = await res.json().catch(() => null);
-    throw new ApiError(`${path} answered ${res.status}`, res.status, body);
+    const text = await res.text().catch(() => '');
+    full.value = fullIn(res.status, text);
+    // Always 503, so it's never taken for a 429 of our own: someone trying too often.
+    const status = full.value ? 503 : res.status;
+    throw new ApiError(`${path} answered ${res.status}`, status, parsed(text), full.value);
   }
   return res.status === 204 ? null : res.json();
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 // One phone.

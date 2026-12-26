@@ -4,6 +4,7 @@ import { AppCode } from '../components/AppCode';
 import { InviteLink } from '../components/InviteLink';
 import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
+import { openInviteLabels } from '../lib/invite-labels';
 import { busy, goToStart, leave, makeInvite, notice, teams } from '../store';
 
 /**
@@ -15,6 +16,7 @@ export function TeamSettingsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const all = teams.value ?? [];
   const several = all.length > 1;
+  const invites = openInviteLabels(all);
 
   return (
     <main class="screen setup">
@@ -23,7 +25,11 @@ export function TeamSettingsScreen() {
         {several ? 'Your teams' : 'Your team'}
       </h1>
       {all.map((t, i) => (
-        <TeamSection key={t.id} t={t} heading={several ? sectionTitle(t, i === 0) : null} />
+        <TeamSection
+          key={t.id}
+          t={t}
+          heading={several ? sectionTitle(t, i === 0, invites.get(t.id)) : null}
+        />
       ))}
       {all.length === 0 && <p class="lede">This phone isn’t on a team.</p>}
       {all.length > 0 && <AppCode />}
@@ -36,9 +42,9 @@ export function TeamSettingsScreen() {
   );
 }
 
-function sectionTitle(t: TeamInfo, saved: boolean): string {
+function sectionTitle(t: TeamInfo, saved: boolean, invite: string | undefined): string {
   const name = t.names[partnerOf(t.seat)];
-  const who = name ? `With ${name}` : 'Waiting for a partner';
+  const who = name ? `With ${name}` : (invite ?? 'Waiting for a partner');
   return saved ? `${who} (saved partner)` : who;
 }
 
@@ -46,6 +52,8 @@ function TeamSection({ t, heading }: { t: TeamInfo; heading: string | null }) {
   const [leaving, setLeaving] = useState(false);
   const me = t.seat;
   const partnerName = t.names[partnerOf(me)];
+  // Only an invite with a hint in it is sure to be nobody's yet: a team a partner left has no hint.
+  const cancelsInvite = !partnerName && !!t.invite && !!t.hint;
   const id = `team-${t.id}`;
   // Under a team's own heading, a level down; alone on the screen, right under the h1.
   const Label = heading ? 'h3' : 'h2';
@@ -93,9 +101,11 @@ function TeamSection({ t, heading }: { t: TeamInfo; heading: string | null }) {
       {leaving ? (
         <div class="confirm" role="group" aria-labelledby={`${id}-leave`}>
           <p id={`${id}-leave`}>
-            {partnerName
-              ? `Leave this team? We’ll delete your name from it. ${partnerName} keeps your games together, and can send a link to bring you back.`
-              : 'Leave this team? Nobody else is on it, so we’ll delete it and its games for good.'}
+            {cancelsInvite
+              ? 'Cancel this invite? The link will stop working.'
+              : partnerName
+                ? `Leave this team? We’ll delete your name from it. ${partnerName} keeps your games together, and can send a link to bring you back.`
+                : 'Leave this team? Nobody else is on it, so we’ll delete it and its games for good.'}
           </p>
           <div class="actions">
             <button
@@ -105,7 +115,7 @@ function TeamSection({ t, heading }: { t: TeamInfo; heading: string | null }) {
                 setLeaving(false);
               }}
             >
-              Stay
+              {cancelsInvite ? 'Keep it' : 'Stay'}
             </button>
             <button
               type="button"
@@ -113,7 +123,7 @@ function TeamSection({ t, heading }: { t: TeamInfo; heading: string | null }) {
               disabled={busy.value}
               onClick={() => void leave(t.id)}
             >
-              Leave
+              {cancelsInvite ? 'Cancel invite' : 'Leave'}
             </button>
           </div>
         </div>
@@ -125,7 +135,7 @@ function TeamSection({ t, heading }: { t: TeamInfo; heading: string | null }) {
             setLeaving(true);
           }}
         >
-          Leave this team
+          {cancelsInvite ? 'Cancel this invite' : 'Leave this team'}
         </button>
       )}
     </section>

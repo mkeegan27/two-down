@@ -205,6 +205,33 @@
   padding-top: max(var(--space-2), env(safe-area-inset-top));
 }
 
+/*
+ * Off the game itself, the way back stays put while the page scrolls, on a
+ * strip of the page's color with a line under it once something is beneath.
+ */
+.screen:not(.turn):has(> .screen-bar) {
+  padding-top: 0;
+}
+
+.screen:not(.turn) > .screen-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+  padding: max(var(--space-2), env(safe-area-inset-top)) var(--space-4) var(--space-2);
+  border-bottom: 1px solid transparent;
+  background: var(--color-bg);
+}
+
+.screen:not(.turn) > .screen-bar[data-scrolled] {
+  border-bottom-color: var(--color-rule);
+}
+
+/* What's focused or scrolled to stops below the strip, not under it. */
+html:has(.screen:not(.turn) > .screen-bar) {
+  scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
+}
+
 /* Setup. */
 
 /* Two short thoughts, neither leaving a word on a line of its own. */
@@ -376,6 +403,11 @@
   padding: var(--space-2);
 }
 
+/* Tapping the table twice is knocking, not zooming in. */
+.screen.turn {
+  touch-action: manipulation;
+}
+
 .turn-dots {
   display: flex;
   align-items: center;
@@ -464,6 +496,11 @@
   height: auto;
   aspect-ratio: 1;
   font-size: var(--text-xl);
+}
+
+.handoff-tiles--miss .tile {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
 }
 
 .handoff-move {
@@ -964,14 +1001,18 @@
 }
 
 .key--absent {
-  background: var(--tile-absent);
+  /* Faded without `opacity`, which would take the letter below 4.5:1. */
+  background: color-mix(in srgb, var(--tile-absent) 75%, var(--color-bg));
   box-shadow: none;
-  color: var(--tile-absent-ink);
-  opacity: 0.75;
+  color: var(--key-absent-ink);
 }
 
+/* Where a tile was before it went in the hint. */
 .key-slot {
+  padding: 0;
   border: 1px dashed var(--tile-empty);
+  background: none;
+  touch-action: none;
 }
 
 .controls-actions {
@@ -1077,6 +1118,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-5);
+  margin-top: calc(-1 * var(--space-2));
 }
 
 /* A key to the dots, not something to tap, so no box around it. */
@@ -1270,7 +1312,7 @@
 }
 
 /* The results are centered, but the extra games row reads from the left, as on the start screen. */
-.results .yesterday {
+.results .side-row {
   text-align: left;
 }
 
@@ -1462,21 +1504,25 @@
   min-width: 0;
 }
 
-.game-card-tiles {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-}
-
 .game-card-word .share-dot {
   flex: none;
 }
 
-/* A little smaller when an 8-letter word meets a narrow phone. */
-.game-card-tiles > .blank,
-.game-card-tiles .tile {
-  flex: 0 1 1.375rem;
-  min-width: 0;
+/* A word in spaced capitals. Tiles for all of them made the list one wall of color. */
+.game-card-name {
+  display: block;
+  min-width: 6.5em;
+  height: 1.375rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.375rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.game-card-name--missed {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
 }
 
 .game-card-score {
@@ -1506,15 +1552,6 @@
   --blank-rim: var(--button-edge);
 
   max-width: 100%;
-}
-
-/* A block a letter, the shape of a small tile, lying one way and then the other. */
-.game-card-tiles > .blank {
-  --tile-radius: 0.25rem;
-}
-
-.game-card-tiles > .blank:nth-child(odd) {
-  --blank-tilt: -3deg;
 }
 
 .game-card .blank-under {
@@ -1783,6 +1820,12 @@
   height: 100%;
 }
 
+/* A new player's own word gets a row to type in as it moves, so it keeps its size. */
+::view-transition-old(own-word),
+::view-transition-new(own-word) {
+  height: auto;
+}
+
 /* The old screen is mostly gone before the new one is readable, so words never pile up. */
 ::view-transition-old(root) {
   animation-duration: 130ms;
@@ -1793,6 +1836,46 @@
   animation-duration: 200ms;
   animation-timing-function: ease-out;
   animation-delay: 50ms;
+}
+
+/*
+ * Switching between light and dark (`recolor` in lib/transition.ts). The page
+ * stays where it is, and the new colors open out from the option tapped, or
+ * fade in when it's the phone that switched.
+ */
+:root[data-recolor]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-recolor]::view-transition-new(root) {
+  animation: recolor-fade 400ms ease-out backwards;
+  mix-blend-mode: normal;
+}
+
+:root[data-recolor='open']::view-transition-new(root) {
+  animation: recolor-open 520ms cubic-bezier(0.45, 0, 0.2, 1) backwards;
+}
+
+/* The new colors arrive finished, rather than each button changing at its own pace. */
+:root[data-recolor] * {
+  transition: none !important;
+}
+
+@keyframes recolor-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* It ends just past the edges, so its corners stay round until they're off the screen. */
+@keyframes recolor-open {
+  from {
+    clip-path: inset(var(--recolor-from) round 0.5rem);
+  }
+  to {
+    clip-path: inset(-2rem round 2rem);
+  }
 }
 
 @keyframes turn-in {
@@ -2020,8 +2103,13 @@
   text-align: center;
 }
 
-/* A game beside today's, in a quiet row: yesterday's unfinished one, or an extra one. */
-.yesterday {
+/* The card is as light as a plain block, so its own are the page's color. */
+.today-card .button:not(.button--primary, .button--blank, .button--going) {
+  background: var(--color-bg);
+}
+
+/* Something beside today's game, in a quiet row: Down to one, or that the extra games are done. */
+.side-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2033,10 +2121,60 @@
   background: var(--color-surface);
 }
 
-/* Extra games once today's is over: a card like today's, with the main button. */
-.yesterday-title {
+.side-row-title {
   font-size: var(--text-base);
   font-weight: 700;
+}
+
+/* In the card, it's part of the card. */
+.today-card .side-row {
+  margin-top: 0;
+  padding: var(--space-3) 0 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  text-align: left;
+}
+
+/* Part of the card that comes and goes (components/Opens.tsx). It has no height while it's closed,
+   and takes back the card's gap above it. What it clips leaves room for a focus ring. */
+.opens {
+  --ring: 6px;
+  --tuck: 0px;
+  display: grid;
+  grid-template-rows: 0fr;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--ring)) 0;
+}
+
+.opens--open {
+  grid-template-rows: 1fr;
+  margin-bottom: calc(-1 * var(--ring) - var(--tuck));
+}
+
+.opens-clip {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.opens-in {
+  display: grid;
+  padding: var(--space-4) var(--ring) var(--ring);
+}
+
+.opens--status {
+  --tuck: var(--space-3);
+}
+
+.opens--status .today-status {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .opens {
+    transition:
+      grid-template-rows 360ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      margin-bottom 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 
 .today-head {
@@ -2049,6 +2187,38 @@
   font-family: var(--font-serif);
   font-size: var(--text-2xl);
   line-height: var(--leading-tight);
+}
+
+/* The title keeps to the card's width, however long a partner's name is. */
+.today-title,
+.today-title .blank,
+.today-title .blank-under {
+  grid-template-columns: minmax(0, auto);
+  justify-content: center;
+  max-width: 100%;
+}
+
+.today-title {
+  display: grid;
+}
+
+@media (width < 360px) {
+  .today-title {
+    font-size: var(--text-xl);
+  }
+}
+
+/* One line whoever it is, so picking a partner with a long name doesn't move the card. */
+.today-turn {
+  display: flex;
+  justify-content: center;
+  white-space: pre;
+}
+
+.today-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .word-so-far {
@@ -2132,13 +2302,16 @@
   cursor: pointer;
 }
 
-/* It's your turn with them. */
+/* It's your turn with them. On the corner, so picking a chip doesn't change its width. */
 .who-turn {
-  width: 0.55rem;
-  height: 0.55rem;
-  margin-left: 2px;
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 0.65rem;
+  height: 0.65rem;
   border-radius: 50%;
   background: var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-surface);
 }
 
 /* Picked: outlined, so it doesn't read as another dark button beside Play. */
@@ -2154,7 +2327,12 @@
 
 .who-new {
   background: none;
-  color: var(--color-ink-muted);
+  font-weight: 400;
+}
+
+.who-new span {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .today-status {
@@ -2162,10 +2340,32 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0 0.3em;
+  gap: 0 var(--space-3);
   /* The link's 44 px tap area already makes room above and below. */
   margin-block: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
   min-height: 2.75rem;
+}
+
+/* Today's card: where the game stands, with its links on a line of their own under it. */
+.today-card .today-status {
+  flex-direction: column;
+  justify-content: flex-start;
+  margin-top: 0;
+  min-height: calc(2.75rem - var(--space-2));
+}
+
+.today-links {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-5);
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.results-stats {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .link-button {
@@ -2210,17 +2410,74 @@
   color: inherit;
 }
 
-.home-more {
+/* The other ways in, side by side: small blocks, each with its name underneath. */
+.shelf {
   display: flex;
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
+.shelf-button {
+  display: flex;
+  flex: 0 1 calc(100% / 3);
   flex-direction: column;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-wrap: balance;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shelf-block {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 1.5px solid var(--button-edge);
+  border-radius: var(--radius-control);
+  background: var(--button-face);
+  box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+/* Pressed, the block goes down like any other button, and its name stays put. */
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-block {
+    transition:
+      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1),
+      box-shadow 160ms;
+  }
+
+  .shelf-button:active .shelf-block {
+    box-shadow: none;
+    transform: translateY(var(--tile-depth));
+    transition: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .shelf-block {
+    outline: 2px solid var(--color-ink);
+    outline-offset: -2px;
+  }
+}
+
+/* The quiet links go to the bottom of the screen, however tall it is. */
+.home > .foot-links {
+  margin-top: auto;
 }
 
 .home-howto {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
   align-self: center;
   min-height: 2.75rem;
   margin-top: auto;
@@ -2229,18 +2486,9 @@
   background: none;
   color: var(--color-ink);
   font: inherit;
-  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
   cursor: pointer;
-}
-
-.home-howto-mark {
-  display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font-size: var(--text-sm);
 }
 
 /* A sheet: a modal dialog at the bottom edge, over a dimmed page. */
@@ -2573,6 +2821,23 @@
   justify-content: flex-start;
 }
 
+/* A new player's second turn: what they know, then what they'd like to do about it. */
+.second-turn-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Their word is on the question and on the guess, so it moves from one to the other. */
+.second-turn .word-panel {
+  view-transition-name: own-word;
+}
+
+.second-turn .first-actions {
+  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+}
+
 /* A played word on its own, centered. A long one shrinks to fit. */
 .tile-row {
   display: flex;
@@ -2651,7 +2916,20 @@
   gap: 6px;
 }
 
-.hint-for-you-row + .hint-for-you-label {
+/* A known letter, and the open slot that shows while it's on its way there. */
+.hint-for-you-spot {
+  display: grid;
+}
+
+.hint-for-you-spot .tile {
+  grid-area: 1 / 1;
+}
+
+.hint-for-you-spot .tile--open {
+  visibility: hidden;
+}
+
+.hint-for-you-label:not(:first-child) {
   margin-top: var(--space-2);
 }
 
@@ -2662,7 +2940,7 @@
   font-size: var(--text-xl);
 }
 
-/* The hint they spelled, ready to sign. */
+/* The hint just spelled, ready to send. */
 .signed-hint {
   margin-block: var(--space-3);
 }
@@ -2670,6 +2948,20 @@
 .signed-hint .tile-row {
   --tile-size: 3.125rem;
   justify-content: flex-start;
+}
+
+/* Closer together where there's a message as well, so it all fits on a phone. */
+.send-hint .signed-hint {
+  margin-block: 0;
+}
+
+.send-hint .send-form {
+  gap: var(--space-4);
+}
+
+.send-hint .message-bubble {
+  gap: var(--space-1);
+  padding-block: var(--space-3);
 }
 
 .hint-invite .setup-form {
@@ -2820,42 +3112,24 @@
   font-weight: 600;
 }
 
-/* Down to one on the start screen: a row, or a card while a partner has the move. */
+/*
+ * Down to one on the start screen: a row.
+ * Only a line sets it off, so today's game is the one card.
+ */
 .solo-row {
   margin-top: 0;
+  padding-inline: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: none;
 }
 
 .solo-row-more {
   display: flex;
   align-items: center;
-  gap: 0.3em;
+  gap: var(--space-3);
   /* The link's 44 px tap area already makes room above and below. */
   margin-block: calc(-1 * var(--space-2));
-}
-
-.solo-card {
-  /* Tight, so its button is in view without scrolling on most phones. */
-  gap: var(--space-3);
-  margin-top: 0;
-  padding-block: var(--space-4);
-}
-
-.solo-card .word-so-far-row {
-  --tile-size: 1.75rem;
-}
-
-.solo-card .tile {
-  font-size: var(--text-sm);
-}
-
-.solo-card-title {
-  font-family: var(--font-serif);
-  font-size: var(--text-xl);
-}
-
-/* The game with a partner, while it's their move: still here, but not the main thing to do. */
-.button--quiet-main {
-  background: var(--color-bg);
 }
 
 /* The next thing to play, over a list of what's been played. */

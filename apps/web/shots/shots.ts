@@ -1,17 +1,5 @@
 import { test, type Page } from '@playwright/test';
 import {
-  addDays,
-  applyMove,
-  colorWord,
-  newGame,
-  bestHint,
-  teamStats,
-  viewFor,
-  type GameSummary,
-  type Puzzle,
-  type TeamInfo,
-} from '@two-down/game';
-import {
   addPlayer,
   guessWord,
   newParty,
@@ -22,7 +10,28 @@ import {
   type PartyReply,
   type PartyResult,
 } from '@two-down/game/party';
-import { finishedGame, playedBefore, SAMPLE, settle, startSample, startTurn } from '../e2e/sample';
+import {
+  addDays,
+  applyMove,
+  colorWord,
+  newGame,
+  partnerOf,
+  bestHint,
+  teamStats,
+  viewFor,
+  type GameSummary,
+  type Puzzle,
+  type TeamInfo,
+} from '@two-down/game';
+import {
+  finishedGame,
+  opened as focused,
+  playedBefore,
+  SAMPLE,
+  settle,
+  startSample,
+  startTurn,
+} from '../e2e/sample';
 
 /**
  * Screenshots of the main screens, light and dark, saved to `shots/out/`.
@@ -66,6 +75,24 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/');
     await page.getByRole('button', { name: 'Play on one phone' }).waitFor();
   },
+  // A one-phone game already going, which has a longer name on the shelf.
+  startgoing: async (page) => {
+    await startSample(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue on one phone' }).waitFor();
+  },
+  // Nothing more to be had from the hosting today, as someone new and an invited friend find out.
+  full: async (page) => {
+    await sayFull(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Start a game with a friend' }).click();
+    await page.getByRole('alert').waitFor();
+  },
+  fullinvite: async (page) => {
+    await sayFull(page);
+    await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'Couldn’t open your invite' }).waitFor();
+  },
   // Loading, with blank blocks over what's still on its way.
   startwait: async (page) => {
     await playedBefore(page);
@@ -96,11 +123,63 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithPartners(page);
     await page.locator('.who-turn').waitFor();
   },
+  // It's Sam's move, on a phone that has played Down to one.
+  partnerstheirs: async (page) => {
+    await soloScores(page);
+    await openWithPartners(page);
+    await page.route('**/api/team/today?*', (route) =>
+      route.fulfill({
+        json: {
+          date: SAMPLE.date,
+          view: route.request().url().includes('team=other') ? viewFor(opened, 2) : LIVE_VIEW,
+          yesterday: null,
+          extra: null,
+        },
+      }),
+    );
+    await page.reload();
+    await page.getByRole('button', { name: 'See your game' }).waitFor();
+  },
+  // Two invites still open, told apart by the hint each went out with.
+  openinvites: async (page) => {
+    await openWithPartners(page);
+    const open = (id: string, word: string) => ({
+      ...TEAM,
+      id,
+      names: { 1: null, 2: 'Maya' },
+      invite: `${id}.invite`,
+      hint: { word, colors: [] },
+    });
+    await page.route('**/api/teams', (route) =>
+      route.fulfill({ json: [TEAM, open('one', 'hare'), open('two', 'hold')] }),
+    );
+    await page.reload();
+    await page.getByRole('radio', { name: 'HOLD invite' }).waitFor();
+  },
   // With today's puzzle already played with someone else, a partner's game has words of its own.
   partnersown: async (page) => {
     await openWithPartners(page);
     await page.getByRole('radio', { name: 'Alex' }).check();
     await page.getByText(/6 letters each$/).waitFor();
+  },
+  // Alex's game from yesterday can still be finished, so the card opens up with a way into it.
+  partnersyesterday: async (page) => {
+    await openWithPartners(page);
+    await page.route('**/api/team/today?team=other', (route) =>
+      route.fulfill({
+        json: {
+          date: SAMPLE.date,
+          view: null,
+          yesterday: played.ok
+            ? { date: addDays(SAMPLE.date, -1), view: viewFor(played.state, 2) }
+            : null,
+          extra: null,
+        },
+      }),
+    );
+    await page.getByRole('radio', { name: 'Alex' }).check();
+    await page.getByRole('button', { name: 'Finish yesterday’s game' }).waitFor();
+    await page.waitForTimeout(500);
   },
   extra: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
@@ -147,6 +226,18 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   games: async (page) => {
     await openGames(page);
   },
+  // The same list while it's Sam's move, so the button above it is the plain one.
+  gamestheirs: async (page) => {
+    await openWithTeam(page, {}, LIVE_VIEW);
+    await page.getByRole('button', { name: 'Your games' }).click();
+    await page.getByRole('button', { name: 'See your game' }).waitFor();
+  },
+  // Scrolled down, with the way back still there over what's gone under it.
+  gamesscrolled: async (page) => {
+    await openGames(page);
+    await page.mouse.wheel(0, 320);
+    await page.locator('.screen-bar[data-scrolled]').waitFor();
+  },
   gameswait: async (page) => {
     await openWithTeam(page);
     await page.route('**/api/team/stats?*', () => undefined);
@@ -175,6 +266,18 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('button', { name: 'Your team' }).click();
     await page.getByRole('button', { name: 'Leave this team' }).click();
+  },
+  cancelinvite: async (page) => {
+    await openWithTeam(page, {
+      names: { 1: 'Sam', 2: null },
+      seat: 1,
+      invite: 'sample.invite',
+      hint: OPENING_HINT,
+    });
+    await page.routeWebSocket(/\/api\/room/, () => undefined);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Your team' }).click();
+    await page.getByRole('button', { name: 'Cancel this invite' }).waitFor();
   },
   practice: async (page) => {
     await openWithTeam(page);
@@ -242,10 +345,37 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Reveal' }).click();
     await page.getByRole('heading', { name: 'The words were…' }).waitFor();
   },
+  // A player's first turn, which says what a turn is, and the menu's How to play over it.
+  turn: async (page) => {
+    await startSample(page);
+    await startTurn(page, 'Sam');
+  },
+  turnmenu: async (page) => {
+    await startSample(page);
+    await startTurn(page, 'Sam');
+    await page.getByRole('button', { name: 'Menu' }).click();
+  },
+  turnhowto: async (page) => {
+    await startSample(page);
+    await startTurn(page, 'Sam');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'How to play' }).click();
+  },
   handoff: async (page) => {
     await startSample(page);
     await play(page, 'Sam', 'hare');
     await page.getByRole('heading', { name: 'Pass the phone to Maya' }).waitFor();
+  },
+  // Passing the phone after a guess, right and wrong.
+  handoffsolved: async (page) => {
+    await playThreeHints(page);
+    await guess(page, 'Maya', 'harvest');
+    await page.getByRole('heading', { name: 'Pass the phone to Sam' }).waitFor();
+  },
+  handoffmiss: async (page) => {
+    await playThreeHints(page);
+    await guess(page, 'Maya', 'harness');
+    await page.getByRole('heading', { name: 'Pass the phone to Sam' }).waitFor();
   },
   hint: async (page) => {
     await playThreeHints(page);
@@ -303,6 +433,26 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     // The words knock apart and come to rest.
     await page.waitForTimeout(500);
   },
+  // The partner turned down revealing the words.
+  keptplaying: async (page) => {
+    await openWithTeam(page, {}, LIVE_VIEW);
+    await page.routeWebSocket(/\/api\/room/, (ws) => {
+      for (const revealAsk of [2, null]) {
+        ws.send(
+          JSON.stringify({
+            type: 'view',
+            date: SAMPLE.date,
+            view: LIVE_VIEW,
+            team: { names: TEAM.names, online: { 1: true, 2: true } },
+            revealAsk,
+            notified: false,
+          }),
+        );
+      }
+    });
+    await page.getByRole('button', { name: 'Play with Sam' }).click();
+    await page.locator('.notice', { hasText: 'keep playing' }).waitFor();
+  },
   results: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Maya');
@@ -329,6 +479,32 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'See the daily' }).click();
     await page.getByRole('heading', { name: 'Solved together' }).waitFor();
     await page.getByRole('region', { name: /first tomorrow$/ }).scrollIntoViewIfNeeded();
+  },
+  // The partner leaves the team while the results are up.
+  resultsleft: async (page) => {
+    await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
+    const alone = { ...TEAM, names: { ...TEAM.names, [partnerOf(TEAM.seat)]: null } };
+    await page.route('**/api/teams', (route) => route.fulfill({ json: [alone] }));
+    await page.routeWebSocket(/\/api\/room/, (ws) => {
+      const tell = (names: TeamInfo['names']) => {
+        ws.send(
+          JSON.stringify({
+            type: 'view',
+            date: SAMPLE.date,
+            view: SOLVED_VIEW,
+            team: { names, online: { 1: true, 2: true } },
+            revealAsk: null,
+            notified: false,
+          }),
+        );
+      };
+      tell(TEAM.names);
+      setTimeout(() => {
+        tell(alone.names);
+      }, 1000);
+    });
+    await page.getByRole('button', { name: 'See the daily' }).click();
+    await page.getByRole('region', { name: /left the team$/ }).scrollIntoViewIfNeeded();
   },
   // An invite's game, over, with today's puzzle still to play.
   resultsinvite: async (page) => {
@@ -415,6 +591,12 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'Someone got here first' }).waitFor();
   },
+  // A partner's link into a game, in a browser that isn't on the team.
+  nothere: async (page) => {
+    await page.route('**/api/teams', (route) => route.fulfill({ json: [] }));
+    await page.goto('/play/sample');
+    await page.getByRole('heading', { name: 'Your game isn’t saved here' }).waitFor();
+  },
   firstturn: async (page) => {
     await openFirstTurn(page);
   },
@@ -428,6 +610,22 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.keyboard.press('Enter');
     await page.getByRole('heading', { name: 'Send it to Sam' }).waitFor();
     await page.getByLabel('Your name').fill('Maya');
+  },
+  // A new player's second turn: the question, then each answer to it.
+  secondturn: async (page) => {
+    await openSecondTurn(page);
+  },
+  secondturnhint: async (page) => {
+    await openSecondTurn(page);
+    await page.getByRole('button', { name: 'Give Sam another hint' }).click();
+    await focused(page, 'Give Sam another hint');
+    await page.keyboard.type('polar');
+  },
+  secondturnguess: async (page) => {
+    await openSecondTurn(page);
+    await page.getByRole('button', { name: 'Guess my word' }).click();
+    await focused(page, 'What’s your word?');
+    await page.keyboard.type('harves');
   },
   firstturnwait: async (page) => {
     await joinFromLink(page);
@@ -458,7 +656,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   },
   yesterday: async (page) => {
     await startLive(page, addDays(SAMPLE.date, 1));
-    await page.getByRole('heading', { name: 'Yesterday’s with Sam' }).waitFor();
+    await page.getByRole('button', { name: /yesterday’s game$/ }).waitFor();
   },
   about: async (page) => {
     await page.goto('/about');
@@ -539,7 +737,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   solowait: async (page) => {
     await soloScores(page);
     await openWithTeam(page, { waiting: false }, viewFor(opened, 2));
-    await page.getByRole('heading', { name: 'While you wait for Sam' }).waitFor();
+    await page.getByRole('button', { name: 'See your game' }).waitFor();
   },
   whatfits: async (page) => {
     await page.goto('/lab/what-fits/2');
@@ -631,6 +829,17 @@ const answered =
   played.ok && applyMove(played.state, 2, { kind: 'hint', word: 'hold' }, { isWord: () => true });
 const LIVE_VIEW = viewFor(answered && answered.ok ? answered.state : opened, 2);
 
+/** The same a turn later, with a second hint from Sam, on a phone where Maya hasn't chosen yet. */
+async function openSecondTurn(page: Page) {
+  const next =
+    answered &&
+    answered.ok &&
+    applyMove(answered.state, 1, { kind: 'hint', word: 'hare' }, { isWord: () => true });
+  await startLive(page, SAMPLE.date, 'Sam', next && next.ok ? viewFor(next.state, 2) : LIVE_VIEW);
+  await page.getByRole('button', { name: 'Play with Sam' }).click();
+  await page.getByRole('heading', { name: 'Do you know your word?' }).waitFor();
+}
+
 /** Sam's invite as a friend who has never played answers it, before they join. */
 async function openFirstTurn(page: Page) {
   await page.route('**/api/join/*', (route) =>
@@ -690,7 +899,7 @@ const SOLVED_VIEW = viewFor(
 );
 
 /** The start screen on `day`, for a team whose game on the sample day is unfinished. */
-async function startLive(page: Page, day: string, sam = 'Sam') {
+async function startLive(page: Page, day: string, sam = 'Sam', today = LIVE_VIEW) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
   });
@@ -703,7 +912,7 @@ async function startLive(page: Page, day: string, sam = 'Sam') {
     route.fulfill({
       json: {
         date: day,
-        view: isToday ? LIVE_VIEW : null,
+        view: isToday ? today : null,
         yesterday: isToday ? null : { date: SAMPLE.date, view: LIVE_VIEW },
         extra: null,
       },
@@ -714,7 +923,7 @@ async function startLive(page: Page, day: string, sam = 'Sam') {
       JSON.stringify({
         type: 'view',
         date: SAMPLE.date,
-        view: LIVE_VIEW,
+        view: isToday ? today : LIVE_VIEW,
         team: { names, online: { 1: false, 2: true } },
         revealAsk: null,
         notified: false,
@@ -884,6 +1093,12 @@ async function countDown(page: Page, hints: string[]) {
   }
 }
 
+/** Answers as the server does once the day's allowance is used up. */
+const sayFull = (page: Page) =>
+  page.route('**/api/**', (route) =>
+    route.fulfill({ status: 503, json: { error: '2 Down is full', full: 'today' } }),
+  );
+
 async function openSolo(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try it on your own' }).click();
@@ -892,6 +1107,13 @@ async function openSolo(page: Page) {
 
 async function play(page: Page, player: string, word: string) {
   await startTurn(page, player);
+  await page.keyboard.type(word);
+  await page.keyboard.press('Enter');
+}
+
+async function guess(page: Page, player: string, word: string) {
+  await startTurn(page, player);
+  await page.getByRole('button', { name: /^Guess your word/ }).focus();
   await page.keyboard.type(word);
   await page.keyboard.press('Enter');
 }

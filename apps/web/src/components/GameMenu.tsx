@@ -1,29 +1,34 @@
 import type { TeamInfo } from '@two-down/game';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GiveUp } from './GiveUp';
-import { notice, openPractice, practiceVisible, screen, teams } from '../store';
+import { HowToPlay } from './HowToPlay';
+import { openPractice, practiceVisible, showTeams, teams } from '../store';
 import { NudgePartner } from './NudgePartner';
 import { ThemePicker } from './ThemePicker';
 
 /**
  * The quiet ⋯ button in the top bar, for the things you rarely need: light or
  * dark, a link that calls your partner to today's game, and,
- * mid-game on two phones, asking to reveal the words, kept out of the way so it
+ * mid-game, how to play and, on two phones, asking to reveal the words, kept out of the way so it
  * isn't the first thing you see when a word is hard. Escape closes it.
  */
 export function GameMenu({
   reveal = false,
   nudge,
   teamsLink = false,
+  howTo,
 }: {
   reveal?: boolean;
   /** Offer "Your teams" (and practice games, once unlocked), on screens you can leave for them. */
   teamsLink?: boolean;
   /** The team whose partner "Invite … to play" calls. The one being played, by default. */
   nudge?: TeamInfo | null;
+  /** Offer "How to play", mid-game: the length of the player's word. */
+  howTo?: number;
 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const howToRef = useRef<HTMLDialogElement>(null);
 
   const close = () => {
     setOpen(false);
@@ -68,14 +73,7 @@ export function GameMenu({
           <ThemePicker />
           <NudgePartner of={nudge} />
           {teamsLink && (teams.value?.length ?? 0) > 0 && (
-            <button
-              type="button"
-              class="button button--bare menu-item"
-              onClick={() => {
-                notice.value = null;
-                screen.value = 'team-settings';
-              }}
-            >
+            <button type="button" class="button button--bare menu-item" onClick={showTeams}>
               {(teams.value?.length ?? 0) > 1 ? 'Your teams' : 'Your team'}
             </button>
           )}
@@ -84,9 +82,23 @@ export function GameMenu({
               Practice game
             </button>
           )}
+          {howTo !== undefined && (
+            <button
+              type="button"
+              class="button button--bare menu-item"
+              onClick={() => {
+                // Focus is on ⋯ as the sheet opens, so it comes back there.
+                close();
+                howToRef.current?.showModal();
+              }}
+            >
+              How to play
+            </button>
+          )}
           {reveal && <GiveUp label="Reveal the words" onDone={close} />}
         </div>
       )}
+      {howTo !== undefined && <HowToPlay dialogRef={howToRef} length={howTo} />}
     </div>
   );
 }

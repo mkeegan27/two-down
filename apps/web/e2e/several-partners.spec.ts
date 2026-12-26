@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { PlayerView, ServerMessage, TeamInfo } from '@two-down/game';
-import { opened, playedBefore, realWord, WIN } from './sample';
+import { knowsTurns, opened, playedBefore, realWord, WIN } from './sample';
 
 /**
  * Playing with more than one person in a day, on real phones and a real
@@ -30,6 +30,7 @@ async function phone(browser: Browser, info: TestInfo, name: string): Promise<Ph
     timezoneId: 'UTC',
   });
   const page = await context.newPage();
+  await knowsTurns(page);
   await playedBefore(page);
   let last: PlayerView | undefined;
   const words = new Set<string>();
@@ -123,7 +124,7 @@ test('plays with a second person the same day, on words neither has seen', async
   await pair(sam, maya);
   for (const p of [sam, maya]) {
     await p.page.goto('/');
-    await expect(card(p.page)).toContainText(/(Test puzzle|No\.) \d+ · [78] letters each/);
+    await expect(card(p.page)).toContainText(/(Test puzzle|No\.) \d+, [78] letters each/);
   }
   await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
   await maya.page.getByRole('button', { name: 'Play with Sam' }).click();
@@ -157,8 +158,9 @@ test('has a game ready with every partner, and marks who’s waiting', async ({ 
     Phone,
     Phone,
   ];
-  await pair(sam, maya);
-  await pair(alex, maya);
+  // Maya sends both links, so Sam and Alex go first.
+  await pair(maya, sam);
+  await pair(maya, alex);
   await sam.page.goto('/');
   await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
   await opened(sam.page, 'Your turn');
@@ -193,6 +195,53 @@ test('has a game ready with every partner, and marks who’s waiting', async ({ 
   expect(maya.view()?.turns).toEqual([]);
   await solve(sam, maya);
   for (const word of sam.words) expect([...alexs]).not.toContain(word);
+  await Promise.all([sam, maya, alex].map((p) => p.page.context().close()));
+});
+
+test('marks who’s waiting once a second partner is added, without a reload', async ({
+  browser,
+}, info) => {
+  const [sam, maya, alex] = (await phones(browser, info, 'Sam', 'Maya', 'Alex')) as [
+    Phone,
+    Phone,
+    Phone,
+  ];
+  // Maya sends the link, so Sam goes first, and leaves a hint.
+  await pair(maya, sam);
+  await sam.page.goto('/');
+  await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
+  await opened(sam.page, 'Your turn');
+  await sam.page.keyboard.type(await realWord(sam.page, [...(sam.view()?.hand ?? [])]));
+  await sam.page.keyboard.press('Enter');
+  await expect(heading(sam.page)).toHaveText('Maya’s turn');
+
+  // Maya opens the app with Sam as the only partner, then invites Alex, who answers the hint.
+  await maya.page.goto('/');
+  const link = await inviteFromStart(maya, 'New');
+  await alex.page.goto(link);
+  await opened(alex.page, 'Maya left you a hint');
+  await alex.page.getByLabel('Your name').fill('Alex');
+  await alex.page.getByRole('button', { name: 'Play with Maya' }).click();
+  await opened(alex.page, 'Your turn');
+  await alex.page.keyboard.type(await realWord(alex.page, [...(alex.view()?.hand ?? [])]));
+  await alex.page.keyboard.press('Enter');
+  await expect(heading(alex.page)).toHaveText('Maya’s turn');
+
+  // Maya goes back to the start screen. Each partner is marked while the other is picked.
+  await expect(heading(maya.page)).toHaveText('Your turn');
+  await maya.page.getByRole('button', { name: 'Back' }).click();
+  for (const [picked, marked] of [
+    ['Sam', 'Alex'],
+    ['Alex', 'Sam'],
+  ] as const) {
+    await partners(maya.page)
+      .getByRole('radio', { name: new RegExp(`^${picked}`) })
+      .check();
+    await expect(
+      partners(maya.page).getByRole('radio', { name: new RegExp(`^${marked} ?, your turn$`) }),
+    ).toBeVisible();
+    await expect(partners(maya.page).locator('.who-turn')).toHaveCount(1);
+  }
   await Promise.all([sam, maya, alex].map((p) => p.page.context().close()));
 });
 

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { playedBefore } from './sample';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -36,7 +36,7 @@ test('explains how to play in a sheet, and names every tile state in words', asy
         - paragraph: /Same length, [78] letters, but different words\\. You can’t see yours\\./
       - listitem:
         - heading "You hold your partner’s letters" [level=3]
-        - paragraph: Your 11 tiles are every letter of their word, mixed with 4 extra decoy letters. They hold yours.
+        - paragraph: /Your 1[12] tiles are every letter of their word, mixed with 4 extra decoy letters\\. They hold yours\\./
       - listitem:
         - heading "Spell a hint, or guess yours" [level=3]
         - paragraph: /any length from 3 letters up/
@@ -129,9 +129,7 @@ test("names today's puzzle", async ({ page }) => {
   await playedBefore(page);
   await page.goto('/');
   // Before launch every puzzle is a test puzzle; numbering restarts at No. 1 on launch day.
-  await expect(
-    page.getByText(/^Daily · (Test puzzle|No\.) \d+ · [78] letters each$/),
-  ).toBeVisible();
+  await expect(page.getByText(/^Daily, (Test puzzle|No\.) \d+, [78] letters each$/)).toBeVisible();
 });
 
 test('moves on to the next puzzle at midnight', async ({ page }) => {
@@ -141,7 +139,7 @@ test('moves on to the next puzzle at midnight', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Friday, Dec 18' })).toBeVisible();
   await page.clock.fastForward('02:00');
   await expect(page.getByRole('heading', { name: 'Saturday, Dec 19' })).toBeVisible();
-  await expect(page.getByText(/^Daily · Test puzzle 2 · /)).toBeVisible();
+  await expect(page.getByText(/^Daily, Test puzzle 2, /)).toBeVisible();
 });
 
 test('switches between light and dark from the menu, and remembers it', async ({ page }) => {
@@ -172,4 +170,73 @@ test('switches between light and dark from the menu, and remembers it', async ({
   await expect(html).toHaveAttribute('data-theme', 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(html).toHaveAttribute('data-theme', 'dark');
+});
+
+/** Notes how each change of colors is shown: 'open' from the option tapped, or 'fade'. */
+async function watchRecolors(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    new MutationObserver(() => {
+      const kind = document.documentElement.dataset.recolor;
+      if (kind) seen.push(kind);
+    }).observe(document.documentElement, { attributeFilter: ['data-recolor'] });
+    Object.assign(window, { recolors: seen });
+  });
+  return () => page.evaluate(() => (window as unknown as { recolors: string[] }).recolors);
+}
+
+test('opens the new colors out from the option tapped, and fades when the phone switches', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const html = page.locator('html');
+  const recolors = await watchRecolors(page);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const theme = page.getByRole('group', { name: 'Theme' });
+
+  // The page is already light, so nothing moves.
+  await theme.getByRole('radio', { name: 'Light' }).check();
+  expect(await recolors()).toEqual([]);
+
+  await theme.getByRole('radio', { name: 'Dark' }).check();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(html).not.toHaveAttribute('data-recolor');
+  expect(await recolors()).toEqual(['open']);
+
+  await theme.getByRole('radio', { name: 'Auto' }).check();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(html).not.toHaveAttribute('data-recolor');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(html).not.toHaveAttribute('data-recolor');
+  expect(await recolors()).toEqual(['open', 'open', 'fade']);
+});
+
+test('ends on the last theme tapped, however fast', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const at = async (name: string) => {
+    const box = await page.locator('.segmented-option', { hasText: name }).boundingBox();
+    if (!box) throw new Error(`No ${name} option`);
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const light = await at('Light');
+  const dark = await at('Dark');
+  for (const [x, y] of [dark, light, dark, light, dark]) await page.touchscreen.tap(x, y);
+  const html = page.locator('html');
+  await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(html).not.toHaveAttribute('data-recolor');
+});
+
+test('switches at once with Reduce Motion on', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto('/');
+  const recolors = await watchRecolors(page);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('radio', { name: 'Dark' }).check();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await recolors()).toEqual([]);
 });

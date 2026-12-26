@@ -263,7 +263,7 @@ test('down to one: scores are kept on the server, and come back to a phone that 
     .toContain('harvest');
   await expect(page.getByText('A word game for one')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('1 word · Your words')).toBeVisible();
+  await expect(page.getByText('1 word', { exact: true })).toBeVisible();
 });
 
 test('down to one: works without the server, and sends the score later', async ({ page }) => {

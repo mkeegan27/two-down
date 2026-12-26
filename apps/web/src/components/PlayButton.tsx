@@ -9,13 +9,13 @@ export function PlayButton({
   quiet = false,
 }: {
   t: TeamInfo | null;
-  /** Something else is the main thing to do, since it's the partner's move. */
+  /** Something else is the main thing to do, so this is a plain button. */
   quiet?: boolean;
 }) {
   const { n, view, again } = nextGame(t);
   return (
     <GoButton
-      class={`button button--big ${quiet ? 'button--quiet-main' : 'button--primary'}`}
+      class={`button button--big ${quiet ? '' : 'button--primary'}`}
       doing={partnerJoined(t) ? 'Opening your game' : undefined}
       onClick={() =>
         void (again || (n !== null && partnerJoined(t)) ? playExtra(t?.id) : playTogether(t?.id))

@@ -1,4 +1,5 @@
 import type { RefObject } from 'preact';
+import { DECOY_COUNT } from '@two-down/game';
 import { Tile, type TileState } from '@two-down/ui';
 import { closeSheet, Sheet } from './Sheet';
 
@@ -11,14 +12,14 @@ const HINT: { letter: string; state: TileState }[] = [
 ];
 
 /**
- * How to play, as a sheet over the start screen. The sample tiles are the HARVEST / DOLPHIN sample game.
+ * How to play, as a sheet over the start screen or a game. The sample tiles are the HARVEST / DOLPHIN sample game.
  */
 export function HowToPlay({
   dialogRef,
   length,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>;
-  /** Today's word length, so the steps say 7 or 8. */
+  /** The word length, so the steps count the letters and tiles of today's game. */
   length: number;
 }) {
   const close = () => {
@@ -58,8 +59,8 @@ export function HowToPlay({
         <li>
           <h3>You hold your partner’s letters</h3>
           <p>
-            Your 11 tiles are every letter of their word, mixed with 4 extra decoy letters. They
-            hold yours.
+            Your {length + DECOY_COUNT} tiles are every letter of their word, mixed with
+            {` ${DECOY_COUNT}`} extra decoy letters. They hold yours.
           </p>
           <div class="howto-tiles" aria-hidden="true">
             {Array.from(HAND, (letter, i) => (

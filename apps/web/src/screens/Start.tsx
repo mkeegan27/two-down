@@ -9,20 +9,23 @@ import {
   type Turn,
 } from '@two-down/game';
 import { useEffect, useMemo } from 'preact/hooks';
-import { ExtraGame } from '../components/ExtraGame';
+import { ExtraGame, playedOut } from '../components/ExtraGame';
 import { FootLinks } from '../components/FootLinks';
 import { GameMenu } from '../components/GameMenu';
 import { GoButton } from '../components/GoButton';
+import { Opens } from '../components/Opens';
 import { PlayButton } from '../components/PlayButton';
 import { HowToButton } from '../components/HowToButton';
 import { shortDate } from '../lib/daily';
+import { JoinIcon, PhoneIcon, ShelfButton } from '../components/ShelfButton';
 import { maySoloLead, SoloRow } from '../components/SoloRow';
 import { WaitingPage, WaitingWords } from '../components/Waiting';
 import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import type { TodayGames } from '../lib/api';
-import { isOver } from '../lib/describe';
+import { isOver, unlessFull } from '../lib/describe';
 import { knowledge } from '../lib/knowledge';
+import { openInviteLabels } from '../lib/invite-labels';
 import { nextGame, partnerName } from '../lib/next-game';
 import { findScores } from '../lib/lab';
 import { turnsSeen } from '../lib/storage';
@@ -31,6 +34,7 @@ import {
   firstVisit,
   game,
   homeTeam,
+  justJoined,
   loadToday,
   localOver,
   notice,
@@ -68,21 +72,25 @@ function Opening() {
 }
 
 /**
- * Today's puzzle as one card, with one big button into the
+ * Today's puzzle as one card, headed by whose turn it is, with one big button into the
  * game you play most. Chips pick who you're playing with (your saved partner
- * first); one phone and joining with a code sit under the card; how to play
- * is a sheet, a tap away.
+ * first); one phone, joining with a code and how to play are a shelf of small
+ * blocks at the bottom.
  *
  * It's always about the game that's next with the partner picked, so nobody
  * has to know why their words aren't the day's. That's the one an invite
  * opened with, then the daily, then as many more as they like. Once the daily
  * is over, the big button offers another, and "See the daily" stays a link.
+ *
+ * Picking another partner only changes what's in the card. What one has and
+ * another doesn't goes at its foot, so the chips and the button stay put.
  */
 function Today() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const todayIso = today.value;
   const label = puzzleLabel(todayIso);
   const all = teams.value ?? [];
+  const invites = openInviteLabels(all);
   const t = homeTeam.value;
   const { n, view, dailyOver, again, theirMove } = nextGame(t);
   // The card is about the extra game while one's going, so the daily needs its own way in.
@@ -102,8 +110,9 @@ function Today() {
   const soloFirst = waiting !== null && solo;
   useEffect(() => void findScores(), []);
 
+  // A game that's been started has more to say than the shelf's short name.
   const onePhone = !game.value
-    ? 'Play on one phone'
+    ? null
     : localOver.value
       ? 'See the one-phone game'
       : 'Continue on one phone';
@@ -121,12 +130,9 @@ function Today() {
       </div>
 
       <InAppWarning />
-      {t && before && <Yesterday t={t} game={before} />}
       <section class="today-card" aria-labelledby="today-title">
         <div class="today-head">
-          <h2 id="today-title" class="today-title">
-            {shortDate(todayIso)}
-          </h2>
+          <CardTitle t={label ? t : null} view={view ?? null} date={shortDate(todayIso)} />
           <p class="muted">
             {!label
               ? 'The first puzzle isn’t ready yet.'
@@ -137,7 +143,7 @@ function Today() {
                   `${length} letters each`,
                 ]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join(', ')}
           </p>
         </div>
 
@@ -170,7 +176,7 @@ function Today() {
                           pickHomeTeam(team.id);
                         }}
                       />
-                      <span>{partnerName(team) ?? 'New partner'}</span>
+                      <span>{partnerName(team) ?? invites.get(team.id) ?? 'New partner'}</span>
                       {team.waiting && team.id !== t?.id && (
                         <span class="who-turn">
                           <span class="visually-hidden">, your turn</span>
@@ -196,7 +202,7 @@ function Today() {
                     >
                       <path d="M12 5v14M5 12h14" />
                     </svg>
-                    New
+                    <span>New</span>
                   </button>
                 </div>
               </fieldset>
@@ -207,9 +213,6 @@ function Today() {
                 <button type="button" class="button button--big button--blank" disabled>
                   <span class="visually-hidden">Loading…</span>
                 </button>
-                <p class="today-status muted small">
-                  <WaitingWords first="Loading…" />
-                </p>
               </>
             ) : teamsUnknown.value ? (
               <>
@@ -220,47 +223,53 @@ function Today() {
                 >
                   Try again
                 </button>
-                <p class="today-status muted small">
-                  Couldn’t reach 2 Down. Check your connection.
-                </p>
               </>
             ) : (
               <PlayButton t={t} quiet={soloFirst} />
             )}
-            {t && partnerJoined(t) && (
-              <p class="today-status muted small">
-                {todayLoading.value ? (
-                  <WaitingWords first="Checking your game…" shown />
-                ) : todayUnknown.value ? (
-                  'Couldn’t check your game.'
-                ) : (
-                  statusLine(t, view ?? null)
-                )}
-                {' · '}
-                {seeDaily && (
-                  <>
-                    <button
-                      type="button"
-                      class="link-button"
-                      disabled={busy.value}
-                      onClick={() => void playTogether(t.id, t.today)}
-                    >
-                      See the daily
-                    </button>
-                    {' · '}
-                  </>
-                )}
-                <button
-                  type="button"
-                  class="link-button"
-                  onClick={() => {
-                    openGames(t.id);
-                  }}
-                >
-                  Your games
-                </button>
-              </p>
-            )}
+            <Opens
+              open={teamsLoading.value || teamsUnknown.value || (!!t && partnerJoined(t))}
+              class="opens--status"
+            >
+              {teamsUnknown.value ? (
+                <p class="today-status muted small">
+                  {unlessFull('Couldn’t reach 2 Down. Check your connection.')}
+                </p>
+              ) : (
+                // Empty while loading, so it's already the height of its links.
+                <div class="today-status muted small">
+                  {!teamsLoading.value && t && (
+                    <p class="today-links">
+                      {seeDaily && (
+                        <button
+                          type="button"
+                          class="link-button"
+                          disabled={busy.value}
+                          onClick={() => void playTogether(t.id, t.today)}
+                        >
+                          See the daily
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        class="link-button"
+                        onClick={() => {
+                          openGames(t.id);
+                        }}
+                      >
+                        Your games
+                      </button>
+                    </p>
+                  )}
+                </div>
+              )}
+            </Opens>
+            <Opens open={!!before} waiting={todayLoading.value}>
+              {t && before && <Yesterday t={t} game={before} />}
+            </Opens>
+            <Opens open={isOver(view) && playedOut(t)} waiting={todayLoading.value}>
+              <ExtraGame t={t} />
+            </Opens>
             {notice.value && (
               <p class="status status--error" role="alert">
                 {notice.value}
@@ -270,28 +279,31 @@ function Today() {
         )}
       </section>
 
-      {isOver(view) && <ExtraGame t={t} />}
-      <SoloRow waitingFor={waiting} />
+      <SoloRow />
 
-      {label && (
-        <div class="home-more">
-          <button type="button" class="button button--quiet button--wide" onClick={play}>
-            {onePhone}
-          </button>
-          <button
-            type="button"
-            class="button button--text"
-            onClick={() => {
-              notice.value = null;
-              screen.value = 'code';
-            }}
-          >
-            Join with a code
-          </button>
-        </div>
-      )}
-
-      <HowToButton length={label ? wordLengthOn(todayIso) : 7} />
+      <div class="shelf">
+        {label && (
+          <>
+            <ShelfButton
+              icon={<PhoneIcon />}
+              label={onePhone ? undefined : 'Play on one phone'}
+              onClick={play}
+            >
+              {onePhone ?? 'One phone'}
+            </ShelfButton>
+            <ShelfButton
+              icon={<JoinIcon />}
+              onClick={() => {
+                notice.value = null;
+                screen.value = 'code';
+              }}
+            >
+              Join with a code
+            </ShelfButton>
+          </>
+        )}
+        <HowToButton shelf length={label ? wordLengthOn(todayIso) : 7} />
+      </div>
       <div class="foot-links">
         <FootLinks />
       </div>
@@ -299,41 +311,91 @@ function Today() {
   );
 }
 
-/** Yesterday's game, left unfinished: one more day to finish it, without hiding today's. */
+/** Yesterday's game, left unfinished: one more day to finish it, under the way into today's. */
 function Yesterday({ t, game }: { t: TeamInfo; game: NonNullable<TodayGames['yesterday']> }) {
+  const yourMove = currentSeat(game.view) === game.view.seat;
   return (
-    <section class="yesterday" aria-labelledby="yesterday-title">
-      <div>
-        <h2 id="yesterday-title" class="yesterday-title">
-          Yesterday’s with {partnerName(t) ?? 'your partner'}
-        </h2>
-        <p class="muted small">{statusLine(t, game.view)}</p>
-      </div>
-      <GoButton
-        class="button"
-        label="Finish yesterday’s game"
-        onClick={() => void (game.extra ? playExtra(t.id) : playTogether(t.id, game.date))}
-      >
-        Finish
-      </GoButton>
-    </section>
+    <GoButton
+      class="button button--big"
+      doing="Opening your game"
+      onClick={() => void (game.extra ? playExtra(t.id) : playTogether(t.id, game.date))}
+    >
+      {yourMove ? 'Finish yesterday’s game' : 'See yesterday’s game'}
+    </GoButton>
   );
 }
 
 type Hint = Extract<Turn, { kind: 'hint' }>;
 
-/** Where today's game stands: "Your turn.", "Sam's turn.", "Solved in 6 turns." */
-function statusLine(t: TeamInfo, view: PlayerView | null): string {
-  const name = partnerName(t) ?? 'Your partner';
+/**
+ * The top of the card: whose turn it is, in the biggest type on the screen, with
+ * the day over it. With nobody to take turns with, the day is the title.
+ */
+function CardTitle({
+  t,
+  view,
+  date,
+}: {
+  t: TeamInfo | null;
+  view: PlayerView | null;
+  date: string;
+}) {
+  const loading = teamsLoading.value || todayLoading.value;
+  const unknown = !loading && todayUnknown.value;
+  const turn = t && !loading && !unknown ? turnTitle(t, view) : null;
+  const joined = t && (justJoined.value === t.id ? partnerName(t) : null);
+  return (
+    <>
+      {(t !== null || loading) && (
+        <p class="today-over muted small">
+          {loading ? (
+            <WaitingWords
+              key="wait"
+              first={todayLoading.value ? 'Checking your game…' : 'Loading…'}
+              shown
+            />
+          ) : unknown ? (
+            'Couldn’t check your game.'
+          ) : joined ? (
+            `${joined} joined`
+          ) : (
+            date
+          )}
+        </p>
+      )}
+      <h2 id="today-title" class={`today-title ${turn?.theirs ? 'muted' : ''}`}>
+        <Blank waiting={loading}>
+          {turn ? (
+            <span class="today-turn">
+              {turn.name && <span class="today-name">{turn.name}</span>}
+              {turn.words}
+            </span>
+          ) : loading ? (
+            'Your turn'
+          ) : (
+            date
+          )}
+        </Blank>
+      </h2>
+    </>
+  );
+}
+
+/** Where the game stands, as a title: "Your turn", "Sam’s turn", "Solved in 6 turns". */
+function turnTitle(
+  t: TeamInfo,
+  view: PlayerView | null,
+): { name?: string; words: string; theirs?: boolean } {
+  if (!partnerJoined(t)) return { words: 'Not joined yet', theirs: true };
+  const name = partnerName(t) ?? 'Partner';
+  const yours = !!view && currentSeat(view) === view.seat;
   if (!view || view.turns.length === 0) {
-    if (!view) return 'Not started yet.';
-    return currentSeat(view) === view.seat ? 'You go first.' : `${name} goes first.`;
+    if (!view) return { words: 'Not started' };
+    return yours ? { words: 'You go first' } : { name, words: ' goes first', theirs: true };
   }
-  if (view.status === 'won') return `Solved in ${turnsTaken(view.turns)} turns.`;
-  if (view.gaveUp) return 'The words were revealed.';
-  if (currentSeat(view) !== view.seat) return `${name}’s turn.`;
-  const last = view.turns.at(-1);
-  return last?.seat === view.seat ? 'Your turn.' : `${name} played. Your turn.`;
+  if (view.status === 'won') return { words: `Solved in ${turnsTaken(view.turns)} turns` };
+  if (view.gaveUp) return { words: 'Words revealed' };
+  return yours ? { words: 'Your turn' } : { name, words: '’s turn', theirs: true };
 }
 
 /**
@@ -379,7 +441,7 @@ function WordSoFar({
   return (
     <div class="word-so-far">
       <p class="section-label muted" aria-hidden="true">
-        Your word so far
+        {solved ? 'Your word' : 'Your word so far'}
       </p>
       {!waiting && <p class="visually-hidden">{spoken}</p>}
       <div class="word-so-far-row" aria-hidden="true">

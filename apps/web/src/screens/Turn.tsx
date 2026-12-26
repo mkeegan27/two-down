@@ -2,17 +2,19 @@ import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
 import { GoButton, ReconnectingButton } from '../components/GoButton';
 import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
-import { Keyboard, ShuffleButton } from '../components/Keys';
+import { Keyboard, leaveNoFocus, ShuffleButton } from '../components/Keys';
 import { NotifyBell } from '../components/Notify';
 import { TopBar } from '../components/TopBar';
 import { WaitingButton } from '../components/WaitingButton';
 import { useBoardMotion, WordPanel } from '../components/WordPanel';
 import { draftWord } from '../lib/compose';
 import { describeRow, upper } from '../lib/describe';
-import { useFocusOnMount } from '../lib/focus';
+import { useFocusOnMount, useKeepFocus } from '../lib/focus';
 import { knowledge } from '../lib/knowledge';
+import { useKnocking } from '../lib/knocking';
 import { useTyping } from '../lib/typing';
 import { FirstTurn } from './FirstTurn';
+import { SecondTurn } from './SecondTurn';
 import {
   busy,
   canGuess,
@@ -27,24 +29,31 @@ import {
   mode,
   myTurn,
   names,
+  newToTurns,
   notice,
   partnerSpelling,
   practicing,
   pass,
   playMode,
   revealAsk,
+  keptPlaying,
   setMode,
   reconnecting,
   submitMode,
+  turnStep,
   view,
 } from '../store';
 
 type Hint = Extract<Turn, { kind: 'hint' }>;
 type Guess = Extract<Turn, { kind: 'guess' }>;
 
-/** A turn. An invited friend's very first is just a hint to give; after that, it's both words at once. */
+/**
+ * A turn. An invited friend's very first is just a hint to give, and a new player's first choice
+ * between a hint and a guess is taken a step at a time. After that, it's both words at once.
+ */
 export function TurnScreen() {
-  return guiding.value ? <FirstTurn /> : <BothWords />;
+  if (guiding.value) return <FirstTurn />;
+  return turnStep.value ? <SecondTurn /> : <BothWords />;
 }
 
 /**
@@ -59,7 +68,9 @@ export function TurnScreen() {
  */
 function BothWords() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  useKeepFocus(headingRef);
   useTyping();
+  useKnocking();
   const v = view.value;
   useBoardMotion(v);
   if (!v) return null;
@@ -118,7 +129,7 @@ function BothWords() {
       <TopBar
         turns={v.turns}
         onBack={leaveGame}
-        menu={<GameMenu reveal={live} />}
+        menu={<GameMenu reveal={live} howTo={mineLength} />}
         tag={
           practicing.value
             ? 'Practice'
@@ -163,6 +174,7 @@ function BothWords() {
           colors: guessColors,
           slots: mineLength,
           active: !hinting,
+          ready: !waiting && !done,
           label: guessing
             ? `Guess your word: ${upper(guessing)}, ${guessing.length} of ${mineLength} letters${
                 pinned.length > 0
@@ -199,6 +211,7 @@ function BothWords() {
           slots: v.hand.length,
           open: true,
           active: hinting,
+          ready: !waiting && !done,
           label: hint
             ? `Hint for ${n[them]}: ${describeRow(hint, hintColors)}`
             : `Hint for ${n[them]}`,
@@ -211,10 +224,22 @@ function BothWords() {
       <div class={done ? 'controls controls--done' : 'controls'} inert={done}>
         {/* Your partner asking to reveal is the one thing from the menu that shows here. */}
         {live && revealAsk.value === them && <GiveUp />}
-        {notice.value && (
+        {notice.value && notice.value === keptPlaying.value ? (
+          // Not an error, and the status line has already said it aloud.
+          <p key="kept" class="notice notice--quiet">
+            {notice.value}
+          </p>
+        ) : notice.value ? (
           <p class="notice" role="alert">
             {notice.value}
           </p>
+        ) : (
+          both &&
+          !waiting &&
+          !done &&
+          newToTurns.value && (
+            <p class="notice notice--quiet">Give {n[them]} a hint, or guess your word.</p>
+          )
         )}
         {both && (
           <div class="mode-toggle" role="group" aria-label="Keyboard">
@@ -222,6 +247,7 @@ function BothWords() {
             <button
               type="button"
               aria-pressed={!hinting}
+              onMouseDown={leaveNoFocus}
               onClick={() => {
                 setMode('guess');
               }}
@@ -231,6 +257,7 @@ function BothWords() {
             <button
               type="button"
               aria-pressed={hinting}
+              onMouseDown={leaveNoFocus}
               onClick={() => {
                 setMode('hint');
               }}
@@ -247,7 +274,8 @@ function BothWords() {
             <button
               type="button"
               class="button button--quiet"
-              disabled={busy.value || done}
+              aria-disabled={busy.value || undefined}
+              disabled={done}
               onClick={() => void pass()}
             >
               Pass

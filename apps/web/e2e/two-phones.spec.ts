@@ -17,7 +17,7 @@ import {
   type PuzzleList,
   type PuzzleWord,
 } from '@two-down/game';
-import { opened, playedBefore, shortHint, WIN } from './sample';
+import { knowsTurns, opened, playedBefore, shortHint, WIN } from './sample';
 
 /**
  * Two phones, two browser contexts with their own cookies, one real Worker
@@ -35,15 +35,20 @@ const dictionary = data('dictionary.txt').split('\n');
 // The teams below start in UTC, so the server's "today" is the UTC date.
 const today = new Date().toISOString().slice(0, 10);
 const puzzle = puzzleFor(samples, today);
-// Sam starts the team (seat 1), goes first in its first game, and solves the first word; Maya solves the second.
+// Sam starts the team (seat 1) and solves the first word; Maya solves the second. From a link
+// without a hint, Maya goes first in its first game, having just joined.
 const samWord = puzzle?.words[0].word ?? '';
 const mayaWord = puzzle?.words[1].word ?? '';
 
-/** A real word, 4 to 5 letters, spelled from a hand, that doesn't give the secret away. */
+/**
+ * A real word, 4 to 5 letters, spelled from a hand, that doesn't give the secret away.
+ * It places 2 letters at most: more would slam down instead of coming tile by tile.
+ */
 function hintFrom(word: PuzzleWord): string {
   const hand = Array.from(word.word + word.decoys);
   const found = dictionary.find((w) => {
     if (w.length < 4 || w.length > 5 || w.includes(word.word)) return false;
+    if (Array.from(w).filter((letter, i) => letter === word.word[i]).length > 2) return false;
     const left = [...hand];
     for (const letter of w) {
       const i = left.indexOf(letter);
@@ -90,6 +95,7 @@ async function phone(browser: Browser, info: TestInfo) {
     timezoneId: 'UTC',
   });
   const page = await context.newPage();
+  await knowsTurns(page);
   /** Every message the server sent this phone, as received. */
   const received: string[] = [];
   page.on('websocket', (ws) => {
@@ -183,8 +189,8 @@ test('shows a partner’s move landing tile by tile, without holding anyone up',
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
-  const [first, second] = [s.page, m.page];
-  const [forFirst, forSecond] = [0, 1];
+  const [first, second] = [m.page, s.page];
+  const [forFirst, forSecond] = [1, 0];
   const hintFor = (n: number) => hintFrom(puzzle?.words[n] ?? { word: '', decoys: '' });
   await expect(first.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(second.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
@@ -237,8 +243,8 @@ test('shows how many letters a partner has down as they type, never which', asyn
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
-  const [first, second] = [s, m];
-  const hint = hintFrom(puzzle?.words[1] ?? { word: '', decoys: '' });
+  const [first, second] = [m, s];
+  const hint = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
   await expect(first.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
   await expect(second.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
   const blocks = second.page.locator('.word-row--coming .tile');
@@ -325,26 +331,129 @@ test('shows how many letters a partner has down as they type, never which', asyn
   await m.close();
 });
 
+test('knocks for a partner who’s looking, and only then', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await pair(s.page, m.page);
+  const [first, second] = [m, s];
+  await expect(first.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  const tiles = second.page.locator('.word-panel--small .word-cells').first();
+  const title = '.word-panel--big .word-panel-title';
+  /** Long enough for the next knock to count. */
+  const gap = () => second.page.waitForTimeout(1300);
+  await expect(second.page.getByRole('button', { name: 'Maya is playing…' })).toBeDisabled();
+  const knocks = (to: typeof s) => to.received.filter((message) => message.includes('"knock"'));
+  // How far any tile, and any key, is moved up at the most.
+  const watch = (page: Page) =>
+    page.evaluate(() => {
+      const most = { tiles: 0, keys: 0 };
+      (window as unknown as { most: typeof most }).most = most;
+      const up = (all: string) =>
+        Math.max(
+          0,
+          ...Array.from(document.querySelectorAll(all), (el) => {
+            const [, y = '0'] = getComputedStyle(el).translate.split(' ');
+            return -parseFloat(y);
+          }),
+        );
+      const look = () => {
+        most.tiles = Math.max(most.tiles, up('.word-panel .tile'));
+        most.keys = Math.max(most.keys, up('.key'));
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+  const moved = (page: Page) =>
+    page.evaluate(() => (window as unknown as { most: { tiles: number; keys: number } }).most);
+
+  // A tap on the tiles knocks. Their tiles jump a little, their keys don't, and it's said aloud.
+  await watch(first.page);
+  await tiles.click();
+  await expect.poll(() => knocks(first).length).toBe(1);
+  await expect(first.page.getByText('Sam knocked.')).toBeAttached();
+  await expect.poll(async () => (await moved(first.page)).tiles).toBeGreaterThan(1);
+  expect((await moved(first.page)).tiles).toBeLessThanOrEqual(5);
+  expect((await moved(first.page)).keys).toBe(0);
+
+  // Knocking again straight away does nothing, so it can't nag.
+  await tiles.click();
+  await second.page.waitForTimeout(300);
+  expect(knocks(first)).toHaveLength(1);
+
+  // A tap on the open table knocks too, right there, whoever's turn it is.
+  await first.page.locator(title).click();
+  await expect.poll(() => knocks(second).length).toBe(1);
+  const { x, y } = JSON.parse(knocks(second)[0] ?? '{}') as { x: number; y: number };
+  expect(x).toBeLessThan(60);
+  expect(y).toBeLessThan(40);
+
+  // Tapping beside an open menu, or missing a key, isn't a knock.
+  await gap();
+  await first.page.getByRole('button', { name: 'Menu' }).click();
+  await first.page.locator(title).click({ position: { x: 2, y: 5 } });
+  await first.page.keyboard.press('Escape');
+  await first.page.locator('.controls').click({ position: { x: 2, y: 2 } });
+  // Nor is tapping a row to type in it. Tapping the one already in use is.
+  const guess = first.page.getByRole('button', { name: /^Guess your word/ });
+  await guess.click();
+  await first.page.waitForTimeout(300);
+  expect(knocks(second)).toHaveLength(1);
+  await guess.click();
+  await expect.poll(() => knocks(second).length).toBe(2);
+  await first.page
+    .getByRole('button', { name: /^Hint for/ })
+    .first()
+    .click();
+  // It never gets in the way of the letters.
+  const hint = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
+  await first.page.keyboard.type(hint);
+  await tiles.click();
+  await expect(
+    first.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }),
+  ).toBeEnabled();
+  expect(knocks(second)).toHaveLength(2);
+
+  // With Reduce Motion on, nothing moves, and it's still said.
+  await first.page.emulateMedia({ reducedMotion: 'reduce' });
+  await gap();
+  await watch(first.page);
+  const heard = knocks(first).length;
+  await tiles.click();
+  await expect.poll(() => knocks(first).length).toBe(heard + 1);
+  await first.page.waitForTimeout(400);
+  expect((await moved(first.page)).tiles).toBe(0);
+
+  // Nobody's there to hear it once they look away.
+  await setVisible(first.page, false);
+  await gap();
+  await tiles.click();
+  await second.page.waitForTimeout(300);
+  expect(knocks(first)).toHaveLength(heard + 1);
+
+  await s.close();
+  await m.close();
+});
+
 test('never shows a partner their own word when it’s tried as a guess', async ({
   browser,
 }, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
-  await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
-  await expect(m.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
+  await expect(m.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await expect(s.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
 
-  await s.page.getByRole('button', { name: /^Guess your word/ }).focus();
-  await s.page.keyboard.type(mayaWord);
-  await s.page.keyboard.press('Enter');
-  await expect(s.page.getByRole('alert')).toHaveText('That’s Maya’s word. Yours is still hidden.');
-  await expect(s.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
+  await m.page.getByRole('button', { name: /^Guess your word/ }).focus();
+  await m.page.keyboard.type(samWord);
+  await m.page.keyboard.press('Enter');
+  await expect(m.page.getByRole('alert')).toHaveText('That’s Sam’s word. Yours is still hidden.');
+  await expect(m.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
 
-  // Taking a letter back reaches Maya's phone after anything the guess could have sent.
-  await s.page.keyboard.press('Backspace');
-  await expect(m.page.locator('.word-row--coming .tile')).toHaveCount(mayaWord.length - 1);
-  await expect(m.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
-  expect(m.received.join('').toLowerCase()).not.toContain(mayaWord);
+  // Taking a letter back reaches Sam's phone after anything the guess could have sent.
+  await m.page.keyboard.press('Backspace');
+  await expect(s.page.locator('.word-row--coming .tile')).toHaveCount(samWord.length - 1);
+  await expect(s.page.getByRole('heading', { level: 1, name: /’s turn$/ })).toBeVisible();
+  expect(s.received.join('').toLowerCase()).not.toContain(samWord);
 
   await s.close();
   await m.close();
@@ -357,9 +466,9 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   const m = await phone(browser, info);
   await pair(s.page, m.page);
 
-  const [first, second] = [s, m];
-  const [firstName, secondName] = ['Sam', 'Maya'];
-  const [firstWord, secondWord] = [samWord, mayaWord];
+  const [first, second] = [m, s];
+  const [firstName, secondName] = ['Maya', 'Sam'];
+  const [firstWord, secondWord] = [mayaWord, samWord];
 
   // Both phones open the game: one to move, one to wait.
   await expect(first.page.getByRole('heading', { level: 1, name: 'Your turn' })).toBeVisible();
@@ -373,7 +482,7 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await expectNoAxeViolations(second.page);
 
   // Turn 1: a hint for the second player's word, from the first player's tiles.
-  const hint = hintFrom(puzzle?.words[1] ?? { word: '', decoys: '' });
+  const hint = hintFrom(puzzle?.words[0] ?? { word: '', decoys: '' });
   await first.page.keyboard.type(hint);
   await first.page.keyboard.press('Enter');
   await expect(
@@ -392,7 +501,7 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   // A reload picks the game back up from the server.
   await second.page.reload();
   // The start screen says where the game stands before you go in.
-  await expect(second.page.getByText(`${firstName} played. Your turn.`)).toBeVisible();
+  await expect(second.page.getByRole('heading', { name: 'Your turn' })).toBeVisible();
   await expect(
     second.page.getByText(/^Your word so far: \d of \d letters found\.$/),
   ).toBeAttached();
@@ -532,6 +641,9 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   await s.page.getByRole('button', { name: 'Back' }).click();
   await s.page.getByRole('button', { name: `Play ${hint.toUpperCase()}` }).click();
   await opened(s.page, 'Now send it');
+  // The hint stays in view while they sign it.
+  await expect(s.page.getByText(`Your hint: ${hint.toUpperCase()}`)).toBeAttached();
+  await expect(s.page.locator('.tile-row .tile')).toHaveText(Array.from(hint.toUpperCase()));
   await s.page.getByLabel('Your name').fill('Sam');
   await expectNoAxeViolations(s.page);
   await s.page.getByRole('button', { name: 'Copy the invite' }).click();
@@ -546,7 +658,7 @@ test('sends the first hint with the invite, and the friend opens it on their tur
   expect(line).toBe('I left you a hint in 2 Down. Your turn.');
   expect(Array.from(squares ?? '')).toHaveLength(hint.length);
 
-  // Or just the link, for pasting into a browser.
+  // Or just the link, for pasting into a browser, where there's no share sheet.
   await s.page.getByRole('button', { name: 'Copy just the link' }).click();
   await expect
     .poll(() => s.page.evaluate(() => (window as unknown as { copied: string }).copied))
@@ -633,6 +745,68 @@ async function inviteWithHint(sam: Page): Promise<string> {
   });
   return ((await started.json()) as { invite: string }).invite;
 }
+
+/** Counts the tiles that fly on a page from here on. */
+async function countFlights(page: Page): Promise<() => Promise<number>> {
+  await page.addInitScript(() => {
+    const seen = window as unknown as { flights: number };
+    seen.flights = 0;
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes)
+        for (const node of addedNodes)
+          if (node instanceof Element && node.matches('.tile-flying')) seen.flights++;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { flights: number }).flights);
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`lands the hint as an invite opens, only the first time, motion: ${reducedMotion}`, async ({
+    browser,
+  }, info) => {
+    const s = await phone(browser, info);
+    const m = await phone(browser, info);
+    const invite = await inviteWithHint(s.page);
+    await m.page.emulateMedia({ reducedMotion });
+    const flights = await countFlights(m.page);
+    await m.page.goto(`/hint/${invite}`);
+    await opened(m.page, 'Sam left you a hint');
+    const tiles = await m.page.locator('[data-row] .tile').count();
+    const landed = reducedMotion === 'reduce' ? 0 : tiles;
+    expect(await flights()).toBe(landed);
+
+    // There's no need to wait for it.
+    await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+    await opened(m.page, 'Now give Sam a hint');
+    await m.page.getByRole('button', { name: 'Back' }).click();
+    await opened(m.page, 'Sam left you a hint');
+    await expect(m.page.locator('.tile-flying')).toHaveCount(0);
+    expect(await flights()).toBe(landed);
+    await Promise.all([s.close(), m.close()]);
+  });
+}
+
+test('sends the hint’s tiles off once the invite is shared', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  await s.page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+  });
+  const flights = await countFlights(s.page);
+  await s.page.goto('/');
+  const hint = await startWithHint(s.page);
+  await s.page.keyboard.type(hint);
+  await s.page.keyboard.press('Enter');
+  await opened(s.page, 'Now send it');
+  await s.page.getByLabel('Your name').fill('Sam');
+  const before = await flights();
+  await s.page.getByRole('button', { name: 'Send to a friend' }).click();
+  await opened(s.page, 'Your hint is on its way');
+  await expect.poll(flights).toBe(before + hint.length);
+  // Copies go, and the hint stays.
+  await expect(s.page.locator('.tile-flying')).toHaveCount(0);
+  await expect(s.page.locator('.tile-row .tile')).toHaveText(Array.from(hint.toUpperCase()));
+  await s.close();
+});
 
 test('keeps a new friend’s hint when the connection drops as they send it', async ({
   browser,
@@ -786,6 +960,11 @@ test('plays a solo round while the invite waits, and can take the invite back', 
   await page.getByRole('button', { name: 'Back to your invite' }).click();
 
   const teams = (await (await page.request.get('/api/teams')).json()) as { invite: string }[];
+  // Taking it back is under Your team, not on the waiting screen.
+  await expect(page.getByRole('button', { name: 'Cancel this invite' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Your team' }).click();
   await page.getByRole('button', { name: 'Cancel this invite' }).click();
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Cancel invite', exact: true }).click();
@@ -799,8 +978,8 @@ test('celebrates for a partner who opens the win later, once', async ({ browser 
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
-  const first = { ...s, word: samWord };
-  const second = { ...m, word: mayaWord };
+  const first = { ...m, word: mayaWord };
+  const second = { ...s, word: samWord };
   await first.page.getByRole('button', { name: /^Guess your word/ }).focus();
   await first.page.keyboard.type(first.word);
   await first.page.keyboard.press('Enter');
@@ -887,7 +1066,11 @@ test('goes from an invite’s game to today’s puzzle, with no blank page betwe
   await s.page.getByRole('button', { name: 'All stats' }).click();
   await expect(stat(s.page, 'Played')).toHaveText('1');
   await expect(stat(s.page, 'Streak')).toHaveText('1');
+  // Sam looks at another app and comes back. The results are still there under the stats.
+  await s.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await s.page.waitForTimeout(500);
   await s.page.getByRole('button', { name: 'Back' }).click();
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeVisible();
 
   // Then it's on to today's. There's no blank page while it opens.
   holding = true;
@@ -923,9 +1106,9 @@ test('plays through the day: text them, try out a hint, and find it still there'
   await copyInsteadOfShare(s.page);
   await copyInsteadOfShare(m.page);
   await pair(s.page, m.page);
-  const [first, second] = [s.page, m.page];
-  const [firstName, secondName] = ['Sam', 'Maya'];
-  const [forFirst, forSecond] = (puzzle?.words ?? []).toReversed().map(hintFrom);
+  const [first, second] = [m.page, s.page];
+  const [firstName, secondName] = ['Maya', 'Sam'];
+  const [forFirst, forSecond] = (puzzle?.words ?? []).map(hintFrom);
   const hints = [forFirst, forSecond];
   const [firstHint = '', secondHint = ''] = hints;
 
@@ -963,6 +1146,23 @@ test('plays through the day: text them, try out a hint, and find it still there'
   await expect(
     first.getByRole('list', { name: `Hints you gave ${secondName}` }).getByRole('listitem'),
   ).toHaveCount(1);
+
+  // Opened again, the game says what they played while it was closed.
+  await first.reload();
+  await first.getByRole('button', { name: `Play with ${secondName}` }).click();
+  await expect(first.getByRole('status').filter({ hasText: `${secondName} played` })).toHaveText(
+    new RegExp(`^${secondName} played ${secondHint.toUpperCase()}\\. .* Your turn\\.$`),
+  );
+
+  // Play goes away once it's their turn, so focus moves to the heading that says so.
+  await first.getByRole('button', { name: 'Delete last letter' }).click({ delay: 800 });
+  const another = await shortHint(first);
+  await first.keyboard.type(another);
+  await first.getByRole('button', { name: `Play ${another.toUpperCase()}` }).focus();
+  await first.keyboard.press('Enter');
+  await expect(
+    first.getByRole('heading', { level: 1, name: `${secondName}’s turn` }),
+  ).toBeFocused();
   await Promise.all([s.close(), m.close()]);
 });
 
@@ -985,7 +1185,7 @@ test('explains the Home Screen on an iPhone, and never on Android', async ({ bro
     });
   }
   await pair(s.page, m.page);
-  const [waiting, playing] = [m.page, 'Sam'];
+  const [waiting, playing] = [s.page, 'Maya'];
   const bell = waiting.getByRole('button', { name: `Notify me when ${playing} plays` });
   const steps = waiting.locator('dialog', { hasText: 'Add to Home Screen' });
   if (info.project.name === 'iphone') {
@@ -1037,7 +1237,7 @@ test('says how to allow notifications once they’re declined, and turns them of
     });
   }
   await pair(s.page, m.page);
-  const [waiting, playing] = [m.page, 'Sam'];
+  const [waiting, playing] = [s.page, 'Maya'];
   const bell = waiting.getByRole('button', { name: `Notify me when ${playing} plays` });
   await bell.click();
   await expect(waiting.getByRole('alert')).toHaveText(
@@ -1078,7 +1278,9 @@ test('opens today’s game from a notice about one that has closed', async ({ br
   await Promise.all([s.close(), m.close()]);
 });
 
-test('offers yesterday’s unfinished game above today’s', async ({ browser }, info) => {
+test('offers yesterday’s unfinished game in the same card as today’s', async ({
+  browser,
+}, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
@@ -1091,11 +1293,12 @@ test('offers yesterday’s unfinished game above today’s', async ({ browser },
     });
   });
   await s.page.goto('/');
-  await expect(s.page.getByRole('heading', { name: 'Yesterday’s with Maya' })).toBeVisible();
-  await expect(s.page.getByRole('button', { name: 'Play with Maya' })).toBeVisible();
+  const card = s.page.getByRole('region').filter({ hasText: 'Playing with' });
+  await expect(card.getByRole('button', { name: 'Play with Maya' })).toBeVisible();
+  await expect(card.getByRole('button', { name: /yesterday’s game$/ })).toBeVisible();
   await expectNoAxeViolations(s.page);
   const room = s.page.waitForEvent('websocket');
-  await s.page.getByRole('button', { name: 'Finish yesterday’s game' }).click();
+  await card.getByRole('button', { name: /yesterday’s game$/ }).click();
   expect((await room).url()).toContain(`date=${addDays(today, -1)}`);
   await Promise.all([s.close(), m.close()]);
 });
@@ -1136,8 +1339,9 @@ test('joins side by side with a four-letter code', async ({ browser }, info) => 
   await m.page.getByLabel('Your name').fill('Maya');
   await m.page.getByRole('button', { name: 'Join Sam' }).click();
 
-  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
-  await opened(m.page, 'Sam goes first');
+  // Maya has just joined, so goes first, and Sam waits.
+  await opened(m.page, 'You go first. Give Sam a hint');
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText('Maya’s turn');
   await Promise.all([s.close(), m.close()]);
 });
 
@@ -1246,6 +1450,8 @@ test('copies just the link of a first invite, even where there’s a share sheet
   await expect(s.page.getByRole('button', { name: 'Send to a friend' })).toBeVisible();
   await s.page.getByRole('button', { name: 'Copy just the link' }).click();
   await opened(s.page, 'Copied. Now send it');
+  // The waiting screen leaves copying to the share sheet.
+  await expect(s.page.getByRole('button', { name: 'Copy just the link' })).toHaveCount(0);
   const copied = await s.page.evaluate(() => (window as unknown as { copied: string }).copied);
   expect(copied).toMatch(/^http\S+\/hint\/[\w-]+\.[\w-]+$/);
   await s.close();
@@ -1264,7 +1470,9 @@ test('refuses a join link the second time', async ({ browser }, info) => {
   await expect(other.page.getByRole('button', { name: 'Play with Sam' })).toBeVisible();
   // It could also be the one who joined, in another browser.
   await expect(
-    other.page.getByText('Already playing with Sam? Ask Sam for a new link.'),
+    other.page.getByText(
+      'Ask Sam for a new link. It’s under Your team, in the menu on Sam’s start screen.',
+    ),
   ).toBeVisible();
 
   // The one who joined with it goes straight back to their game.
@@ -1292,7 +1500,9 @@ test('puts a player who reopens a used link back in their game with a new one', 
   // Maya, in a browser that doesn't have the game.
   await elsewhere.page.goto(new URL(used).pathname);
   await expect(
-    elsewhere.page.getByText('Already playing with Sam? Ask Sam for a new link.'),
+    elsewhere.page.getByText(
+      'Ask Sam for a new link. It’s under Your team, in the menu on Sam’s start screen.',
+    ),
   ).toBeVisible();
 
   // Sam makes one from Your team.
@@ -1399,6 +1609,24 @@ test('reveals the words only when both players agree', async ({ browser }, info)
   await expect(m.page.getByRole('status').filter({ hasText: 'wants' })).toHaveText(
     'Sam wants to keep playing.',
   );
+  // It's on screen too, for Maya only, until Maya does something else.
+  const kept = m.page.locator('.notice', { hasText: 'Sam wants to keep playing.' });
+  await expect(kept).toBeVisible();
+  await expect(s.page.locator('.notice', { hasText: 'keep playing' })).toHaveCount(0);
+  await expectNoAxeViolations(m.page);
+  await m.page.keyboard.press('a');
+  await expect(kept).toHaveCount(0);
+
+  // Taking back your own ask isn't your partner turning it down.
+  await m.page.getByRole('button', { name: 'Menu' }).click();
+  await m.page.getByRole('button', { name: 'Reveal the words' }).click();
+  await m.page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(s.page.getByText('Maya wants to reveal both words')).toBeVisible();
+  await m.page.getByRole('button', { name: 'Menu' }).click();
+  await m.page.getByRole('button', { name: 'Menu' }).click();
+  await m.page.getByRole('button', { name: 'Keep playing' }).click();
+  await expect(s.page.getByText('Maya wants to reveal both words')).toHaveCount(0);
+  await expect(m.page.locator('.notice', { hasText: 'keep playing' })).toHaveCount(0);
 
   // Maya asks again; this time Sam agrees.
   await m.page.getByRole('button', { name: 'Menu' }).click();
@@ -1450,6 +1678,163 @@ test('calls a partner already on the team straight into today’s game', async (
   await m.page.goto(path);
   await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await expect(m.page).toHaveURL(/\/$/);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('stays on the start screen when a partner joins, and says they did', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await playedBefore(m.page);
+  const link = await invite(s.page, 'Sam');
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await opened(s.page, '2 Down');
+  await expect(s.page.getByRole('radio', { name: 'New partner' })).toBeChecked();
+
+  await m.page.goto(new URL(link).pathname);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+
+  await expect(s.page.getByRole('heading', { name: 'Maya goes first' })).toBeVisible();
+  await expect(s.page.getByRole('radio', { name: 'Maya' })).toBeChecked();
+  await expect(s.page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
+  await expectNoAxeViolations(s.page);
+
+  // The game opens when Sam asks for it. After that, it isn't news.
+  await s.page.getByRole('button', { name: /^(Play with Maya|See your game)$/ }).click();
+  await opened(s.page, 'Maya’s turn');
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await opened(s.page, '2 Down');
+  await expect(s.page.getByRole('heading', { name: 'Maya goes first' })).toBeVisible();
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('leaves you in Down to one when a partner joins', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await playedBefore(m.page);
+  const link = await invite(s.page, 'Sam');
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Play Down to one' }).click();
+  await expect(
+    s.page.getByRole('heading', { level: 1, name: /words are possible$/ }),
+  ).toBeFocused();
+  await s.page.keyboard.type('thr');
+
+  await m.page.goto(new URL(link).pathname);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+
+  // Sam hears about it, and the board and its letters are as they were.
+  await expect(s.page.getByRole('status').filter({ hasText: 'Maya joined.' })).toBeAttached();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/words are possible$/);
+  await s.page.keyboard.type('ead');
+  await s.page.keyboard.press('Enter');
+  const hints = s.page.getByRole('list', { name: 'Your hints' }).getByRole('listitem');
+  await expect(hints).toHaveCount(1);
+
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await opened(s.page, '2 Down');
+  await expect(s.page.getByRole('heading', { name: 'Maya goes first' })).toBeVisible();
+
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('drops the used link from your team when a partner joins', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await playedBefore(m.page);
+  const link = await invite(s.page, 'Sam');
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: /^Your teams?$/ }).click();
+  await expect(s.page.locator('.invite-link-url')).toBeVisible();
+
+  await m.page.goto(new URL(link).pathname);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+
+  await expect(s.page.getByText('Maya').first()).toBeVisible();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/^Your teams?$/);
+  await expect(s.page.locator('.invite-link-url')).toHaveCount(0);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('drops the used link when a partner joins while the invite is on screen', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await playedBefore(m.page);
+  const link = await invite(s.page, 'Sam');
+
+  await m.page.goto(new URL(link).pathname);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: 'Your team' }).click();
+  await expect(s.page.getByRole('button', { name: 'Make a link for Maya' })).toBeVisible();
+  await expect(s.page.locator('.invite-link-url')).toHaveCount(0);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('drops the used link once a partner’s new phone has taken it', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const next = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: 'Your team' }).click();
+  await s.page.getByRole('button', { name: 'Make a link for Maya' }).click();
+  const link = (await s.page.locator('.invite-link-url').textContent()) ?? '';
+
+  await next.page.goto(new URL(link).pathname);
+  await next.page.getByLabel('Your name').fill('Maya');
+  await next.page.getByRole('button', { name: 'Join Sam' }).click();
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/moved/i);
+
+  // Back to the start screen and in again, as after sending the link.
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: 'Your team' }).click();
+  await expect(s.page.getByRole('button', { name: 'Make a link for Maya' })).toBeVisible();
+  await expect(s.page.locator('.invite-link-url')).toHaveCount(0);
+  await Promise.all([s.close(), m.close(), next.close()]);
+});
+
+test('asks for a new link, not the used one, when the partner leaves mid-game', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await playedBefore(m.page);
+  await s.page.goto('/');
+  const link = await inviteWithHint(s.page);
+  await s.page.goto('/');
+  await s.page.getByRole('button', { name: 'See your invite' }).click();
+  await opened(s.page, 'Your hint is ready to send');
+
+  await m.page.goto(`/join/${link}`);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  await m.page.getByRole('button', { name: 'Back' }).click();
+  await m.page.getByRole('button', { name: 'Menu' }).click();
+  await m.page.getByRole('button', { name: 'Your team' }).click();
+  await m.page.getByRole('button', { name: 'Leave this team' }).click();
+  await m.page.getByRole('button', { name: 'Leave', exact: true }).click();
+
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText('Invite your partner');
+  await expect(s.page.getByRole('button', { name: 'Make a new link' })).toBeVisible();
+  await expect(s.page.locator('.invite-link-url')).toHaveCount(0);
   await Promise.all([s.close(), m.close()]);
 });
 

@@ -185,3 +185,34 @@ test('leaving while a move is being checked waits for it, and keeps it', async (
   await press(page, 'Continue on one phone');
   await opened(page, 'Pass the phone to Maya');
 });
+
+test('doesn’t say it’s checking a guess once the answer is showing', async ({ page }) => {
+  await startSample(page);
+  // Turning the tiles teal takes long enough that the button would otherwise say so.
+  const said = async (player: string, word: string) => {
+    await startTurn(page, player);
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type(word);
+    await page.evaluate(() => {
+      const words: string[] = [];
+      Object.assign(window, { words });
+      new MutationObserver(() => {
+        const button = document.querySelector('.controls-go');
+        if (button) words.push(button.textContent);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await page.keyboard.press('Enter');
+  };
+  const words = () => page.evaluate(() => (window as unknown as { words: string[] }).words);
+
+  // The first word solved, then the one that wins.
+  await said('Sam', 'dolphin');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Maya' }),
+  ).toBeFocused();
+  expect((await words()).join()).not.toContain('Checking');
+
+  await said('Maya', 'harvest');
+  await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeFocused(WIN);
+  expect((await words()).join()).not.toContain('Checking');
+});

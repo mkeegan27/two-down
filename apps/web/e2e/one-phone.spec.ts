@@ -176,6 +176,37 @@ test('spells a hint by tapping tiles, and a refused one costs nothing', async ({
   await expect(tiles).toHaveCount(0);
 });
 
+test('keeps your place after each letter, a refused word and backing out of a reveal', async ({
+  page,
+}) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  const tiles = page.getByRole('group', { name: 'Your tiles' });
+
+  // A tile that's been used stays where it was, as a gap, and says so.
+  await tiles.getByRole('button', { name: 'H', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const used = tiles.getByRole('button', { name: 'H, used' });
+  await expect(used).toBeFocused();
+  await expect(used).toBeDisabled();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('H is already in your hint.');
+
+  await page.keyboard.type('vt');
+  await press(page, 'Play HVT');
+  await expect(page.getByRole('alert')).toHaveText('HVT isn’t in the word list.');
+  await expect(page.getByRole('button', { name: 'Play HVT' })).toBeFocused();
+
+  await press(page, 'Back');
+  await press(page, 'Continue on one phone');
+  await press(page, 'Stuck? Reveal the words');
+  await expect(
+    page.getByRole('group', { name: 'Reveal both words and end this game?' }),
+  ).toBeFocused();
+  await press(page, 'Keep playing');
+  await expect(page.getByRole('button', { name: 'Stuck? Reveal the words' })).toBeFocused();
+});
+
 test('refuses the partner’s word as a guess, at no cost', async ({ page }) => {
   await startSample(page);
   await startTurn(page, 'Sam');
@@ -240,6 +271,33 @@ test('counts every press, even when the next finger lands before the last one li
   await expect(page.getByRole('button', { name: 'Play HO' })).toBeVisible();
   await del.press('Enter');
   await expect(page.getByRole('button', { name: 'Play H', exact: true })).toBeVisible();
+});
+
+test('Enter plays the word after clicking the keys on screen', async ({ page }) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+
+  const tiles = page.getByRole('group', { name: 'Your tiles' });
+  for (const name of ['H', 'A', 'R'])
+    await tiles.getByRole('button', { name, exact: true }).click();
+  await page.getByRole('button', { name: 'Shuffle tiles' }).click();
+  // Focus from the keyboard moves off too, once something else is clicked.
+  await page.getByRole('button', { name: 'Shuffle tiles' }).focus();
+  await tiles.getByRole('button', { name: 'E', exact: true }).click();
+  await page.keyboard.press('Enter');
+
+  await startTurn(page, 'Maya');
+  await page.getByRole('button', { name: 'Guess yours' }).click();
+  const letters = page.getByRole('group', { name: 'Letters' });
+  await letters.getByRole('button', { name: /^Z/ }).click();
+  await letters.getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.keyboard.type('harvesz');
+  await letters.getByRole('button', { name: /^Delete/ }).click();
+  await letters.getByRole('button', { name: /^T/ }).click();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Sam' }),
+  ).toBeVisible();
 });
 
 /** How many rows the hand's keys sit on. */
@@ -328,6 +386,27 @@ test('fits a 7-letter hint on one row of the hand-off screen at 320 px', async (
   expect(overflow).toBe(0);
 });
 
+test('keeps a guess in tiles on the hand-off screen', async ({ page }) => {
+  await startSample(page);
+  const tiles = page.locator('.handoff-tiles .tile');
+  const guess = async (player: string, word: string) => {
+    await startTurn(page, player);
+    await press(page, /^Guess your word/);
+    await page.keyboard.type(word);
+    await page.keyboard.press('Enter');
+  };
+
+  await guess('Sam', 'harness');
+  await expect(tiles).toHaveText(Array.from('HARNESS'));
+  await expect(page.locator('.handoff-tiles .tile--empty')).toHaveCount(7);
+  await expect(page.getByText('Sam guessed HARNESS. Not it.')).toBeAttached();
+
+  await guess('Maya', 'harvest');
+  await expect(tiles).toHaveText(Array.from('HARVEST'));
+  await expect(page.locator('.handoff-tiles .tile--right')).toHaveCount(7);
+  await expect(page.getByText('Maya guessed HARVEST. Solved!')).toBeAttached();
+});
+
 test('keeps private things off the hand-off screen', async ({ page }) => {
   await startSample(page);
   const text = (await page.locator('main').textContent()) ?? '';
@@ -383,6 +462,98 @@ test('fits a turn on a 320 px screen without sideways scrolling', async ({ page 
   expect(tile?.width).toBeGreaterThanOrEqual(44);
 });
 
+/** How far the hint row sits above the keys. Below zero, it's behind them. */
+const hintRowClear = (page: Page) =>
+  page.evaluate(() => {
+    const row = document.querySelector('.word-input--open .word-cells');
+    const keys = document.querySelector('.controls');
+    if (!row || !keys) throw new Error('No hint row');
+    return keys.getBoundingClientRect().top - row.getBoundingClientRect().bottom;
+  });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`brings the hint row up from behind the keys late in a game, motion: ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    // An iPhone 15 in Safari, with its bars showing.
+    await page.setViewportSize({ width: 393, height: 659 });
+    await startSample(page);
+    for (const [player, word] of [
+      ['Sam', 'hare'],
+      ['Maya', 'hold'],
+      ['Sam', 'stove'],
+      ['Maya', 'polar'],
+      ['Sam', 'vest'],
+    ] as const) {
+      await startTurn(page, player);
+      await page.keyboard.type(word);
+      await page.keyboard.press('Enter');
+    }
+    await startTurn(page, 'Maya');
+    await expect.poll(() => hintRowClear(page)).toBeGreaterThan(7.4);
+    await settle(page);
+
+    // So the first letter moves nothing.
+    const y = await page.evaluate(() => scrollY);
+    expect(y).toBeGreaterThan(0);
+    await page.keyboard.type('l');
+    await expect(page.getByRole('button', { name: /^Hint for Sam: / })).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBeCloseTo(y, 0);
+
+    // It comes up when you switch to it, too.
+    await page.getByRole('button', { name: 'Guess yours' }).click();
+    await page.evaluate(() => {
+      scrollTo(0, 0);
+    });
+    await page.getByRole('button', { name: 'Hint for Sam', exact: true }).click();
+    await expect.poll(() => hintRowClear(page)).toBeGreaterThan(7.4);
+  });
+}
+
+/** How many blocks a hint's landing makes jump, counted as the turn opens. */
+const jumping = (page: Page) =>
+  page.evaluate(
+    () =>
+      document.getAnimations().filter((a) => {
+        const effect = a.effect;
+        return (
+          effect instanceof KeyframeEffect &&
+          effect.target?.matches('.key, .tile, .back-block') &&
+          effect.getKeyframes().some((k) => 'translate' in k)
+        );
+      }).length,
+  );
+
+for (const [hint, jumps, reducedMotion] of [
+  ['carve', true, 'no-preference'],
+  ['stove', false, 'no-preference'],
+  ['carve', false, 'reduce'],
+] as const) {
+  test(`lands ${hint.toUpperCase()} ${jumps ? 'hard' : 'softly'}, motion: ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await startSample(page);
+    await startTurn(page, 'Sam');
+    await page.keyboard.type(hint);
+    await page.keyboard.press('Enter');
+    await startTurn(page, 'Maya');
+    const count = await jumping(page);
+    if (jumps) expect(count).toBeGreaterThan(20);
+    else expect(count).toBe(0);
+
+    // Typing doesn't wait for it, and it all ends up in place.
+    await page.keyboard.type('hold');
+    await expect(page.getByRole('button', { name: 'Play HOLD' })).toBeVisible();
+    await settle(page);
+    const row = page.locator('[data-row="0"] .tile');
+    await expect(row).toHaveText(Array.from(hint.toUpperCase()));
+    for (const tile of await row.all()) await expect(tile).toHaveCSS('transform', 'none');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+}
+
 test('starts fresh instead of breaking on a game saved by an older version', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
   await page.goto('/');
@@ -395,4 +566,37 @@ test('starts fresh instead of breaking on a game saved by an older version', asy
   });
   await page.reload();
   await expect(page.getByRole('button', { name: 'Same room? One phone' })).toBeVisible();
+});
+
+test('says what a turn is until each player has had one, and keeps How to play in the menu', async ({
+  page,
+}) => {
+  await startSample(page);
+  await startTurn(page, 'Sam');
+  await expect(page.getByText('Give Maya a hint, or guess your word.')).toBeVisible();
+  await page.keyboard.type('hare');
+
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await menu.click();
+  await page.getByRole('button', { name: 'How to play' }).click();
+  const sheet = page.getByRole('dialog', { name: 'How to play' });
+  await expect(sheet).toContainText('Your 11 tiles');
+  await expectNoAxeViolations(page);
+  // The keys aren't the game's while the sheet is up.
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('s');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(menu).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Play HARE' })).toBeVisible();
+  await page.getByRole('button', { name: 'Play HARE' }).click();
+
+  // The second player on this phone is new to it too.
+  await startTurn(page, 'Maya');
+  await expect(page.getByText('Give Sam a hint, or guess your word.')).toBeVisible();
+  await page.keyboard.type('hold');
+  await page.keyboard.press('Enter');
+
+  await startTurn(page, 'Sam');
+  await expect(page.getByText(/or guess your word/)).toHaveCount(0);
 });

@@ -23,6 +23,8 @@ export interface SeatRecord {
    * its own to be on the same teams as the browser.
    */
   alsoHeldBy?: string[];
+  /** When someone last joined in this seat, which signs out every phone it had before. */
+  since?: number;
 }
 
 export interface PairRecord {
@@ -116,7 +118,10 @@ export function claimSeat<T extends PairRecord>(
     seat: invite.seat,
     team: {
       ...team,
-      seats: { ...team.seats, [invite.seat]: { name: options.name, tokenHash: options.tokenHash } },
+      seats: {
+        ...team.seats,
+        [invite.seat]: { name: options.name, tokenHash: options.tokenHash, since: options.now },
+      },
       // The seat's old phone stops hearing about it.
       ...(team.push && { push: { ...team.push, [invite.seat]: [] } }),
       invite: null,

@@ -1,13 +1,17 @@
 import type { PlayerView, Seat, TileColor } from '@two-down/game';
+import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import {
+  allStill,
   boardChanging,
   comeAcross,
   holdKeys,
   land,
   liftUp,
   playedHere,
+  reducedMotion,
   settleBoard,
+  slam,
   solveAcross,
   waitToBeSeen,
 } from '../lib/motion';
@@ -31,6 +35,8 @@ export interface PanelInput {
   /** The button's accessible name. */
   label: string;
   active: boolean;
+  /** Whether it's this player's turn, so the row should be in view while it's active. */
+  ready?: boolean;
   onActivate: () => void;
 }
 
@@ -138,6 +144,12 @@ export function WordPanel({
   // New hints are set down block by block, a row at a time; then each letter
   // they pin lifts out of its hint and slides up into the word.
   const ROW_MS = 450;
+  // From 3 letters placed, a hint lands as one, the harder the more there are.
+  const placed =
+    fresh === 1 && before && !cluesBelow
+      ? facts.known.filter((l, i) => l && !before.known[i]).length
+      : 0;
+  const heavy = placed >= 3;
   const dropDelay = (row: number, col: number) => `${(row - firstFresh) * ROW_MS + col * 60}ms`;
   const pinnedBy = (col: number) =>
     clues.findIndex((c, k) => k >= firstFresh && c.colors[col] === 'green');
@@ -157,18 +169,19 @@ export function WordPanel({
     if (fresh === 0 || !panelRef.current) return;
     if (cluesBelow) {
       // Its row goes there from the rack, and then the letters rise.
-      liftUp(panelRef.current, 360, panelRef.current.closest('main') ?? undefined);
+      liftUp(panelRef.current, 360, { hints: panelRef.current.closest('main') ?? undefined });
       return;
     }
-    let down = fresh * ROW_MS;
+    const row = panelRef.current.querySelectorAll('[data-row] .word-cells')[clues.length - 1];
     // Played while you watch (two phones): it comes over from your partner instead.
-    if (boardChanging()) {
-      const rows = panelRef.current.querySelectorAll('[data-row] .word-cells');
-      down = comeAcross(rows[clues.length - 1]);
-      holdKeys(down);
-    }
-    liftUp(panelRef.current, down);
-  }, [clues.length, fresh, cluesBelow]);
+    const watching = boardChanging();
+    let down = fresh * ROW_MS;
+    // On a screen that's just opening, it waits for the last one to clear.
+    if (heavy) down = slam(row, placed, watching ? 0 : 120);
+    else if (watching) down = comeAcross(row);
+    if (watching || heavy) holdKeys(down);
+    liftUp(panelRef.current, down, { thrown: heavy });
+  }, [clues.length, fresh, cluesBelow, placed, heavy]);
   // A wrong guess made while you watch comes over too.
   const missesRef = useRef(misses.length);
   useLayoutEffect(() => {
@@ -295,7 +308,7 @@ export function WordPanel({
                       key={n}
                       letter={letter}
                       state={STATE_OF[clue.colors[n] ?? 'grey']}
-                      delay={dropDelay(i, n)}
+                      delay={heavy ? undefined : dropDelay(i, n)}
                     />
                   ) : (
                     <Tile
@@ -380,12 +393,53 @@ function Chips({
   );
 }
 
-/** Scrolls the page just far enough that `row` clears the keys stuck to the bottom. */
-function showAboveKeys(row: HTMLElement) {
+/**
+ * Scrolls the page just far enough that `row` is in view, above the keys stuck to the bottom.
+ * With `glide`, it moves there smoothly.
+ */
+function showAboveKeys(row: HTMLElement, glide = false) {
   const keys = document.querySelector('.controls');
   if (!keys) return;
-  const hidden = row.getBoundingClientRect().bottom + 8 - keys.getBoundingClientRect().top;
-  if (hidden > 0) window.scrollBy(0, hidden);
+  const { top, bottom } = row.getBoundingClientRect();
+  const hidden = bottom + 8 - keys.getBoundingClientRect().top;
+  const by = hidden > 0 ? hidden : Math.min(0, top - 8);
+  if (by === 0) return;
+  window.scrollBy({ top: by, behavior: glide && !reducedMotion() ? 'smooth' : 'instant' });
+}
+
+/**
+ * Brings the row the keys type into up from behind them: at once when the player
+ * switches to it, and when their turn starts, after any new hint has been set down.
+ */
+function useRowInView(
+  rowRef: RefObject<HTMLElement | null>,
+  { active, ready = false }: PanelInput,
+): void {
+  const wasActiveRef = useRef(active);
+  useLayoutEffect(() => {
+    const switched = active && !wasActiveRef.current && !boardChanging();
+    wasActiveRef.current = active;
+    if (!active || !rowRef.current) return;
+    if (switched) {
+      showAboveKeys(rowRef.current, true);
+      return;
+    }
+    if (!ready) return;
+    let current = true;
+    const show = async () => {
+      // A screen that has just opened puts the page where it starts first.
+      await Promise.resolve();
+      const y = window.scrollY;
+      await allStill();
+      // A player who has scrolled meanwhile is looking at something else.
+      const moved = !reducedMotion() && window.scrollY !== y;
+      if (current && !moved && rowRef.current) showAboveKeys(rowRef.current, true);
+    };
+    void show();
+    return () => {
+      current = false;
+    };
+  }, [rowRef, active, ready]);
 }
 
 /**
@@ -407,6 +461,7 @@ function InputRow({ input }: { input: PanelInput }) {
   const total = inputCells(input);
   const cellsRef = useRef<HTMLSpanElement>(null);
   const lengthRef = useRef(word.length);
+  useRowInView(cellsRef, input);
   // A letter just placed flies in from its key.
   useLayoutEffect(() => {
     const grew = word.length > lengthRef.current;

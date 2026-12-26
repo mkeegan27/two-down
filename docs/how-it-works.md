@@ -11,7 +11,11 @@ One Worker serves the built web app as static files and handles `/api/*` itself,
 
 **On a first visit**, usually from a shared result, the start screen says what the game is and offers two things: a game with a friend, or a short solo round. The round (`apps/web/src/lib/solo.ts`) has fixed words that no daily or practice puzzle can use. Once a phone has been on a team or started a one-phone game, it opens on today's puzzle instead.
 
-**An invited friend's first turn**, on a phone that has never played, asks for one thing: a hint for their partner (`apps/web/src/screens/FirstTurn.tsx`). The hint they were given stays in view, but they can't guess yet, since one hint is rarely enough. Once they've played it, the screen with both words takes over.
+**An invited friend's first turn**, on a phone that has never played, asks for one thing: a hint for their partner (`apps/web/src/screens/FirstTurn.tsx`). The hint they were given stays in view, but they can't guess yet, since one hint is rarely enough. Once they've played it, the screen with both words takes over while they wait.
+
+**A new player's second turn** on two phones, for the friend and for whoever started the game, is taken a step at a time (`apps/web/src/screens/SecondTurn.tsx`). It's the first time they have a hint to go on and a choice to make. It shows their word and asks "Do you know your word?", with a button to give another hint and one to guess, and each opens a screen with just that to do. Back returns to the question, and letters already down stay. Someone who's already spelling when their turn comes isn't interrupted. After one such turn, every turn has both words up.
+
+**Help during a game.** The ⋯ menu on the turn screen opens How to play, and the letters already spelled stay where they are. Until a player has chosen between a hint and a guess, a turn with both words up has a line saying what a turn is ("Give Sam a hint, or guess your word."). That's a first turn on one phone, or going first on two before there's any hint. The phone remembers the choice: once on two phones, and once for each seat on one phone.
 
 When the invite has a hint in it, they play that turn before joining. `GET /api/join/:code/turn` sends their view of the game and checks the hint they spell, without storing anything. They give their name when they send it (`screens/SignHint.tsx`), which takes the seat and then plays the hint. If something goes wrong in between, their turn opens with the letters still on the rack.
 
@@ -23,11 +27,15 @@ Either way the schedule and the dictionary never ship in the static site.
 
 When you're both looking, you watch your partner's turn as it happens. Each letter they put down shows as a blank block where their word will go: a hint under your own word, a guess under theirs. Taking a letter back sends its block away. You see how many letters they have, never which, because a hint costs a turn and its letters shouldn't come free. Phones send only the count (`Spelling` in `protocol.ts`), and the room passes it on without keeping it.
 
+Either of you can knock while the other is looking, to say "I'm here". It's an Easter egg, so nothing on screen mentions it. Tap your tiles or any empty space, and the tiles on their screen give a small jump, nearest the tap first (`jostle` in `lib/motion.ts`). The keys never move. A phone sends one knock every 1.2 seconds at most, and the room passes it on only to a partner who's looking.
+
 When they play, the blocks turn straight and pop off the letters (`comeAcross` in `lib/motion.ts`). A wrong guess is then shaken and struck through. Your partner's word is never taken as a guess, since the miss would show it to them: you're told whose word it is, and it's still your turn (`partners-word` in `game.ts`). A move that comes while your screen is off plays when you look, with its letters brought over the top of the screen. Nothing waits for any of this, so you can start typing right away.
+
+The more letters of your word a hint places, the harder it lands (`slam` in `lib/motion.ts`). Up to two, it's set down tile by tile. Three come down as one word and shake the blocks around them. From four, the whole word hangs over its row and slams, and everything on the table jumps, a little higher with each letter. The hit throws the letters it placed up into your word. Only letters that are new to you count. If you watched it being spelled, it's the blank blocks that rise and slam, so you don't know what's under them until they hit. With Reduce Motion on, the hint is just there.
 
 You don't have to be on at the same time. While you wait, you can try out your next hint or guess; nothing is sent until you play it. If your partner isn't looking, a button texts them a link to the game, and the bell turns on notifications for when they've played. A game left unfinished at midnight can still be finished the next day, above the new puzzle.
 
-The Back arrow over a game goes back to the start screen partway through a game (`leaveGame` in `store.ts`). It also leaves the room, so the partner sees that nobody is looking and their next move can send a notification. The game, and a hint or guess being tried out, are there on the way back in.
+The Back arrow over a game goes back to the start screen partway through a game (`leaveGame` in `store.ts`). It also leaves the room, so the partner sees that nobody is looking and their next move can send a notification. The game, and a hint or guess being tried out, are there on the way back in. On screens other than a game, the Back arrow stays at the top while the page scrolls.
 
 Notifications are standard web push (`packages/pair/src/server/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
 
@@ -45,25 +53,27 @@ Once one of you has solved, either of you can pass (`canPass` in `packages/game/
 
 When the last word goes in, the letters each player has been holding burst into the words they've solved, and the two words meet with a bump (`screens/Win.tsx`). Then the results come up. It plays by itself, takes about three seconds, and a tap skips it. On two phones, the letters you held leap off the top of your screen and your own word drops in from the top, so it reads the same wherever the two of you sit. Then your partner's word comes in to meet yours, and both phones end on both words. Each phone works the flights out from the words alone (`lib/burst.ts`), so nothing extra is sent. A partner who was away sees it the first time they open the game. With Reduce Motion on, the results come up right away.
 
-The results end on tomorrow: who goes first, and when the puzzle opens. If that's your partner, a button turns on notifications for when they've played (`components/NextPuzzle.tsx`). A game finished after midnight points to today's puzzle instead.
+The results end on tomorrow: who goes first, and when the puzzle opens. If that's your partner, a button turns on notifications for when they've played (`components/NextPuzzle.tsx`). A game finished after midnight points to today's puzzle instead. If your partner leaves the team while you're looking, their name stays on the game, and the end of the results offers a link to invite them back (`components/PartnerLeft.tsx`).
 
 ## Playing with several people
 
-The day's puzzle is the same for everyone, so once you've played it with one person it's spoiled for the next. Seeing it at all is enough, since your partner's word is in front of you from the start. So nobody is ever given a puzzle twice, with anyone, and the app never has to explain why: the button is the same, and the start screen has the date for a title, with the puzzle's number only when it's the day's.
+The day's puzzle is the same for everyone, so once you've played it with one person it's spoiled for the next. Seeing it at all is enough, since your partner's word is in front of you from the start. So nobody is ever given a puzzle twice, with anyone, and the app never has to explain why: the button is the same, and today's card is headed by whose turn it is, with the date over it and the puzzle's number only when it's the day's.
 
-- **Each player has one list** of the puzzles they've been given, in a `Player` Durable Object (`apps/server/src/player.ts`) found by a random token in an httpOnly cookie. Words are held on both players' lists before either sees them (`apps/server/src/words.ts`). A new phone that takes over a seat, or an iPhone's Home Screen app, joins the list its player already has.
+- **Each player has one list** of the puzzles they've been given, in a `Player` Durable Object (`apps/server/src/player.ts`) found by a random token in an httpOnly cookie. Words are held on both players' lists before either sees them (`apps/server/src/words.ts`). An iPhone's Home Screen app joins the list its player already has. A new phone that takes over a seat by link gets a copy of it instead, without the Down to one scores, because anyone could have opened that link.
 - **An invite never has the day's puzzle in it.** Its hint is for 6-letter words from a third of the pool that's kept for invites, because nobody knows yet who will open it or what they've played. The day's puzzle comes next, if it's still new to both.
 - **Partners you already have** get the day's puzzle if it's new to both of you. Otherwise the game has 6-letter words that are.
 - **If a friend has seen the words in an invite**, it opens without the hint. They go first, on new words.
-- **A link without a hint** has no words until someone joins. Whoever sent it goes first.
+- **A link without a hint** has no words until someone joins. Whoever joins goes first, so they have something to do right away. The game opens by itself on the invite screen. Anywhere else, the sender stays where they are, and the start screen says who joined (`joinedElsewhere` in `store.ts`).
 - **Two people are only ever one team.** Inviting each other, or sending a partner a new link, puts the game on the team they have, and phones that were on the other one follow it there.
-- **A used link** says someone got there first. It tells a player who’s opened it somewhere new to ask its sender for another link, which moves their seat there, and offers anyone else to leave the sender a hint. Where the game is already saved, the link goes straight back to it.
+- **A used link** says someone got there first. It tells a player who’s opened it somewhere new to ask its sender for another link, which moves their seat there, and where to find it (Your team). It offers anyone else to leave the sender a hint. Where the game is already saved, the link goes straight back to it.
+- **A link into a game** (`/play`, from the menu or a waiting turn) only opens it where it’s saved. Anywhere else, it says where the partner can make a link that moves the seat.
 - **One game a day with each partner counts** toward stats and streaks, the day's or an invite's. If they play both, the day's stands. Each saved result notes how long the words were, though stats don't split by it.
+- **Picking another partner** on the start screen only changes what's in today's card. What one partner has and another doesn't, like a game from yesterday to finish, is at the foot of the card, which opens up to fit it and closes again (`components/Opens.tsx`).
 - **When someone has had every puzzle there is**, they get the one they had longest ago.
 
 `apps/server/src/partners.test.ts` has a test for each order people can join in, and `partners-orders.test.ts` tries every short order, then random long ones with four people acting at once. `ORDER_STEPS` and `ORDER_RUNS` make it look further.
 
-Three things it can't know without accounts. A partner who opens a link in a browser they've never played in looks new. So does the second person on a shared phone. And if three people all play each other in one day, one of the pairs gets other words, because the day's puzzle can't be new to both twice.
+Four things it can't know without accounts. A partner who opens a link in a browser they've never played in looks new. So does the second person on a shared phone. While someone moves to a new phone one team at a time, each phone only knows what's been played on it since. And if three people all play each other in one day, one of the pairs gets other words, because the day's puzzle can't be new to both twice.
 
 ## Extra games
 
@@ -73,7 +83,7 @@ The words are always new to both, from the same lists.
 
 ## Games you've finished
 
-**Your games** on the start screen opens "You & Sam": the pair's main numbers, then every game they've finished, newest first, with both words and how many turns they took (`screens/Games.tsx`). Extra games are on the list too, though they stay out of the numbers. Each game opens its results, and **All stats** opens the rest of the numbers. The button at the top plays the next game with them (`components/PlayButton.tsx`, the same one the start screen has).
+**Your games** on the start screen opens "You & Sam": the pair's main numbers, then every game they've finished, newest first, with both words and how many turns they took (`screens/Games.tsx`). A word nobody solved is gray and struck through. Extra games are on the list too, though they stay out of the numbers. Each game opens its results, and **All stats** opens the rest of the numbers. The button at the top plays the next game with them (`components/PlayButton.tsx`, the same one the start screen has).
 
 The team keeps which games are finished, and each game's own room keeps its words and turns, so a list comes from both (`finishedGames` in `apps/server/src/teams.ts`). It's sent 20 games at a time, so a long history doesn't wake every room. A game that's still going is never on it.
 
@@ -81,9 +91,15 @@ The team keeps which games are finished, and each game's own room keeps its word
 
 A page takes its final shape at once, with a blank block over each thing that's still on its way. The blocks lie askew and lift one at a time. When the answer comes, each turns straight and pops off, with the number or letter already underneath (`Blank` in `packages/ui`). Where the page's shape depends on the answer, as with an invite, the logo's letters drop down their column instead (`WaitingPage`). `index.html` draws the same thing while the app itself loads.
 
-A button that needs the server goes down and stays down until there's an answer (`GoButton`). A word being checked or sent has its tiles tapped along the row. If a two-phone game loses its connection, only Play goes down, since the rest still works. A connection can also die without closing, so a move with no answer after 10 seconds connects again, and the word stays on the rack unless the server already has it.
+A button that needs the server goes down and stays down until there's an answer (`GoButton`). A word being checked or sent has its tiles tapped along the row. Tiles turning straight or teal aren’t a wait, so the button says nothing while they do. If a two-phone game loses its connection, only Play goes down, since the rest still works. A connection can also die without closing, so a move with no answer after 10 seconds connects again, and the word stays on the rack unless the server already has it.
 
 Quick answers show no words. After 4 seconds a wait says it's still trying, and after 10 a request gives up, so the screen can say what went wrong. The start and stats screens open on what they last showed, kept on the phone. With Reduce Motion on, nothing moves and a short line says it's loading.
+
+When the site has used up what its Cloudflare plan allows in a day, screens say 2 Down is full and when to try again: midnight UTC, in the player's own time. The server says so when its storage stops answering (`apps/server/src/full.ts`), and the app also knows Cloudflare's own error 1027, which arrives in the server's place (`fullIn` in `apps/web/src/lib/api.ts`). At a spending limit on a paid plan it only says to try later, since that has no set end.
+
+## Light and dark
+
+The game follows the phone, and the menu can pin light or dark (`apps/web/src/lib/theme.ts`). Pick one and the new colors open out from the option you tapped until they fill the screen. When it's the phone that switches, one fades into the other. With Reduce Motion on, they change at once.
 
 ## Down to one
 
@@ -91,7 +107,7 @@ A game for one player (`/down-to-one`). You see a word, and thousands of everyda
 
 Down to one keeps your scores on the server, with your list of puzzles (`apps/server/src/down-to-one.ts`, `player.ts`). They go by the same cookie, so they're on every phone the server knows is yours, and a phone whose cookies are cleared starts over. The server plays the hints behind a score again before keeping it. The phone has a copy (`loadSolo` in `apps/web/src/lib/storage.ts`), so the game never waits: opening it brings the two up to date (`lab/solo/sync.ts`), and a score that couldn't be sent goes along then. Fewer hints is better, and then fewer letters, so a word done in one hint can still be beaten with a shorter one. `/down-to-one/words` lists your words with your best hint for each, and opening one shows every best you've had and what's left to aim for: `fewest` in `solo.json` is the length of the shortest familiar hint. The daily's words don't have one, because working it out on a phone takes too long. The results don't list hints that would do better, since that would spoil another go.
 
-The start screen has a row for the game (`components/SoloRow.tsx`). Once you've cleared a word, it turns into a card with the main button while your partner has the move. Someone who's never played 2 Down doesn't see it: their first screen is about playing with a friend. The game is a separate file, downloaded when it's opened, and it opens in place like any other screen (`lib/lab.ts`).
+The start screen has a row for the game (`components/SoloRow.tsx`). It stays a row whoever's turn it is, so the screen doesn't move when the turn changes. Once you've cleared a word, the button into your game with a partner turns plain while they have the move, and reads **See your game**. Someone who's never played 2 Down doesn't see it: their first screen is about playing with a friend. The game is a separate file, downloaded when it's opened, and it opens in place like any other screen (`lib/lab.ts`).
 
 ## The lab
 

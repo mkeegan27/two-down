@@ -29,7 +29,7 @@ import { Player } from '../player.ts';
 import { extraRoomName, roomName } from '../referee.ts';
 import { extraKey, type TeamRecord } from '../teams.ts';
 import { dayKey, ownKey, type PuzzleKey } from '../words.ts';
-import { fakeObjects, type FakeSocket, type Namespace } from './cloudflare.ts';
+import { fakeObjects, FakeSocket, type Namespace } from './cloudflare.ts';
 
 const ORIGIN = 'https://two-down.test';
 
@@ -342,6 +342,17 @@ export class Phone {
     return new Phone(this.person);
   }
 
+  /** Another phone with the cookies this one has now. */
+  copy(): Phone {
+    const phone = this.another();
+    for (const [name, value] of this.cookies) phone.cookies.set(name, value);
+    return phone;
+  }
+
+  async leave(teamId: string): Promise<void> {
+    await this.ask(`/api/team/leave?team=${teamId}`, {});
+  }
+
   /** Brings this phone's teams over to `other`, as the Home Screen app's code does. */
   async bringTo(other: Phone): Promise<void> {
     const { code } = await this.read<{ code: string }>('/api/teams/code', {});
@@ -441,6 +452,11 @@ export class Room {
       );
       await this.send({ kind: 'hint', word: HINTS.find((w) => !said.includes(w)) ?? '' });
     }
+  }
+
+  /** Whether the server still has this phone's connection. */
+  get open(): boolean {
+    return this.socket.readyState === FakeSocket.OPEN;
   }
 
   close(): void {

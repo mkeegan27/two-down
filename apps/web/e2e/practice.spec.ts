@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import type { PlayerView, ServerMessage } from '@two-down/game';
 import { PRACTICE_ADMIN_TOKEN } from '../playwright.config';
-import { opened, WIN } from './sample';
+import { knowsTurns, opened, WIN } from './sample';
 
 /**
  * Practice mode, end to end on the real Worker: a practice link unlocks one
@@ -26,6 +26,7 @@ async function phone(browser: Browser, info: TestInfo) {
     timezoneId: 'UTC',
   });
   const page = await context.newPage();
+  await knowsTurns(page);
   const views: PlayerView[] = [];
   page.on('websocket', (ws) => {
     ws.on('framereceived', (frame) => {
