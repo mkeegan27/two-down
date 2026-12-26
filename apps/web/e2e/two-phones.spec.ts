@@ -17,7 +17,7 @@ import {
   type PuzzleList,
   type PuzzleWord,
 } from '@two-down/game';
-import { opened, playedBefore, shortHint, WIN } from './sample';
+import { knowsTurns, opened, playedBefore, shortHint, WIN } from './sample';
 
 /**
  * Two phones, two browser contexts with their own cookies, one real Worker
@@ -95,6 +95,7 @@ async function phone(browser: Browser, info: TestInfo) {
     timezoneId: 'UTC',
   });
   const page = await context.newPage();
+  await knowsTurns(page);
   /** Every message the server sent this phone, as received. */
   const received: string[] = [];
   page.on('websocket', (ws) => {

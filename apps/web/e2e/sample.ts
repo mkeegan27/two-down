@@ -34,6 +34,13 @@ export async function playedBefore(page: Page) {
   });
 }
 
+/** Marks this phone's player as one who knows how turns go, so none of them is guided. */
+export async function knowsTurns(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('2down:learned', '["two-phones"]');
+  });
+}
+
 /** Waits for every screen, tile and key animation to finish. */
 export async function settle(page: Page) {
   await page.evaluate(() => {
