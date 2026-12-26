@@ -97,7 +97,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithPartners(page);
     await page.locator('.who-turn').waitFor();
   },
-  // It's Sam's move, on a phone that has played Down to one. With two partners it stays a slim row.
+  // It's Sam's move, on a phone that has played Down to one.
   partnerstheirs: async (page) => {
     await soloScores(page);
     await openWithPartners(page);
@@ -610,7 +610,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   solowait: async (page) => {
     await soloScores(page);
     await openWithTeam(page, { waiting: false }, viewFor(opened, 2));
-    await page.getByRole('heading', { name: 'While you wait for Sam' }).waitFor();
+    await page.getByRole('button', { name: 'See your game' }).waitFor();
   },
   whatfits: async (page) => {
     await page.goto('/lab/what-fits/2');

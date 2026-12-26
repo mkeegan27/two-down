@@ -104,8 +104,6 @@ function Today() {
   // As it was when the screen opened, like the row itself.
   const solo = useMemo(maySoloLead, []);
   const soloFirst = waiting !== null && solo;
-  // The card only with one partner: with more, switching between them would reshape the screen.
-  const soloCard = soloFirst && all.length === 1;
   useEffect(() => void findScores(), []);
 
   const onePhone = !game.value
@@ -290,7 +288,7 @@ function Today() {
         )}
       </section>
 
-      <SoloRow waitingFor={soloCard ? waiting : null} />
+      <SoloRow />
 
       {label && (
         <div class="home-more">
