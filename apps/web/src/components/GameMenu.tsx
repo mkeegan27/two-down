@@ -2,7 +2,7 @@ import type { TeamInfo } from '@two-down/game';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GiveUp } from './GiveUp';
 import { HowToPlay } from './HowToPlay';
-import { notice, openPractice, practiceVisible, screen, teams } from '../store';
+import { openPractice, practiceVisible, showTeams, teams } from '../store';
 import { NudgePartner } from './NudgePartner';
 import { ThemePicker } from './ThemePicker';
 
@@ -73,14 +73,7 @@ export function GameMenu({
           <ThemePicker />
           <NudgePartner of={nudge} />
           {teamsLink && (teams.value?.length ?? 0) > 0 && (
-            <button
-              type="button"
-              class="button button--bare menu-item"
-              onClick={() => {
-                notice.value = null;
-                screen.value = 'team-settings';
-              }}
-            >
+            <button type="button" class="button button--bare menu-item" onClick={showTeams}>
               {(teams.value?.length ?? 0) > 1 ? 'Your teams' : 'Your team'}
             </button>
           )}

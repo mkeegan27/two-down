@@ -1563,6 +1563,83 @@ test('drops the used link from your team when a partner joins', async ({ browser
   await Promise.all([s.close(), m.close()]);
 });
 
+test('drops the used link when a partner joins while the invite is on screen', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await playedBefore(m.page);
+  const link = await invite(s.page, 'Sam');
+
+  await m.page.goto(new URL(link).pathname);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: 'Your team' }).click();
+  await expect(s.page.getByRole('button', { name: 'Make a link for Maya' })).toBeVisible();
+  await expect(s.page.locator('.invite-link-url')).toHaveCount(0);
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('drops the used link once a partner’s new phone has taken it', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  const next = await phone(browser, info);
+  await pair(s.page, m.page);
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: 'Your team' }).click();
+  await s.page.getByRole('button', { name: 'Make a link for Maya' }).click();
+  const link = (await s.page.locator('.invite-link-url').textContent()) ?? '';
+
+  await next.page.goto(new URL(link).pathname);
+  await next.page.getByLabel('Your name').fill('Maya');
+  await next.page.getByRole('button', { name: 'Join Sam' }).click();
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/moved/i);
+
+  // Back to the start screen and in again, as after sending the link.
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: 'Your team' }).click();
+  await expect(s.page.getByRole('button', { name: 'Make a link for Maya' })).toBeVisible();
+  await expect(s.page.locator('.invite-link-url')).toHaveCount(0);
+  await Promise.all([s.close(), m.close(), next.close()]);
+});
+
+test('asks for a new link, not the used one, when the partner leaves mid-game', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await playedBefore(m.page);
+  await s.page.goto('/');
+  const link = await inviteWithHint(s.page);
+  await s.page.goto('/');
+  await s.page.getByRole('button', { name: 'See your invite' }).click();
+  await opened(s.page, 'Your hint is ready to send');
+
+  await m.page.goto(`/join/${link}`);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Play with Sam' }).click();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
+
+  await m.page.getByRole('button', { name: 'Back' }).click();
+  await m.page.getByRole('button', { name: 'Menu' }).click();
+  await m.page.getByRole('button', { name: 'Your team' }).click();
+  await m.page.getByRole('button', { name: 'Leave this team' }).click();
+  await m.page.getByRole('button', { name: 'Leave', exact: true }).click();
+
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText('Invite your partner');
+  await expect(s.page.getByRole('button', { name: 'Make a new link' })).toBeVisible();
+  await expect(s.page.locator('.invite-link-url')).toHaveCount(0);
+  await Promise.all([s.close(), m.close()]);
+});
+
 test('plays with someone new without losing the saved partner', async ({ browser }, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);
