@@ -34,7 +34,7 @@ The token is the `PRACTICE_ADMIN_TOKEN` repository secret, which the deploy job 
 
 ## Metrics
 
-A private page shows how many pairs play, how many come back the next day and a week later, and how many games get finished and solved, and how many people have tried an extra game. Get its link, then open it on your phone, which remembers it:
+A private page shows how many pairs play, how many come back the next day and a week later, how many games get finished and solved, and how many people have tried an extra game. For Down to one it shows how many people play, how many come back, how many clear a word and how many words they clear a day. Get its link, then open it on your phone, which remembers it:
 
 ```sh
 PRACTICE_ADMIN_TOKEN=... pnpm metrics:link

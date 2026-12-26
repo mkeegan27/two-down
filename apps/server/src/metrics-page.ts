@@ -17,14 +17,24 @@ const dayLabel = (date: string) =>
 const stat = (label: string, value: string | number, note: string) =>
   `<div><dt>${label}</dt><dd class="value">${value}</dd><dd class="note">${note}</dd></div>`;
 
+type Day = readonly [date: string, ...counts: number[]];
+
+const table = (id: string, title: string, columns: readonly string[], days: readonly Day[]) =>
+  `<h2 id="${id}">${title}</h2>
+<table aria-labelledby="${id}">
+<thead><tr><th scope="col">Day</th>${columns.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead>
+<tbody>${days
+    .map(
+      ([date, ...counts]) =>
+        `<tr><th scope="row">${dayLabel(date)}</th>${counts.map((n) => `<td>${n}</td>`).join('')}</tr>`,
+    )
+    .join('')}</tbody>
+</table>`;
+
 /** The page. Plain HTML with no script. Everything in it is a number or a date, so nothing needs escaping. */
 export function metricsPage(r: MetricsReport): string {
-  const rows = r.days
-    .map(
-      (d) =>
-        `<tr><th scope="row">${dayLabel(d.date)}</th><td>${d.newPairs}</td><td>${d.played}</td><td>${d.solved}</td></tr>`,
-    )
-    .join('');
+  const days = r.days.map((d) => [d.date, d.newPairs, d.played, d.solved] as const);
+  const soloDays = r.solo.days.map((d) => [d.date, d.newPeople, d.played, d.cleared] as const);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -59,6 +69,7 @@ ${stat('Tried one', r.extras.people, 'people')}
 ${stat('Pairs', r.extras.pairs, `of ${r.pairs} have tried one`)}
 ${stat('Games', r.extras.games, `${r.extras.finished} finished`)}
 </dl>
+${table('days', 'Last two weeks', ['New pairs', 'Played', 'Solved'], days)}
 <h2>Down to one</h2>
 <dl>
 ${stat('Playing today', r.solo.playedToday, 'people')}
@@ -66,14 +77,13 @@ ${stat('Playing this week', r.solo.playedThisWeek, 'people, last 7 days')}
 ${stat('All players', r.solo.people, 'people')}
 ${stat('The next day', percent(r.solo.nextDay), outOf(r.solo.nextDay, 'came back'))}
 ${stat('A week later', percent(r.solo.weekLater), outOf(r.solo.weekLater, 'came back'))}
+${stat('Any later day', percent(r.solo.anotherDay), outOf(r.solo.anotherDay, 'came back'))}
+${stat('Cleared a word', percent(r.solo.clearedAny), r.solo.people === 0 ? 'Nobody has played yet' : outOf(r.solo.clearedAny, 'players'))}
+${stat('Words a day', r.solo.wordsPerDay === null ? '–' : r.solo.wordsPerDay.toFixed(1), 'per person playing')}
 ${stat('Words cleared', r.solo.inOne.of, `${r.solo.inOne.count} in one hint`)}
 </dl>
-<h2 id="days">Last two weeks</h2>
-<table aria-labelledby="days">
-<thead><tr><th scope="col">Day</th><th scope="col">New pairs</th><th scope="col">Played</th><th scope="col">Solved</th></tr></thead>
-<tbody>${rows}</tbody>
-</table>
-<p>Counts two-phone daily games. Coming back is measured from a pair’s first game, on exactly the next day and exactly seven days later. One-phone and practice games aren’t counted. Extra games appear only under their own heading: someone has tried one once they’ve taken a turn in it, and a person playing with two partners counts once for each. Someone plays Down to one when they give a hint, and a word counts the first time they clear it.</p>
+${table('solo-days', 'Down to one, last two weeks', ['New', 'Played', 'Cleared'], soloDays)}
+<p>Counts two-phone daily games. Coming back is measured from a pair’s first game, on exactly the next day and exactly seven days later. One-phone and practice games aren’t counted. Extra games appear only under their own heading: someone has tried one once they’ve taken a turn in it, and a person playing with two partners counts once for each. Someone plays Down to one when they give a hint, and a word counts the first time they clear it, so going back to beat a score isn’t counted.</p>
 </main>
 </body>
 </html>`;
