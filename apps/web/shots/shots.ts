@@ -97,6 +97,23 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithPartners(page);
     await page.locator('.who-turn').waitFor();
   },
+  // It's Sam's move, on a phone that has played Down to one. With two partners it stays a slim row.
+  partnerstheirs: async (page) => {
+    await soloScores(page);
+    await openWithPartners(page);
+    await page.route('**/api/team/today?*', (route) =>
+      route.fulfill({
+        json: {
+          date: SAMPLE.date,
+          view: route.request().url().includes('team=other') ? viewFor(opened, 2) : LIVE_VIEW,
+          yesterday: null,
+          extra: null,
+        },
+      }),
+    );
+    await page.reload();
+    await page.getByRole('button', { name: 'See your game' }).waitFor();
+  },
   // With today's puzzle already played with someone else, a partner's game has words of its own.
   partnersown: async (page) => {
     await openWithPartners(page);

@@ -24,6 +24,7 @@ import type { TodayGames } from '../lib/api';
 import { isOver, unlessFull } from '../lib/describe';
 import { knowledge } from '../lib/knowledge';
 import { nextGame, partnerName } from '../lib/next-game';
+import { dissolveNext } from '../lib/transition';
 import { findScores } from '../lib/lab';
 import { turnsSeen } from '../lib/storage';
 import {
@@ -99,7 +100,8 @@ function Today() {
   const waiting = t && theirMove ? partnerName(t) : null;
   // As it was when the screen opened, like the row itself.
   const solo = useMemo(maySoloLead, []);
-  const soloFirst = waiting !== null && solo;
+  // Only with one partner: with more, switching between them would reshape the whole screen.
+  const soloFirst = waiting !== null && solo && all.length === 1;
   useEffect(() => void findScores(), []);
 
   const onePhone = !game.value
@@ -167,6 +169,7 @@ function Today() {
                         name="playing-with"
                         checked={team.id === t?.id}
                         onChange={() => {
+                          dissolveNext();
                           pickHomeTeam(team.id);
                         }}
                       />
@@ -225,7 +228,7 @@ function Today() {
                 </p>
               </>
             ) : (
-              <PlayButton t={t} quiet={soloFirst} />
+              <PlayButton t={t} quiet={soloFirst || (all.length > 1 && theirMove)} />
             )}
             {t && partnerJoined(t) && (
               <p class="today-status muted small">
@@ -271,7 +274,7 @@ function Today() {
       </section>
 
       {isOver(view) && <ExtraGame t={t} />}
-      <SoloRow waitingFor={waiting} />
+      <SoloRow waitingFor={soloFirst ? waiting : null} />
 
       {label && (
         <div class="home-more">

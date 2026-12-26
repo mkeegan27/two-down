@@ -1799,6 +1799,13 @@
   animation-delay: 50ms;
 }
 
+/* Staying on the screen (another partner picked): in step, so the unchanged parts don't flicker. */
+.swapping::view-transition-old(root),
+.swapping::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-delay: 0s;
+}
+
 @keyframes turn-in {
   from {
     transform: translateY(6px);
@@ -2024,6 +2031,11 @@
   text-align: center;
 }
 
+/* The card is as light as a plain block, so its own are the page's color. */
+.today-card .button:not(.button--primary, .button--blank, .button--going) {
+  background: var(--color-bg);
+}
+
 /* A game beside today's, in a quiet row: yesterday's unfinished one, or an extra one. */
 .yesterday {
   display: flex;
@@ -2136,13 +2148,16 @@
   cursor: pointer;
 }
 
-/* It's your turn with them. */
+/* It's your turn with them. On the corner, so picking a chip doesn't change its width. */
 .who-turn {
-  width: 0.55rem;
-  height: 0.55rem;
-  margin-left: 2px;
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 0.65rem;
+  height: 0.65rem;
   border-radius: 50%;
   background: var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-surface);
 }
 
 /* Picked: outlined, so it doesn't read as another dark button beside Play. */
