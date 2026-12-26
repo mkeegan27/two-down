@@ -1479,6 +1479,86 @@ test('calls a partner already on the team straight into today’s game', async (
   await Promise.all([s.close(), m.close()]);
 });
 
+test('stays on the start screen when a partner joins, and says they did', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await playedBefore(m.page);
+  const link = await invite(s.page, 'Sam');
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await opened(s.page, '2 Down');
+  await expect(s.page.getByRole('radio', { name: 'New partner' })).toBeChecked();
+
+  await m.page.goto(new URL(link).pathname);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+
+  await expect(s.page.getByText('Maya joined and goes first.')).toBeVisible();
+  await expect(s.page.getByRole('radio', { name: 'Maya' })).toBeChecked();
+  await expect(s.page.getByRole('heading', { level: 1, name: '2 Down' })).toBeVisible();
+  await expectNoAxeViolations(s.page);
+
+  // The game opens when Sam asks for it. After that, it isn't news.
+  await s.page.getByRole('button', { name: /^(Play with Maya|See your game)$/ }).click();
+  await opened(s.page, 'Maya’s turn');
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await opened(s.page, '2 Down');
+  await expect(s.page.getByText('Maya goes first.')).toBeVisible();
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('leaves you in Down to one when a partner joins', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await playedBefore(m.page);
+  const link = await invite(s.page, 'Sam');
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Play Down to one' }).click();
+  await expect(
+    s.page.getByRole('heading', { level: 1, name: /words are possible$/ }),
+  ).toBeFocused();
+  await s.page.keyboard.type('thr');
+
+  await m.page.goto(new URL(link).pathname);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+
+  // Sam hears about it, and the board and its letters are as they were.
+  await expect(s.page.getByRole('status').filter({ hasText: 'Maya joined.' })).toBeAttached();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/words are possible$/);
+  await s.page.keyboard.type('ead');
+  await s.page.keyboard.press('Enter');
+  const hints = s.page.getByRole('list', { name: 'Your hints' }).getByRole('listitem');
+  await expect(hints).toHaveCount(1);
+
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await opened(s.page, '2 Down');
+  await expect(s.page.getByText('Maya joined and goes first.')).toBeVisible();
+
+  await Promise.all([s.close(), m.close()]);
+});
+
+test('drops the used link from your team when a partner joins', async ({ browser }, info) => {
+  const s = await phone(browser, info);
+  const m = await phone(browser, info);
+  await playedBefore(m.page);
+  const link = await invite(s.page, 'Sam');
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await s.page.getByRole('button', { name: 'Menu' }).click();
+  await s.page.getByRole('button', { name: /^Your teams?$/ }).click();
+  await expect(s.page.locator('.invite-link-url')).toBeVisible();
+
+  await m.page.goto(new URL(link).pathname);
+  await m.page.getByLabel('Your name').fill('Maya');
+  await m.page.getByRole('button', { name: 'Join Sam' }).click();
+
+  await expect(s.page.getByText('Maya').first()).toBeVisible();
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/^Your teams?$/);
+  await expect(s.page.locator('.invite-link-url')).toHaveCount(0);
+  await Promise.all([s.close(), m.close()]);
+});
+
 test('plays with someone new without losing the saved partner', async ({ browser }, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);

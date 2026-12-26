@@ -32,6 +32,7 @@ import {
   firstVisit,
   game,
   homeTeam,
+  justJoined,
   loadToday,
   localOver,
   notice,
@@ -338,6 +339,12 @@ type Hint = Extract<Turn, { kind: 'hint' }>;
 function statusLine(t: TeamInfo, view: PlayerView | null): string {
   const name = partnerName(t) ?? 'Your partner';
   if (!view || view.turns.length === 0) {
+    if (justJoined.value === t.id) {
+      if (!view) return `${name} joined.`;
+      return currentSeat(view) === view.seat
+        ? `${name} joined. You go first.`
+        : `${name} joined and goes first.`;
+    }
     if (!view) return 'Not started yet.';
     return currentSeat(view) === view.seat ? 'You go first.' : `${name} goes first.`;
   }

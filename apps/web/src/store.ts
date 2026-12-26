@@ -193,6 +193,8 @@ export const todayViews = signal<ReadonlyMap<string, PlayerView | null>>(
 export const extraViews = signal<ReadonlyMap<string, PlayerView | null>>(
   new Map(lastGames.map(([id, g]) => [id, g.extra])),
 );
+/** The team whose partner joined while this phone was doing something else, until its game is opened. */
+export const justJoined = signal<string | null>(null);
 /** Whether each team has the day's puzzle today, or words of its own because one of them has had it. */
 const dailies = signal<ReadonlyMap<string, boolean>>(
   new Map(lastGames.map(([id, g]) => [id, g.daily])),
@@ -659,6 +661,7 @@ export async function rollOver(): Promise<void> {
       extraViews.value = new Map();
       dailies.value = new Map();
       yesterdayGames.value = new Map();
+      justJoined.value = null;
     });
   }
   if (GAME_SCREENS.has(shownUnderPage())) return;
@@ -1576,6 +1579,7 @@ function openExtra(t: TeamInfo, n: number): void {
  */
 function enterRoom(t: TeamInfo, day = t.today, extra: number | null = null): void {
   playMode.value = 'live';
+  if (justJoined.value === t.id) justJoined.value = null;
   if (!partnerJoined(t)) screen.value = 'invite';
   if (socket && extraNumber.value === extra && (extra !== null || roomDate.value === day)) {
     // Already connected: show what we have.
@@ -1869,12 +1873,20 @@ function onRoomMessage(message: ServerMessage): void {
   // The first view, or the partner just joined: open the game.
   if (!before || (!wasPaired && bothSeated(message.team))) {
     busy.value = false;
-    // Joining another game by code: don't pull them out of it. This one waits on the home screen.
+    // Only the invite screen waits for the partner. Anywhere else, don't pull them out of what
+    // they're doing: the game waits on the start screen.
     // (`join` clears the code before opening the room, so a friend who just joined is still taken in.)
+    const at = shownUnderPage();
     const elsewhere =
-      screen.value === 'code' || (screen.value === 'join' && joinCode.value !== null);
+      at === 'code' ||
+      (at === 'join' && joinCode.value !== null) ||
+      (wasWaiting && at !== 'invite' && !GAME_SCREENS.has(at));
     if (!bothSeated(message.team)) {
       if (!elsewhere) screen.value = 'invite';
+      return;
+    }
+    if (elsewhere && wasWaiting) {
+      joinedElsewhere(message.team);
       return;
     }
     const joined = wasWaiting ? `${names.value[partner.value]} joined. ` : '';
@@ -1943,6 +1955,23 @@ function onRoomMessage(message: ServerMessage): void {
     } else if (over.value) screen.value = 'results';
     else announce(`${describeTurn(latest, names.value)} ${turnLine()}`);
   }
+}
+
+/**
+ * The partner joined while this phone was doing something else. The start
+ * screen says so, and the phone leaves the room, as in `leaveGame`.
+ */
+function joinedElsewhere({ names: known }: TeamView): void {
+  const t = team.value;
+  if (!t) return;
+  announce(`${known[partnerOf(t.seat)] ?? 'Your partner'} joined.`);
+  // Their link is used up.
+  keepTeam({ ...t, invite: null, shortCode: null });
+  if (!t.practice) {
+    justJoined.value = t.id;
+    void loadToday(t.id);
+  }
+  leaveRoom();
 }
 
 function bothSeated(t: TeamView): boolean {
