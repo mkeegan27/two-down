@@ -23,8 +23,8 @@ export function ThemePicker() {
               name="theme"
               value={value}
               checked={themeChoice.value === value}
-              onChange={() => {
-                setTheme(value);
+              onChange={(event) => {
+                setTheme(value, event.currentTarget);
               }}
             />
             <span>{label}</span>

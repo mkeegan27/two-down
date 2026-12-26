@@ -1822,6 +1822,46 @@ html:has(.screen:not(.turn) > .screen-bar) {
   animation-delay: 50ms;
 }
 
+/*
+ * Switching between light and dark (`recolor` in lib/transition.ts). The page
+ * stays where it is, and the new colors open out from the option tapped, or
+ * fade in when it's the phone that switched.
+ */
+:root[data-recolor]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-recolor]::view-transition-new(root) {
+  animation: recolor-fade 400ms ease-out backwards;
+  mix-blend-mode: normal;
+}
+
+:root[data-recolor='open']::view-transition-new(root) {
+  animation: recolor-open 520ms cubic-bezier(0.45, 0, 0.2, 1) backwards;
+}
+
+/* The new colors arrive finished, rather than each button changing at its own pace. */
+:root[data-recolor] * {
+  transition: none !important;
+}
+
+@keyframes recolor-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* It ends just past the edges, so its corners stay round until they're off the screen. */
+@keyframes recolor-open {
+  from {
+    clip-path: inset(var(--recolor-from) round 0.5rem);
+  }
+  to {
+    clip-path: inset(-2rem round 2rem);
+  }
+}
+
 @keyframes turn-in {
   from {
     transform: translateY(6px);
