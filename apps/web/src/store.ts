@@ -339,9 +339,14 @@ export const slow = signal(false);
 /** Text for the polite live region. Set it to announce; it's read once. */
 export const announcement = signal('');
 export const busy = signal(false);
+/**
+ * A move still busy only because its tiles are turning straight. Nothing is being waited
+ * on then, so there's nothing to say: not once the answer is already showing.
+ */
+const landing = signal(false);
 
 effect(() => {
-  if (!busy.value) {
+  if (!busy.value || landing.value) {
     slow.value = false;
     return;
   }
@@ -2224,10 +2229,16 @@ async function submit(move: Move, words: string[]): Promise<void> {
       refuse('not-your-turn');
       return;
     }
-    // The server checks the word; the tiles straighten while it's on its way.
-    busy.value = true;
+    // The tiles straighten, and then the server checks the word.
+    batch(() => {
+      busy.value = true;
+      landing.value = true;
+    });
     await motion.straighten();
-    busy.value = false;
+    batch(() => {
+      busy.value = false;
+      landing.value = false;
+    });
     sendMove(move);
     return;
   }
@@ -2247,7 +2258,8 @@ async function submit(move: Move, words: string[]): Promise<void> {
       refuse(result.error, result.detail);
       return;
     }
-    // Let the move land before the phone is passed on.
+    // The word is checked. Let the move land before the phone is passed on.
+    landing.value = true;
     await motion.straighten(result.turn.kind === 'guess' && result.turn.correct);
     // The last guess of the game goes straight on to the celebration.
     if (result.turn.kind === 'guess' && result.turn.correct && gameStatus(result.state) !== 'won')
@@ -2270,7 +2282,10 @@ async function submit(move: Move, words: string[]): Promise<void> {
   } catch {
     refuse('network');
   } finally {
-    busy.value = false;
+    batch(() => {
+      busy.value = false;
+      landing.value = false;
+    });
   }
 }
 
