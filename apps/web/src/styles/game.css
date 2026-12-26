@@ -1318,7 +1318,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
   text-align: left;
 }
 
-/* Stats: big numbers in a row, the pair's chart of turns to solve, then the players side by side, then their best hint. */
+/* Stats: big numbers in a row, the graph of turns to solve, then the players side by side, then their best hint. */
 
 .stats-section {
   display: flex;
@@ -1584,74 +1584,163 @@ html:has(.screen:not(.turn) > .screen-bar) {
   font-weight: 400;
 }
 
+/*
+ * Turns to solve, across the table: this phone's player on the near side, the
+ * turn numbers on a ledge down the middle, and their partner on the far side.
+ */
 .turn-chart {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  --ledge: 2.25rem;
+  --gap: clamp(2px, calc(28px / var(--most)), 4px);
+  margin-inline: calc(-1 * var(--space-4));
+  padding-block: var(--space-3);
+  border-block: 4px solid var(--color-rule);
+  background: linear-gradient(
+    90deg,
+    transparent calc(50% - var(--ledge) / 2),
+    var(--tile-empty) calc(50% - var(--ledge) / 2) calc(50% + var(--ledge) / 2),
+    var(--color-far) calc(50% + var(--ledge) / 2)
+  );
+}
+
+/* The graph's own edge is line enough. */
+.stats-section:has(> .turn-chart) + .stats-section {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.turn-chart ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.turn-chart-names,
 .turn-chart-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ledge) minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-2);
+}
+
+.turn-chart-names {
+  margin-bottom: var(--space-2);
+}
+
+.turn-chart-names > * {
+  padding-inline: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.turn-chart-names > :first-child {
+  text-align: right;
+}
+
+.turn-chart-names > :last-child {
+  grid-column: 3;
+}
+
+/* The whole row is the target, so a turn with one word is as easy to tap as one with fifty. */
+.turn-chart-row {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .turn-chart-label {
-  flex: none;
-  width: 1.75rem;
+  display: grid;
+  place-items: center;
+  height: 1.625rem;
+  margin-inline: 2px;
+  border-radius: 5px;
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.turn-chart-track {
-  flex: 1;
-}
-
-/* A block like a tile: wide enough for its count even at zero, flat end on the axis. */
-.turn-chart-bar {
-  display: block;
-  box-sizing: border-box;
-  width: calc(1.75rem + (100% - 1.75rem) * var(--share, 0));
-  min-height: 1.5rem;
-  padding: var(--space-1) var(--space-2);
-  border-radius: 0 4px 4px 0;
-  background: var(--tile-absent);
-  box-shadow: inset 0 calc(-1 * var(--tile-depth)) 0 var(--tile-absent-edge);
-  color: var(--tile-absent-ink);
-  font-size: var(--text-sm);
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  text-align: right;
 }
 
-/* Still loading: a blank block at the start of each row. Then the bar slides out from under it. */
-.turn-chart--on .turn-chart-bar {
-  background: none;
-  box-shadow: none;
-  color: transparent;
-}
-
-.turn-chart:is(.turn-chart--on, .turn-chart--off) .turn-chart-bar {
-  --blank-tilt: -2deg;
+/* The space past the longest bar is where its count goes. */
+.turn-chart-side {
   position: relative;
+  display: flex;
+  align-items: center;
+  height: 1.5rem;
+  margin-right: 2.75rem;
+  margin-left: var(--space-2);
 }
 
-.turn-chart:is(.turn-chart--on, .turn-chart--off) :nth-child(even) .turn-chart-bar {
-  --blank-tilt: 1.5deg;
+.turn-chart-side:first-child {
+  flex-direction: row-reverse;
+  margin-right: var(--space-2);
+  margin-left: 2.75rem;
 }
 
-.turn-chart:is(.turn-chart--on, .turn-chart--off) .turn-chart-bar::before {
+.turn-chart-side--1 {
+  --seat: var(--seat-1);
+  --edge: var(--seat-1-edge);
+}
+
+.turn-chart-side--2 {
+  --seat: var(--seat-2);
+  --edge: var(--seat-2-edge);
+}
+
+/* A tile's worth for each word, until the longest row on either side runs out of room. */
+.turn-chart-bar {
+  display: flex;
+  flex: none;
+  flex-direction: inherit;
+  gap: var(--gap);
+  width: max(6px, min(1.75rem * var(--count), 100% * var(--count) / var(--most)));
+}
+
+.turn-chart-block {
+  flex: 1;
+  height: 1.375rem;
+  border-radius: min(4px, 30%);
+  background: var(--seat);
+  box-shadow: 0 var(--tile-depth) 0 var(--edge);
+}
+
+.turn-chart-count {
+  margin-inline: var(--space-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  opacity: 0;
+}
+
+.turn-chart-row:is([aria-pressed='true'], :focus-visible) .turn-chart-count {
+  opacity: 1;
+}
+
+.turn-chart-row:is([aria-pressed='true'], :focus-visible) .turn-chart-label {
+  background: var(--button-main-face);
+  color: var(--color-bg);
+}
+
+@media (hover: hover) {
+  .turn-chart-row:hover .turn-chart-count {
+    opacity: 1;
+  }
+
+  .turn-chart-row:hover .turn-chart-label {
+    background: var(--button-main-face);
+    color: var(--color-bg);
+  }
+}
+
+/* Still loading: a blank block each side of every turn. Then the tiles land where it was. */
+.turn-chart:is(.turn-chart--on, .turn-chart--off) .turn-chart-side::before {
+  --blank-tilt: -2deg;
   content: '';
   position: absolute;
   z-index: 1;
   top: 1px;
-  left: 3px;
-  width: 1.75rem;
+  left: 0;
+  width: 1.5rem;
   height: 1.3rem;
   border-radius: 4px;
   background: var(--button-face);
@@ -1659,49 +1748,53 @@ html:has(.screen:not(.turn) > .screen-bar) {
   transform: rotate(var(--blank-tilt));
 }
 
-.turn-chart--off .turn-chart-bar::before {
+.turn-chart:is(.turn-chart--on, .turn-chart--off) .turn-chart-side:first-child::before {
+  --blank-tilt: 1.5deg;
+  right: 0;
+  left: auto;
+}
+
+.turn-chart--on .turn-chart-count {
+  visibility: hidden;
+}
+
+.turn-chart--off .turn-chart-side::before {
   opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .turn-chart--on .turn-chart-bar::before {
+  .turn-chart--on .turn-chart-side::before {
     animation: blank-lift 3.2s calc(600ms + var(--order) * 110ms) infinite;
   }
 
-  .turn-chart--off .turn-chart-bar::before {
+  .turn-chart--off .turn-chart-side::before {
     animation: blank-off 620ms calc(var(--order) * 32ms) backwards;
   }
 
-  .turn-chart--off .turn-chart-bar {
-    animation:
-      blank-under-bar 160ms calc(var(--order) * 32ms + 200ms) backwards,
-      bar-out 460ms calc(var(--order) * 32ms + 330ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  .turn-chart-bar {
+    transition: width 460ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .turn-chart-block {
+    animation: tile-drop 340ms calc(var(--order) * 32ms + var(--tile) * 40ms + var(--wait, 0ms))
+      backwards;
+  }
+
+  .turn-chart-block--long {
+    animation: bar-out 460ms calc(var(--order) * 32ms + var(--wait, 0ms))
+      cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  .turn-chart--off {
+    --wait: 270ms;
   }
 }
 
-@keyframes blank-under-bar {
-  from {
-    background-color: transparent;
-    box-shadow: none;
-    color: transparent;
-  }
-}
-
+/* Slides out from the ledge to its full length. */
 @keyframes bar-out {
   from {
-    width: 1.75rem;
+    flex-grow: 0;
   }
-}
-
-/* The latest game: filled like a right-spot tile, and its label in bold too. */
-.turn-chart-row--latest .turn-chart-bar {
-  background: var(--tile-right);
-  box-shadow: inset 0 calc(-1 * var(--tile-depth)) 0 var(--tile-right-edge);
-  color: var(--tile-right-ink);
-}
-
-.turn-chart-row--latest .turn-chart-label {
-  font-weight: 700;
 }
 
 /* Setup errors. */

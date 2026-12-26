@@ -481,12 +481,9 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await expect(stat(first.page, 'Played')).toHaveText('1');
   await expect(stat(first.page, 'Solved')).toHaveText('100%');
   await expect(stat(first.page, 'Streak')).toHaveText('1');
-  await expect(
-    first.page
-      .getByRole('list', { name: /Turns to solve/ })
-      .getByRole('listitem')
-      .nth(2),
-  ).toContainText('3 turns: 1 game, including your last game');
+  for (const row of [`Turn 2: you 0, ${secondName} 1`, `Turn 3: you 1, ${secondName} 0`]) {
+    await expect(first.page.getByRole('button', { name: row })).toBeVisible();
+  }
   // This phone's player is on the left. Their one hint was the only one, and it was all it took.
   const players = first.page.getByRole('table', { name: 'Each of you' });
   for (const [row, mine, theirs] of [
