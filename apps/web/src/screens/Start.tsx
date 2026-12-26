@@ -9,10 +9,11 @@ import {
   type Turn,
 } from '@two-down/game';
 import { useEffect, useMemo } from 'preact/hooks';
-import { ExtraGame } from '../components/ExtraGame';
+import { ExtraGame, playedOut } from '../components/ExtraGame';
 import { FootLinks } from '../components/FootLinks';
 import { GameMenu } from '../components/GameMenu';
 import { GoButton } from '../components/GoButton';
+import { Opens } from '../components/Opens';
 import { PlayButton } from '../components/PlayButton';
 import { HowToButton } from '../components/HowToButton';
 import { shortDate } from '../lib/daily';
@@ -24,7 +25,6 @@ import type { TodayGames } from '../lib/api';
 import { isOver, unlessFull } from '../lib/describe';
 import { knowledge } from '../lib/knowledge';
 import { nextGame, partnerName } from '../lib/next-game';
-import { dissolveNext } from '../lib/transition';
 import { findScores } from '../lib/lab';
 import { turnsSeen } from '../lib/storage';
 import {
@@ -78,6 +78,9 @@ function Opening() {
  * has to know why their words aren't the day's. That's the one an invite
  * opened with, then the daily, then as many more as they like. Once the daily
  * is over, the big button offers another, and "See the daily" stays a link.
+ *
+ * Picking another partner only changes what's in the card. What one has and
+ * another doesn't goes at its foot, so the chips and the button stay put.
  */
 function Today() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -124,7 +127,6 @@ function Today() {
       </div>
 
       <InAppWarning />
-      {t && before && <Yesterday t={t} game={before} />}
       <section class="today-card" aria-labelledby="today-title">
         <div class="today-head">
           <h2 id="today-title" class="today-title">
@@ -170,7 +172,6 @@ function Today() {
                         name="playing-with"
                         checked={team.id === t?.id}
                         onChange={() => {
-                          dissolveNext();
                           pickHomeTeam(team.id);
                         }}
                       />
@@ -211,9 +212,6 @@ function Today() {
                 <button type="button" class="button button--big button--blank" disabled>
                   <span class="visually-hidden">Loading…</span>
                 </button>
-                <p class="today-status muted small">
-                  <WaitingWords first="Loading…" />
-                </p>
               </>
             ) : teamsUnknown.value ? (
               <>
@@ -224,47 +222,65 @@ function Today() {
                 >
                   Try again
                 </button>
-                <p class="today-status muted small">
-                  {unlessFull('Couldn’t reach 2 Down. Check your connection.')}
-                </p>
               </>
             ) : (
               <PlayButton t={t} quiet={soloFirst} />
             )}
-            {t && partnerJoined(t) && (
-              <div class="today-status muted small">
-                <p>
-                  {todayLoading.value ? (
-                    <WaitingWords first="Checking your game…" shown />
-                  ) : todayUnknown.value ? (
-                    'Couldn’t check your game.'
-                  ) : (
-                    statusLine(t, view ?? null)
-                  )}
+            <Opens
+              open={teamsLoading.value || teamsUnknown.value || (!!t && partnerJoined(t))}
+              class="opens--status"
+            >
+              {teamsLoading.value ? (
+                <p class="today-status muted small">
+                  <WaitingWords first="Loading…" />
                 </p>
-                <p class="today-links">
-                  {seeDaily && (
-                    <button
-                      type="button"
-                      class="link-button"
-                      disabled={busy.value}
-                      onClick={() => void playTogether(t.id, t.today)}
-                    >
-                      See the daily
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    class="link-button"
-                    onClick={() => {
-                      openGames(t.id);
-                    }}
-                  >
-                    Your games
-                  </button>
+              ) : teamsUnknown.value ? (
+                <p class="today-status muted small">
+                  {unlessFull('Couldn’t reach 2 Down. Check your connection.')}
                 </p>
-              </div>
-            )}
+              ) : (
+                t && (
+                  <div class="today-status muted small">
+                    <p>
+                      {todayLoading.value ? (
+                        <WaitingWords first="Checking your game…" shown />
+                      ) : todayUnknown.value ? (
+                        'Couldn’t check your game.'
+                      ) : (
+                        statusLine(t, view ?? null)
+                      )}
+                    </p>
+                    <p class="today-links">
+                      {seeDaily && (
+                        <button
+                          type="button"
+                          class="link-button"
+                          disabled={busy.value}
+                          onClick={() => void playTogether(t.id, t.today)}
+                        >
+                          See the daily
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        class="link-button"
+                        onClick={() => {
+                          openGames(t.id);
+                        }}
+                      >
+                        Your games
+                      </button>
+                    </p>
+                  </div>
+                )
+              )}
+            </Opens>
+            <Opens open={!!before} waiting={todayLoading.value}>
+              {t && before && <Yesterday t={t} game={before} />}
+            </Opens>
+            <Opens open={isOver(view) && playedOut(t)} waiting={todayLoading.value}>
+              <ExtraGame t={t} />
+            </Opens>
             {notice.value && (
               <p class="status status--error" role="alert">
                 {notice.value}
@@ -274,7 +290,6 @@ function Today() {
         )}
       </section>
 
-      {isOver(view) && <ExtraGame t={t} />}
       <SoloRow waitingFor={soloCard ? waiting : null} />
 
       {label && (
@@ -303,24 +318,17 @@ function Today() {
   );
 }
 
-/** Yesterday's game, left unfinished: one more day to finish it, without hiding today's. */
+/** Yesterday's game, left unfinished: one more day to finish it, under the way into today's. */
 function Yesterday({ t, game }: { t: TeamInfo; game: NonNullable<TodayGames['yesterday']> }) {
+  const yourMove = currentSeat(game.view) === game.view.seat;
   return (
-    <section class="yesterday" aria-labelledby="yesterday-title">
-      <div>
-        <h2 id="yesterday-title" class="yesterday-title">
-          Yesterday’s with {partnerName(t) ?? 'your partner'}
-        </h2>
-        <p class="muted small">{statusLine(t, game.view)}</p>
-      </div>
-      <GoButton
-        class="button"
-        label="Finish yesterday’s game"
-        onClick={() => void (game.extra ? playExtra(t.id) : playTogether(t.id, game.date))}
-      >
-        Finish
-      </GoButton>
-    </section>
+    <GoButton
+      class="button button--big"
+      doing="Opening your game"
+      onClick={() => void (game.extra ? playExtra(t.id) : playTogether(t.id, game.date))}
+    >
+      {yourMove ? 'Finish yesterday’s game' : 'See yesterday’s game'}
+    </GoButton>
   );
 }
 

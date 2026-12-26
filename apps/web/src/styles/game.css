@@ -1302,7 +1302,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
 }
 
 /* The results are centered, but the extra games row reads from the left, as on the start screen. */
-.results .yesterday {
+.results .side-row {
   text-align: left;
 }
 
@@ -1822,13 +1822,6 @@ html:has(.screen:not(.turn) > .screen-bar) {
   animation-delay: 50ms;
 }
 
-/* Staying on the screen (another partner picked): in step, so the unchanged parts don't flicker. */
-.swapping::view-transition-old(root),
-.swapping::view-transition-new(root) {
-  animation-duration: 200ms;
-  animation-delay: 0s;
-}
-
 @keyframes turn-in {
   from {
     transform: translateY(6px);
@@ -2059,8 +2052,8 @@ html:has(.screen:not(.turn) > .screen-bar) {
   background: var(--color-bg);
 }
 
-/* A game beside today's, in a quiet row: yesterday's unfinished one, or an extra one. */
-.yesterday {
+/* Something beside today's game, in a quiet row: Down to one, or that the extra games are done. */
+.side-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2072,10 +2065,60 @@ html:has(.screen:not(.turn) > .screen-bar) {
   background: var(--color-surface);
 }
 
-/* Extra games once today's is over: a card like today's, with the main button. */
-.yesterday-title {
+.side-row-title {
   font-size: var(--text-base);
   font-weight: 700;
+}
+
+/* In the card, it's part of the card. */
+.today-card .side-row {
+  margin-top: 0;
+  padding: var(--space-3) 0 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  text-align: left;
+}
+
+/* Part of the card that comes and goes (components/Opens.tsx). It has no height while it's closed,
+   and takes back the card's gap above it. What it clips leaves room for a focus ring. */
+.opens {
+  --ring: 6px;
+  --tuck: 0px;
+  display: grid;
+  grid-template-rows: 0fr;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--ring)) 0;
+}
+
+.opens--open {
+  grid-template-rows: 1fr;
+  margin-bottom: calc(-1 * var(--ring) - var(--tuck));
+}
+
+.opens-clip {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.opens-in {
+  display: grid;
+  padding: var(--space-4) var(--ring) var(--ring);
+}
+
+.opens--status {
+  --tuck: var(--space-3);
+}
+
+.opens--status .today-status {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .opens {
+    transition:
+      grid-template-rows 360ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      margin-bottom 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 
 .today-head {
