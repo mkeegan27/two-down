@@ -374,6 +374,26 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     // The words knock apart and come to rest.
     await page.waitForTimeout(500);
   },
+  // The partner turned down revealing the words.
+  keptplaying: async (page) => {
+    await openWithTeam(page, {}, LIVE_VIEW);
+    await page.routeWebSocket(/\/api\/room/, (ws) => {
+      for (const revealAsk of [2, null]) {
+        ws.send(
+          JSON.stringify({
+            type: 'view',
+            date: SAMPLE.date,
+            view: LIVE_VIEW,
+            team: { names: TEAM.names, online: { 1: true, 2: true } },
+            revealAsk,
+            notified: false,
+          }),
+        );
+      }
+    });
+    await page.getByRole('button', { name: 'Play with Sam' }).click();
+    await page.locator('.notice', { hasText: 'keep playing' }).waitFor();
+  },
   results: async (page) => {
     await playThreeHints(page);
     await startTurn(page, 'Maya');

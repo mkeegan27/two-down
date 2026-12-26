@@ -34,6 +34,7 @@ import {
   pass,
   playMode,
   revealAsk,
+  keptPlaying,
   setMode,
   reconnecting,
   submitMode,
@@ -215,7 +216,12 @@ function BothWords() {
       <div class={done ? 'controls controls--done' : 'controls'} inert={done}>
         {/* Your partner asking to reveal is the one thing from the menu that shows here. */}
         {live && revealAsk.value === them && <GiveUp />}
-        {notice.value ? (
+        {notice.value && notice.value === keptPlaying.value ? (
+          // Not an error, and the status line has already said it aloud.
+          <p key="kept" class="notice notice--quiet">
+            {notice.value}
+          </p>
+        ) : notice.value ? (
           <p class="notice" role="alert">
             {notice.value}
           </p>
