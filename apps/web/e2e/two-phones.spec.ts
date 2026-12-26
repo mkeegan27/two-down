@@ -1822,6 +1822,8 @@ test('asks for a new link, not the used one, when the partner leaves mid-game', 
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
 
+  // The invite has a Back of its own, so wait for the game to open.
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await m.page.getByRole('button', { name: 'Back' }).click();
   await m.page.getByRole('button', { name: 'Menu' }).click();
   await m.page.getByRole('button', { name: 'Your team' }).click();
