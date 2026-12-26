@@ -531,6 +531,8 @@ export function init(): void {
     if (document.visibilityState !== 'visible') return;
     void closeNotices();
     void rollOver();
+    // A link shown there may have been used while this was away.
+    if (screen.value === 'team-settings') void checkTeam();
     // The partner may have moved while this was in the background.
     if (screen.value !== 'start') return;
     void loadToday();
@@ -1146,6 +1148,13 @@ async function playFirstHint(word: string): Promise<void> {
   } finally {
     busy.value = false;
   }
+}
+
+/** Your teams, asked for afresh: a link to a new phone may have been used since. */
+export function showTeams(): void {
+  notice.value = null;
+  screen.value = 'team-settings';
+  void checkTeam();
 }
 
 /** Back from sending, to change the hint. Its letters are still on the rack. */
@@ -1862,8 +1871,9 @@ function onRoomMessage(message: ServerMessage): void {
   if (!sameDay && screen.value === 'turn') resetTurn();
   if (team.value) {
     const { waiting } = team.value;
+    const filled = !partnerJoined(team.value) && bothSeated(message.team);
     keepTeam({
-      ...team.value,
+      ...(filled ? inviteUsed(team.value) : team.value),
       names: message.team.names,
       // Only kept where there's another partner's game to come from.
       ...(waiting !== undefined && { waiting: myTurn.value && message.view.turns.length > 0 }),
@@ -1965,13 +1975,18 @@ function joinedElsewhere({ names: known }: TeamView): void {
   const t = team.value;
   if (!t) return;
   announce(`${known[partnerOf(t.seat)] ?? 'Your partner'} joined.`);
-  // Their link is used up.
-  keepTeam({ ...t, invite: null, shortCode: null });
   if (!t.practice) {
     justJoined.value = t.id;
     void loadToday(t.id);
   }
   leaveRoom();
+}
+
+/** A team whose partner has just joined: its link, code and waiting hint are used up. */
+function inviteUsed(t: TeamInfo): TeamInfo {
+  const used = { ...t, invite: null, shortCode: null };
+  delete used.hint;
+  return used;
 }
 
 function bothSeated(t: TeamView): boolean {
