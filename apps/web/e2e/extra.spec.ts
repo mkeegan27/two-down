@@ -387,7 +387,7 @@ test('the start screen goes back to the game that’s going', async ({ page }) =
 
 test('today’s game is the only one offered until it’s over', async ({ page }) => {
   await openStart(page, 'playing', { open: null, left: 5 });
-  await expect(page.getByText('Sam goes first.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sam goes first' })).toBeVisible();
   await expect(mainButton(page)).toHaveText('Play with Sam');
   await expect(page.getByRole('button', { name: /again/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'See the daily' })).toHaveCount(0);
