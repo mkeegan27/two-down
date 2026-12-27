@@ -2200,6 +2200,8 @@ export function addLetter(letter: string, slot?: number): void {
   const next = compose.addLetter(hand(), draft.value, letter.toLowerCase(), slot);
   if (!next) {
     announce(`No ${upper(letter)} left in your tiles.`);
+    // While a word is being played, its tiles are already moving.
+    if (!busy.value) motion.nudge();
     return;
   }
   motion.launchFrom(motion.findKey(letter, next.at(-1)?.slot));

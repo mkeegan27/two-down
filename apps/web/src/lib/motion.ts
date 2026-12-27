@@ -4,7 +4,7 @@
  *
  * These work on the DOM directly, with the browser's own animations, so the
  * game state never waits on them except where a move would otherwise leave
- * the screen mid-motion. With Reduce Motion on, every one is a no-op.
+ * the screen mid-motion. With Reduce Motion on, nothing moves.
  */
 
 import { playLetters } from './sound';
@@ -143,6 +143,7 @@ let origin: Pose | null = null;
 
 /** Notes where the next placed tile comes from: the key just pressed. */
 export function launchFrom(key: HTMLElement | null): void {
+  endNudge();
   origin = key && !reducedMotion() ? poseOf(key) : null;
 }
 
@@ -184,6 +185,7 @@ export function sendBack(letter: string | undefined, slot?: number): void {
  * on the way, so nothing changes size or color once it's there.
  */
 export function sendAllBack(items: readonly { letter: string; slot?: number | undefined }[]): void {
+  endNudge();
   if (!items.length || reducedMotion()) return;
   const row = activeRow();
   const typed = row ? Array.from(row.children).filter((t) => t.textContent) : [];
@@ -301,6 +303,36 @@ export function shake(): void {
   unstraighten(row);
   if (reducedMotion()) return;
   shakeNo(row);
+}
+
+let nudging: Animation | null = null;
+
+/**
+ * A letter that isn't in the hand: the row gives a small shake, less than a
+ * refused move's. With Reduce Motion on, it dims for a moment instead.
+ */
+export function nudge(): void {
+  const row = activeRow();
+  if (!row) return;
+  nudging?.cancel();
+  nudging = reducedMotion()
+    ? row.animate([{ opacity: 0.5 }, { opacity: 0.5 }], { duration: 200 })
+    : row.animate(
+        [
+          { transform: 'none' },
+          { transform: 'translateX(-4px)' },
+          { transform: 'translateX(3px)' },
+          { transform: 'translateX(-1px)' },
+          { transform: 'none' },
+        ],
+        { duration: 240, easing: 'ease-out' },
+      );
+}
+
+/** Puts the row back where it rests, before anything measures it. */
+function endNudge(): void {
+  nudging?.cancel();
+  nudging = null;
 }
 
 function shakeNo(row: Element, delay = 0): Animation {
