@@ -1345,7 +1345,9 @@ html:has(.screen:not(.turn) > .screen-bar) {
 
 .stat-numbers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+  /* One row, on the narrowest phones too: a number that needs more room takes it. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 1fr);
   gap: var(--space-3);
   margin: 0;
 }
@@ -2666,6 +2668,17 @@ html:has(.screen:not(.turn) > .screen-bar) {
   justify-content: space-between;
 }
 
+/*
+ * Rings that go inside, because outside they'd be cut off or covered: by the
+ * table under How to play's heading, the screen's edges beside the turn chart,
+ * and the open menu under its button.
+ */
+.sheet-close:focus-visible,
+.turn-chart-row:focus-visible,
+.game-menu-button[aria-expanded='true']:focus-visible {
+  outline-offset: -3px;
+}
+
 .sheet-title {
   font-family: var(--font-serif);
   font-size: var(--text-xl);
@@ -2690,11 +2703,6 @@ html:has(.screen:not(.turn) > .screen-bar) {
   background: transparent;
   color: var(--color-ink-muted);
   cursor: pointer;
-}
-
-/* The ring goes inside the circle: outside, it runs past the sheet's heading row and gets cut off. */
-.sheet-close:focus-visible {
-  outline-offset: -3px;
 }
 
 /*
@@ -3416,6 +3424,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
 /* A played word on its own, centered. A long one shrinks to fit. */
 .tile-row {
   display: flex;
+  align-self: stretch;
   justify-content: center;
   gap: 6px;
 }

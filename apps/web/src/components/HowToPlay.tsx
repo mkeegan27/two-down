@@ -4,7 +4,7 @@ import { Tile } from '@two-down/ui';
 import { SAMS_HAND, STEPS, YOUR_HAND, type Side, type Step } from '../lib/replay';
 import { STATE_OF } from '../lib/tile-state';
 import { Rack } from './Rack';
-import { closeSheet, Sheet } from './Sheet';
+import { closeSheet, openSheet, Sheet } from './Sheet';
 
 /**
  * How to play, as a sheet over the start screen, an invite or a game: a sample
@@ -19,7 +19,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
   const last = at === STEPS.length - 1;
 
   useLayoutEffect(() => {
-    dialogRef.current?.showModal();
+    openSheet(dialogRef.current);
   }, []);
 
   const close = () => {
