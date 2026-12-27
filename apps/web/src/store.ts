@@ -1886,24 +1886,29 @@ function onSpelling({ turn, kind, count }: Spelling): void {
   partnerSpelling.value = count > 0 ? { kind, count } : null;
 }
 
-/** How long before the next knock counts, so it says hello and never nags. */
+/** How long before a partner hears the next knock, so it says hello and never nags. */
 const KNOCK_GAP_MS = 1200;
 let knockedAt = -Infinity;
 let heardAt = -Infinity;
 
+const canKnock = () =>
+  playMode.value === 'live' && liveView.value !== null && !over.value && !guiding.value;
+
 /**
- * Knocks at a spot on the screen, in percent: these tiles jostle, and if the partner is looking,
- * theirs do too, a little more. It's an Easter egg, so nothing on screen says it's there.
+ * A finger landed on the table, at a spot on the screen in percent: these tiles jostle. Every tap
+ * counts, however fast. It's an Easter egg, so nothing on screen says it's there.
  */
+export function tapTable(x: number, y: number): void {
+  if (canKnock()) motion.jostle(x, y, 0.6);
+}
+
+/** The tap was a knock, not the start of a scroll: if the partner is looking, their tiles jostle. */
 export function knock(x: number, y: number): void {
-  if (playMode.value !== 'live' || !liveView.value || over.value || guiding.value) return;
+  if (!canKnock() || connection.value !== 'open' || !partnerOnline.value) return;
   const now = performance.now();
   if (now - knockedAt < KNOCK_GAP_MS) return;
   knockedAt = now;
-  motion.jostle(x, y, 0.4);
-  if (connection.value === 'open' && partnerOnline.value) {
-    socket?.send({ type: 'knock', x: Math.round(x), y: Math.round(y) });
-  }
+  socket?.send({ type: 'knock', x: Math.round(x), y: Math.round(y) });
 }
 
 /** The partner knocked. The same gap holds here, whatever their phone sends. */

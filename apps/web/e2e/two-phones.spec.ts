@@ -385,8 +385,25 @@ test('knocks on both phones, or only your own when your partner is away', async 
   expect((await moved(first.page)).tiles).toBeLessThanOrEqual(5);
   expect((await moved(first.page)).keys).toBe(0);
 
-  // Knocking again straight away does nothing, so it can't nag.
-  await tiles.click();
+  // Here, every tap moves the tiles, as it lands. The partner still hears one, so it can't nag.
+  await second.page.evaluate(() => {
+    const count = { jumps: 0 };
+    (window as unknown as { count: typeof count }).count = count;
+    const tile = document.querySelector('.word-panel--small .word-cells .tile');
+    if (!tile) throw new Error('No tiles to knock on');
+    tile.animate = (...how) => {
+      count.jumps++;
+      return Element.prototype.animate.apply(tile, how);
+    };
+  });
+  const jumps = () =>
+    second.page.evaluate(() => (window as unknown as { count: { jumps: number } }).count.jumps);
+  await tiles.hover();
+  for (let tap = 1; tap <= 5; tap++) {
+    await second.page.mouse.down();
+    expect(await jumps()).toBe(tap);
+    await second.page.mouse.up();
+  }
   await second.page.waitForTimeout(300);
   expect(knocks(first)).toHaveLength(1);
 
