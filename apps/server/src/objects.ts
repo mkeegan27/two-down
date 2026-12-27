@@ -106,6 +106,8 @@ import {
   openExtra,
   withDay,
   withExtra,
+  withKnownTurns,
+  seatsThatPlayed,
   type DayGame,
   type ExtraGame,
 } from './teams.ts';
@@ -173,6 +175,17 @@ export class Team extends PairTeam<Env, TeamRecord> {
   override async closedLink(secret: string, now: number) {
     const closed = await super.closedLink(secret, now);
     return closed?.taken && (await this.load())?.practice ? null : closed;
+  }
+
+  /** The team, if `tokenHash` holds `seat` on it. Works out who has played, if that was never noted. */
+  override async forSeat(seat: Seat, tokenHash: string): Promise<TeamRecord | null> {
+    const team = await super.forSeat(seat, tokenHash);
+    if (!team || team.knowTurns || team.practice) return team;
+    const games = await this.ctx.storage.list<GameSummary>({ prefix: 'game:' });
+    return this.change((t) => ({
+      ...t,
+      knowTurns: t.knowTurns ?? seatsThatPlayed(t, games.values()),
+    }));
   }
 
   /** What's under way that takes more than one step, so the next thing can wait for it. */
@@ -500,7 +513,7 @@ export class Team extends PairTeam<Env, TeamRecord> {
   async finishExtra(n: number): Promise<void> {
     const team = await this.load();
     if (!team) return;
-    await this.save(finishExtra(team, n));
+    await this.save(withKnownTurns(finishExtra(team, n), [1, 2]));
     if (team.extras?.[n - 1]?.invite) return;
     this.count(team, team.createdAt, { extra: { n, played1: 0, played2: 0, finished: 1 } });
   }
@@ -516,8 +529,9 @@ export class Team extends PairTeam<Env, TeamRecord> {
 
   /** Counts `seat` as having taken more than one turn in a game. */
   async tookTurns(seat: Seat): Promise<void> {
-    const team = await this.load();
-    if (team) this.count(team, team.createdAt, { reached: { step: 'turns', seats: [seat] } });
+    if (!(await this.load())) return;
+    const team = await this.change((t) => withKnownTurns(t, [seat]));
+    this.count(team, team.createdAt, { reached: { step: 'turns', seats: [seat] } });
   }
 
   /**
@@ -529,9 +543,8 @@ export class Team extends PairTeam<Env, TeamRecord> {
     const key = `game:${summary.date}`;
     if (extra !== undefined && (await this.ctx.storage.get(key))) return;
     await this.ctx.storage.put(key, { ...summary, ...(extra !== undefined && { extra }) });
-    const team = await this.load();
-    if (!team) return;
-    if (team.opening) await this.save(finishOpening(team, summary.date));
+    if (!(await this.load())) return;
+    const team = await this.change((t) => withKnownTurns(finishOpening(t, summary.date), players));
     this.count(team, team.createdAt, {
       game: summary,
       reached: { step: 'finished', seats: players },

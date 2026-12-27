@@ -199,6 +199,7 @@ export function teamInfo(team: TeamRecord, seat: Seat, now: Date): TeamInfo {
     shortCode: code,
     ...(team.practice && { practice: true as const }),
     ...(hint && { hint }),
+    ...(team.knowTurns?.includes(seat) && { knowsTurns: true as const }),
     ...(team.opening && today !== calendarDay && { late: true as const }),
     ...(EXTRA_COUNT > 0 &&
       (paired(team) || team.opening?.game !== undefined) &&
