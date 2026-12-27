@@ -121,8 +121,9 @@ function Today() {
     <main class="home">
       <div class="home-bar">
         <h1 ref={headingRef} tabIndex={-1} class="home-title">
-          <span class="home-mark" aria-hidden="true">
-            <span class="mark-number">2</span>D
+          <span class="mark-square home-mark" aria-hidden="true">
+            <span class="mark-number">2</span>
+            <b>D</b>
           </span>
           2 Down
         </h1>

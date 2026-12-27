@@ -1,4 +1,4 @@
-/** The logo: DOWN entered down a crossword column, clue number 2. Whoever shows it says the name. */
+/** The logo: DOWN in a stack of four blocks, with a small 2 on the first. Whoever shows it says the name. */
 export function Mark() {
   return (
     <span class="mark" aria-hidden="true">
