@@ -3697,10 +3697,12 @@ html:has(.screen:not(.turn) > .screen-bar) {
 }
 
 /*
- * Down to one on the start screen: a row.
+ * Down to one on the start screen: a row, its button beside its words.
  * Only a line sets it off, so today's game is the one card.
  */
 .solo-row {
+  justify-content: center;
+  gap: var(--space-5);
   margin-top: 0;
   padding-inline: 0;
   border-width: 1px 0 0;
