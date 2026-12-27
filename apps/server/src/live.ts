@@ -71,6 +71,7 @@ import { EXTRA_COUNT, json, notFound, puzzleOn } from './api.ts';
 import { arrivalRequest, type Env } from './objects.ts';
 import { answerHint, openingKey, openingOf, openWithHint } from './opening.ts';
 import { callerOf, remember, samePlayer } from './player.ts';
+import { enterFunnel } from './visits-live.ts';
 import { extraRoomName, roomDateFor, roomName, unfinished, type RoomRecord } from './referee.ts';
 import {
   extrasLeft,
@@ -535,12 +536,10 @@ async function startTeam(request: Request, env: Env, now: Date): Promise<Respons
   if (opened) await env.ROOMS.getByName(extraRoomName(id, 1)).open(opened, names(created));
   const team = await withShortCode(env, created, now);
   const nextSeats = withSeat(seats, { teamId: id, seat: 1, token });
-  return remember(
-    caller,
-    answer(teamInfo(team, 1, now), 201, {
-      'set-cookie': seatCookie(nextSeats, new URL(request.url)),
-    }),
-  );
+  const response = answer(teamInfo(team, 1, now), 201, {
+    'set-cookie': seatCookie(nextSeats, new URL(request.url)),
+  });
+  return remember(caller, await enterFunnel(request, env, caller.id, 'started', response));
 }
 
 async function invite(request: Request, env: Env, now: Date): Promise<Response> {
@@ -780,9 +779,14 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
     const kept = settled.find((l) => l.team.id === (into.get(team.id) ?? team.id));
     if (kept) ({ team, seat } = { team: kept.team, seat: kept.claim.seat });
   }
+  const response = answer(teamInfo(team, seat, now), 200, {
+    'set-cookie': seatCookie(nextSeats, url),
+  });
+  // A seat moving to a new phone isn't someone new.
+  const joined = !invited.team.seats[claimed.seat];
   return remember(
     caller,
-    answer(teamInfo(team, seat, now), 200, { 'set-cookie': seatCookie(nextSeats, url) }),
+    joined ? await enterFunnel(request, env, caller.id, 'joined', response) : response,
   );
 }
 

@@ -53,6 +53,49 @@ test('opens only from its link, and counts a new pair', async ({ page, playwrigh
   await maya.dispose();
 });
 
+test('follows someone new from their first visit to starting a game', async ({ page, browser }) => {
+  await page.goto(await linkTo(page));
+  const read = async (table: string) => {
+    const rows = page.getByRole('table', { name: table }).getByRole('row');
+    const cells = await rows.locator('td:nth-of-type(1)').allTextContents();
+    return cells.slice(0, 2).map(Number);
+  };
+  const before = {
+    own: await read('Came on their own'),
+    invited: await read('Came from an invite'),
+  };
+
+  const sam = await (await browser.newContext()).newPage();
+  const counted = (p: Page) => p.waitForResponse('**/api/visit');
+  await Promise.all([counted(sam), sam.goto('/')]);
+  const started = await sam.request.post('/api/team', { data: { name: 'Sam', timeZone: 'UTC' } });
+  const { invite } = (await started.json()) as { invite: string };
+  // Opened again the same day, it has nothing more to say.
+  let again = 0;
+  sam.on('request', (request) => {
+    if (request.url().endsWith('/api/visit')) again++;
+  });
+  await sam.reload();
+  await expect(sam.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(again).toBe(0);
+
+  const maya = await (await browser.newContext()).newPage();
+  await Promise.all([counted(maya), maya.goto(`/join/${invite}`)]);
+  await maya.request.post('/api/join', { data: { code: invite, name: 'Maya' } });
+
+  await page.reload();
+  // Other tests open the site at the same time, so at least one more of each.
+  for (const [name, was] of [
+    ['Came on their own', before.own],
+    ['Came from an invite', before.invited],
+  ] as const) {
+    const now = await read(name);
+    expect(now).toHaveLength(2);
+    expect(now.every((n, i) => n > (was[i] ?? 0))).toBe(true);
+  }
+  await Promise.all([sam.context().close(), maya.context().close()]);
+});
+
 test('counts who plays Down to one', async ({ page, browser }) => {
   await page.goto(await linkTo(page));
   const labels = ['All players', 'Words cleared'];

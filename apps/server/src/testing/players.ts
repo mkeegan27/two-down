@@ -22,11 +22,12 @@ import {
 import { EXTRA_COUNT, puzzleFrom, puzzleOn } from '../api.ts';
 import { handleDownToOne } from '../down-to-one.ts';
 import { handleLive } from '../live.ts';
-import type { SoloRow } from '../metrics.ts';
-import { GameRoom, JoinCodes, Team, type Env } from '../objects.ts';
+import { metricsReport, type MetricsReport } from '../metrics.ts';
+import { GameRoom, JoinCodes, Metrics, Team, type Env } from '../objects.ts';
 import { handleOnePhone, handleOpening } from '../opening.ts';
 import { Player } from '../player.ts';
 import { extraRoomName, roomName } from '../referee.ts';
+import { handleVisit } from '../visits-live.ts';
 import { extraKey, type TeamRecord } from '../teams.ts';
 import { dayKey, ownKey, type PuzzleKey } from '../words.ts';
 import { fakeObjects, FakeSocket, type Namespace } from './cloudflare.ts';
@@ -67,8 +68,6 @@ export function seeded(seed: number): () => number {
 
 export class World {
   readonly env: Env;
-  /** What was counted for Down to one. */
-  readonly counted: SoloRow[] = [];
   private readonly namespaces: Record<'TEAMS' | 'ROOMS' | 'PLAYERS', Namespace>;
   private readonly keys = new Map<string, PuzzleKey>();
   /** Once someone has had every puzzle, repeats are all that's left. */
@@ -84,18 +83,24 @@ export class World {
     };
     Object.assign(env, this.namespaces, {
       CODES: namespace(JoinCodes, env),
-      METRICS: {
-        getByName: () => ({
-          count: () => Promise.resolve(),
-          countSolo: (row: SoloRow) => Promise.resolve(void this.counted.push(row)),
-        }),
-      },
+      METRICS: namespace(Metrics, env),
     });
     this.env = env as unknown as Env;
     const note = (key: PuzzleKey) => {
       for (const { word } of puzzleFrom(key)?.words ?? []) this.keys.set(word, key);
     };
     for (let i = 0; i < EXTRA_COUNT; i++) note(ownKey(i));
+  }
+
+  /** Everything the metrics page is made from. */
+  rows() {
+    return this.env.METRICS.getByName('all').rows();
+  }
+
+  /** The metrics page's numbers, as read on `today`. */
+  async metrics(today: IsoDate): Promise<MetricsReport> {
+    const { pairs, games, extras, solo, landed, visitors } = await this.rows();
+    return metricsReport(pairs, games, today, extras, solo, landed, visitors);
   }
 
   person(name: string): Person {
@@ -187,6 +192,7 @@ export class Phone {
     });
     const { env } = this.world;
     const response =
+      (await handleVisit(request, env)) ??
       (await handleLive(request, env)) ??
       (await handleOpening(request, env)) ??
       (await handleOnePhone(request, env)) ??
@@ -208,6 +214,11 @@ export class Phone {
 
   get today(): IsoDate {
     return new Date().toISOString().slice(0, 10);
+  }
+
+  /** Opens the site, as the app tells the server once a day. `isNew` is what the phone remembers. */
+  async visit({ isNew = false, invited = false, userAgent = 'iPhone' } = {}): Promise<void> {
+    await this.ask('/api/visit', { new: isNew, invited }, { 'user-agent': userAgent });
   }
 
   /** The words for a hint to send with an invite. */

@@ -44,6 +44,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Down to one** (the game for one player, `/down-to-one`): `apps/web/src/lab/solo/`, `components/SoloRow.tsx`, `lib/lab.ts`, `packages/game/src/down-to-one.ts`, and its scores in `apps/server/src/down-to-one.ts`
 - **Lab** (experiments at `/lab`, which nothing links to): `apps/web/src/lab/`
 - **Games a pair has finished:** `finishedGames` in `apps/server/src/teams.ts`, `screens/Games.tsx`, `screens/PastGame.tsx`. Results share `components/GameResult.tsx`
+- **Metrics:** `apps/server/src/metrics.ts`, `metrics-page.ts`. The funnel from first visit to coming back is `funnel.ts` and `visits-live.ts`, told by `apps/web/src/lib/visits.ts`
 - **Email sign-up:** `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
 - **Rate limits:** `apps/server/src/limits.ts`. Only `e2e/limits.spec.ts` plays with them on
 - **Page addresses:** `apps/web/public/_redirects`. Anything not listed is a 404

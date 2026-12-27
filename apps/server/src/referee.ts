@@ -10,6 +10,7 @@ import {
   addDays,
   daysBetween,
   applyMove,
+  countsAsTurn,
   gameStatus,
   moveNumber,
   partnerOf,
@@ -112,6 +113,16 @@ export function flipped(room: RoomRecord): RoomRecord {
 export function firstExtraTurn(before: RoomRecord, after: RoomRecord, seat: Seat): boolean {
   const took = (room: RoomRecord) => room.state.turns.some((t) => t.seat === seat);
   return after.extra !== undefined && !after.invite && !took(before) && took(after);
+}
+
+/**
+ * Whether this move was `seat`'s second turn in a game that goes on. Passing
+ * isn't a turn, and finishing the game says more than this does.
+ */
+export function secondTurn(before: RoomRecord, after: RoomRecord, seat: Seat): boolean {
+  const took = (room: RoomRecord) =>
+    room.state.turns.filter((t) => t.seat === seat && countsAsTurn(t)).length;
+  return !after.practice && !isOver(after) && took(before) === 1 && took(after) === 2;
 }
 
 /** Whether the game has ended, solved or revealed. */
