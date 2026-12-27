@@ -6,6 +6,7 @@ import { watchLab } from './lib/lab';
 import { watchSound } from './lib/sound';
 import { watchTheme } from './lib/theme';
 import { smoothScreens } from './lib/transition';
+import { watchVisits } from './lib/visits';
 import { gameOpened, init, place } from './store';
 import './styles/game.css';
 
@@ -14,6 +15,7 @@ if (!root) throw new Error('Missing #app root element');
 
 watchTheme();
 watchSound();
+watchVisits();
 // The logo that stood in while this loaded.
 const clearBoot = () => document.getElementById('boot')?.remove();
 if (inLab()) {

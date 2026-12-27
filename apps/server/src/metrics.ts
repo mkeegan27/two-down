@@ -11,10 +11,13 @@
  * Down to one, the solo game, has a row per player per day, under the same
  * random number as their scores.
  *
+ * The funnel, from a first visit to coming back, has rows of its own (see funnel.ts).
+ *
  * Pure functions over those rows, so the arithmetic is tested without a runtime.
  */
 
 import { addDays, type GameSummary, type IsoDate } from '@two-down/game';
+import { funnelReport, type FunnelReport, type LandedRow, type VisitorRow } from './funnel.ts';
 
 /** A pair and the day (its own local date) it was made. */
 export interface PairRow {
@@ -101,6 +104,7 @@ export interface DayMetrics {
 }
 
 export interface MetricsReport {
+  funnel: FunnelReport;
   pairs: number;
   newThisWeek: number;
   playedToday: number;
@@ -154,6 +158,8 @@ export function metricsReport(
   today: IsoDate,
   extras: readonly ExtraRow[] = [],
   solo: readonly SoloRow[] = [],
+  landed: readonly LandedRow[] = [],
+  visitors: readonly VisitorRow[] = [],
 ): MetricsReport {
   const weekStart = addDays(today, -6);
   const inWeek = (date: IsoDate) => date >= weekStart && date <= today;
@@ -166,6 +172,7 @@ export function metricsReport(
   const solvedTurns = solved.reduce((sum, g) => sum + (g.turns ?? 0), 0);
 
   return {
+    funnel: funnelReport(landed, visitors, today),
     pairs: pairs.length,
     newThisWeek: pairs.filter((p) => inWeek(p.paired)).length,
     playedToday: games.filter((g) => g.date === today).length,

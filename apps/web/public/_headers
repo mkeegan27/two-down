@@ -6,7 +6,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
-  # no-transform stops Cloudflare adding its analytics script to the page. The game has no analytics.
+  # no-transform stops Cloudflare adding its analytics script to the page. The game only counts for itself.
   Cache-Control: public, max-age=0, must-revalidate, no-transform
   # Hidden from search until the name is checked and the game launches. Delete this line to launch.
   X-Robots-Tag: noindex

@@ -15,6 +15,7 @@ import type { Names } from './describe';
 const PREFIX = '2down:';
 const NAMES_KEY = `${PREFIX}names`;
 const PLAYED_KEY = `${PREFIX}played`;
+const VISITED_KEY = `${PREFIX}visited`;
 const GUIDE_KEY = `${PREFIX}guide`;
 const LEARNED_KEY = `${PREFIX}learned`;
 const GAME_PREFIX = `${PREFIX}game:`;
@@ -253,6 +254,13 @@ export function loadPlayed(): boolean {
 
 export function savePlayed(): void {
   write(PLAYED_KEY, true);
+}
+
+/** The day this phone last told the server it had been opened. */
+export const loadVisited = () => read(VISITED_KEY);
+
+export function saveVisited(date: IsoDate): void {
+  write(VISITED_KEY, date);
 }
 
 /** The team this phone was invited to for its first game, until its first turn there is played. */

@@ -78,10 +78,20 @@ import {
   viewMessage,
   type RoomRecord,
   firstExtraTurn,
+  secondTurn,
   isOver,
 } from './referee.ts';
 import type { LimitEnv } from './limits.ts';
 import type { ExtraRow, GameRow, PairRow, SoloRow } from './metrics.ts';
+import {
+  cameBackOn,
+  newVisitor,
+  oneVisitor,
+  reach,
+  type LandedRow,
+  type Reached,
+  type VisitorRow,
+} from './funnel.ts';
 import type { UpdatesEnv } from './updates.ts';
 import {
   claimSeat,
@@ -465,7 +475,9 @@ export class Team extends PairTeam<Env, TeamRecord> {
     if (!claimed) return null;
     await this.save(claimed.team);
     // A seat moving to a new phone is the same pair.
-    if (!paired(team)) this.count(claimed.team, options.now);
+    if (!paired(team)) {
+      this.count(claimed.team, options.now, { reached: { step: 'joined', seats: [1, 2] } });
+    }
     return claimed;
   }
 
@@ -490,7 +502,7 @@ export class Team extends PairTeam<Env, TeamRecord> {
     if (!team) return;
     await this.save(finishExtra(team, n));
     if (team.extras?.[n - 1]?.invite) return;
-    this.count(team, team.createdAt, undefined, { n, played1: 0, played2: 0, finished: 1 });
+    this.count(team, team.createdAt, { extra: { n, played1: 0, played2: 0, finished: 1 } });
   }
 
   /** Counts `seat` as having tried extra game `n` for metrics, on their first turn in it. */
@@ -499,27 +511,37 @@ export class Team extends PairTeam<Env, TeamRecord> {
     if (!team) return;
     const played1 = seat === 1 ? 1 : 0;
     const played2 = seat === 2 ? 1 : 0;
-    this.count(team, team.createdAt, undefined, { n, played1, played2, finished: 0 });
+    this.count(team, team.createdAt, { extra: { n, played1, played2, finished: 0 } });
+  }
+
+  /** Counts `seat` as having taken more than one turn in a game. */
+  async tookTurns(seat: Seat): Promise<void> {
+    const team = await this.load();
+    if (team) this.count(team, team.createdAt, { reached: { step: 'turns', seats: [seat] } });
   }
 
   /**
    * Keeps a finished game's summary. One game a day counts: the day's own, or
    * until that's done, the one an invite opened with, which is extra game `extra`.
+   * `players` are the seats that took a turn in it, if it has only just finished.
    */
-  async record(summary: GameSummary, extra?: number): Promise<void> {
+  async record(summary: GameSummary, extra?: number, players: Seat[] = []): Promise<void> {
     const key = `game:${summary.date}`;
     if (extra !== undefined && (await this.ctx.storage.get(key))) return;
     await this.ctx.storage.put(key, { ...summary, ...(extra !== undefined && { extra }) });
     const team = await this.load();
     if (!team) return;
     if (team.opening) await this.save(finishOpening(team, summary.date));
-    this.count(team, team.createdAt, summary);
+    this.count(team, team.createdAt, {
+      game: summary,
+      reached: { step: 'finished', seats: players },
+    });
   }
 
   /** Counts today's game for metrics, once its first turn is played. */
   async began(date: IsoDate): Promise<void> {
     const team = await this.load();
-    if (team) this.count(team, team.createdAt, { date, turns: null, result: null });
+    if (team) this.count(team, team.createdAt, { game: { date, turns: null, result: null } });
   }
 
   /**
@@ -530,8 +552,16 @@ export class Team extends PairTeam<Env, TeamRecord> {
   private count(
     team: TeamRecord,
     pairedAt: number,
-    game?: Omit<GameRow, 'team'>,
-    extra?: Omit<ExtraRow, 'team'>,
+    {
+      game,
+      extra,
+      reached,
+    }: {
+      game?: Omit<GameRow, 'team'>;
+      extra?: Omit<ExtraRow, 'team'>;
+      /** What the players in `seats` have done, for the funnel. */
+      reached?: { step: Reached['step']; seats: Seat[] };
+    },
   ): void {
     if (team.practice) return;
     const send = async () => {
@@ -547,7 +577,13 @@ export class Team extends PairTeam<Env, TeamRecord> {
       }));
       const day = todayIn(team.timeZone, new Date(pairedAt));
       const extras = extra ? [{ team: team.id, ...extra }] : [];
-      await this.env.METRICS.getByName('all').count({ team: team.id, paired: day }, games, extras);
+      const players = (reached?.seats ?? []).flatMap((seat) => team.players?.[seat] ?? []);
+      await this.env.METRICS.getByName('all').count(
+        { team: team.id, paired: day },
+        games,
+        extras,
+        reached && { players, step: reached.step, date: todayIn(team.timeZone, new Date()) },
+      );
       if (first) await this.ctx.storage.put('counted', true);
     };
     inBackground(this.ctx, 'Couldn’t count for metrics', send);
@@ -828,7 +864,7 @@ type Row<T> = T & Record<string, SqlStorageValue>;
 
 /**
  * One row per pair, one per pair per day and one per extra game, for the private metrics page
- * (see metrics.ts). One object for every team, so they can be counted together.
+ * (see metrics.ts), and one per new player for its funnel (see funnel.ts). One object for every team, so they can be counted together.
  */
 export class Metrics extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -849,11 +885,28 @@ export class Metrics extends DurableObject<Env> {
         played INTEGER NOT NULL, cleared INTEGER NOT NULL, inOne INTEGER NOT NULL,
         PRIMARY KEY (player, date)
       ) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS landed (
+        date TEXT NOT NULL, invited INTEGER NOT NULL, people INTEGER NOT NULL,
+        PRIMARY KEY (date, invited)
+      ) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS visitors (
+        player TEXT PRIMARY KEY, landed TEXT NOT NULL, invited INTEGER NOT NULL,
+        joined INTEGER NOT NULL, turns INTEGER NOT NULL, finished TEXT,
+        nextDay INTEGER NOT NULL, weekLater INTEGER NOT NULL
+      ) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS same_player (
+        player TEXT PRIMARY KEY, keeper TEXT NOT NULL
+      ) WITHOUT ROWID;
     `);
   }
 
   /** Safe to repeat, and in any order: a game that finished never goes back to unfinished. */
-  count(pair: PairRow, games: readonly GameRow[], extras: readonly ExtraRow[] = []): void {
+  count(
+    pair: PairRow,
+    games: readonly GameRow[],
+    extras: readonly ExtraRow[] = [],
+    reached?: Reached,
+  ): void {
     const { sql } = this.ctx.storage;
     sql.exec('INSERT OR IGNORE INTO pairs (team, paired) VALUES (?, ?)', pair.team, pair.paired);
     for (const { team, date, turns, result } of games) {
@@ -879,6 +932,80 @@ export class Metrics extends DurableObject<Env> {
         finished,
       );
     }
+    for (const player of reached?.players ?? []) {
+      if (reached) this.changeVisitor(player, (row) => reach(row, reached));
+    }
+  }
+
+  /** Someone opened the site for the first time. */
+  landed(date: IsoDate, invited: 0 | 1): void {
+    this.ctx.storage.sql.exec(
+      `INSERT INTO landed (date, invited, people) VALUES (?, ?, 1)
+       ON CONFLICT DO UPDATE SET people = people + 1`,
+      date,
+      invited,
+    );
+  }
+
+  /** Someone whose first visit was counted has started a game, or `joined` one. */
+  entered(player: string, landed: IsoDate, invited: 0 | 1, joined: 0 | 1): void {
+    const id = this.keeper(player);
+    if (!this.visitor(id)) this.saveVisitor(newVisitor(id, landed, invited, joined));
+    else if (joined) this.changeVisitor(id, (row) => reach(row, { step: 'joined', date: landed }));
+  }
+
+  /** A player opened the site on `date`. */
+  visited(player: string, date: IsoDate): void {
+    this.changeVisitor(player, (row) => cameBackOn(row, date));
+  }
+
+  /** `gone` and `keeper` are one person, known as `keeper` from now on (see `joinPlayers`). */
+  samePerson(gone: string, keeper: string): void {
+    const { sql } = this.ctx.storage;
+    const row = this.visitor(gone);
+    const kept = this.visitor(keeper);
+    sql.exec('INSERT OR REPLACE INTO same_player (player, keeper) VALUES (?, ?)', gone, keeper);
+    if (!row) return;
+    sql.exec('DELETE FROM visitors WHERE player = ?', gone);
+    this.saveVisitor(kept ? oneVisitor(keeper, row, kept) : { ...row, player: keeper });
+  }
+
+  /** The id that `player`'s row is under. */
+  private keeper(player: string): string {
+    const [same] = this.ctx.storage.sql
+      .exec<{ keeper: string }>('SELECT keeper FROM same_player WHERE player = ?', player)
+      .toArray();
+    return same ? this.keeper(same.keeper) : player;
+  }
+
+  private visitor(player: string): VisitorRow | undefined {
+    return this.ctx.storage.sql
+      .exec<Row<VisitorRow>>('SELECT * FROM visitors WHERE player = ?', player)
+      .toArray()[0];
+  }
+
+  /** Changes a player's row, if they're in the funnel. */
+  private changeVisitor(player: string, next: (row: VisitorRow) => VisitorRow): void {
+    const row = this.visitor(this.keeper(player));
+    if (!row) return;
+    const changed = next(row);
+    if (changed !== row) this.saveVisitor(changed);
+  }
+
+  private saveVisitor(row: VisitorRow): void {
+    this.ctx.storage.sql.exec(
+      `INSERT OR REPLACE INTO visitors
+       (player, landed, invited, joined, turns, finished, nextDay, weekLater)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      row.player,
+      row.landed,
+      row.invited,
+      row.joined,
+      row.turns,
+      row.finished,
+      row.nextDay,
+      row.weekLater,
+    );
   }
 
   /** Adds to a player's day in Down to one. Words cleared add up, so each is only sent once. */
@@ -896,7 +1023,14 @@ export class Metrics extends DurableObject<Env> {
     );
   }
 
-  rows(): { pairs: PairRow[]; games: GameRow[]; extras: ExtraRow[]; solo: SoloRow[] } {
+  rows(): {
+    pairs: PairRow[];
+    games: GameRow[];
+    extras: ExtraRow[];
+    solo: SoloRow[];
+    landed: LandedRow[];
+    visitors: VisitorRow[];
+  } {
     const { sql } = this.ctx.storage;
     return {
       pairs: sql.exec<Row<PairRow>>('SELECT team, paired FROM pairs').toArray(),
@@ -907,6 +1041,8 @@ export class Metrics extends DurableObject<Env> {
       solo: sql
         .exec<Row<SoloRow>>('SELECT player, date, played, cleared, inOne FROM solo_days')
         .toArray(),
+      landed: sql.exec<Row<LandedRow>>('SELECT date, invited, people FROM landed').toArray(),
+      visitors: sql.exec<Row<VisitorRow>>('SELECT * FROM visitors').toArray(),
     };
   }
 }
@@ -1034,6 +1170,7 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
     await this.save(next);
     if (!begun(room) && begun(next) && counts(next)) this.countStart(next);
     if (firstExtraTurn(room, next, seat)) this.countTry(next, seat);
+    if (secondTurn(room, next, seat)) this.countTurns(next, seat);
     // Before the phones hear the game is over, so stats they ask for include it.
     // Practice and extra games never count.
     const summary = this.summary();
@@ -1070,9 +1207,13 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
     });
   }
 
-  private async recordForTeam({ teamId, extra }: RoomRecord, summary: GameSummary): Promise<void> {
+  private async recordForTeam(
+    { teamId, extra, state }: RoomRecord,
+    summary: GameSummary,
+  ): Promise<void> {
+    const players = ([1, 2] as const).filter((seat) => state.turns.some((t) => t.seat === seat));
     try {
-      await this.env.TEAMS.getByName(teamId).record(summary, extra);
+      await this.env.TEAMS.getByName(teamId).record(summary, extra, players);
     } catch (error) {
       // The game itself is saved; stats just miss it. Never let that block the game.
       console.error('Couldn’t record the game for stats', error);
@@ -1083,6 +1224,12 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
   private countStart({ teamId, date }: RoomRecord): void {
     inBackground(this.ctx, 'Couldn’t count the game as started', () =>
       this.env.TEAMS.getByName(teamId).began(date),
+    );
+  }
+
+  private countTurns({ teamId }: RoomRecord, seat: Seat): void {
+    inBackground(this.ctx, 'Couldn’t count the turns', () =>
+      this.env.TEAMS.getByName(teamId).tookTurns(seat),
     );
   }
 
