@@ -1,4 +1,4 @@
-import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
+import { canPass, colorWord, isDaysPuzzle, partnerOf, type Turn } from '@two-down/game';
 import { GoButton, ReconnectingButton } from '../components/GoButton';
 import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
@@ -43,6 +43,7 @@ import {
   submitMode,
   turnStep,
   view,
+  viewDate,
   withBot,
 } from '../store';
 
@@ -123,6 +124,11 @@ function BothWords() {
         : 'Your turn';
   // The bot is drawn where its name would stand alone.
   const bot = withBot.value;
+  // The day's game is one too, on words of their own, if one of them has had the daily.
+  const extra =
+    extraNumber.value !== null
+      ? !inviteGame.value && !bot
+      : (live || playMode.value === 'local') && !isDaysPuzzle(viewDate.value, v.lengths[1]);
   const partnerLabel = bot ? <Robot /> : n[them];
   // A guess only echoes what the hints proved: a letter in a pinned spot shows
   // green. Anything more would give the word away.
@@ -143,7 +149,7 @@ function BothWords() {
             ? 'Practice'
             : finishingYesterday.value
               ? 'Yesterday'
-              : extraNumber.value !== null && !inviteGame.value && !withBot.value
+              : extra
                 ? 'Extra game'
                 : undefined
         }

@@ -1,4 +1,11 @@
-import { partnerOf, turnsTaken, type PastGame, type PastGames, type Seat } from '@two-down/game';
+import {
+  isDaysPuzzle,
+  partnerOf,
+  turnsTaken,
+  type PastGame,
+  type PastGames,
+  type Seat,
+} from '@two-down/game';
 import { BackButton, Blank, Tile } from '@two-down/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GoButton } from '../components/GoButton';
@@ -101,7 +108,7 @@ export function GamesScreen() {
         </button>
       </p>
 
-      {/* With nothing left to start, the daily is already first on the list. */}
+      {/* With nothing left to start, the day's is already first on the list. */}
       {(again || !isOver(view)) && (
         <div class="list-next">
           <PlayButton t={team.value ?? null} quiet={theirMove} />
@@ -214,7 +221,10 @@ function GameCard({
   const turns = view ? turnsTaken(view.turns) : 0;
   const unit = turns === 1 ? 'turn' : 'turns';
   const day = !played || played.date === today.value ? 'Today' : listDate(played.date, today.value);
-  const isExtra = played?.extra !== undefined && !played.invite;
+  const isExtra =
+    !!played &&
+    !played.invite &&
+    (played.extra !== undefined || !isDaysPuzzle(played.date, played.view.lengths[1]));
   const word = (s: Seat) => view?.words[s] ?? '';
   const spoken = [
     isExtra ? `${day}, extra game.` : `${day}.`,

@@ -5,14 +5,24 @@ import {
   firstSeatOn,
   puzzleLabel,
   puzzleNumber,
+  isDaysPuzzle,
   wordLengthOn,
 } from './calendar.ts';
 import { addDays } from '@two-down/pair';
+import { EXTRA_LENGTH } from './index.ts';
 
 describe('calendar', () => {
   it('makes Sunday the 8-letter day', () => {
     expect(wordLengthOn('2026-12-20')).toBe(8); // a Sunday
     expect(wordLengthOn('2026-12-21')).toBe(7);
+  });
+
+  it('tells the day’s puzzle from words of a pair’s own by how long they are', () => {
+    expect(isDaysPuzzle('2026-12-20', 8)).toBe(true);
+    expect(isDaysPuzzle('2026-12-21', 7)).toBe(true);
+    for (const date of ['2026-12-20', '2026-12-21']) {
+      expect(isDaysPuzzle(date, EXTRA_LENGTH)).toBe(false);
+    }
   });
 
   it('labels the first test day as test puzzle 1', () => {

@@ -20,7 +20,7 @@
  */
 
 import { type IsoDate, partnerOf } from '@two-down/pair';
-import { puzzleLabel, wordLengthOn } from './calendar.ts';
+import { isDaysPuzzle, puzzleLabel } from './calendar.ts';
 import type { TileColor } from './color.ts';
 import { type Turn, turnsTaken } from './game.ts';
 import type { Seat } from './index.ts';
@@ -84,10 +84,10 @@ function rowText(row: ShareRow): string {
 
 /**
  * What a game is called: "No. 3" for the day's puzzle, or its date for words
- * of the pair's own, which are always a different length from the day's.
+ * of the pair's own.
  */
 export function gameLabel(date: IsoDate, length: number): string | null {
-  if (length === wordLengthOn(date)) return puzzleLabel(date);
+  if (isDaysPuzzle(date, length)) return puzzleLabel(date);
   const [, month = 1, day = 1] = date.split('-').map(Number);
   return `${MONTHS[month - 1] ?? ''} ${day}`;
 }
