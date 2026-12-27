@@ -295,9 +295,22 @@ const GLIDE = {
   easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
 };
 
+/** A key at the size of `box`, still taking up its own `spot`, so its neighbors stay put. */
+function sized(box: DOMRect, spot: DOMRect): Keyframe {
+  return {
+    minWidth: `${box.width}px`,
+    maxWidth: `${box.width}px`,
+    height: `${box.height}px`,
+    marginRight: `${spot.width - box.width}px`,
+    marginBottom: `${spot.height - box.height}px`,
+  };
+}
+
 /**
  * Called once the new keyboard is in place. Measures where each of its keys
- * came from on the old one and plays them back from there (FLIP).
+ * came from on the old one and plays them back from there (FLIP). A key changes
+ * its real size on the way, because scaling it would stretch its letter and
+ * corners.
  */
 function morph(root: HTMLElement): void {
   endFlights();
@@ -310,11 +323,11 @@ function morph(root: HTMLElement): void {
   for (const el of old.querySelectorAll<HTMLElement>('[data-key]')) {
     const key = el.dataset.key ?? '';
     if (from.has(key)) continue;
-    const { backgroundColor, color, opacity } = getComputedStyle(el);
+    const { backgroundColor, color, fontSize, opacity } = getComputedStyle(el);
     from.set(key, {
       source: el,
       a: el.getBoundingClientRect(),
-      look: { backgroundColor, color, opacity },
+      look: { backgroundColor, color, fontSize, opacity },
     });
   }
   for (const a of root.getAnimations({ subtree: true })) a.cancel();
@@ -322,7 +335,13 @@ function morph(root: HTMLElement): void {
 
   const matched = new Set<HTMLElement>();
 
-  live.querySelectorAll<HTMLElement>('[data-key]').forEach((el, i) => {
+  // All measured before any of them moves.
+  const keys = Array.from(live.querySelectorAll<HTMLElement>('[data-key]'), (el) => ({
+    el,
+    b: el.getBoundingClientRect(),
+  }));
+
+  for (const { el, b } of keys) {
     const twin = from.get(el.dataset.key ?? '');
     if (!twin) {
       el.animate(
@@ -332,23 +351,24 @@ function morph(root: HTMLElement): void {
         ],
         { ...GLIDE, delay: 120, fill: 'backwards' },
       );
-      return;
+      continue;
     }
     const { source, a, look } = twin;
+    // One after another, counting only the keys that glide, so the last ones don't lag.
+    const delay = matched.size * 8;
     matched.add(source);
-    const b = el.getBoundingClientRect();
     el.animate(
       [
         {
-          transformOrigin: 'top left',
-          transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`,
+          transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)`,
+          ...sized(a, b),
           ...look,
         },
-        { transformOrigin: 'top left', transform: 'none' },
+        { transform: 'none', ...sized(b, b) },
       ],
-      { ...GLIDE, delay: i * 8, fill: 'backwards' },
+      { ...GLIDE, delay, fill: 'backwards' },
     );
-  });
+  }
 
   // The old board stays visible just long enough for its spare keys to fade.
   // Keys that flew across are already gone: their twins are in the air.
