@@ -217,9 +217,11 @@ export function sendAllBack(items: readonly { letter: string; slot?: number | un
         item.slot === undefined ? null : key,
         {
           backgroundColor: 'transparent',
+          backgroundImage: 'none',
+          textShadow: 'none',
           boxShadow: 'none',
           color: 'transparent',
-          outline: '1px dashed var(--tile-empty)',
+          outline: '1px dashed var(--slot-line, var(--tile-empty))',
           outlineOffset: '-1px',
         },
       );
@@ -488,7 +490,7 @@ function greenLook(): Keyframe {
   return {
     backgroundColor: v('--tile-right'),
     color: v('--tile-right-ink'),
-    boxShadow: `0 ${v('--tile-depth')} 0 ${v('--tile-right-edge')}`,
+    boxShadow: `0 ${v('--tile-depth')} 0 ${v('--tile-right-edge')}, var(--tile-cast), var(--tile-shine)`,
     borderColor: 'transparent',
   };
 }
@@ -542,7 +544,8 @@ export function liftUp(
     const b = tile.getBoundingClientRect();
     const dx = a.left - b.left;
     const dy = a.top - b.top;
-    const lifted = '0 var(--tile-depth) 0 var(--edge), 0 10px 10px rgb(0 0 0 / 20%)';
+    const lifted =
+      '0 var(--tile-depth) 0 var(--edge), var(--tile-cast), var(--tile-shine), 0 10px 10px rgb(0 0 0 / 20%)';
     const k = a.width / b.width;
     const o = 'top left';
     const delay = after + n * LIFT_GAP;
@@ -665,16 +668,18 @@ export type Spot = 'nothing' | 'slot' | 'pinned';
 const PLAIN = {
   backgroundColor: 'var(--color-surface)',
   color: 'var(--color-ink)',
-  boxShadow: '0 var(--tile-depth) 0 var(--tile-edge)',
+  boxShadow: '0 var(--tile-depth) 0 var(--tile-edge), var(--tile-cast), var(--tile-shine)',
   borderColor: 'transparent',
   // A wrong guess is struck through once it's been shaken.
   textDecorationColor: 'transparent',
 };
 
 const NO_TILE = {
-  backgroundColor: 'transparent',
-  boxShadow: 'none',
-  outline: 'var(--tile-border) dashed var(--tile-empty)',
+  backgroundColor: 'var(--well, transparent)',
+  backgroundImage: 'none',
+  textShadow: 'none',
+  boxShadow: 'var(--well-in, none)',
+  outline: 'var(--tile-border) dashed var(--slot-line, var(--tile-empty))',
   outlineOffset: 'calc(-1 * var(--tile-border))',
 };
 
@@ -1044,7 +1049,10 @@ export function slam(row: Element | null | undefined, placed: number, wait = 0):
       return;
     }
     const far = held(to.x, 300, big, -5);
-    const lifted = { boxShadow: `0 var(--tile-depth) 0 var(--edge), ${shade}`, zIndex: 2 };
+    const lifted = {
+      boxShadow: `0 var(--tile-depth) 0 var(--edge), var(--tile-cast), var(--tile-shine), ${shade}`,
+      zIndex: 2,
+    };
     const move = ({ x, y, rest }: typeof far) => `translate(${x}px, ${y}px) ${rest}`;
     settling.push(
       tile.animate(
@@ -1066,7 +1074,8 @@ export function slam(row: Element | null | undefined, placed: number, wait = 0):
           },
           { ...lifted, transform: move(poised), offset: at(drop), easing: 'ease-in' },
           {
-            boxShadow: '0 var(--tile-depth) 0 var(--edge), 0 0 0 transparent',
+            boxShadow:
+              '0 var(--tile-depth) 0 var(--edge), var(--tile-cast), var(--tile-shine), 0 0 0 transparent',
             transform: 'translate(0px, 0px) scale(1) rotate(0deg)',
             zIndex: 2,
             offset: at(lands),

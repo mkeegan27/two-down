@@ -29,6 +29,7 @@ import {
  *   pnpm shots                  every screen
  *   pnpm shots -g guess         one screen, light and dark
  *   pnpm shots -g "guess dark"  one picture
+ *   BLOCKS=wood pnpm shots      the same in carved wood
  *   SHARP=1 pnpm shots          full phone resolution, for showing to people
  *
  * To picture something new, add a screen below: play to it, then stop.
@@ -1169,6 +1170,11 @@ for (const [name, open] of Object.entries(screens)) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`${name} ${colorScheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
+      if (process.env.BLOCKS) {
+        await page.addInitScript((blocks) => {
+          localStorage.setItem('2down:blocks', blocks);
+        }, process.env.BLOCKS);
+      }
       await open(page);
       await settle(page);
       await page.screenshot({

@@ -113,6 +113,8 @@ When the site has used up what its Cloudflare plan allows in a day, screens say 
 
 The game follows the phone, and the menu can pin light or dark (`apps/web/src/lib/theme.ts`). Pick one and the new colors open out from the option you tapped until they fill the screen. When it's the phone that switches, one fades into the other. With Reduce Motion on, they change at once.
 
+The menu also picks what the blocks are made of: plain, or carved wood. Wood has a light and a dark side of its own, so it goes with either theme, and it opens out from the option tapped in the same way. It's only paint, laid over the plain look by `data-blocks='wood'` on the page: the shared parts are in `packages/ui/src/wood.css`, and 2 Down's own in `apps/web/src/styles/wood.css`. The grain pictures download only once wood is picked or the menu is opened. The choice stays on the phone, and `public/theme.js` puts it on before the first paint.
+
 ## Down to one
 
 A game for one player (`/down-to-one`). You see a word, and thousands of everyday words are possible. Each hint you give for it rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Every word has at least one hint that does it alone. The words have 6 to 8 letters, and no familiar word inside to give away as a hint. About one in six does have one, and there it's off limits: no START for STARTS. After every second word comes one of the daily's, oldest first, once everyone has had 3 full days since it was played (`/api/played`). The rest are ones the daily never uses (`tools/wordbank/src/solo.ts`).
