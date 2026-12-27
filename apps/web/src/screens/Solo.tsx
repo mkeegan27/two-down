@@ -167,18 +167,33 @@ function Round() {
   );
 }
 
-/** The hint you gave, what it told them, and the way to a real partner. */
+/** The words you both solved, or else the hint you gave, and the way to a real partner. */
 function Done() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const hint = view.value?.turns.findLast((t): t is Hint => t.kind === 'hint');
-  if (!hint) return null;
+  const v = view.value;
+  const hint = v?.turns.findLast((t): t is Hint => t.kind === 'hint');
+  if (!v || !hint) return null;
+  const theirs = v.words[1] ?? '';
   // Playing this while a real hint waits for a friend: back to that one.
   const waiting = !!team.value?.hint;
   return (
     <main class="home first">
       <BackButton onClick={goToStart} />
       <div class="first-intro solo-done">
-        <TileRow word={hint.word} colors={hint.colors} label="Your hint" />
+        {v.status === 'won' ? (
+          // As the win leaves them: theirs above, yours below.
+          <div class="solo-words">
+            <TileRow word={theirs} label="Their word" travels="won" />
+            <TileRow
+              word={v.words[2] ?? ''}
+              label="Your word"
+              travels="won"
+              first={theirs.length}
+            />
+          </div>
+        ) : (
+          <TileRow word={hint.word} colors={hint.colors} label="Your hint" />
+        )}
         <p class="muted small">{told(hint)}</p>
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
           {waiting ? 'That’s the game' : 'That’s the game. Now play it for real'}
@@ -208,10 +223,10 @@ function Done() {
   );
 }
 
-/** "You showed them 5 letters, 2 in the right spot." */
-function told({ colors }: Hint): string {
+/** "Your COAST showed them 4 letters, 1 in the right spot." */
+function told({ word, colors }: Hint): string {
   const right = colors.filter((c) => c === 'green').length;
   const found = colors.filter((c) => c !== 'grey').length;
   if (found === 0) return 'None of those are in their word, which helps too.';
-  return `You showed them ${found} ${found === 1 ? 'letter' : 'letters'}, ${right || 'none'} in the right spot.`;
+  return `Your ${upper(word)} showed them ${found} ${found === 1 ? 'letter' : 'letters'}, ${right || 'none'} in the right spot.`;
 }

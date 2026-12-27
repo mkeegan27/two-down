@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { settle } from './sample';
+import { settle, WIN } from './sample';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -89,8 +89,14 @@ test('plays the solo round by keyboard, then offers a game with a friend', async
   await expectNoAxeViolations(page);
   await page.keyboard.press('Enter');
 
-  await expect(page.getByRole('heading', { level: 1, name: /^That’s the game/ })).toBeFocused();
-  await expect(page.getByText('You showed them 4 letters, 1 in the right spot.')).toBeVisible();
+  // Their partner gets it from that hint, so it ends like any other win.
+  await expect(page.getByRole('heading', { level: 1, name: 'You solved it!' })).toBeFocused();
+  await expect(page.getByText('You and your partner, in 6 turns.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^That’s the game/ })).toBeFocused(WIN);
+  await expect(page.getByText('Their word: CUSTARD.')).toBeAttached();
+  await expect(
+    page.getByText('Your COAST showed them 4 letters, 1 in the right spot.'),
+  ).toBeVisible();
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Start a game with a friend' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Start with a hint' })).toBeFocused();
@@ -107,6 +113,12 @@ test('shows the word when asked, and leaves nothing behind', async ({ page }) =>
     page.getByRole('heading', { level: 1, name: 'Now you give the hint', exact: true }),
   ).toBeFocused();
   await expect(page.getByText('Your word: PANCAKE.')).toBeAttached();
+
+  // A word that was shown isn't solved, so there's no win to play.
+  await page.keyboard.type('coast');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: /^That’s the game/ })).toBeFocused();
+  await expect(page.getByText(/^Your hint: COAST/)).toBeAttached();
 
   // Trying it isn't playing: the one-phone game still starts from the names.
   await page.getByRole('button', { name: 'Back' }).click();

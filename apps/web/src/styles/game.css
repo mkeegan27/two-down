@@ -3393,6 +3393,14 @@ html:has(.screen:not(.turn) > .screen-bar) {
   padding-top: var(--space-8);
 }
 
+/* Both words, as close as the win leaves them. */
+.solo-words {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 /* The way back is above it. */
 .screen-bar + .solo-done {
   padding-top: 0;

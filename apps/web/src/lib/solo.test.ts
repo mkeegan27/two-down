@@ -1,8 +1,24 @@
 import { readFileSync } from 'node:fs';
-import { applyMove, currentSeat, secretFor } from '@two-down/game';
+import {
+  applyMove,
+  currentSeat,
+  gameStatus,
+  secretFor,
+  turnsTaken,
+  type GameState,
+  type Move,
+} from '@two-down/game';
 import { describe, expect, it } from 'vitest';
 import { knowledge } from './knowledge';
-import { showSoloWord, SOLO_PUZZLE, soloStep, startSoloGame, withTurnFor, YOU } from './solo';
+import {
+  partnerSolves,
+  showSoloWord,
+  SOLO_PUZZLE,
+  soloStep,
+  startSoloGame,
+  withTurnFor,
+  YOU,
+} from './solo';
 
 const data = (name: string) =>
   readFileSync(new URL(`../../../../data/${name}`, import.meta.url), 'utf8');
@@ -56,6 +72,30 @@ describe('the solo round', () => {
     expect(soloStep(state)).toBe('hint');
     play({ kind: 'hint', word: 'coast' });
     expect(soloStep(state)).toBe('done');
+  });
+
+  it('ends in a win when you guessed your word and your hint has a letter of theirs', () => {
+    const play = (state: GameState, move: Move) => {
+      const result = applyMove(state, YOU, move, lexicon);
+      if (!result.ok) throw new Error(result.error);
+      return result.state;
+    };
+    const start = startSoloGame();
+    const guessed = withTurnFor(
+      play(start, { kind: 'guess', word: secretFor(start.puzzle, YOU).word }),
+      YOU,
+    );
+    expect(partnerSolves(guessed)).toBeNull();
+
+    const won = partnerSolves(play(guessed, { kind: 'hint', word: 'coast' }));
+    expect(won && gameStatus(won)).toBe('won');
+    expect(won && turnsTaken(won.turns)).toBe(5);
+    expect(won && soloStep(won)).toBe('done');
+
+    // Neither a hint with nothing in it nor a word you were shown earns one.
+    expect(partnerSolves(play(guessed, { kind: 'hint', word: 'pen' }))).toBeNull();
+    const shown = showSoloWord(start);
+    expect(partnerSolves(play(shown, { kind: 'hint', word: 'coast' }))).toBeNull();
   });
 
   it('moves on to the hint when the word is shown', () => {

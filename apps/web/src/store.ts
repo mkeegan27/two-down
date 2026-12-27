@@ -62,7 +62,7 @@ import { canShare, copyInviteLink, sendInvite } from './lib/invite';
 import { closeNotices, inHomeScreenApp, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { playTune } from './lib/sound';
-import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
+import { partnerSolves, showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
   clearGame,
   forgetEmptySolo,
@@ -1758,12 +1758,15 @@ function celebrate(): void {
   const still = motion.reducedMotion();
   const words = view.value?.words;
   if (still && words?.[1] && words[2]) playTune({ 1: words[1], 2: words[2] });
-  screen.value = still ? 'results' : 'win';
+  screen.value = still ? afterWin() : 'win';
 }
+
+/** Where a win leads: the results, or the end of the solo round. */
+const afterWin = (): Screen => (playMode.value === 'solo' ? 'solo' : 'results');
 
 /** The celebration is over, or was tapped past. */
 export function finishWin(): void {
-  if (screen.value === 'win') screen.value = 'results';
+  if (screen.value === 'win') screen.value = afterWin();
 }
 
 /** Opens the game on this phone, saying what the partner played last. `news` is said first. */
@@ -2371,7 +2374,9 @@ async function submit(move: Move, words: string[]): Promise<void> {
       await motion.wave();
     if (solo) {
       motion.noteBoard(true);
-      soloMoved(result.state);
+      const won = partnerSolves(result.state);
+      soloMoved(won ?? result.state);
+      if (won) celebrate();
       if (result.turn.kind === 'guess' && !result.turn.correct) {
         announce(`${upper(result.turn.guess)} isn’t it. Hints light up, guesses don’t.`);
       }

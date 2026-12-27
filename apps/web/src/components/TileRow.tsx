@@ -9,6 +9,7 @@ export function TileRow({
   colors,
   label,
   travels = 'played',
+  first = 0,
 }: {
   word: string;
   colors?: readonly TileColor[];
@@ -16,6 +17,8 @@ export function TileRow({
   label: string;
   /** Which tiles these are, on their way between screens (`lib/transition.ts`). */
   travels?: string;
+  /** The number its first tile travels under, when two words travel together. */
+  first?: number;
 }) {
   return (
     <p class="tile-row">
@@ -27,8 +30,8 @@ export function TileRow({
           key={i}
           letter={letter}
           state={STATE_OF[colors?.[i] ?? 'green']}
-          data-leaves={`${travels}-${i}`}
-          data-arrives={`${travels}-${i}`}
+          data-leaves={`${travels}-${first + i}`}
+          data-arrives={`${travels}-${first + i}`}
         />
       ))}
     </p>
