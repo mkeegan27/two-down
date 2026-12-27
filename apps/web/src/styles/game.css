@@ -3218,7 +3218,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
 @keyframes replay-color {
   0%,
   75% {
-    background: var(--button-face);
+    background-color: var(--button-face);
     box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
     color: var(--color-ink);
   }
@@ -3228,14 +3228,14 @@ html:has(.screen:not(.turn) > .screen-bar) {
 @keyframes replay-turn-over {
   0%,
   30% {
-    background: var(--button-face);
+    background-color: var(--button-face);
     box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
     color: transparent;
   }
 
   50%,
   75% {
-    background: var(--button-face);
+    background-color: var(--button-face);
     box-shadow: 0 var(--tile-depth) 0 var(--button-edge);
     color: var(--color-ink);
   }

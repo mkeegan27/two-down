@@ -206,6 +206,39 @@ test('switches between light and dark from the menu, and remembers it', async ({
   await expect(html).toHaveAttribute('data-theme', 'dark');
 });
 
+test('turns the blocks to carved wood from the menu, and remembers it', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const html = page.locator('html');
+  const button = page.locator('.button--primary').first();
+  const grain = () => button.evaluate((el) => getComputedStyle(el).backgroundImage);
+  await expect(html).not.toHaveAttribute('data-blocks');
+  expect(await grain()).toBe('none');
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const blocks = page.getByRole('group', { name: 'Blocks' });
+  await expect(blocks.getByRole('radio', { name: 'Plain' })).toBeChecked();
+  await blocks.getByRole('radio', { name: 'Carved wood' }).check();
+  await expect(html).toHaveAttribute('data-blocks', 'wood');
+  expect(await grain()).toContain('grain');
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+  expect(violations).toEqual([]);
+
+  // It goes with either theme.
+  await page.getByRole('group', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }).check();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(html).toHaveAttribute('data-blocks', 'wood');
+
+  // Set before the first paint on the next visit.
+  await page.reload();
+  await expect(html).toHaveAttribute('data-blocks', 'wood');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await blocks.getByRole('radio', { name: 'Plain' }).check();
+  await expect(html).not.toHaveAttribute('data-blocks');
+  await page.reload();
+  await expect(html).not.toHaveAttribute('data-blocks');
+});
+
 /** Notes how each change of colors is shown: 'open' from the option tapped, or 'fade'. */
 async function watchRecolors(page: Page): Promise<() => Promise<string[]>> {
   await page.evaluate(() => {

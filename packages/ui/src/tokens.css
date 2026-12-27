@@ -43,6 +43,9 @@
   --tile-border: 2px;
   /* Played tiles are blocks: this much of their side shows below the face. */
   --tile-depth: 3px;
+  /* What a look can add to that side: a cast shadow, and light on the top edge. Both nothing here. */
+  --tile-cast: 0 0 0 transparent;
+  --tile-shine: inset 0 0 0 transparent;
 
   /* Corners: one for anything you press or type in, one for the cards around them. */
   --radius-control: 0.625rem;

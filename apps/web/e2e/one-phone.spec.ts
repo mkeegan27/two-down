@@ -496,6 +496,25 @@ for (const { name, colorScheme, contrast } of themes) {
   });
 }
 
+for (const { colorScheme, contrast } of [
+  { colorScheme: 'light', contrast: 'no-preference' },
+  ...themes,
+] as const) {
+  test(`has no WCAG 2.2 AA violations in carved wood, ${colorScheme}, contrast: ${contrast}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme, contrast });
+    await page.addInitScript(() => {
+      localStorage.setItem('2down:blocks', 'wood');
+    });
+    await startSample(page);
+    await page.getByRole('button', { name: 'I’m Sam' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeFocused();
+    await page.keyboard.type('hare');
+    await expectNoAxeViolations(page);
+  });
+}
+
 test('fits a turn on a 320 px screen without sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await startSample(page);
