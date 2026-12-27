@@ -8,7 +8,9 @@
  */
 
 import { signal } from '@preact/signals';
+import { localToday } from '@two-down/game';
 import { fetchPushKey, startPush, stopPush } from './api';
+import { loadPushSent, savePushSent } from './storage';
 
 /** Whether this browser gets notifications now. */
 export const pushOn = signal(false);
@@ -62,6 +64,7 @@ export async function turnOnPush(): Promise<'on' | 'blocked' | 'failed'> {
     const { pushManager } = await navigator.serviceWorker.ready;
     const made = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
     await startPush(made.toJSON());
+    forgetPushSent();
     pushOn.value = true;
     return 'on';
   } catch (error) {
@@ -72,6 +75,7 @@ export async function turnOnPush(): Promise<'on' | 'blocked' | 'failed'> {
 
 export async function turnOffPush(): Promise<void> {
   pushOn.value = false;
+  forgetPushSent();
   try {
     const current = await subscription();
     if (!current) return;
@@ -83,12 +87,27 @@ export async function turnOffPush(): Promise<void> {
   }
 }
 
-/** On load, and when the phone joins a team: makes sure the server knows about this browser. */
-export async function syncPush(): Promise<void> {
+/** Makes the next `syncPush` tell the server, whatever it was told before. */
+export function forgetPushSent(): void {
+  savePushSent(null);
+}
+
+/**
+ * On load, and when the phone's teams change: makes sure the server knows about
+ * this browser. Telling it counts against the rate limit once for each team, so
+ * it's told once a day, or sooner if the teams or the subscription have changed.
+ */
+export async function syncPush(teamIds: string): Promise<void> {
   try {
     const current = await subscription();
     pushOn.value = current !== null;
-    if (current) await startPush(current.toJSON());
+    if (!current) return;
+    const json = current.toJSON();
+    const teams = teamIds.split(' ').sort();
+    const sending = JSON.stringify([localToday(), teams, json]);
+    if (loadPushSent() === sending) return;
+    await startPush(json);
+    savePushSent(sending);
   } catch {
     // Offline: it tries again next time.
   }
