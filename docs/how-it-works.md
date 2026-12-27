@@ -23,6 +23,8 @@ When the invite has a hint in it, they play that turn before joining. `GET /api/
 
 An invite with a hint in it is a `/hint/` link rather than a `/join/` one. Both open the same screen, but chats preview `/hint/` with a card that says a hint is waiting, the same for every invite (`hintPage` in `apps/web/vite.config.ts`).
 
+Whoever sent an invite can open it to see what's in it. That doesn't use it up: the page shows their hint, and sends or copies the invite again (`OwnInvite` in `screens/Join.tsx`).
+
 Either way the schedule and the dictionary never ship in the static site.
 
 ## Playing through the day

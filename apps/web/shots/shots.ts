@@ -714,9 +714,19 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   },
   ownlink: async (page) => {
     await page.route('**/api/join/*', (route) =>
-      route.fulfill({ json: { from: 'Sam', name: null, own: true } }),
+      route.fulfill({ json: { from: 'Sam', name: null, seat: 2, own: true } }),
     );
     await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'This is your own invite' }).waitFor();
+  },
+  // The same with a hint in it, as it usually has.
+  ownhint: async (page) => {
+    await page.route('**/api/join/*', (route) =>
+      route.fulfill({
+        json: { from: 'Sam', name: null, seat: 2, own: true, hint: OPENING_HINT },
+      }),
+    );
+    await page.goto('/hint/sample.invite');
     await page.getByRole('heading', { name: 'This is your own invite' }).waitFor();
   },
   downtoone: async (page) => {

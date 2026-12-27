@@ -661,13 +661,15 @@ async function peek(request: Request, code: string, env: Env, now: Date): Promis
     name: team.seats[seat]?.name ?? null,
     seat,
   };
-  if (await isOwnInvite(request, env, found)) return answer({ ...about, own: true });
+  const opening = waitingHint(team, todayIn(team.timeZone, now));
+  // Theirs already, so the words in it aren't held for them.
+  const own = { ...about, own: true, ...(opening && { hint: opening.hint }) };
+  if (await isOwnInvite(request, env, found)) return answer(own);
   if (team.practice) return answer({ ...about, practice: true });
   const caller = await callerOf(request, env);
   if (await sentByCaller(env, team, seat, caller.id)) {
-    return remember(caller, answer({ ...about, own: true }));
+    return remember(caller, answer(own));
   }
-  const opening = waitingHint(team, todayIn(team.timeZone, now));
   const fresh = !opening || (await holdInvite(env, team, caller.id));
   return remember(
     caller,
