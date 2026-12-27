@@ -43,6 +43,8 @@ test('someone new goes from the solo round into a whole game with the bot', asyn
   await opened(page, 'Got it. Now you give the hint');
   await page.keyboard.type('coast');
   await page.keyboard.press('Enter');
+  // Their partner's guess plays out before the win does.
+  await page.getByText('Solved: CUSTARD.').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: 'Play a game with a bot' }).click(WIN);
 
   // The bot goes first, a letter at a time. It's their first turn with a hint, so it's guided.

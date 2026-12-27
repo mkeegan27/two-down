@@ -152,6 +152,8 @@ export const gaveUp = signal(loadGame(localDate.value)?.gaveUp ?? false);
 
 /** The solo round, while it's being played. */
 export const soloGame = signal<GameState | null>(null);
+/** Whether the partner in it is working out their word from your hint, while you watch. */
+export const soloWatching = signal(false);
 
 /**
  * A game with a friend that's being started: the tiles for the first hint, or
@@ -501,7 +503,9 @@ export const partnerSpelling = signal<Pick<Spelling, 'kind' | 'count'> | null>(n
 
 /** Which screen the player sees: `screen`, or the step on one that has several. */
 export const place = computed(() => {
-  if (screen.value === 'solo' && view.value) return `solo-${soloStep(view.value)}`;
+  // Watching their guess is still the hint's screen, so the hint lands on the board there.
+  if (screen.value === 'solo' && view.value)
+    return soloWatching.value ? 'solo-hint' : `solo-${soloStep(view.value)}`;
   if (screen.value === 'turn' && guiding.value) return 'first-turn';
   // Guessing counts as the turn itself, so a guess lands on the board as it always does.
   if (screen.value === 'turn' && (turnStep.value === 'ask' || turnStep.value === 'hint'))
@@ -671,6 +675,8 @@ export function goToStart(): void {
   if (playMode.value === 'solo') {
     playMode.value = 'local';
     soloGame.value = null;
+    soloWatching.value = false;
+    partnerSpelling.value = null;
   }
   if (playMode.value === 'opening') {
     playMode.value = 'local';
@@ -828,6 +834,7 @@ export function startSolo(): void {
   leaveRoom();
   soloGame.value = startSoloGame();
   playMode.value = 'solo';
+  soloWatching.value = false;
   resetTurn();
   mode.value = 'guess';
   screen.value = 'solo';
@@ -845,6 +852,46 @@ function soloMoved(next: GameState): void {
   guessDraft.value = '';
   notice.value = null;
   mode.value = soloStep(next) === 'guess' ? 'guess' : 'hint';
+}
+
+/** A look at the hint first, then their letters go down one by one, with a think partway. */
+const LOOK_MS = 1100;
+const LETTER_MS = 240;
+const THINK_MS = 750;
+/** All down, before they play it, and then the solved word, before the celebration. */
+const SURE_MS = 550;
+const SOLVED_MS = 900;
+
+/**
+ * The partner's turn, played out as it looks on two phones: blank blocks go down
+ * under their word, then turn over into it. `won` is the game once they have.
+ */
+async function watchSoloGuess(won: GameState): Promise<void> {
+  const hinted = soloGame.value;
+  // Back leaves the round, and a new one starts with another game.
+  const wait = async (ms: number) => {
+    await new Promise((done) => setTimeout(done, ms));
+    return screen.value === 'solo' && soloGame.value === hinted;
+  };
+  const { length } = secretFor(won.puzzle, partnerOf(YOU)).word;
+  for (let count = 1; count <= length; count++) {
+    const pause = count === 1 ? LOOK_MS : count === 4 ? THINK_MS : LETTER_MS;
+    if (!(await wait(pause))) return;
+    motion.noteBoard(false);
+    partnerSpelling.value = { kind: 'guess', count };
+  }
+  if (!(await wait(SURE_MS))) return;
+  motion.noteBoard(false);
+  batch(() => {
+    partnerSpelling.value = null;
+    soloGame.value = won;
+  });
+  await new Promise((done) => setTimeout(done, SOLVED_MS));
+  if (screen.value !== 'solo' || soloGame.value !== won) return;
+  batch(() => {
+    soloWatching.value = false;
+    celebrate();
+  });
 }
 
 // One phone.
@@ -2404,11 +2451,13 @@ export function clearGuess(): void {
 // Whichever word the keyboard is on.
 
 export function typeLetter(letter: string): void {
+  if (soloWatching.value) return;
   if (mode.value === 'hint') addLetter(letter);
   else addGuessLetter(letter);
 }
 
 export function backspace(): void {
+  if (soloWatching.value) return;
   if (mode.value === 'hint') removeLetter();
   else removeGuessLetter();
 }
@@ -2420,6 +2469,7 @@ export function clearAll(): void {
 }
 
 export function submitMode(): void {
+  if (soloWatching.value) return;
   if (mode.value === 'hint') void playHint();
   else void guess(guessDraft.value);
 }
@@ -2480,8 +2530,11 @@ async function submit(move: Move, words: string[]): Promise<void> {
     if (solo) {
       motion.noteBoard(true);
       const won = partnerSolves(result.state);
-      soloMoved(won ?? result.state);
-      if (won) celebrate();
+      batch(() => {
+        soloWatching.value = won !== null;
+        soloMoved(result.state);
+      });
+      if (won) void watchSoloGuess(won);
       if (result.turn.kind === 'guess' && !result.turn.correct) {
         announce(`${upper(result.turn.guess)} isn’t it. Hints light up, guesses don’t.`);
       }

@@ -52,6 +52,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('heading', { name: 'Got it. Now you give the hint' }).waitFor();
     await page.keyboard.type('coast');
   },
+  // The partner's blocks going down, once they've had a look at the hint.
+  sologuess: async (page) => {
+    await openSolo(page);
+    await page.keyboard.type('pancake');
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: 'Got it. Now you give the hint' }).waitFor();
+    await page.keyboard.type('coast');
+    await page.keyboard.press('Enter');
+    await page.locator('.word-row--coming .tile').nth(2).waitFor();
+  },
   solodone: async (page) => {
     await openSolo(page);
     await page.keyboard.type('pancake');
