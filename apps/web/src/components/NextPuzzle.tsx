@@ -19,6 +19,7 @@ import { NotifyButton } from './Notify';
 export function NextPuzzle({
   today,
   open,
+  daily,
   names,
   me,
   onPlay,
@@ -27,6 +28,8 @@ export function NextPuzzle({
   today: IsoDate;
   /** Whether today's puzzle is there to play: this was yesterday's, or the game an invite opened with. */
   open: boolean;
+  /** Whether that's the daily, or an extra game because one of you has had the daily. */
+  daily: boolean;
   names: Names;
   /** Your seat, or null on one phone, where nobody is "you". */
   me: Seat | null;
@@ -37,10 +40,10 @@ export function NextPuzzle({
     return (
       <section class="next-puzzle" aria-labelledby="next-title">
         <h2 id="next-title" class="next-puzzle-title">
-          The daily is open
+          {daily ? 'The daily is open' : 'Your extra game is open'}
         </h2>
         <button type="button" class="button button--wide" onClick={onPlay}>
-          Play the daily
+          {daily ? 'Play the daily' : 'Play the extra game'}
         </button>
       </section>
     );

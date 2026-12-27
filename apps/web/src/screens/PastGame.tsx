@@ -1,3 +1,4 @@
+import { isDaysPuzzle } from '@two-down/game';
 import { BackButton } from '@two-down/ui';
 import { GameResult, TurnByTurn } from '../components/GameResult';
 import { listDate } from '../lib/daily';
@@ -8,7 +9,8 @@ export function PastGameScreen() {
   const played = pastGame.value;
   if (!played) return null;
   const { date, view } = played;
-  const isExtra = played.extra !== undefined && !played.invite;
+  const daysGame = played.extra === undefined;
+  const kind = daysGame && isDaysPuzzle(date, view.lengths[1]) ? 'Daily' : 'Extra game';
   const day = date === today.value ? 'Today' : listDate(date, today.value);
   return (
     <main class="screen results">
@@ -18,8 +20,8 @@ export function PastGameScreen() {
         names={teamNames.value}
         live
         date={date}
-        tag={isExtra ? `${day} · Extra game` : played.invite ? day : `${day} · Daily`}
-        shared={!isExtra}
+        tag={played.invite ? day : `${day} · ${kind}`}
+        shared={daysGame || !!played.invite}
       />
       <TurnByTurn turns={view.turns} names={teamNames.value} />
     </main>

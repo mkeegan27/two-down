@@ -77,6 +77,7 @@ The day's puzzle is the same for everyone, so once you've played it with one per
 - **A link into a game** (`/play`, from the menu or a waiting turn) only opens it where it’s saved. Anywhere else, it says where the partner can make a link that moves the seat.
 - **One game a day with each partner counts** toward stats and streaks, the day's or an invite's. If they play both, the day's stands. Each saved result notes how long the words were, though stats don't split by it.
 - **Picking another partner** on the start screen only changes what's in today's card. What one partner has and another doesn't, like a game from yesterday to finish, is at the foot of the card, which opens up to fit it and closes again (`components/Opens.tsx`).
+- **Only the day's puzzle is called the daily.** A pair's game for the day on other words is an extra game on every screen, though it still counts toward their stats and streak.
 - **When someone has had every puzzle there is**, they get the one they had longest ago.
 
 `apps/server/src/partners.test.ts` has a test for each order people can join in, and `partners-orders.test.ts` tries every short order, then random long ones with four people acting at once. `ORDER_STEPS` and `ORDER_RUNS` make it look further.

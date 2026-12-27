@@ -109,7 +109,7 @@ class Recover extends Component<{ children: ComponentChildren }, { failed: boole
             else goToStart();
           }}
         >
-          {playMode.value === 'local' ? 'Start the daily over' : 'Back to the start'}
+          {playMode.value === 'local' ? 'Start this game over' : 'Back to the start'}
         </button>
       </main>
     );

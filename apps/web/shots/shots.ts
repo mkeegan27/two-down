@@ -162,7 +162,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   partnersown: async (page) => {
     await openWithPartners(page);
     await page.getByRole('radio', { name: 'Alex' }).check();
-    await page.getByText(/6 letters each$/).waitFor();
+    await page.getByText('Extra game, 6 letters each').waitFor();
   },
   // Alex's game from yesterday can still be finished, so the card opens up with a way into it.
   partnersyesterday: async (page) => {
