@@ -72,9 +72,9 @@ export function PrivacyScreen() {
         Cookies remember which teams your phone is on and which list of puzzles and scores is yours,
         and the day you first came and whether an invite brought you, for up to 400 days. Your phone
         also saves your settings, whether you’ve played before, the day you last opened the game,
-        the move you’re working on and your Down to one scores, and what your start and stats
-        screens last showed, so it opens right away. None of it follows you to other sites, so Do
-        Not Track settings change nothing here.
+        the move you’re working on and your Down to one scores, and what your start screen, stats
+        and list of games last showed, so it opens right away. None of it follows you to other
+        sites, so Do Not Track settings change nothing here.
       </p>
       <p>
         An iPhone’s Home Screen app has its own cookies. If you get a code to bring your teams

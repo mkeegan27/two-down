@@ -1,15 +1,16 @@
-import { partnerOf, turnsTaken, type PastGame, type Seat } from '@two-down/game';
-import { BackButton, Blank } from '@two-down/ui';
+import { partnerOf, turnsTaken, type PastGame, type PastGames, type Seat } from '@two-down/game';
+import { BackButton, Blank, Tile } from '@two-down/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GoButton } from '../components/GoButton';
 import { PlayButton } from '../components/PlayButton';
 import { PairNumbers } from '../components/StatNumbers';
 import { WaitingWords } from '../components/Waiting';
 import { listDate } from '../lib/daily';
-import { isOver, tryAgain, upper } from '../lib/describe';
+import { isOver, upper } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { nextGame } from '../lib/next-game';
 import {
+  gamesTrouble,
   goToStart,
   loadGames,
   loadOlderGames,
@@ -32,8 +33,10 @@ const NO_NUMBERS = {
   averageTurns: null,
   distribution: [],
 };
-/** Cards to hold a place for while the games load. */
-const PLACES = [0, 1, 2];
+/** Cards to hold a place for while the games load: more than fit under the numbers on any phone. */
+const MOST_PLACES = 6;
+/** Letters to hold a place for in each word. */
+const LETTERS = '       ';
 
 /**
  * Every game a pair has finished, newest first, under the numbers they add up
@@ -44,7 +47,9 @@ export function GamesScreen() {
   const listRef = useRef<HTMLUListElement>(null);
   const page = pastGames.value;
   const waiting = page === undefined;
-  const failed = page === null || stats.value === null;
+  const failed = page === null;
+  // Enough for the games there will be, if the numbers have said how many.
+  const places = Math.min(MOST_PLACES, Math.max(3, stats.value?.pair.played ?? 0));
   const me = team.value?.seat ?? 1;
   const them = teamNames.value[partnerOf(me)];
   const games = page?.games ?? [];
@@ -64,118 +69,114 @@ export function GamesScreen() {
       ?.focus({ preventScroll: true });
   }, [games.length]);
 
-  // The cards that fill the placeholders keep their places' keys, so their blocks can lift. Any
-  // other goes by its game, so focus stays with it when a new one goes on top.
-  const [placed, setPlaced] = useState<readonly string[]>([]);
-  const inPlaces = waiting
-    ? []
-    : placed.length > 0
-      ? placed
-      : games.slice(0, PLACES.length).map((g) => g.id);
-  if (inPlaces.join() !== placed.join()) setPlaced(inPlaces);
-  const keyOf = (i: number) => {
-    const id = games[i]?.id;
-    if (id === undefined) return i;
-    const place = inPlaces.indexOf(id);
-    return place < 0 ? id : place;
-  };
+  // The games that were waited for each come out from under blocks, not only the ones that
+  // had a place held for them. Any that turn up later are just there.
+  const [awaited, setAwaited] = useState<PastGames | 'waiting' | null>(null);
+  if (waiting && awaited !== 'waiting') setAwaited('waiting');
+  if (!waiting && awaited === 'waiting') setAwaited(page);
+  const covered = (g: PastGame) =>
+    awaited !== null && awaited !== 'waiting' && awaited.games.includes(g);
 
   return (
-    <main class="screen stats games" aria-busy={waiting && !failed}>
+    <main class="screen stats games" aria-busy={waiting}>
       <BackButton onClick={goToStart} />
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         You & {them}
       </h1>
 
-      {failed ? (
-        <div class="stats-error">
-          <p class="status status--error" role="alert">
-            Couldn’t load your games. {tryAgain()}
-          </p>
-          <button
-            type="button"
-            class="button"
-            onClick={() => {
-              void loadStats();
-              void loadGames();
-            }}
-          >
-            Try again
-          </button>
+      {stats.value !== null && (
+        <div aria-hidden={!stats.value}>
+          <PairNumbers pair={stats.value?.pair ?? NO_NUMBERS} waiting={!stats.value} />
         </div>
-      ) : (
-        <>
-          <div aria-hidden={!stats.value}>
-            <PairNumbers pair={stats.value?.pair ?? NO_NUMBERS} waiting={!stats.value} />
-          </div>
-          <p class="games-stats">
+      )}
+      <p class="games-stats">
+        <button
+          type="button"
+          class="link-button"
+          onClick={() => {
+            openStats();
+          }}
+        >
+          All stats
+        </button>
+      </p>
+
+      {/* With nothing left to start, the daily is already first on the list. */}
+      {(again || !isOver(view)) && (
+        <div class="list-next">
+          <PlayButton t={team.value ?? null} quiet={theirMove} />
+          {!olderFailed && <Notice />}
+        </div>
+      )}
+
+      <section class="games-section" aria-labelledby="games-title">
+        <div class="games-head">
+          <h2 id="games-title" class="section-label">
+            Your games
+          </h2>
+          {failed ? null : waiting ? (
+            <p class="muted small" role="status">
+              <WaitingWords first="Loading…" />
+            </p>
+          ) : (
+            <p class="games-key small" aria-hidden="true">
+              <span class={`seat-mark seat-mark--${me}`}>You</span>
+              <span class={`games-key-name seat-mark seat-mark--${partnerOf(me)}`}>{them}</span>
+            </p>
+          )}
+        </div>
+        {failed ? (
+          <div class="stats-error">
+            <p class="status status--error" role="alert">
+              Couldn’t load your games. {gamesTrouble.value}
+            </p>
             <button
               type="button"
-              class="link-button"
+              class="button"
               onClick={() => {
-                openStats();
+                void loadStats();
+                void loadGames();
               }}
             >
-              All stats
+              Try again
             </button>
-          </p>
-
-          {/* With nothing left to start, the daily is already first on the list. */}
-          {(again || !isOver(view)) && (
-            <div class="list-next">
-              <PlayButton t={team.value ?? null} quiet={theirMove} />
-              {!olderFailed && <Notice />}
-            </div>
-          )}
-
-          <section class="games-section" aria-labelledby="games-title">
-            <div class="games-head">
-              <h2 id="games-title" class="section-label">
-                Your games
-              </h2>
-              {waiting ? (
-                <p class="muted small" role="status">
-                  <WaitingWords first="Loading…" />
-                </p>
-              ) : (
-                <p class="games-key small" aria-hidden="true">
-                  <span class={`seat-mark seat-mark--${me}`}>You</span>
-                  <span class={`games-key-name seat-mark seat-mark--${partnerOf(me)}`}>{them}</span>
-                </p>
-              )}
-            </div>
-            {!waiting && games.length === 0 ? (
-              <p class="muted">Finish a game together and it’ll show up here.</p>
-            ) : (
-              <ul ref={listRef} class="games-list" aria-hidden={waiting}>
-                {(waiting ? PLACES : games).map((_, i) => (
-                  <li key={keyOf(i)}>
-                    <GameCard played={games[i]} me={me} them={them} order={4 + i * 4} />
+          </div>
+        ) : !waiting && games.length === 0 ? (
+          <p class="muted">Finish a game together and it’ll show up here.</p>
+        ) : (
+          <ul ref={listRef} class="games-list" aria-hidden={waiting}>
+            {waiting
+              ? Array.from({ length: places }, (_, i) => (
+                  <li key={i}>
+                    <GameCard me={me} them={them} place={i} />
+                  </li>
+                ))
+              : games.map((g, i) => (
+                  <li key={g.id}>
+                    <GameCard played={g} me={me} them={them} place={i} covered={covered(g)} />
                   </li>
                 ))}
-              </ul>
-            )}
-            {olderFailed && <Notice />}
-            {page?.more && (
-              <GoButton
-                class="button button--quiet button--wide"
-                doing="Loading"
-                onClick={() => {
-                  setOlderFailed(false);
-                  olderFromRef.current = games.length;
-                  void loadOlderGames().then(() => {
-                    if (notice.value === null) return;
-                    olderFromRef.current = 0;
-                    setOlderFailed(true);
-                  });
-                }}
-              >
-                Show older games
-              </GoButton>
-            )}
-          </section>
-        </>
-      )}
+          </ul>
+        )}
+        {olderFailed && <Notice />}
+        {page?.more && (
+          <GoButton
+            class="button button--quiet button--wide"
+            doing="Loading"
+            onClick={() => {
+              setOlderFailed(false);
+              olderFromRef.current = games.length;
+              void loadOlderGames().then(() => {
+                if (notice.value === null) return;
+                olderFromRef.current = 0;
+                setOlderFailed(true);
+              });
+            }}
+          >
+            Show older games
+          </GoButton>
+        )}
+      </section>
     </main>
   );
 }
@@ -194,14 +195,19 @@ function GameCard({
   played,
   me,
   them,
-  order,
+  place,
+  covered = false,
 }: {
-  played: PastGame | undefined;
+  played?: PastGame;
   me: Seat;
   them: string;
-  /** Its blocks' place in line, for lifting in turn. */
-  order: number;
+  /** Its place on the list, so its blocks go in turn, from the top. */
+  place: number;
+  /** It was waited for, so it comes out from under blocks. */
+  covered?: boolean;
 }) {
+  // The ones too far down to see at first all go together.
+  const order = 4 + Math.min(place, MOST_PLACES) * 4;
   const waiting = !played;
   const view = played?.view;
   const won = !view || view.status === 'won';
@@ -229,7 +235,7 @@ function GameCard({
       {played && <span class="visually-hidden">{spoken}</span>}
       <span class="game-card-main" aria-hidden="true">
         <span class="game-card-date">
-          <Blank waiting={waiting} order={order}>
+          <Blank waiting={waiting} covered={covered} order={order}>
             <span>
               {day}
               {isExtra && <span class="muted"> · Extra game</span>}
@@ -240,19 +246,26 @@ function GameCard({
           {([me, partnerOf(me)] as const).map((s, row) => (
             <span key={s} class="game-card-word">
               <span class={`share-dot share-dot--${s}`} />
-              <Blank waiting={waiting} order={order + 1 + row}>
-                <span
-                  class={`game-card-name${view && !view.solved[s] ? ' game-card-name--missed' : ''}`}
+              {Array.from(played ? word(s) : LETTERS, (letter, i) => (
+                <Blank
+                  key={i}
+                  waiting={waiting}
+                  covered={covered}
+                  order={order + 1 + row * 2 + i * 0.5}
                 >
-                  {upper(word(s))}
-                </span>
-              </Blank>
+                  {view && !view.solved[s] ? (
+                    <Tile letter={letter} state="absent" />
+                  ) : (
+                    <Tile letter={letter} variant="plain" />
+                  )}
+                </Blank>
+              ))}
             </span>
           ))}
         </span>
       </span>
       <span class="game-card-score" aria-hidden="true">
-        <Blank waiting={waiting} order={order + 3}>
+        <Blank waiting={waiting} covered={covered} order={order + 3}>
           {won ? (
             <span class="game-card-turns">
               <span class="game-card-number">{turns}</span>

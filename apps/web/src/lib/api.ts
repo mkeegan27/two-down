@@ -8,7 +8,9 @@ import { signal } from '@preact/signals';
 import {
   setLexicon,
   type IsoDate,
+  type PastGame,
   type PastGames,
+  type SentGames,
   type Lexicon,
   type SoloWord,
   type PlayerView,
@@ -153,10 +155,26 @@ export async function fetchStats(teamId: string): Promise<LifetimeStats> {
   return (await call(`/api/team/stats${forTeam(teamId)}`)) as LifetimeStats;
 }
 
-/** A team's finished games, newest first: the first of them, or the ones after game `after`. */
-export async function fetchGames(teamId: string, after?: string): Promise<PastGames> {
+/** The most games to say this phone has: a page of them. */
+const MOST_HELD = 20;
+
+/**
+ * A team's finished games, newest first: the first of them, or the ones after game `after`.
+ * Only the ones that aren't among `held` are sent in full.
+ */
+export async function fetchGames(
+  teamId: string,
+  { after, held = [] }: { after?: string; held?: readonly PastGame[] } = {},
+): Promise<PastGames> {
   const next = after === undefined ? '' : `&after=${encodeURIComponent(after)}`;
-  return (await call(`/api/team/games${forTeam(teamId)}${next}`)) as PastGames;
+  const ids = held.slice(0, MOST_HELD).map((g) => g.id);
+  const have = ids.length === 0 ? '' : `&have=${encodeURIComponent(ids.join(','))}`;
+  const sent = (await call(`/api/team/games${forTeam(teamId)}${next}${have}`)) as SentGames;
+  const games = sent.games.flatMap(({ view, ...game }) => {
+    const known = view ?? held.find((g) => g.id === game.id)?.view;
+    return known ? [{ ...game, view: known }] : [];
+  });
+  return { games, more: sent.more };
 }
 
 /** This phone's view of a team's game today, for the start screen. Null until one of you opens it. */

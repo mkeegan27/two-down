@@ -3,11 +3,18 @@
  * a locked phone doesn't lose it, and the two players' names. Nothing leaves
  * the phone. A two-phone game lives on the server; the phone keeps only its
  * seat cookie, which no script can read, the hint or guess being tried out, and
- * what the start and stats screens last showed. Scores in Down to one are on
+ * what the start screen, stats and list of games last showed. Scores in Down to one are on
  * the server too, with a copy here so they're there right away.
  */
 
-import type { GameState, IsoDate, LifetimeStats, SoloWord, TeamInfo } from '@two-down/game';
+import type {
+  GameState,
+  IsoDate,
+  LifetimeStats,
+  PastGames,
+  SoloWord,
+  TeamInfo,
+} from '@two-down/game';
 import type { TodayGames } from './api';
 import type { Draft } from './compose';
 import type { Names } from './describe';
@@ -116,6 +123,7 @@ export function forgetTeam(teamId: string): void {
     localStorage.removeItem(seenKey(teamId, ''));
     localStorage.removeItem(seenKey(teamId, 'extra'));
     localStorage.removeItem(statsKey(teamId));
+    localStorage.removeItem(gamesKey(teamId));
   } catch {
     // Nothing to forget.
   }
@@ -156,6 +164,20 @@ export function loadSavedStats(teamId: string): LifetimeStats | undefined {
 
 export function saveStats(teamId: string, stats: LifetimeStats): void {
   write(statsKey(teamId), { version: STATS_VERSION, stats });
+}
+
+/** Bumped whenever the shape of a finished game or its view changes, like VERSION above. */
+const GAMES_VERSION = 1;
+const gamesKey = (teamId: string) => `${PREFIX}games:${teamId}`;
+
+/** The newest of a team's finished games as this phone last saw them, so their list opens on them. */
+export function loadSavedGames(teamId: string): PastGames | undefined {
+  const saved = read(gamesKey(teamId)) as { version: number; page: PastGames } | null;
+  return saved?.version === GAMES_VERSION ? saved.page : undefined;
+}
+
+export function saveGames(teamId: string, page: PastGames): void {
+  write(gamesKey(teamId), { version: GAMES_VERSION, page });
 }
 
 /** How far into a two-phone game this phone has looked. */

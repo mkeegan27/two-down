@@ -14,7 +14,8 @@
  *   POST /api/team/code     a fresh four-letter code for the open link
  *   GET  /api/team/stats    lifetime stats for the pair and each player
  *   GET  /api/team/games    the pair's finished games, newest first, a page at a time
- *                           (?after= the last one of the page before)
+ *                           (?after= the last one of the page before, ?have= the ones
+ *                           this phone already has, which come without their views)
  *   GET  /api/team/today    this phone's view of today's game, for the start screen,
  *                           and of yesterday's if it can still be finished
  *   GET  /api/code/:code    the join link a four-letter code stands for
@@ -37,7 +38,7 @@ import {
   currentSeat,
   partnerOf,
   viewFor,
-  type PastGames,
+  type SentGames,
   type PlayerView,
   type Seat,
   type TeamInfo,
@@ -62,6 +63,7 @@ import {
   seatCookie,
   seatsFromRequest,
   sha256,
+  spend,
   todayIn,
   withoutSeat,
   withSeat,
@@ -69,6 +71,7 @@ import {
 import { practiceSeatCookie, practiceSeatsFromRequest, seatFromRequest } from './practice-seats.ts';
 import { EXTRA_COUNT, json, notFound, puzzleOn } from './api.ts';
 import { arrivalRequest, type Env } from './objects.ts';
+import { gamesCost } from './limits.ts';
 import { answerHint, openingKey, openingOf, openWithHint } from './opening.ts';
 import { callerOf, remember, samePlayer } from './player.ts';
 import { enterFunnel } from './visits-live.ts';
@@ -412,24 +415,34 @@ async function stats(request: Request, env: Env, now: Date): Promise<Response> {
   return answer(result);
 }
 
-/** The pair's finished games as this phone may see them, each from its own room. */
+/**
+ * The pair's finished games as this phone may see them, each from its own
+ * room. A finished game never changes, so rooms aren't asked for ones the phone has.
+ */
 async function pastGames(request: Request, env: Env, now: Date): Promise<Response> {
   const found = await seated(request, env);
   if (!found) return error(401, 'No team on this phone');
   const { team, claim } = found;
   if (team.practice) return error(404, 'No list for a practice game');
-  const after = new URL(request.url).searchParams.get('after');
+  const { searchParams } = new URL(request.url);
+  const after = searchParams.get('after');
+  const have = new Set(searchParams.get('have')?.split(','));
   const page = await env.TEAMS.getByName(team.id).finished(todayIn(team.timeZone, now), after);
   if (!page) return error(401, 'No team on this phone');
+  const cost = gamesCost(page.games.filter((g) => !have.has(g.id)).length);
+  if (cost > 0 && !(await spend(env, requestKey(request), cost))) {
+    return error(429, 'Too many requests. Wait a minute.');
+  }
   const games = await Promise.all(
     page.games.map(async (game) => {
+      if (have.has(game.id)) return [game];
       const { date, extra } = game;
       const name = extra === undefined ? roomName(team.id, date) : extraRoomName(team.id, extra);
       const view = await env.ROOMS.getByName(name).peek(claim.seat);
       return view ? [{ ...game, view }] : [];
     }),
   );
-  return answer({ games: games.flat(), more: page.more } satisfies PastGames);
+  return answer({ games: games.flat(), more: page.more } satisfies SentGames);
 }
 
 /**
