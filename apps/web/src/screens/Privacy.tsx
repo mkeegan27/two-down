@@ -33,7 +33,8 @@ export function PrivacyScreen() {
           tapped. We don’t keep either.
         </li>
         <li>
-          <strong>On one phone:</strong> your names and game stay on your phone.
+          <strong>On one phone, or with the bot:</strong> your names and game stay on your phone. We
+          only count games with the bot.
         </li>
         <li>
           <strong>Which puzzles you’ve had:</strong> a list under a random number, so you never get
@@ -57,7 +58,9 @@ export function PrivacyScreen() {
         <li>
           <strong>Counts:</strong> how many games teams play and finish, and which of the two
           players have tried an extra game, under a random team number with no names. For Down to
-          one, which days you played and how many words you cleared, under your random number.
+          one, which days you played and how many words you cleared, under your random number. For
+          games with the bot, which days you played, how many you started, finished and solved, and
+          in how many turns, under the same number.
         </li>
         <li>
           <strong>How far new players get:</strong> your first visit adds one to a count for the

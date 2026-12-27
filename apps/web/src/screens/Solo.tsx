@@ -18,6 +18,7 @@ import {
   guessDraft,
   notice,
   partnerSpelling,
+  playBot,
   playTogether,
   setMode,
   showWord,
@@ -244,6 +245,13 @@ function Done() {
         >
           {waiting ? 'Back to your invite' : 'Start a game with a friend'}
         </button>
+        <GoButton
+          class="button button--quiet"
+          doing="Opening your game"
+          onClick={() => void playBot()}
+        >
+          Play a game with a bot
+        </GoButton>
       </div>
     </main>
   );

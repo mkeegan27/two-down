@@ -24,6 +24,7 @@ import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import type { TodayGames } from '../lib/api';
 import { isOver, unlessFull } from '../lib/describe';
+import { BOT_ID, BOT_NAMES, isBot } from '../lib/bot';
 import { knowledge } from '../lib/knowledge';
 import { openInviteLabels } from '../lib/invite-labels';
 import { nextGame, partnerName } from '../lib/next-game';
@@ -158,56 +159,65 @@ function Today() {
               waiting={teamsLoading.value || todayLoading.value}
             />
 
-            {(all.length > 0 || teamsLoading.value) && (
-              <fieldset class="who">
-                <legend class="section-label">Playing with</legend>
-                <div class="who-chips">
-                  {teamsLoading.value && (
-                    <Blank waiting order={length}>
-                      <span class="who-option">Partner</span>
-                    </Blank>
-                  )}
-                  {all.map((team) => (
-                    <label key={team.id} class="who-option">
-                      <input
-                        type="radio"
-                        name="playing-with"
-                        checked={team.id === t?.id}
-                        onChange={() => {
-                          pickHomeTeam(team.id);
-                        }}
-                      />
-                      <span>{partnerName(team) ?? invites.get(team.id) ?? 'New partner'}</span>
-                      {team.waiting && team.id !== t?.id && (
-                        <span class="who-turn">
-                          <span class="visually-hidden">, your turn</span>
-                        </span>
-                      )}
-                    </label>
-                  ))}
-                  <button
-                    type="button"
-                    class="who-new"
-                    disabled={teamsLoading.value}
-                    onClick={() => void playWithSomeoneNew()}
+            <fieldset class="who">
+              <legend class="section-label">Playing with</legend>
+              <div class="who-chips">
+                {teamsLoading.value && (
+                  <Blank waiting order={length}>
+                    <span class="who-option">Partner</span>
+                  </Blank>
+                )}
+                {all.map((team) => (
+                  <label key={team.id} class="who-option">
+                    <input
+                      type="radio"
+                      name="playing-with"
+                      checked={team.id === t?.id}
+                      onChange={() => {
+                        pickHomeTeam(team.id);
+                      }}
+                    />
+                    <span>{partnerName(team) ?? invites.get(team.id) ?? 'New partner'}</span>
+                    {team.waiting && team.id !== t?.id && (
+                      <span class="who-turn">
+                        <span class="visually-hidden">, your turn</span>
+                      </span>
+                    )}
+                  </label>
+                ))}
+                <label class="who-option">
+                  <input
+                    type="radio"
+                    name="playing-with"
+                    checked={isBot(t)}
+                    onChange={() => {
+                      pickHomeTeam(BOT_ID);
+                    }}
+                  />
+                  <span>{BOT_NAMES[2]}</span>
+                </label>
+                <button
+                  type="button"
+                  class="who-new"
+                  disabled={teamsLoading.value}
+                  onClick={() => void playWithSomeoneNew()}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
                   >
-                    <svg
-                      aria-hidden="true"
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.5"
-                      stroke-linecap="round"
-                    >
-                      <path d="M12 5v14M5 12h14" />
-                    </svg>
-                    <span>New</span>
-                  </button>
-                </div>
-              </fieldset>
-            )}
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                  <span>New</span>
+                </button>
+              </div>
+            </fieldset>
 
             {teamsLoading.value ? (
               <>
@@ -229,7 +239,9 @@ function Today() {
               <PlayButton t={t} quiet={soloFirst} />
             )}
             <Opens
-              open={teamsLoading.value || teamsUnknown.value || (!!t && partnerJoined(t))}
+              open={
+                teamsLoading.value || teamsUnknown.value || (!!t && !isBot(t) && partnerJoined(t))
+              }
               class="opens--status"
             >
               {teamsUnknown.value ? (
@@ -239,7 +251,7 @@ function Today() {
               ) : (
                 // Empty while loading, so it's already the height of its links.
                 <div class="today-status muted small">
-                  {!teamsLoading.value && t && (
+                  {!teamsLoading.value && t && !isBot(t) && (
                     <p class="today-links">
                       {seeDaily && (
                         <button
@@ -357,6 +369,8 @@ function CardTitle({
             />
           ) : unknown ? (
             'Couldn’t check your game.'
+          ) : isBot(t) ? (
+            'On your own'
           ) : joined ? (
             `${joined} joined`
           ) : (
@@ -391,7 +405,7 @@ function turnTitle(
   const name = partnerName(t) ?? 'Partner';
   const yours = !!view && currentSeat(view) === view.seat;
   if (!view || view.turns.length === 0) {
-    if (!view) return { words: 'Not started' };
+    if (!view) return { words: isBot(t) ? 'New game' : 'Not started' };
     return yours ? { words: 'You go first' } : { name, words: ' goes first', theirs: true };
   }
   if (view.status === 'won') return { words: `Solved in ${turnsTaken(view.turns)} turns` };

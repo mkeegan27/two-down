@@ -43,6 +43,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Which words a game gets** (one list per player, so nobody meets the same words twice): `apps/server/src/words.ts`, `player.ts`. Every joining order has a test in `partners.test.ts`; run it after any change to invites, teams or puzzle picking
 - **Extra games** (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
 - **Down to one** (the game for one player, `/down-to-one`): `apps/web/src/lab/solo/`, `components/SoloRow.tsx`, `lib/lab.ts`, `packages/game/src/down-to-one.ts`, and its scores in `apps/server/src/down-to-one.ts`
+- **Games with the bot:** how it plays is `packages/game/src/bot.ts`, and the room it plays in, on the phone, is `apps/web/src/lib/bot-room.ts`. Its words are `data/bot.json`
 - **Lab** (experiments at `/lab`, which nothing links to): `apps/web/src/lab/`
 - **Games a pair has finished:** `finishedGames` in `apps/server/src/teams.ts`, `screens/Games.tsx`, `screens/PastGame.tsx`. Results share `components/GameResult.tsx`
 - **Metrics:** `apps/server/src/metrics.ts`, `metrics-page.ts`. The funnel from first visit to coming back is `funnel.ts` and `visits-live.ts`, told by `apps/web/src/lib/visits.ts`

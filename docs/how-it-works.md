@@ -13,7 +13,7 @@ One Worker serves the built web app as static files and handles `/api/*` itself,
 
 **An invited friend's first turn**, on a phone that has never played, asks for one thing: a hint for their partner (`apps/web/src/screens/FirstTurn.tsx`). The hint they were given stays in view, but they can't guess yet, since one hint is rarely enough. Once they've played it, the screen with both words takes over while they wait.
 
-**A new player's second turn** on two phones, for the friend and for whoever started the game, is taken a step at a time (`apps/web/src/screens/SecondTurn.tsx`). It's the first time they have a hint to go on and a choice to make. It shows their word and asks "Do you know your word?", with a button to give another hint and one to guess, and each opens a screen with just that to do. Back returns to the question, and letters already down stay. Someone who's already spelling when their turn comes isn't interrupted. After one such turn, every turn has both words up.
+**A new player's second turn** on two phones, for the friend and for whoever started the game, is taken a step at a time (`apps/web/src/screens/SecondTurn.tsx`). It's the first time they have a hint to go on and a choice to make. It shows their word and asks "Do you know your word?", with a button to give another hint and one to guess, and each opens a screen with just that to do. Back returns to the question, and letters already down stay. Someone who's already spelling when their turn comes isn't interrupted. After one such turn, every turn has both words up. Games with the bot skip this, and go straight to both words.
 
 **How to play** replays a sample game in five steps: what you see, what your partner sees, a hint each way, then both words solved (`apps/web/src/components/HowToPlay.tsx`, with the game in `lib/replay.ts`). It opens from the start screen, the About page, the ⋯ menu during a game, and an invite on a phone that has never played, so a new friend can see what they're joining first.
 
@@ -51,7 +51,7 @@ The app gets a token of its own for each seat, so both places keep working (`als
 
 ## Passing
 
-Once one of you has solved, either of you can pass (`canPass` in `packages/game/src/game.ts`). A pass hands the move over without using up a turn, so the player still solving can wait for another hint instead of guessing. Every place that counts turns uses `turnsTaken`, which leaves passes out. The game still keeps each pass as a move, because whose move it is and whether a phone's screen is out of date both depend on it.
+Once one of you has solved, either of you can pass (`canPass` in `packages/game/src/game.ts`). A pass hands the move over without using up a turn, so the player still solving can wait for another hint instead of guessing. On two phones and with the bot, a line above the keys says your partner passed and what to do next, since a pass leaves nothing on the board. Every place that counts turns uses `turnsTaken`, which leaves passes out. The game still keeps each pass as a move, because whose move it is and whether a phone's screen is out of date both depend on it.
 
 ## The win
 
@@ -114,6 +114,16 @@ When the site has used up what its Cloudflare plan allows in a day, screens say 
 The game follows the phone, and the menu can pin light or dark (`apps/web/src/lib/theme.ts`). Pick one and the new colors open out from the option you tapped until they fill the screen. When it's the phone that switches, one fades into the other. With Reduce Motion on, they change at once.
 
 The menu also picks what the blocks are made of: plain, or carved wood. Wood has a light and a dark side of its own, so it goes with either theme, and it opens out from the option tapped in the same way. It's only paint, laid over the plain look by `data-blocks='wood'` on the page: the shared parts are in `packages/ui/src/wood.css`, and 2 Down's own in `apps/web/src/styles/wood.css`. The grain pictures download only once wood is picked or the menu is opened. The choice stays on the phone, and `public/theme.js` puts it on before the first paint.
+
+## Games with the bot
+
+Someone on their own can play whole games with a bot. It's a choice beside your partners on the start screen, and the end of the solo round offers it too. It's a game like any other: 6 letters each, taking turns, with the same tiles, hints and win. The bot thinks for a moment, puts its letters down one at a time as blank blocks, and knocks back if you knock. It goes first in every other game.
+
+**How it plays** (`packages/game/src/bot.ts`). It gets the same view a person in its seat would, without its own word in it. Of the words that fit its hints, only some come to mind: familiar ones sooner, and more as letters fall into place. It guesses once one stands out, so now and then it misses. It never guesses from a single hint unless that placed four letters. When its hints leave only one or two words it knows, with most of the letters found and half in place, it always guesses, however rare the word. Its hints are the best of a handful it thinks of, and never put more than three new letters in place at once. Against a simulated typical player it needs 2 or 3 hints for most words and 4 or more for one in six, and the pair solves both in about 7 turns. Everything it does follows from the game's number, so a game picked up later has the same bot in it.
+
+**Where it's played** (`apps/web/src/lib/bot-room.ts`). All on the phone. The room answers with the same messages as the server's, so the screens don't know the difference, and only two things go to the server: the words you play, to be checked, and a note for the metrics when a game starts and ends. The phone keeps the last game (`loadBotGame` in `storage.ts`), so a new phone starts over. Leave during the bot's turn and it plays on, unless that would win the game. These games count toward no stats or streaks and have no share card.
+
+**Its words** (`tools/wordbank/src/bot.ts`, in `data/bot.json`). There are 50 games, and then they come round again. No real game or other solo game can use their words. Yours are ones the daily turned down for having a big part of themselves spelled by their own letters, which the bot won't play. The bot's are ones the daily has no use for, like plurals and past tenses.
 
 ## Down to one
 

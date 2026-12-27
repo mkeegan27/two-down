@@ -16,6 +16,7 @@
  * - `objects.ts`: the Durable Objects those routes reach.
  */
 import { handle } from './api.ts';
+import { handleBotGame } from './bot-games.ts';
 import { handleDownToOne } from './down-to-one.ts';
 import { fullAnswer, fullFrom } from './full.ts';
 import { mayProceed } from './limits.ts';
@@ -60,6 +61,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     (await handleOpening(request, env)) ??
     (await handleOnePhone(request, env)) ??
     (await handleDownToOne(request, env)) ??
+    (await handleBotGame(request, env)) ??
     handle(request)
   );
 }

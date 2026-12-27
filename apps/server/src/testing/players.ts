@@ -21,6 +21,7 @@ import {
   type TeamStats,
 } from '@two-down/game';
 import { EXTRA_COUNT, puzzleFrom, puzzleOn } from '../api.ts';
+import { handleBotGame } from '../bot-games.ts';
 import { handleDownToOne } from '../down-to-one.ts';
 import { handleLive } from '../live.ts';
 import { metricsReport, type MetricsReport } from '../metrics.ts';
@@ -100,8 +101,8 @@ export class World {
 
   /** The metrics page's numbers, as read on `today`. */
   async metrics(today: IsoDate): Promise<MetricsReport> {
-    const { pairs, games, extras, solo, landed, visitors } = await this.rows();
-    return metricsReport(pairs, games, today, extras, solo, landed, visitors);
+    const { pairs, games, extras, solo, landed, visitors, bot } = await this.rows();
+    return metricsReport(pairs, games, today, extras, solo, landed, visitors, bot);
   }
 
   person(name: string): Person {
@@ -197,7 +198,8 @@ export class Phone {
       (await handleLive(request, env)) ??
       (await handleOpening(request, env)) ??
       (await handleOnePhone(request, env)) ??
-      (await handleDownToOne(request, env));
+      (await handleDownToOne(request, env)) ??
+      (await handleBotGame(request, env));
     if (!response) throw new Error(`Nothing answers ${path}`);
     for (const cookie of response.headers.getSetCookie()) {
       const [, name = '', value = ''] = /^([^=]+)=([^;]*)/.exec(cookie) ?? [];
@@ -279,6 +281,11 @@ export class Phone {
   /** Says they've given a hint. */
   async countPlay(): Promise<number> {
     return (await this.ask('/api/down-to-one/played', {})).status;
+  }
+
+  /** Says what happened in a game with the bot. */
+  async countBot(game: object): Promise<number> {
+    return (await this.ask('/api/bot-game', game)).status;
   }
 
   get hasCookie(): boolean {

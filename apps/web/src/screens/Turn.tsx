@@ -42,6 +42,7 @@ import {
   submitMode,
   turnStep,
   view,
+  withBot,
 } from '../store';
 
 type Hint = Extract<Turn, { kind: 'hint' }>;
@@ -110,6 +111,8 @@ function BothWords() {
   const done = v.status === 'won';
   const down = partnerSpelling.value;
   const waiting = done ? v.turns.at(-1)?.seat !== me : !myTurn.value;
+  // A pass leaves nothing on the board, so it's said. Whoever passed had solved, or their partner has.
+  const passed = live && !waiting && !done && v.turns.at(-1)?.kind === 'pass';
   const title = done
     ? 'Solved!'
     : !live
@@ -136,7 +139,7 @@ function BothWords() {
             ? 'Practice'
             : finishingYesterday.value
               ? 'Yesterday'
-              : extraNumber.value !== null && !inviteGame.value
+              : extraNumber.value !== null && !inviteGame.value && !withBot.value
                 ? 'Extra game'
                 : undefined
         }
@@ -234,6 +237,10 @@ function BothWords() {
           <p class="notice" role="alert">
             {notice.value}
           </p>
+        ) : passed ? (
+          <p key="passed" class="notice notice--news">
+            {n[them]} passed. {v.solved[me] ? 'Give another hint.' : 'Your turn to guess.'}
+          </p>
         ) : (
           both &&
           !waiting &&
@@ -270,7 +277,9 @@ function BothWords() {
         <Keyboard hinting={hinting} hand={v.hand} letters={mineFacts.letters} fresh={freshKeys} />
         <div class="controls-actions">
           {hinting && <ShuffleButton />}
-          {waiting && live && !practicing.value && <NotifyBell partner={n[them]} />}
+          {waiting && live && !practicing.value && !withBot.value && (
+            <NotifyBell partner={n[them]} />
+          )}
           {canPass(v, me) && !waiting && (
             <button
               type="button"

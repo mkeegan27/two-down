@@ -804,6 +804,12 @@ html:has(.screen:not(.turn) > .screen-bar) {
   color: var(--color-ink-muted);
 }
 
+/* What your partner just did, when nothing on the board shows it. */
+.notice--news {
+  color: var(--color-ink);
+  font-size: var(--text-base);
+}
+
 .mode-toggle {
   position: relative;
   display: flex;
@@ -2429,6 +2435,18 @@ html:has(.screen:not(.turn) > .screen-bar) {
   border-radius: inherit;
   opacity: 0;
   cursor: pointer;
+}
+
+/* A short name, Bot and New share one row on the narrowest phones, before and after it loads. */
+@media (width < 360px) {
+  .who-chips {
+    gap: 0.375rem;
+  }
+
+  .who-option,
+  .who-new {
+    padding: 0 0.625rem;
+  }
 }
 
 /* It's your turn with them. On the corner, so picking a chip doesn't change its width. */

@@ -20,6 +20,7 @@ import {
   type TeamInfo,
   type LifetimeStats,
 } from '@two-down/game';
+import type { BotCount } from './bot';
 
 /**
  * 2 Down has used up what its hosting allows: until midnight UTC (`today`), or
@@ -127,6 +128,11 @@ export async function sendSolo(words: readonly SoloWord[]): Promise<void> {
 /** Counts this player for today, for having given a hint in Down to one. */
 export async function countSoloPlay(): Promise<void> {
   await call('/api/down-to-one/played', { method: 'POST' });
+}
+
+/** Counts a game with the bot: that it's started, how it ended, or both. */
+export async function countBotGame(what: BotCount): Promise<void> {
+  await call('/api/bot-game', { method: 'POST', body: what });
 }
 
 // Two phones.

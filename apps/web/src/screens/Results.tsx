@@ -33,6 +33,7 @@ import {
   todayViews,
   view,
   viewDate,
+  withBot,
 } from '../store';
 import { GoButton } from '../components/GoButton';
 
@@ -43,6 +44,7 @@ export function ResultsScreen() {
   // Practice and extra games don't count: no share card, no stats. The one an invite opened with does.
   const practiceGame = practicing.value;
   const extraGame = live && extraNumber.value !== null && !inviteGame.value;
+  const bot = withBot.value;
   const daily = !practiceGame && !extraGame;
   // Two phones: today's game is already in the team's stats, so load where it leaves them.
   useEffect(() => {
@@ -65,7 +67,7 @@ export function ResultsScreen() {
   const todays = live && team.value ? todayViews.value.get(team.value.id) : null;
   // An invite's game, or yesterday's, leaves today's to play.
   const before = live ? extraNumber.value !== null || viewDate.value < now : viewDate.value < now;
-  const todaysLeft = before && !isOver(todays);
+  const todaysLeft = before && !bot && !isOver(todays);
   const todaysOpen = todaysLeft && (!live || onDaysPuzzle(team.value) || !!todays?.turns.length);
 
   // Nobody to play the next one with, until someone takes the seat. A practice game has no next one.
@@ -73,6 +75,7 @@ export function ResultsScreen() {
 
   let tag: string | null = 'Daily';
   if (practiceGame) tag = 'Practice game';
+  else if (bot) tag = 'Bot game';
   else if (extraGame) tag = 'Extra game';
   else if (live && inviteGame.value) tag = null;
   else if (viewDate.value < now) tag = 'Yesterday’s daily';

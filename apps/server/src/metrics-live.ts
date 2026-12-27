@@ -59,9 +59,9 @@ export async function handleMetrics(
 
   // "Today" where the reader is.
   const today = todayIn(cleanTimeZone(request.cf?.timezone), now);
-  const { pairs, games, extras, solo, landed, visitors } =
+  const { pairs, games, extras, solo, landed, visitors, bot } =
     await env.METRICS.getByName('all').rows();
-  const report = metricsReport(pairs, games, today, extras, solo, landed, visitors);
+  const report = metricsReport(pairs, games, today, extras, solo, landed, visitors, bot);
   return new Response(metricsPage(report), {
     headers: {
       'content-type': 'text/html; charset=utf-8',

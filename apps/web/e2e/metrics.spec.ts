@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { PRACTICE_ADMIN_TOKEN } from '../playwright.config.ts';
+import { opened, startBot } from './sample';
 
 /** The private metrics page, on the real Worker with its Metrics object. */
 
@@ -110,6 +111,30 @@ test('counts who plays Down to one', async ({ page, browser }) => {
   await expect(player.getByRole('heading', { name: 'Down to one, in one hint!' })).toBeFocused();
 
   // Other tests play it at the same time, so at least one more of each.
+  await expect
+    .poll(async () => {
+      await page.reload();
+      return (await read()).every((n, i) => n > (before[i] ?? 0));
+    })
+    .toBe(true);
+  await player.context().close();
+});
+
+test('counts games with the bot', async ({ page, browser }) => {
+  await page.goto(await linkTo(page));
+  const labels = ['Everyone who has', 'Bot games'];
+  const read = () => Promise.all(labels.map((label) => number(page, label)));
+  const before = await read();
+
+  const player = await (await browser.newContext()).newPage();
+  await startBot(player);
+  await player.goto('/');
+  await player.getByRole('radio', { name: 'Bot' }).check();
+  await player.getByRole('button', { name: 'Play with Bot' }).click();
+  await opened(player, 'Your turn');
+  await player.keyboard.type('hare');
+  await player.keyboard.press('Enter');
+
   await expect
     .poll(async () => {
       await page.reload();
