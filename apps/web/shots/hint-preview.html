@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   The picture an invite with a hint in it shows in a chat, 1200 by 630. Screenshot it into
-  public/hint-preview.png. It's the logo in link-preview.html with its letters missing: four tiles
+  public/hint-preview.png. It's the logo in link-preview.html with its letters missing: four blocks
   on the rack, the first still numbered 2. They're never teal or orange, so they can't be read as a
   real hint. The rack fits the middle 630 px, since some chats crop the picture to a square.
 -->
@@ -33,8 +33,9 @@
       background: var(--tile-empty);
     }
     .tile--pending {
-      --edge: var(--color-ink);
-      border: 5px solid;
+      --edge: var(--button-main-edge);
+      background: var(--button-main-face);
+      color: var(--color-bg);
     }
     .tile b {
       position: absolute;

@@ -2072,7 +2072,10 @@ html:has(.screen:not(.turn) > .screen-bar) {
   }
 }
 
-/* A page that can't show its shape yet: the logo's letters drop down their column, over and over. */
+/*
+ * A page that can't show its shape yet: the logo's blocks fall into a stack,
+ * then drop out through the bottom of it, over and over.
+ */
 .logo-wait {
   display: grid;
   place-content: center;
@@ -2081,51 +2084,52 @@ html:has(.screen:not(.turn) > .screen-bar) {
   min-height: 100dvh;
 }
 
-.logo-wait .mark-square {
-  overflow: hidden;
+/* Cut off just under the stack, so no block falls over the words. */
+.logo-wait .mark {
+  clip-path: inset(-100dvh -1rem calc(var(--square) * -0.16));
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .logo-wait .mark-square b {
-    animation: logo-drop 2.8s 600ms infinite both;
+  .logo-wait .mark-square {
+    animation: logo-drop 2.8s 1290ms infinite both;
   }
 
-  .logo-wait .mark-square:nth-child(2) b {
-    animation-delay: 830ms;
-  }
-
-  .logo-wait .mark-square:nth-child(3) b {
+  .logo-wait .mark-square:nth-child(2) {
     animation-delay: 1060ms;
   }
 
-  .logo-wait .mark-square:nth-child(4) b {
-    animation-delay: 1290ms;
+  .logo-wait .mark-square:nth-child(3) {
+    animation-delay: 830ms;
+  }
+
+  .logo-wait .mark-square:nth-child(4) {
+    animation-delay: 600ms;
   }
 }
 
 @keyframes logo-drop {
   0% {
-    transform: translateY(-130%);
+    transform: translateY(-75dvh);
     animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6);
   }
 
-  9% {
-    transform: translateY(7%) scale(1.06, 0.9);
+  12% {
+    transform: translateY(4%) scale(1.04, 0.92);
   }
 
-  13% {
+  15% {
     transform: translateY(-4%);
   }
 
-  16%,
-  68% {
+  18%,
+  66% {
     transform: none;
     animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6);
   }
 
   78%,
   100% {
-    transform: translateY(130%);
+    transform: translateY(calc(var(--square) * 5));
   }
 }
 
@@ -2204,19 +2208,13 @@ html:has(.screen:not(.turn) > .screen-bar) {
 }
 
 .home-mark {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 1.625rem;
-  height: 1.625rem;
-  border: 2px solid currentColor;
+  --square: 1.625rem;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
 }
 
 .home-mark .mark-number {
-  top: 0;
-  left: 2px;
+  top: 3px;
   font-size: 0.45rem;
 }
 
@@ -3385,7 +3383,30 @@ html:has(.screen:not(.turn) > .screen-bar) {
   flex-basis: 100%;
 }
 
-/* The mark's clue number, 2, in the corner of its square. */
+/* A block of the logo: as dark as the main button, so it never reads as a hint's tile. */
+.mark-square {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--square);
+  height: var(--square);
+  border-radius: calc(var(--square) * 0.17);
+  background: var(--button-main-face);
+  box-shadow: 0 calc(var(--square) * 0.11) 0 var(--button-main-edge);
+  color: var(--color-bg);
+  font-weight: 700;
+  line-height: 1;
+  /* Shows only where a phone or computer swaps in its own colors, which hides the block. */
+  outline: 1px solid transparent;
+}
+
+/* As bold as its block, where a <b> would be bolder still. */
+.mark-square b {
+  font-weight: inherit;
+}
+
+/* The logo's number, 2, in the corner of its first block. */
 .mark-number {
   position: absolute;
   top: 2px;
@@ -3395,33 +3416,44 @@ html:has(.screen:not(.turn) > .screen-bar) {
   line-height: 1;
 }
 
-/* The logo: DOWN down a crossword column. It shrinks on short screens so the buttons still fit. */
+/* The logo: DOWN in a stack of blocks, set down by hand. It shrinks on short screens so the buttons still fit. */
 .mark {
-  --square: clamp(2.25rem, 6.2dvh, 3.25rem);
+  --square: clamp(2rem, 5.5dvh, 2.875rem);
   display: grid;
-  grid-auto-rows: var(--square);
-  width: calc(var(--square) + 4px);
-  border: 2px solid currentColor;
-  font-size: calc(var(--square) * 0.58);
-  font-weight: 700;
-  line-height: 1;
+  gap: calc(var(--square) * 0.14);
+  padding-bottom: calc(var(--square) * 0.11);
+  font-size: calc(var(--square) * 0.68);
 }
 
-.mark-square {
-  position: relative;
-  display: grid;
-  place-items: center;
-  padding-top: 0.2em;
+/* Turned with rotate and translate, which leaves transform free for the fall. */
+.mark-square:nth-child(1) {
+  rotate: -4deg;
 }
 
-.mark-square + .mark-square {
-  border-top: 1px solid currentColor;
+.mark-square:nth-child(2) {
+  rotate: 3deg;
+  translate: 3%;
+}
+
+.mark-square:nth-child(3) {
+  rotate: -2.5deg;
+  translate: -3%;
+}
+
+.mark-square:nth-child(4) {
+  rotate: 4deg;
+  translate: 1%;
 }
 
 .mark .mark-number {
-  top: 3px;
-  left: 4px;
+  top: 0.24em;
+  left: 0.28em;
   font-size: 0.42em;
+}
+
+/* Room for the 2 beside the D. */
+.mark-number + b {
+  translate: 10% 8%;
 }
 
 /* The solo round. */

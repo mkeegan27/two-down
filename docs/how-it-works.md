@@ -99,7 +99,7 @@ The team keeps which games are finished, and each game's own room keeps its word
 
 ## While something loads
 
-A page takes its final shape at once, with a blank block over each thing that's still on its way. The blocks lie askew and lift one at a time. When the answer comes, each turns straight and pops off, with the number or letter already underneath (`Blank` in `packages/ui`). Where the page's shape depends on the answer, as with an invite, the logo's letters drop down their column instead (`WaitingPage`). `index.html` draws the same thing while the app itself loads.
+A page takes its final shape at once, with a blank block over each thing that's still on its way. The blocks lie askew and lift one at a time. When the answer comes, each turns straight and pops off, with the number or letter already underneath (`Blank` in `packages/ui`). Where the page's shape depends on the answer, as with an invite, the logo's blocks fall into their stack instead (`WaitingPage`). `index.html` draws the same thing while the app itself loads.
 
 Under a mouse, a button rises a little and its face tints; keys only tint, and links get a thicker underline. Touch screens have none of this. Typing a letter that isn't in your tiles gives the row a small shake (`nudge` in `lib/motion.ts`), or dims it for a moment under Reduce Motion.
 

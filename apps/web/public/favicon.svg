@@ -1,1 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="3" fill="#fff" stroke="#1c1b19" stroke-width="2"/><text x="5" y="12" font-family="system-ui,sans-serif" font-size="9" font-weight="600" fill="#1c1b19">2</text><text x="16" y="26" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1c1b19">D</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The logo's first block. Its colors swap in dark mode, as on the page. -->
+  <style>
+    .side { fill: #14120f }
+    .face { fill: #38342d }
+    .ink { fill: #f7f3ea }
+    @media (prefers-color-scheme: dark) {
+      .side { fill: #a59c8a }
+      .face { fill: #f2efe8 }
+      .ink { fill: #1a1917 }
+    }
+  </style>
+  <rect class="side" x="1.6" y="3.2" width="28.8" height="28.8" rx="4.9"/>
+  <rect class="face" x="1.6" width="28.8" height="28.8" rx="4.9"/>
+  <g class="ink">
+    <path transform="translate(4.870 9.648) scale(0.003866 -0.003866)" d="M124 0H1178V251H548V262L773 484C1078 765 1158 903 1158 1070C1158 1328 948 1510 633 1510C324 1510 110 1323 110 1033H402C402 1178 492 1266 631 1266C764 1266 862 1184 862 1051C862 931 787 847 652 715L124 220Z"/>
+    <path transform="translate(9.507 24.480) scale(0.010438 -0.010438)" d="M659 0C1112 0 1385 280 1385 746C1385 1210 1112 1490 664 1490H135V0ZM440 263V1227H646C931 1227 1081 1079 1081 746C1081 411 931 263 644 263Z"/>
+  </g>
+</svg>
