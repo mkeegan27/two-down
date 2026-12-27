@@ -3467,6 +3467,11 @@ html:has(.screen:not(.turn) > .screen-bar) {
   padding-top: var(--space-8);
 }
 
+/* The keys are gone the whole time your partner guesses, so even without motion. */
+.solo .controls--done {
+  opacity: 0;
+}
+
 /* Both words, as close as the win leaves them. */
 .solo-words {
   align-self: stretch;

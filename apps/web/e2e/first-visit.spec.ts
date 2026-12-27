@@ -89,7 +89,14 @@ test('plays the solo round by keyboard, then offers a game with a friend', async
   await expectNoAxeViolations(page);
   await page.keyboard.press('Enter');
 
-  // Their partner gets it from that hint, so it ends like any other win.
+  // Their partner's turn plays out: the hint is on the board, and a guess goes down block by block.
+  await expect(page.getByRole('heading', { level: 1, name: 'Your partner’s turn' })).toBeFocused();
+  await expect(page.getByRole('list', { name: 'Your hints' })).toContainText('COAST');
+  // `waitFor` looks on every frame, so it can't miss what's only up for a moment.
+  await page.locator('.word-row--coming .tile').nth(6).waitFor();
+  await page.getByText('Solved: CUSTARD.').waitFor({ state: 'attached' });
+
+  // They got it from that hint, so it ends like any other win.
   await expect(page.getByRole('heading', { level: 1, name: 'You solved it!' })).toBeFocused();
   await expect(page.getByText('You and your partner, in 6 turns.')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: /^That’s the game/ })).toBeFocused(WIN);
@@ -100,6 +107,31 @@ test('plays the solo round by keyboard, then offers a game with a friend', async
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Start a game with a friend' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Start with a hint' })).toBeFocused();
+});
+
+test('goes back while the partner is guessing, and starts over cleanly', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const hintGiven = async () => {
+    await page.getByRole('button', { name: 'Try it on your own' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Two hints are in' })).toBeFocused();
+    await expect(page.locator('.word-row--coming')).toHaveCount(0);
+    await page.keyboard.type('pancake');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: /^Got it/ })).toBeFocused();
+    await page.keyboard.type('coast');
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Your partner’s turn' }),
+    ).toBeFocused();
+  };
+  await hintGiven();
+  await page.locator('.word-row--coming .tile').nth(1).waitFor();
+  await page.getByRole('button', { name: 'Back' }).click();
+
+  // It isn't motion, so it's there with Reduce Motion on, and only the celebration is left out.
+  await hintGiven();
+  await expect(page.getByRole('heading', { level: 1, name: /^That’s the game/ })).toBeFocused(WIN);
 });
 
 test('shows the word when asked, and leaves nothing behind', async ({ page }) => {

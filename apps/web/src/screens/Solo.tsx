@@ -17,9 +17,11 @@ import {
   goToStart,
   guessDraft,
   notice,
+  partnerSpelling,
   playTogether,
   setMode,
   showWord,
+  soloWatching,
   submitMode,
   team,
   view,
@@ -29,31 +31,35 @@ type Hint = Extract<Turn, { kind: 'hint' }>;
 
 /**
  * The solo round, one thing at a time: guess your word from two hints, spell
- * a hint for your partner's, then find a real partner. Same tiles, keys and
+ * a hint for your partner's, watch them guess it, then find a real partner. Same tiles, keys and
  * rules as a turn in the game.
  */
 export function SoloScreen() {
   const v = view.value;
   if (!v) return null;
-  return soloStep(v) === 'done' ? <Done /> : <Round />;
+  return soloStep(v) === 'done' && !soloWatching.value ? <Done /> : <Round />;
 }
 
 function Round() {
   useTyping();
   const v = view.value;
-  const hinting = v !== null && soloStep(v) === 'hint';
+  const watching = soloWatching.value;
+  const hinting = v !== null && soloStep(v) !== 'guess';
   useBoardMotion(v);
   // Each step opens on its own heading, as a new screen would.
   const headingRef = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     headingRef.current?.focus();
     window.scrollTo(0, 0);
-  }, [hinting]);
+  }, [hinting, watching]);
   if (!v) return null;
 
   const theirs = v.words[1] ?? '';
   const mineLength = v.lengths[2];
-  const clues = v.turns.filter((t): t is Hint => t.kind === 'hint');
+  const hints = v.turns.filter((t): t is Hint => t.kind === 'hint');
+  const clues = hints.filter((t) => t.seat !== v.seat);
+  const given = hints.filter((t) => t.seat === v.seat);
+  const solved = v.solved[1];
   const guesses = v.turns.filter((t) => t.kind === 'guess');
   const misses = guesses.filter((t) => !t.correct).map((t) => t.guess);
   const facts = knowledge(mineLength, clues);
@@ -73,9 +79,21 @@ function Round() {
         <>
           <TileRow word={v.words[2] ?? ''} label="Your word" />
           <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-            {guesses.at(-1)?.correct ? 'Got it. Now you give the hint' : 'Now you give the hint'}
+            {solved
+              ? 'Solved!'
+              : watching
+                ? 'Your partner’s turn'
+                : guesses.at(-1)?.correct
+                  ? 'Got it. Now you give the hint'
+                  : 'Now you give the hint'}
           </h1>
-          <p class="muted">You can see their word, and they can’t. Spell something that helps.</p>
+          <p class="muted">
+            {solved
+              ? 'Your hint was all they needed.'
+              : watching
+                ? 'They have your hint. Here comes their guess.'
+                : 'You can see their word, and they can’t. Spell something that helps.'}
+          </p>
           <WordPanel
             key="theirs"
             id="theirs"
@@ -84,22 +102,29 @@ function Round() {
             giver={2}
             size="small"
             length={theirs.length}
-            facts={knowledge(theirs.length, [])}
+            facts={knowledge(theirs.length, given)}
             intro={`Their word is ${upper(theirs)}. They know:`}
             ghost={theirs}
-            clues={[]}
+            solved={solved ? theirs : undefined}
+            ending={solved}
+            clues={given}
             cluesLabel="Your hints"
-            input={{
-              word: hint,
-              colors: hintColors,
-              slots: v.hand.length,
-              open: true,
-              active: true,
-              label: hint ? `Your hint: ${describeRow(hint, hintColors)}` : 'Your hint',
-              onActivate: () => {
-                setMode('hint');
-              },
-            }}
+            coming={partnerSpelling.value?.count ?? 0}
+            input={
+              watching
+                ? undefined
+                : {
+                    word: hint,
+                    colors: hintColors,
+                    slots: v.hand.length,
+                    open: true,
+                    active: true,
+                    label: hint ? `Your hint: ${describeRow(hint, hintColors)}` : 'Your hint',
+                    onActivate: () => {
+                      setMode('hint');
+                    },
+                  }
+            }
           />
         </>
       ) : (
@@ -139,7 +164,8 @@ function Round() {
         </>
       )}
 
-      <div class="controls">
+      {/* Nothing to type while they guess, so the keys leave the board to them. */}
+      <div class={watching ? 'controls controls--done' : 'controls'} inert={watching}>
         {notice.value && (
           <p class="notice" role="alert">
             {notice.value}
