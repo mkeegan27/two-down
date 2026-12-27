@@ -113,12 +113,16 @@ async function expectNoAxeViolations(page: Page) {
   expect(violations).toEqual([]);
 }
 
-/** Keeps every screen heading from now on, in order. Call what it returns to read them. */
-async function headings(page: Page) {
-  await page.evaluate(() => {
+/**
+ * Keeps every screen heading from now on, or whatever else `selector` picks, in order. Call what it
+ * returns to read them.
+ */
+async function headings(page: Page, selector = 'h1') {
+  // Each watcher keeps its own list, under its selector.
+  await page.evaluate((selector) => {
     const said: string[] = [];
     const listen = () => {
-      const text = document.querySelector('h1')?.textContent;
+      const text = document.querySelector(selector)?.textContent;
       if (text && text !== said.at(-1)) said.push(text);
     };
     listen();
@@ -127,9 +131,13 @@ async function headings(page: Page) {
       characterData: true,
       subtree: true,
     });
-    (window as unknown as { said: string[] }).said = said;
-  });
-  return () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+    (window as unknown as Record<string, string[]>)[selector] = said;
+  }, selector);
+  return () =>
+    page.evaluate(
+      (selector) => (window as unknown as Record<string, string[]>)[selector],
+      selector,
+    );
 }
 
 /**
@@ -530,6 +538,7 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await expect(first.page.getByRole('group', { name: 'Letters' })).toBeVisible();
   await first.page.keyboard.type(firstWord);
   const said = await headings(first.page);
+  const counted = await headings(first.page, '.turn-dots');
   await first.page.keyboard.press('Enter');
 
   // Both phones celebrate, and move on to the results by themselves.
@@ -545,6 +554,8 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   }
   // The game's over, so the winning phone never says it's anyone's turn on the way there.
   expect(await said()).toEqual(['Your turn', 'Solved!', 'You solved it!', 'Solved together']);
+  // Nor does it count a turn that will never be played.
+  expect(await counted()).toEqual(['3/9']);
   // Each phone's share card marks its own player as the sender.
   await expect(s.page.locator('.share-player')).toHaveText(['Me', 'Maya']);
   await expect(m.page.locator('.share-player')).toHaveText(['Me', 'Sam']);
