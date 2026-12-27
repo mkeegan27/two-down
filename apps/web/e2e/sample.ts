@@ -160,7 +160,10 @@ export async function startBot(page: Page, turns: GameState['turns'] = [], first
     firstSeat: first,
     maxTurns: null,
   });
-  const game = { n: 1, state: { ...fresh, turns }, gaveUp: false };
+  const got = (seat: 1 | 2) =>
+    turns.some((t) => t.kind === 'guess' && t.correct && t.seat === seat);
+  const solved = { 1: got(1), 2: got(2) };
+  const game = { n: 1, state: { ...fresh, turns, solved }, gaveUp: false };
   await page.addInitScript(
     (saved) => {
       localStorage.setItem('2down:played', 'true');

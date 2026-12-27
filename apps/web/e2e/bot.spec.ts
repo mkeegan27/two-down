@@ -33,7 +33,12 @@ const guessOwn = async (page: Page, word: string) => {
 test('someone new goes from the solo round into a whole game with the bot', async ({ page }) => {
   test.setTimeout(120_000);
   const asked: string[] = [];
-  page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+  const counted: unknown[] = [];
+  page.on('request', (r) => {
+    const { pathname } = new URL(r.url());
+    asked.push(pathname);
+    if (pathname === '/api/bot-game') counted.push(r.postDataJSON());
+  });
   page.on('websocket', () => asked.push('websocket'));
   await page.goto('/');
   await page.getByRole('button', { name: 'Try it on your own' }).click();
@@ -80,7 +85,6 @@ test('someone new goes from the solo round into a whole game with the bot', asyn
   await expect(title(page)).toHaveText('Solved together', WIN);
   await expect(page.getByText('Bot game')).toBeVisible();
   await expect(page.getByText('Your word', { exact: false }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start a game with a friend' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Share/ })).toHaveCount(0);
   await expectNoAxeViolations(page);
 
@@ -91,10 +95,14 @@ test('someone new goes from the solo round into a whole game with the bot', asyn
   expect(next.n).toBe(2);
   expect(next.state.puzzle.words[0].word).not.toBe(state.puzzle.words[0].word);
 
-  // Only word checks went to the server.
+  // Word checks went to the server, and for the metrics, when the game started and how it ended.
   expect(asked.filter((path) => /^\/api\/(room|team$|join|opening)|websocket/.test(path))).toEqual(
     [],
   );
+  expect(counted).toEqual([
+    { started: true, over: null },
+    { started: false, over: { won: true, turns: expect.any(Number) as unknown } },
+  ]);
 });
 
 test('leaving a game with the bot keeps it, and the bot plays on', async ({ page }) => {

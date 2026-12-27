@@ -1,10 +1,16 @@
 /**
  * The bot: a partner for games on your own. On screen it's one more person to
  * play with, but its games are played on this phone (see `bot-room.ts`), never
- * on the server, and count toward nothing.
+ * on the server, which only counts how many there are.
  */
 
-import { type GameState, type IsoDate, type TeamInfo } from '@two-down/game';
+import {
+  gameStatus,
+  turnsTaken,
+  type GameState,
+  type IsoDate,
+  type TeamInfo,
+} from '@two-down/game';
 
 /** Not an id a team could have. */
 export const BOT_ID = 'bot';
@@ -35,4 +41,23 @@ export function botTeam(today: IsoDate, open: number): TeamInfo {
     shortCode: null,
     extra: { open, today: true, left: 1 },
   };
+}
+
+/** What the metrics count about a game: that it's started, how it ended, or both. */
+export interface BotCount {
+  started: boolean;
+  over: { won: boolean; turns: number } | null;
+}
+
+const youMoved = ({ state }: BotGame) => state.turns.some((t) => t.seat === BOT_PARTNER);
+const isDone = ({ state, gaveUp }: BotGame) => gaveUp || gameStatus(state) !== 'playing';
+
+/** What there is to count now that a game has gone from `before` to `after`. Without a move of yours, nothing. */
+export function toCount(before: BotGame, after: BotGame): BotCount | null {
+  if (!youMoved(after)) return null;
+  const started = !youMoved(before);
+  const ended = isDone(after) && !isDone(before);
+  if (!started && !ended) return null;
+  const won = !after.gaveUp && gameStatus(after.state) === 'won';
+  return { started, over: ended ? { won, turns: turnsTaken(after.state.turns) } : null };
 }

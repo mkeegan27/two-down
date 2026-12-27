@@ -23,14 +23,12 @@ import {
   playMode,
   playTogether,
   playToday,
-  playWithSomeoneNew,
   practice,
   practicing,
   restart,
   stats,
   status,
   team,
-  teams,
   today,
   todayViews,
   view,
@@ -120,20 +118,6 @@ export function ResultsScreen() {
             else playToday();
           }}
         />
-      )}
-      {bot && teams.value?.length === 0 && (
-        <section class="next-puzzle" aria-labelledby="friend-title">
-          <h2 id="friend-title" class="next-puzzle-title">
-            It’s made for two
-          </h2>
-          <GoButton
-            class="button button--wide"
-            doing="Dealing your tiles"
-            onClick={() => void playWithSomeoneNew()}
-          >
-            Start a game with a friend
-          </GoButton>
-        </section>
       )}
       {notice.value && (
         <p class="status status--error" role="alert">

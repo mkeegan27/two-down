@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { metricsReport, type GameRow, type SoloRow } from './metrics';
+import { metricsReport, type BotRow, type GameRow, type SoloRow } from './metrics';
 import { metricsPage } from './metrics-page';
 
 const TODAY = '2027-01-20';
@@ -142,5 +142,38 @@ describe('metricsReport', () => {
     });
     expect(report).toMatchObject({ playedThisWeek: 0, nextDay: { count: 0, of: 0 } });
     expect(metricsPage(report)).toContain('2 in one hint');
+  });
+
+  it('counts games with the bot by player, apart from the pairs', () => {
+    const day = (player: string, date: string, more: Partial<BotRow> = {}): BotRow => ({
+      player,
+      date,
+      started: 1,
+      finished: 0,
+      solved: 0,
+      turns: 0,
+      ...more,
+    });
+    const rows = [
+      day('a', '2027-01-10', { started: 3, finished: 2, solved: 2, turns: 15 }),
+      // Finished the next day.
+      day('a', '2027-01-11', { started: 0, finished: 1, solved: 1, turns: 9 }),
+      day('b', '2027-01-19', { finished: 1 }),
+      day('c', TODAY),
+    ];
+    const report = metricsReport([], [], TODAY, [], [], [], [], rows);
+    expect(report.bot).toMatchObject({
+      people: 3,
+      playedToday: 1,
+      playedThisWeek: 2,
+      nextDay: { count: 1 },
+      anotherDay: { count: 1, of: 2 },
+      started: 5,
+      finished: 4,
+      solved: { count: 3, of: 4 },
+      averageTurns: 8,
+    });
+    expect(report).toMatchObject({ playedThisWeek: 0, extras: { games: 0 }, solo: { people: 0 } });
+    expect(metricsPage(report)).toContain('3 of 4 finished games');
   });
 });

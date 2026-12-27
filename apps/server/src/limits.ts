@@ -29,7 +29,7 @@ const STATELESS = /^\/api\/(health$|played$|words$)/;
  * Routes that need to know whose phone it is (`callerOf` in player.ts). One
  * without a player's cookie is given a list, and asks after every seat it says it has.
  */
-const ASKS_WHO = /^\/api\/(opening$|puzzle\/|join($|\/)|down-to-one($|\/)|teams\/bring$)/;
+const ASKS_WHO = /^\/api\/(opening$|puzzle\/|join($|\/)|down-to-one($|\/)|bot-game$|teams\/bring$)/;
 
 /**
  * What asking `rooms` rooms for their finished games counts for, on top of the

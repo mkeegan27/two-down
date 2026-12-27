@@ -197,11 +197,15 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.waitForTimeout(3300);
   },
   botresults: async (page) => {
-    await openBotGame(page, BOT_TURNS);
-    await page.getByRole('button', { name: 'Menu' }).click();
-    await page.getByRole('button', { name: 'Reveal the words' }).click();
-    await page.getByRole('button', { name: 'Reveal', exact: true }).click();
-    await page.getByRole('heading', { name: 'The words were…' }).waitFor();
+    await openBotGame(page, [
+      ...BOT_TURNS,
+      { kind: 'hint', seat: 1, word: 'starve', colors: colorWord('starve', 'harvest') },
+      { kind: 'guess', seat: 2, guess: 'harvest', correct: true },
+    ]);
+    await page.keyboard.type('dolphin');
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: 'Solved together' }).waitFor();
+    await page.waitForTimeout(1500);
   },
   extra: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);

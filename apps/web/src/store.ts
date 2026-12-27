@@ -48,7 +48,7 @@ import {
   type Turn,
 } from '@two-down/game';
 import * as api from './lib/api';
-import { BOT_ID, BOT_PARTNER, botTeam, isBot, type BotGame } from './lib/bot';
+import { BOT_ID, BOT_PARTNER, botTeam, isBot, toCount, type BotGame } from './lib/bot';
 import * as compose from './lib/compose';
 import * as motion from './lib/motion';
 import {
@@ -1830,7 +1830,12 @@ export async function playBot(): Promise<void> {
       today: today.value,
       onMessage: onRoomMessage,
       onStatus: onSocketStatus,
-      onChange: keepBotGame,
+      onChange: (next) => {
+        const news = botGame.value && toCount(botGame.value, next);
+        keepBotGame(next);
+        // Only for the metrics, so a miss is fine.
+        if (news) api.countBotGame(news).catch(() => undefined);
+      },
       onTrouble: () => {
         moveInFlight = false;
         busy.value = false;
