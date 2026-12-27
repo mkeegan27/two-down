@@ -50,6 +50,61 @@
   color: var(--color-bg);
 }
 
+/*
+ * Under a mouse: a tint of its own ink on the face, whatever color that is,
+ * and the block rises a little, ready to be pressed. Touch screens skip it,
+ * since there it would stay on after a tap.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .button:hover:not(:active, :disabled, [aria-disabled='true'], .button--text):not(.button--going),
+  .back:hover:not(:active) .back-block {
+    background-image: var(--hover-tint);
+  }
+
+  /* Links and text buttons have no face, so their underline thickens. */
+  .button--text:hover:not(:disabled, [aria-disabled='true']),
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .button:hover:not(:active, :disabled, [aria-disabled='true'], .button--text, .button--bare):not(
+      .button--going
+    ),
+  .back:hover:not(:active) .back-block {
+    box-shadow: 0 calc(var(--tile-depth) + 2px) 0 var(--side, var(--button-edge));
+    transform: translateY(-2px);
+  }
+
+  .button--primary {
+    --side: var(--button-main-edge);
+  }
+
+  /* Reaches down to where the block was, so one held at its bottom edge doesn't bob. */
+  .button:hover:not(
+      :active,
+      :disabled,
+      [aria-disabled='true'],
+      .button--text,
+      .button--bare
+    )::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 calc(-1 * var(--tile-depth) - 2px);
+  }
+
+  .back-block {
+    transition:
+      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1),
+      box-shadow 160ms;
+  }
+
+  .back:active .back-block {
+    transition: none;
+  }
+}
+
 /* Pressed: the block goes down until its side is gone. */
 @media (prefers-reduced-motion: no-preference) {
   .button:active:not(:disabled, [aria-disabled='true'], .button--text, .button--bare),

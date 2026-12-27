@@ -88,6 +88,12 @@
   --button-main-face: #38342d;
   --button-main-edge: #14120f;
 
+  /* Laid over whatever is under the mouse, in its own ink. */
+  --hover-tint: linear-gradient(
+    color-mix(in srgb, currentcolor 6%, transparent),
+    color-mix(in srgb, currentcolor 6%, transparent)
+  );
+
   --input-bg: #fffdf8;
 
   /* Keys (the hand and the guess keyboard) and errors. */

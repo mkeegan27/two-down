@@ -942,6 +942,36 @@ html:has(.screen:not(.turn) > .screen-bar) {
   touch-action: none;
 }
 
+/* Under a mouse. Keys sit close together, so they tint and stay put. */
+@media (hover: hover) and (pointer: fine) {
+  .key:hover:not(:disabled, [aria-disabled='true']),
+  .word-input[aria-pressed='false']:hover,
+  .game-menu-button:hover,
+  .game-menu-panel .button--text:hover:not(:disabled, [aria-disabled='true']),
+  .sheet-close:hover,
+  .who-option:hover:not(:has(input:checked)),
+  .segmented-option:hover:not(:has(input:checked)),
+  .library-word:hover,
+  .game-card:hover:not(:disabled),
+  .shelf-button:hover .shelf-block {
+    background-image: var(--hover-tint);
+  }
+
+  /* Ink, so the letter keeps its contrast on the tint. */
+  .key--absent:hover:not(:disabled),
+  .mode-toggle button:hover,
+  .game-menu-button:hover,
+  .sheet-close:hover {
+    color: var(--color-ink);
+  }
+
+  .link-button:hover,
+  .home-howto:hover,
+  .who-new:hover span {
+    text-decoration-thickness: 2px;
+  }
+}
+
 .key:active {
   filter: brightness(0.9);
 }
@@ -2558,6 +2588,13 @@ html:has(.screen:not(.turn) > .screen-bar) {
       box-shadow 160ms;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .shelf-button:hover .shelf-block {
+      box-shadow: 0 calc(var(--tile-depth) + 2px) 0 var(--button-edge);
+      transform: translateY(-2px);
+    }
+  }
+
   .shelf-button:active .shelf-block {
     box-shadow: none;
     transform: translateY(var(--tile-depth));
@@ -3758,9 +3795,11 @@ html:has(.screen:not(.turn) > .screen-bar) {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-3) 0;
+  width: calc(100% + 2 * var(--space-2));
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-3) var(--space-2);
   border: 0;
+  border-radius: var(--radius-control);
   background: none;
   color: inherit;
   font: inherit;
