@@ -196,6 +196,15 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openBotGame(page, BOT_TURNS.slice(0, 1));
     await page.waitForTimeout(3300);
   },
+  // It couldn't get its word from that, and there's no one left to give a hint to.
+  botpassed: async (page) => {
+    await openBotGame(page, BOT_TURNS);
+    await page.getByRole('button', { name: /^Guess your word/ }).focus();
+    await page.keyboard.type('dolphin');
+    await page.keyboard.press('Enter');
+    await page.getByText('Bot passed. Give another hint.', { exact: true }).waitFor();
+    await page.waitForTimeout(1500);
+  },
   botresults: async (page) => {
     await openBotGame(page, [
       ...BOT_TURNS,

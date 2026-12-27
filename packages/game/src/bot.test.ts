@@ -84,6 +84,17 @@ describe('the bot', () => {
     expect(move(play(alone, 1, { kind: 'hint', word: 'north' })).kind).not.toBe('hint');
   });
 
+  it('works out a word it has nearly every letter of, whatever the day', () => {
+    // Too uncommon to come to mind by themselves.
+    const rare = WORDS.map(({ word }) => ({ word, zipf: 2 }));
+    let state = play(start(1), 1, { kind: 'hint', word: 'carve' });
+    state = play(state, BOT, { kind: 'hint', word: 'open' });
+    state = play(state, 1, { kind: 'hint', word: 'haste' });
+    for (const seed of 'abcdefghijklmnop') {
+      expect(botMove(viewFor(state, BOT), rare, seed)).toEqual({ kind: 'guess', word: 'harvest' });
+    }
+  });
+
   it('keeps helping, or passes, after solving its own', () => {
     let state = play(start(), BOT, { kind: 'guess', word: 'harvest' });
     for (let i = 0; i < 40; i++) {

@@ -319,11 +319,13 @@ const chosen = signal<'hint' | 'guess' | 'both' | null>(null);
 export const askedAgain = signal(false);
 /**
  * The step of a new player's guided second turn on screen, or null on any other turn. It's their
- * first turn with a hint for them, when there's a choice between giving one and guessing.
+ * first turn with a hint for them, when there's a choice between giving one and guessing. A game
+ * with the bot goes straight to both words.
  */
 export const turnStep = computed<'ask' | 'hint' | 'guess' | null>(() => {
   const v = view.value;
-  if (playMode.value !== 'live' || guiding.value || !newToTurns.value || !v) return null;
+  if (playMode.value !== 'live' || withBot.value || guiding.value || !newToTurns.value || !v)
+    return null;
   if (!myTurn.value || !canHint() || !canGuess() || !hinted(v) || chosen.value === 'both')
     return null;
   return chosen.value ?? 'ask';

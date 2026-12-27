@@ -804,6 +804,12 @@ html:has(.screen:not(.turn) > .screen-bar) {
   color: var(--color-ink-muted);
 }
 
+/* What your partner just did, when nothing on the board shows it. */
+.notice--news {
+  color: var(--color-ink);
+  font-size: var(--text-base);
+}
+
 .mode-toggle {
   position: relative;
   display: flex;

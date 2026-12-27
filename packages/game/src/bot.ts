@@ -42,6 +42,9 @@ const PERSISTENCE = 1.2;
 const SURE_ENOUGH = 0.35;
 /** One hint is only enough for a guess if it put this many letters in place. */
 const QUICK_GUESS = 4;
+/** Down to this few words, with this share of its letters in place, it works its word out. */
+const OBVIOUS = 2;
+const HALF = 0.5;
 /** Down to this few words, it might try one that hasn't quite come to mind, this often. */
 const FEW = 4;
 const DARE = 0.35;
@@ -123,8 +126,15 @@ function bestGuess(
       0,
   );
   const likely = ({ zipf }: KnownWord) => 10 ** (zipf / 2);
-  const daring = hints.length > PATIENCE && possible.length <= FEW && chance(`dare:${turn}`) < DARE;
-  const best = mostFamiliar(inMind) ?? mostFamiliar(daring ? possible : []);
+  // It works a word out if its hints leave hardly any other. That's once it has nearly every
+  // letter, or one fewer if its partner is done and waiting on it. Otherwise it may try one now and then.
+  const workedOut =
+    (hints.length >= PATIENCE &&
+      possible.length <= OBVIOUS &&
+      placed >= HALF * length &&
+      placed + found >= length - (view.solved[them] ? 2 : 1)) ||
+    (hints.length > PATIENCE && possible.length <= FEW && chance(`dare:${turn}`) < DARE);
+  const best = mostFamiliar(inMind) ?? mostFamiliar(workedOut ? possible : []);
   if (!best) return possible[0] ? { word: possible[0].word, sure: false } : null;
   const all = (inMind.length > 0 ? inMind : [best]).reduce((sum, w) => sum + likely(w), 0);
   const early = hints.length < 2 && placed < QUICK_GUESS;

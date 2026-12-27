@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import type { GameState } from '@two-down/game';
+import { colorWord, type GameState } from '@two-down/game';
 import { opened, press, realWord, startBot, WIN } from './sample';
 
 /** Games on your own with the bot: played on this phone, and never on the server. */
@@ -52,17 +52,21 @@ test('someone new goes from the solo round into a whole game with the bot', asyn
   await page.getByText('Solved: CUSTARD.').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: 'Play a game with a bot' }).click(WIN);
 
-  // The bot goes first, a letter at a time. It's their first turn with a hint, so it's guided.
+  // The bot goes first, a letter at a time. Then it's a turn like any other, with nothing guided.
   await opened(page, 'Bot’s turn');
   await expect(page.getByRole('button', { name: 'Bot is playing…' })).toBeVisible();
-  await opened(page, 'Do you know your word?');
+  await expect(title(page)).toHaveText('Your turn', { timeout: 15_000 });
+  await expect(page.getByRole('group', { name: 'Keyboard' })).toBeVisible();
   await expectNoAxeViolations(page);
   let { state } = await saved(page);
   expect(state.turns).toHaveLength(1);
-  await page.getByRole('button', { name: 'Give Bot a hint' }).click();
-  await opened(page, 'Give Bot a hint');
+  await page
+    .getByRole('button', { name: /^Hint for Bot/ })
+    .first()
+    .click();
   await page.keyboard.type(await realWord(page, state.hands[1]));
   await page.keyboard.press('Enter');
+  await expect(title(page)).toHaveText('Bot’s turn');
 
   await expect(title(page)).toHaveText('Your turn', { timeout: 15_000 });
   await guessOwn(page, state.puzzle.words[0].word);
@@ -142,6 +146,24 @@ test('leaving a game with the bot keeps it, and the bot plays on', async ({ page
   await opened(page, 'The words were…');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('heading', { name: 'New game' })).toBeVisible();
+});
+
+test('says so when the bot passes', async ({ page }) => {
+  await startBot(page, [
+    { kind: 'hint', seat: 1, word: 'hare', colors: colorWord('hare', 'harvest') },
+    { kind: 'hint', seat: 2, word: 'hold', colors: colorWord('hold', 'dolphin') },
+  ]);
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Bot' }).check();
+  await page.getByRole('button', { name: 'Play with Bot' }).click();
+  await opened(page, 'Your turn');
+  // One hint isn't enough for the bot, and there's no one left to give a hint to.
+  await guessOwn(page, 'dolphin');
+  await expect(page.getByText('Bot passed. Give another hint.', { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(title(page)).toHaveText('Your turn');
+  await expectNoAxeViolations(page);
 });
 
 test('a move that can’t be checked stays on the rack', async ({ page }) => {

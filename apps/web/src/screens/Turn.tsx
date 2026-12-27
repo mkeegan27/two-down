@@ -111,6 +111,8 @@ function BothWords() {
   const done = v.status === 'won';
   const down = partnerSpelling.value;
   const waiting = done ? v.turns.at(-1)?.seat !== me : !myTurn.value;
+  // A pass leaves nothing on the board, so it's said. Whoever passed had solved, or their partner has.
+  const passed = live && !waiting && !done && v.turns.at(-1)?.kind === 'pass';
   const title = done
     ? 'Solved!'
     : !live
@@ -234,6 +236,10 @@ function BothWords() {
         ) : notice.value ? (
           <p class="notice" role="alert">
             {notice.value}
+          </p>
+        ) : passed ? (
+          <p key="passed" class="notice notice--news">
+            {n[them]} passed. {v.solved[me] ? 'Give another hint.' : 'Your turn to guess.'}
           </p>
         ) : (
           both &&
