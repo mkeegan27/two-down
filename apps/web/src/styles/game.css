@@ -3789,7 +3789,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
  */
 .solo-row {
   justify-content: center;
-  gap: var(--space-5);
+  gap: var(--space-4);
   margin-top: 0;
   padding-inline: 0;
   border-width: 1px 0 0;
@@ -3797,11 +3797,22 @@ html:has(.screen:not(.turn) > .screen-bar) {
   background: none;
 }
 
+/* Down to one's logo, the size of the button across from it. */
+.solo-mark {
+  --square: 2.75rem;
+  font-size: calc(var(--square) * 0.68);
+  rotate: -4deg;
+}
+
 .solo-row-more {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  /* The link's 44 px tap area already makes room above and below. */
+  gap: 0 var(--space-3);
+}
+
+/* Its 44 px tap area already makes room above and below. */
+.solo-row-more .link-button {
   margin-block: calc(-1 * var(--space-2));
 }
 
