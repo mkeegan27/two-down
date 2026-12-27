@@ -1891,25 +1891,19 @@ const KNOCK_GAP_MS = 1200;
 let knockedAt = -Infinity;
 let heardAt = -Infinity;
 
-/** Whether there's a partner on the other side of the table to knock for. */
-const canKnock = () =>
-  playMode.value === 'live' &&
-  connection.value === 'open' &&
-  partnerOnline.value &&
-  liveView.value !== null &&
-  !over.value &&
-  !guiding.value;
-
 /**
- * Knocks at a spot on the screen, in percent: the partner's tiles jostle, and a little less, these.
- * It's an Easter egg, so nothing on screen says it's there.
+ * Knocks at a spot on the screen, in percent: these tiles jostle, and if the partner is looking,
+ * theirs do too, a little more. It's an Easter egg, so nothing on screen says it's there.
  */
 export function knock(x: number, y: number): void {
+  if (playMode.value !== 'live' || !liveView.value || over.value || guiding.value) return;
   const now = performance.now();
-  if (!canKnock() || now - knockedAt < KNOCK_GAP_MS) return;
-  if (!socket?.send({ type: 'knock', x: Math.round(x), y: Math.round(y) })) return;
+  if (now - knockedAt < KNOCK_GAP_MS) return;
   knockedAt = now;
   motion.jostle(x, y, 0.4);
+  if (connection.value === 'open' && partnerOnline.value) {
+    socket?.send({ type: 'knock', x: Math.round(x), y: Math.round(y) });
+  }
 }
 
 /** The partner knocked. The same gap holds here, whatever their phone sends. */

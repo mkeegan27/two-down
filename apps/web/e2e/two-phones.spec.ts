@@ -339,7 +339,9 @@ test('shows how many letters a partner has down as they type, never which', asyn
   await m.close();
 });
 
-test('knocks for a partner who’s looking, and only then', async ({ browser }, info) => {
+test('knocks on both phones, or only your own when your partner is away', async ({
+  browser,
+}, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
@@ -431,11 +433,12 @@ test('knocks for a partner who’s looking, and only then', async ({ browser }, 
   await first.page.waitForTimeout(400);
   expect((await moved(first.page)).tiles).toBe(0);
 
-  // Nobody's there to hear it once they look away.
+  // Once they look away, nothing is sent, and the tiles here still move.
   await setVisible(first.page, false);
   await gap();
-  await tiles.click();
-  await second.page.waitForTimeout(300);
+  await watch(second.page);
+  await second.page.locator(title).click();
+  await expect.poll(async () => (await moved(second.page)).tiles).toBeGreaterThan(0.5);
   expect(knocks(first)).toHaveLength(heard + 1);
 
   await s.close();
