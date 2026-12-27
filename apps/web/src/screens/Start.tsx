@@ -24,7 +24,8 @@ import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import type { TodayGames } from '../lib/api';
 import { isOver, unlessFull } from '../lib/describe';
-import { BOT_ID, BOT_NAMES, isBot } from '../lib/bot';
+import { Robot } from '../components/Robot';
+import { BOT_ID, isBot } from '../lib/bot';
 import { knowledge } from '../lib/knowledge';
 import { openInviteLabels } from '../lib/invite-labels';
 import { nextGame, partnerName } from '../lib/next-game';
@@ -194,7 +195,9 @@ function Today() {
                       pickHomeTeam(BOT_ID);
                     }}
                   />
-                  <span>{BOT_NAMES[2]}</span>
+                  <span>
+                    <Robot />
+                  </span>
                 </label>
                 <button
                   type="button"
@@ -382,8 +385,18 @@ function CardTitle({
         <Blank waiting={loading}>
           {turn ? (
             <span class="today-turn">
-              {turn.name && <span class="today-name">{turn.name}</span>}
-              {turn.words}
+              {turn.name && isBot(t) ? (
+                // In one piece with its ’s: a drawing is never too long to fit.
+                <span>
+                  <Robot />
+                  {turn.words}
+                </span>
+              ) : (
+                <>
+                  {turn.name && <span class="today-name">{turn.name}</span>}
+                  {turn.words}
+                </>
+              )}
             </span>
           ) : loading ? (
             'Your turn'

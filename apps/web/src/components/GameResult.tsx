@@ -11,6 +11,7 @@ import {
 } from '@two-down/game';
 import { Tile } from '@two-down/ui';
 import { BOT_NAMES } from '../lib/bot';
+import { Robot } from './Robot';
 import { upper, type Names } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { BestHintNod } from './BestHintNod';
@@ -25,6 +26,7 @@ export function GameResult({
   date,
   tag,
   shared,
+  bot = false,
 }: {
   view: PlayerView;
   names: Names;
@@ -35,6 +37,8 @@ export function GameResult({
   tag: string | null;
   /** Whether it has a share card. Practice and extra games don't. */
   shared: boolean;
+  /** A game with the bot, which is drawn where its name would stand alone. */
+  bot?: boolean;
 }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const won = v.status === 'won';
@@ -50,7 +54,7 @@ export function GameResult({
 
   return (
     <>
-      <WhoIsWho live={live} me={v.seat} names={n} />
+      <WhoIsWho live={live} me={v.seat} names={n} bot={bot} />
       {tag && <p class="results-tag">{tag}</p>}
       <h1 ref={headingRef} tabIndex={-1} class="results-title">
         {won ? 'Solved together' : 'The words were…'}
@@ -62,7 +66,7 @@ export function GameResult({
           <li key={s} style={{ '--row': row }}>
             <p class={`results-word-label seat-mark seat-mark--${s}`}>
               {/* With the bot there's no name to go by. */}
-              {n[s] === BOT_NAMES[1] ? 'Your' : `${n[s]}’s`} word
+              {n[s] === BOT_NAMES[1] ? 'Your' : <>{bot ? <Robot /> : n[s]}’s</>} word
               <span class="visually-hidden">: {upper(v.words[s] ?? '')}</span>
               {v.solved[s] ? (
                 <span class="visually-hidden">, solved</span>
@@ -129,11 +133,24 @@ const MARK_NAMES: Record<Seat, string> = { 1: 'purple dot', 2: 'blue diamond' };
  * phones, both names on one. Seat colors stay the same all game, so this is
  * the key to the marks in the card and in the pasted 🟣🔷 text.
  */
-function WhoIsWho({ live, me, names: n }: { live: boolean; me: Seat; names: Names }) {
+function WhoIsWho({
+  live,
+  me,
+  names: n,
+  bot,
+}: {
+  live: boolean;
+  me: Seat;
+  names: Names;
+  bot: boolean;
+}) {
   const them = partnerOf(me);
   // On one phone, seat 1 first; on two, you first.
   const order: Seat[] = live ? [me, them] : [1, 2];
-  const label = (s: Seat) => (live && s === me ? 'You' : n[s]);
+  const label = (s: Seat) => {
+    if (live && s === me) return 'You';
+    return bot ? <Robot /> : n[s];
+  };
   const spoken = live
     ? `You’re the ${MARK_NAMES[me]}, ${n[them]} is the ${MARK_NAMES[them]}.`
     : `${n[1]} is the ${MARK_NAMES[1]}, ${n[2]} is the ${MARK_NAMES[2]}.`;

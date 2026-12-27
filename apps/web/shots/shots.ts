@@ -196,6 +196,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openBotGame(page, BOT_TURNS.slice(0, 1));
     await page.waitForTimeout(3300);
   },
+  // The start screen while it's the bot's turn.
+  botwaiting: async (page) => {
+    await openWithTeam(page);
+    await startBot(page, BOT_TURNS.slice(0, 1));
+    await page.reload();
+    await page.getByRole('radio', { name: 'Bot' }).check();
+    await page.getByRole('heading', { name: 'Bot’s turn' }).waitFor();
+  },
   // It couldn't get its word from that, and there's no one left to give a hint to.
   botpassed: async (page) => {
     await openBotGame(page, BOT_TURNS);

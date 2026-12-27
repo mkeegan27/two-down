@@ -2437,6 +2437,30 @@ html:has(.screen:not(.turn) > .screen-bar) {
   cursor: pointer;
 }
 
+/*
+ * The bot's name, drawn. It sits on the line like a tall letter, and stays inline
+ * so a screen reader doesn't put a space before the ’s.
+ */
+.robot {
+  display: inline;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.25em;
+}
+
+/* In the small labels it needs to be bigger than the letters to read as a robot. */
+.word-panel-title .robot,
+.results-word-label .robot {
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: -0.35em;
+}
+
+.who-option .robot {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+
 /* A short name, Bot and New share one row on the narrowest phones, before and after it loads. */
 @media (width < 360px) {
   .who-chips {
