@@ -403,9 +403,10 @@ html:has(.screen:not(.turn) > .screen-bar) {
   padding: var(--space-2);
 }
 
-/* Tapping the table twice is knocking, not zooming in. */
+/* Tapping the table twice is knocking, not zooming in or selecting words. */
 .screen.turn {
   touch-action: manipulation;
+  user-select: none;
 }
 
 .turn-dots {

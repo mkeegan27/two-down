@@ -1272,7 +1272,8 @@ const JOSTLE_PX = 5;
  * A knock on the table, at a spot on the screen in percent: the tiles in both
  * words give a little jump, the nearest first and highest. The keys stay
  * still, so it never costs anyone a letter. It moves tiles on top of whatever
- * else they're doing, so one still flying in lands where it should.
+ * else they're doing, so one still flying in lands where it should, and quick
+ * knocks build on each other instead of starting the jump over.
  */
 export function jostle(x: number, y: number, strength = 1): void {
   if (reducedMotion()) return;
@@ -1304,7 +1305,7 @@ export function jostle(x: number, y: number, strength = 1): void {
         { translate: `0 ${up * -0.25}px`, rotate: '0deg', offset: 0.84, easing: 'ease-in' },
         { translate: '0 0', rotate: '0deg' },
       ],
-      { duration: 340, delay: away * 0.45 },
+      { duration: 340, delay: away * 0.45, composite: 'add' },
     );
   });
 }
