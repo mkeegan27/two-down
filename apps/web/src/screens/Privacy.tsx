@@ -17,10 +17,11 @@ export function PrivacyScreen() {
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Privacy
       </h1>
-      <p class="muted small">In effect from December 26, 2026</p>
+      <p class="muted small">In effect from December 27, 2026</p>
       <p>
-        2 Down is made by Mike Keegan. It keeps what it needs to run your games and nothing more. It
-        has no ads, no tracking and no recordings of your screen, and we don’t sell your data.
+        2 Down is made by Mike Keegan. It keeps what it needs to run your games, and counts of how
+        many people play. It has no ads, nothing that follows you to other sites and no recordings
+        of your screen, and we don’t sell your data.
       </p>
 
       <h2 class="section-title">What we keep</h2>
@@ -64,15 +65,22 @@ export function PrivacyScreen() {
           day after the last move. A cookie remembers which game your phone is in, for up to 400
           days.
         </li>
+        <li>
+          <strong>How far new players get:</strong> your first visit adds one to a count for the
+          day. If you go on to start or join a game, we keep the day you first came, whether that
+          was from an invite, and whether a partner joined, you took a few turns, finished a game
+          and came back, under your random number.
+        </li>
       </ul>
 
       <h2 class="section-title">Cookies and IP addresses</h2>
       <p>
         Cookies remember which teams your phone is on and which list of puzzles and scores is yours,
-        for up to 400 days. Your phone also saves your settings, whether you’ve played before, the
-        move you’re working on and your Down to one scores, and what your start and stats screens
-        last showed, so it opens right away. None of it follows you to other sites, so Do Not Track
-        settings change nothing here.
+        and the day you first came and whether an invite brought you, for up to 400 days. Your phone
+        also saves your settings, whether you’ve played before, the day you last opened the game,
+        the move you’re working on and your Down to one scores, and what your start and stats
+        screens last showed, so it opens right away. None of it follows you to other sites, so Do
+        Not Track settings change nothing here.
       </p>
       <p>
         An iPhone’s Home Screen app has its own cookies. If you get a code to bring your teams
@@ -81,8 +89,8 @@ export function PrivacyScreen() {
       <p>
         The site runs on <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which
         sees your IP address in order to send you the page. We use it to stop abuse, such as
-        guessing join codes, and forget it within the hour. We don’t log visits. If something
-        breaks, an error report is kept for up to 7 days.
+        guessing join codes, and forget it within the hour. We don’t keep a log of visits with
+        addresses in it. If something breaks, an error report is kept for up to 7 days.
       </p>
 
       <h2 class="section-title">Deleting your data</h2>
@@ -97,7 +105,7 @@ export function PrivacyScreen() {
         </li>
         <li>
           <strong>Your list of puzzles and your Down to one scores:</strong> they’re deleted once
-          you haven’t played for 400 days.
+          you haven’t played for 400 days. The counts under your random number stay.
         </li>
         <li>
           <strong>Your email:</strong> unsubscribe from any email, or write to us to have it

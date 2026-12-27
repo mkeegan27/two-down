@@ -4,11 +4,12 @@ import { GiveUp } from './GiveUp';
 import { HowToPlay } from './HowToPlay';
 import { openPractice, practiceVisible, showTeams, teams } from '../store';
 import { NudgePartner } from './NudgePartner';
+import { SoundPicker } from './SoundPicker';
 import { ThemePicker } from './ThemePicker';
 
 /**
  * The quiet ⋯ button in the top bar, for the things you rarely need: light or
- * dark, a link that calls your partner to today's game, and,
+ * dark, sound, a link that calls your partner to today's game, and,
  * mid-game, how to play and, on two phones, asking to reveal the words, kept out of the way so it
  * isn't the first thing you see when a word is hard. Escape closes it.
  */
@@ -16,19 +17,19 @@ export function GameMenu({
   reveal = false,
   nudge,
   teamsLink = false,
-  howTo,
+  howTo = false,
 }: {
   reveal?: boolean;
   /** Offer "Your teams" (and practice games, once unlocked), on screens you can leave for them. */
   teamsLink?: boolean;
   /** The team whose partner "Invite … to play" calls. The one being played, by default. */
   nudge?: TeamInfo | null;
-  /** Offer "How to play", mid-game: the length of the player's word. */
-  howTo?: number;
+  /** Offer "How to play", mid-game. */
+  howTo?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const howToRef = useRef<HTMLDialogElement>(null);
+  const [howToOpen, setHowToOpen] = useState(false);
 
   const close = () => {
     setOpen(false);
@@ -71,6 +72,7 @@ export function GameMenu({
       {open && (
         <div id="game-menu-panel" class="game-menu-panel">
           <ThemePicker />
+          <SoundPicker />
           <NudgePartner of={nudge} />
           {teamsLink && (teams.value?.length ?? 0) > 0 && (
             <button type="button" class="button button--bare menu-item" onClick={showTeams}>
@@ -82,14 +84,14 @@ export function GameMenu({
               Practice game
             </button>
           )}
-          {howTo !== undefined && (
+          {howTo && (
             <button
               type="button"
               class="button button--bare menu-item"
               onClick={() => {
                 // Focus is on ⋯ as the sheet opens, so it comes back there.
                 close();
-                howToRef.current?.showModal();
+                setHowToOpen(true);
               }}
             >
               How to play
@@ -98,7 +100,13 @@ export function GameMenu({
           {reveal && <GiveUp label="Reveal the words" onDone={close} />}
         </div>
       )}
-      {howTo !== undefined && <HowToPlay dialogRef={howToRef} length={howTo} />}
+      {howToOpen && (
+        <HowToPlay
+          onClose={() => {
+            setHowToOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

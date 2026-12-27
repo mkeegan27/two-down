@@ -54,6 +54,8 @@
   --color-ink: #22201c;
   --color-ink-muted: #5f594e;
   --color-rule: #ddd5c6;
+  /* The partner's side of the table. */
+  --color-far: #e9e1d1;
   --color-focus: #2a70c2;
 
   /*
@@ -76,7 +78,9 @@
 
   /* Seats, as in the share card: purple for one partner, blue for the other. */
   --seat-1: #7a5fcb;
+  --seat-1-edge: #4b3787;
   --seat-2: #2f6db5;
+  --seat-2-edge: #1d4675;
 
   /* Buttons are blocks too: a face, and the side that shows below it. */
   --button-face: #fffdf8;
@@ -107,6 +111,7 @@
   --color-ink: #f2efe8;
   --color-ink-muted: #b0a898;
   --color-rule: #3d3a34;
+  --color-far: #100f0d;
   --tile-right: #1f7a70;
   --tile-right-edge: #0f3f3a;
   --tile-present: #f0a04b;

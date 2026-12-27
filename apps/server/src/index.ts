@@ -11,6 +11,7 @@
  * - `practice-live.ts`: practice mode, hidden until a practice link unlocks a phone.
  * - `party-live.ts`: the hint party, a prototype that nothing in the app links to.
  * - `metrics-live.ts`: the private metrics page.
+ * - `visits-live.ts`: counting visits, for the funnel on that page.
  * - `full.ts`: what to say once the plan's daily limits are used up.
  * - `limits.ts`: rate limits, checked before any of them.
  * - `objects.ts`: the Durable Objects those routes reach.
@@ -21,6 +22,7 @@ import { fullAnswer, fullFrom } from './full.ts';
 import { mayProceed } from './limits.ts';
 import { error, handleLive } from './live.ts';
 import { handleMetrics } from './metrics-live.ts';
+import { handleVisit } from './visits-live.ts';
 import { handleUpdates } from './updates-live.ts';
 import { handlePractice } from './practice-live.ts';
 import { handleParty } from './party-live.ts';
@@ -54,6 +56,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   return (
     (await handlePractice(request, env)) ??
     (await handleMetrics(request, env)) ??
+    (await handleVisit(request, env)) ??
     (await handlePush(request, env)) ??
     (await handleParty(request, env)) ??
     (await handleUpdates(request, env)) ??

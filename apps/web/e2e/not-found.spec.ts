@@ -47,7 +47,7 @@ test('opens the about page from the start screen, with how to play', async ({ pa
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
   expect(violations).toEqual([]);
   await page.getByRole('button', { name: 'How to play' }).click();
-  await page.getByRole('button', { name: 'Got it' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/$/);
 });

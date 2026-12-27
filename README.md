@@ -73,7 +73,7 @@ docs/              How each part behaves, and how the live site is run
 
 - **Accessible.** The target is WCAG 2.2 AA. Tile colors also differ in brightness, so they read without telling teal from orange. Moves are announced to screen readers, and axe checks the main screens in the end-to-end tests.
 - **Small.** Preact and its signals package are the only runtime dependencies. The app's HTML, CSS and JavaScript come to about 50 kB gzipped, with hand-written CSS on [design tokens](packages/ui/src/tokens.css).
-- **Private.** No ads, no tracking, and fonts come from the phone. Leaving a team deletes your name and seat.
+- **Private.** No ads, nothing that follows you to other sites, and fonts come from the phone. Leaving a team deletes your name and seat.
 - **Predictable content.** No AI picks the words, decoys or puzzles. The same input always builds the same puzzle, and a test fails if the committed files drift from the scripts.
 - **Tested before it ships.** About 300 unit tests, and more than 100 end-to-end tests that run against the real Worker on iPhone (WebKit) and Android (Chromium) screens. Every pull request gets its own preview site, and only a build that passes everything goes live.
 

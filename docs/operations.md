@@ -34,10 +34,14 @@ The token is the `PRACTICE_ADMIN_TOKEN` repository secret, which the deploy job 
 
 ## Metrics
 
-A private page shows how many pairs play, how many come back the next day and a week later, and how many games get finished and solved, and how many people have tried an extra game. Get its link, then open it on your phone, which remembers it:
+A private page shows how many pairs play, how many come back the next day and a week later, how many games get finished and solved, and how many people have tried an extra game. For Down to one it shows how many people play, how many come back, how many clear a word and how many words they clear a day. Get its link, then open it on your phone, which remembers it:
 
 ```sh
 PRACTICE_ADMIN_TOKEN=... pnpm metrics:link
 ```
 
-One `Metrics` Durable Object keeps one row per pair per day: a team id, the date, the turns and the result, never a name or a word. It also keeps one row per extra game: which of the two players has taken a turn in it, and whether it's finished. Down to one has one row per player per day: whether they gave a hint, and how many words they cleared for the first time. Replays aren't counted, and neither is What fits?. The daily numbers count two-phone daily games only. The link comes from the same token as practice keys, so changing the token changes the link.
+One `Metrics` Durable Object keeps one row per pair per day: a team id, the date, the turns and the result, never a name or a word. It also keeps one row per extra game: which of the two players has taken a turn in it, and whether it's finished. Down to one has one row per player per day: whether they gave a hint, and how many words they cleared for the first time. Replays aren't counted, and neither is What fits?. The daily numbers count two-phone daily games only.
+
+The page opens with a funnel: how many people open the site for the first time, start a game, have a partner join, take more than one turn, finish, and come back the next day and a week later. People whose first visit was an invite are counted apart, since they skip the first steps. The app tells the server once a day that it was opened (`POST /api/visit`). A first visit only adds one to a count for the day, and leaves a cookie saying which day and which way. Starting or joining a game turns that into a row under the player's random number, which later steps fill in. Link previews and search engines are left out: most never run the app, and the rest are told by name (`isBot` in `apps/server/src/visits-live.ts`). A visit costs one Worker request, and one Durable Object request if it's someone new or a player.
+
+The link comes from the same token as practice keys, so changing the token changes the link.

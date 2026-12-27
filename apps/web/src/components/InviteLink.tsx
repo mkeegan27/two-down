@@ -3,8 +3,8 @@ import type { TeamInfo } from '@two-down/game';
 import { canShare, copyInviteLink, inviteLink, sendInvite } from '../lib/invite';
 
 /**
- * A join link: shown in full so it can be checked and selected, with Copy for
- * just the link, and Share where the phone has a share sheet.
+ * Sends a join link: with the phone's share sheet, which has Copy in it, or
+ * where there isn't one, with the link in full to check, select or copy.
  */
 export function InviteLink({ t, code }: { t: TeamInfo; code: string }) {
   const link = inviteLink(t, code);
@@ -13,21 +13,23 @@ export function InviteLink({ t, code }: { t: TeamInfo; code: string }) {
     setCopied(await copyInviteLink(t));
   }
 
+  if (canShare()) {
+    return (
+      <button
+        type="button"
+        class="button button--primary button--big button--wide"
+        onClick={() => void sendInvite(t)}
+      >
+        Share link
+      </button>
+    );
+  }
   return (
     <div class="invite-link">
       <p class="invite-link-url">{link}</p>
-      {canShare() && (
-        <button
-          type="button"
-          class="button button--primary button--wide"
-          onClick={() => void sendInvite(t)}
-        >
-          Share link
-        </button>
-      )}
       <button
         type="button"
-        class={`button ${canShare() ? '' : 'button--primary '}button--wide`}
+        class="button button--primary button--big button--wide"
         onClick={() => void copy()}
       >
         {copied ? 'Copied' : 'Copy link'}

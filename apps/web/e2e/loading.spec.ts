@@ -180,7 +180,7 @@ test('stats hold every number’s place, and open on the last ones next time', a
   await page.getByRole('button', { name: 'Your games' }).click();
   await page.getByRole('button', { name: 'All stats' }).click();
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true');
-  await expect(page.locator('.blank--on')).toHaveCount(15);
+  await expect(page.locator('.blank--on')).toHaveCount(14);
   const table = page.locator('.player-numbers');
   const before = await table.boundingBox();
 
@@ -194,7 +194,7 @@ test('stats hold every number’s place, and open on the last ones next time', a
   await page.reload();
   await page.getByRole('button', { name: 'Your games' }).click();
   await page.getByRole('button', { name: 'All stats' }).click();
-  await expect(page.getByText('average 5.3')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Turn 5: you 2, Sam 0' })).toBeVisible();
   await expect(page.locator('.blank--on')).toHaveCount(0);
 });
 

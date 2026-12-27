@@ -11,10 +11,13 @@
  * Down to one, the solo game, has a row per player per day, under the same
  * random number as their scores.
  *
+ * The funnel, from a first visit to coming back, has rows of its own (see funnel.ts).
+ *
  * Pure functions over those rows, so the arithmetic is tested without a runtime.
  */
 
 import { addDays, type GameSummary, type IsoDate } from '@two-down/game';
+import { funnelReport, type FunnelReport, type LandedRow, type VisitorRow } from './funnel.ts';
 
 /** A pair and the day (its own local date) it was made. */
 export interface PairRow {
@@ -68,8 +71,23 @@ export interface SoloMetrics {
   /** As for pairs. */
   nextDay: Share;
   weekLater: Share;
+  /** People who've played on any later day, of those whose first day is over. */
+  anotherDay: Share;
+  /** People who've cleared a word, of everyone who's given a hint. */
+  clearedAny: Share;
+  /** Mean words cleared per person per day they played, or null before anyone has. */
+  wordsPerDay: number | null;
   /** Words cleared in one hint, of all those cleared. */
   inOne: Share;
+  /** The last two weeks, newest first. */
+  days: SoloDay[];
+}
+
+export interface SoloDay {
+  date: IsoDate;
+  newPeople: number;
+  played: number;
+  cleared: number;
 }
 
 /** `count` out of `of`; the page shows both, since a percentage of a few pairs misleads. */
@@ -86,6 +104,7 @@ export interface DayMetrics {
 }
 
 export interface MetricsReport {
+  funnel: FunnelReport;
   pairs: number;
   newThisWeek: number;
   playedToday: number;
@@ -108,6 +127,12 @@ export interface MetricsReport {
 
 const DAYS_SHOWN = 14;
 
+/** Something about each of the last two weeks' days, newest first. */
+const lastDays = <T>(today: IsoDate, about: (date: IsoDate) => T): T[] =>
+  Array.from({ length: DAYS_SHOWN }, (_, i) => about(addDays(today, -i)));
+
+const firstOf = (dates: Iterable<IsoDate>) => [...dates].reduce((a, b) => (a < b ? a : b));
+
 /** Which days each pair or player played on. */
 function datesBy(rows: readonly { who: string; date: IsoDate }[]): Map<string, Set<IsoDate>> {
   const dates = new Map<string, Set<IsoDate>>();
@@ -119,8 +144,7 @@ function datesBy(rows: readonly { who: string; date: IsoDate }[]): Map<string, S
 function cameBack(played: Map<string, Set<IsoDate>>, after: number, today: IsoDate): Share {
   const share = { count: 0, of: 0 };
   for (const dates of played.values()) {
-    const first = [...dates].reduce((a, b) => (a < b ? a : b));
-    const day = addDays(first, after);
+    const day = addDays(firstOf(dates), after);
     if (day >= today) continue;
     share.of++;
     if (dates.has(day)) share.count++;
@@ -134,6 +158,8 @@ export function metricsReport(
   today: IsoDate,
   extras: readonly ExtraRow[] = [],
   solo: readonly SoloRow[] = [],
+  landed: readonly LandedRow[] = [],
+  visitors: readonly VisitorRow[] = [],
 ): MetricsReport {
   const weekStart = addDays(today, -6);
   const inWeek = (date: IsoDate) => date >= weekStart && date <= today;
@@ -146,6 +172,7 @@ export function metricsReport(
   const solvedTurns = solved.reduce((sum, g) => sum + (g.turns ?? 0), 0);
 
   return {
+    funnel: funnelReport(landed, visitors, today),
     pairs: pairs.length,
     newThisWeek: pairs.filter((p) => inWeek(p.paired)).length,
     playedToday: games.filter((g) => g.date === today).length,
@@ -157,8 +184,7 @@ export function metricsReport(
     averageTurns: solved.length === 0 ? null : solvedTurns / solved.length,
     extras: extraMetrics(extras),
     solo: soloMetrics(solo, today),
-    days: Array.from({ length: DAYS_SHOWN }, (_, i) => {
-      const date = addDays(today, -i);
+    days: lastDays(today, (date) => {
       const played = games.filter((g) => g.date === date);
       return {
         date,
@@ -193,12 +219,32 @@ function soloMetrics(rows: readonly SoloRow[], today: IsoDate): SoloMetrics {
   const count = (test: (dates: IsoDate[]) => boolean) =>
     [...people.values()].filter((dates) => test([...dates])).length;
   const sum = (key: 'cleared' | 'inOne') => rows.reduce((total, r) => total + r[key], 0);
+  const cleared = sum('cleared');
+  const firstDays = [...people.values()].map(firstOf);
   return {
     people: people.size,
     playedToday: count((dates) => dates.includes(today)),
     playedThisWeek: count((dates) => dates.some((d) => d >= weekStart && d <= today)),
     nextDay: cameBack(people, 1, today),
     weekLater: cameBack(people, 7, today),
-    inOne: { count: sum('inOne'), of: sum('cleared') },
+    anotherDay: {
+      count: count((dates) => dates.length > 1 && firstOf(dates) < today),
+      of: firstDays.filter((d) => d < today).length,
+    },
+    clearedAny: {
+      count: new Set(played.filter((r) => r.cleared).map((r) => r.player)).size,
+      of: people.size,
+    },
+    wordsPerDay: played.length === 0 ? null : cleared / played.length,
+    inOne: { count: sum('inOne'), of: cleared },
+    days: lastDays(today, (date) => {
+      const onDay = played.filter((r) => r.date === date);
+      return {
+        date,
+        newPeople: firstDays.filter((d) => d === date).length,
+        played: onDay.length,
+        cleared: onDay.reduce((total, r) => total + r.cleared, 0),
+      };
+    }),
   };
 }

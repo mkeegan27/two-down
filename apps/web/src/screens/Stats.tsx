@@ -1,17 +1,18 @@
 import { MAX_TURNS, type LifetimeStats, type PlayerStats, type Seat } from '@two-down/game';
 import { BestHintNod } from '../components/BestHintNod';
-import { PairNumbers, PlayerNumbers, TurnChart, average } from '../components/StatNumbers';
+import { PairNumbers, PlayerNumbers, TurnChart } from '../components/StatNumbers';
 import { WaitingWords } from '../components/Waiting';
-import { BackButton, Blank } from '@two-down/ui';
+import { BackButton } from '@two-down/ui';
 import { useFocusOnMount } from '../lib/focus';
 import { longDate } from '../lib/daily';
 import { tryAgain } from '../lib/describe';
 import { closeStats, loadStats, stats, team, teamNames } from '../store';
 
-const NOBODY: PlayerStats = {
+const NO_SOLVES: PlayerStats = {
   played: 0,
   solved: 0,
   averageSolvedOn: null,
+  solvedOn: Array.from({ length: MAX_TURNS + 1 }, () => 0),
   firstTry: 0,
   bestHints: 0,
   oneHintSolves: 0,
@@ -24,10 +25,10 @@ const PLACEHOLDER: LifetimeStats = {
     won: 1,
     streak: 0,
     longestStreak: 0,
-    averageTurns: 5.5,
-    distribution: Array.from({ length: MAX_TURNS + 1 }, () => 0),
+    averageTurns: null,
+    distribution: [],
   },
-  players: { 1: NOBODY, 2: NOBODY },
+  players: { 1: NO_SOLVES, 2: NO_SOLVES },
   latest: null,
   bestHint: null,
   bestHintOn: null,
@@ -35,8 +36,8 @@ const PLACEHOLDER: LifetimeStats = {
 
 /**
  * Lifetime stats for a two-phone team: the pair's played, solved and
- * streaks with a chart of turns to solve, then each player's numbers side
- * by side, and the best hint ever.
+ * streaks, a graph of the turn each player solved on, their numbers side by
+ * side, and the best hint ever.
  */
 export function StatsScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
@@ -47,7 +48,7 @@ export function StatsScreen() {
   const me = t?.seat ?? 1;
   // This phone's player first.
   const seats: [Seat, Seat] = me === 1 ? [1, 2] : [2, 1];
-  const latestWin = s?.latest?.result === 'won' ? s.latest.turns : null;
+  const anySolves = s ? s.players[1].solved + s.players[2].solved > 0 : false;
 
   return (
     <main class="screen stats" aria-busy={waiting}>
@@ -79,20 +80,15 @@ export function StatsScreen() {
               {names[1] && names[2] ? `${names[1]} & ${names[2]}` : 'Together'}
             </h2>
             <PairNumbers pair={s.pair} waiting={waiting} />
-            {s.pair.won > 0 ? (
+            {waiting || anySolves ? (
               <>
                 <h3 id="chart-title" class="section-label">
-                  Turns to solve{' '}
-                  <span class="muted">
-                    · average{' '}
-                    <Blank waiting={waiting} order={4}>
-                      {average(s.pair.averageTurns)}
-                    </Blank>
-                  </span>
+                  Turns to solve
                 </h3>
                 <TurnChart
-                  pair={s.pair}
-                  latest={latestWin}
+                  players={s.players}
+                  seats={seats}
+                  names={teamNames.value}
                   labelledBy="chart-title"
                   waiting={waiting}
                 />
@@ -101,7 +97,7 @@ export function StatsScreen() {
               <p class="muted">
                 {s.pair.played === 0
                   ? 'Finish a game together to start your stats.'
-                  : 'Solve a game together to start your chart.'}
+                  : 'Solve a word to start your graph.'}
               </p>
             )}
           </section>

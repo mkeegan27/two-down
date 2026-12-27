@@ -194,7 +194,14 @@ export async function joinPlayers(env: Env, a: string, b: string): Promise<void>
   for (;;) {
     const ids = await Promise.all([a, b].map((id) => env.PLAYERS.getByName(id).whose(id)));
     const [keep = a, gone = b] = ids.sort();
-    if (keep === gone || (await env.PLAYERS.getByName(gone).become(keep))) return;
+    if (keep === gone) return;
+    if (!(await env.PLAYERS.getByName(gone).become(keep))) continue;
+    try {
+      await env.METRICS.getByName('all').samePerson(gone, keep);
+    } catch (cause) {
+      console.error('Couldn’t count for metrics', cause);
+    }
+    return;
   }
 }
 

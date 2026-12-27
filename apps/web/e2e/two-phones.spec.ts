@@ -166,7 +166,7 @@ async function pair(sam: Page, maya: Page): Promise<string> {
   await sam.getByLabel('Your name').fill('Sam');
   await sam.getByRole('button', { name: 'Start a team' }).click();
   await expect(sam.getByRole('heading', { level: 1, name: 'Invite your partner' })).toBeFocused();
-  await expect(sam.getByText('Waiting for them to join…')).toBeVisible();
+  await expect(sam.getByText('The link works once, for a day.')).toBeVisible();
   await expectNoAxeViolations(sam);
   const link = (await sam.locator('.invite-link-url').textContent()) ?? '';
   expect(link).toMatch(/\/join\/[\w-]+\.[\w-]+$/);
@@ -589,12 +589,9 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await expect(stat(first.page, 'Played')).toHaveText('1');
   await expect(stat(first.page, 'Solved')).toHaveText('100%');
   await expect(stat(first.page, 'Streak')).toHaveText('1');
-  await expect(
-    first.page
-      .getByRole('list', { name: /Turns to solve/ })
-      .getByRole('listitem')
-      .nth(2),
-  ).toContainText('3 turns: 1 game, including your last game');
+  for (const row of [`Turn 2: you 0, ${secondName} 1`, `Turn 3: you 1, ${secondName} 0`]) {
+    await expect(first.page.getByRole('button', { name: row })).toBeVisible();
+  }
   // This phone's player is on the left. Their one hint was the only one, and it was all it took.
   const players = first.page.getByRole('table', { name: 'Each of you' });
   for (const [row, mine, theirs] of [
@@ -923,6 +920,42 @@ test('tells a new friend when someone else took the invite first', async ({ brow
   await m.keyboard.press('Enter');
   await opened(m, 'Now send it');
   await Promise.all(phones.map((p) => p.close()));
+});
+
+test('sends a link by the share sheet where there is one, and shows a code only when asked', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  await s.page.addInitScript(() => {
+    const shared: ShareData[] = [];
+    Object.defineProperty(navigator, 'share', {
+      value: (data: ShareData) => {
+        shared.push(data);
+        return Promise.resolve();
+      },
+    });
+    Object.assign(window, { shared });
+  });
+  await s.page.goto('/');
+  await s.page.getByRole('button', { name: 'Start a game with a friend' }).click();
+  await s.page.getByRole('button', { name: 'Just send a link' }).click();
+  await s.page.getByLabel('Your name').fill('Sam');
+  await s.page.getByRole('button', { name: 'Start a team' }).click();
+  await opened(s.page, 'Invite your partner');
+  // The share sheet has Copy in it.
+  await expect(s.page.getByRole('button', { name: 'Copy link' })).toHaveCount(0);
+  await s.page.getByRole('button', { name: 'Share link' }).click();
+  const url = await s.page.evaluate(
+    () => (window as unknown as { shared: ShareData[] }).shared[0]?.url,
+  );
+  expect(url).toMatch(/\/join\/[\w-]+\.[\w-]+$/);
+
+  await expect(s.page.locator('.short-code-tiles')).toHaveCount(0);
+  await s.page.getByRole('button', { name: 'Same room? Use a code' }).click();
+  await expect(s.page.locator('.short-code')).toBeFocused();
+  await expect(s.page.locator('.short-code-tiles')).toBeVisible();
+  await expect(s.page.getByRole('button', { name: 'Same room? Use a code' })).toHaveCount(0);
+  await s.close();
 });
 
 test('says whose link expired, and offers a round alone', async ({ browser }, info) => {
@@ -1312,6 +1345,9 @@ test('joins side by side with a four-letter code', async ({ browser }, info) => 
   await opened(s.page, 'Start a game with a friend');
   await s.page.getByLabel('Your name').fill('Sam');
   await s.page.getByRole('button', { name: 'Start a team' }).click();
+  await s.page.getByRole('button', { name: 'Same room? Use a code' }).click();
+  await expect(s.page.getByText('Works for 10 minutes.')).toBeVisible();
+  await expectNoAxeViolations(s.page);
   const code = (await s.page.locator('.short-code-tiles .visually-hidden').textContent()) ?? '';
   expect(code).toMatch(/^[A-Z] [A-Z] [A-Z] [A-Z]$/);
 
@@ -1364,6 +1400,7 @@ test('leaves you joining another game when your own invite is taken up', async (
   await playedBefore(m.page);
   const link = await invite(s.page, 'Sam');
   await invite(a.page, 'Alex');
+  await a.page.getByRole('button', { name: 'Same room? Use a code' }).click();
   const code = (await a.page.locator('.short-code-tiles .visually-hidden').textContent()) ?? '';
 
   await s.page.getByRole('button', { name: 'Back' }).click();
@@ -1399,6 +1436,7 @@ test('leaves you on another invite when your own is taken up', async ({ browser 
   await playedBefore(m.page);
   const link = await invite(s.page, 'Sam');
   await invite(a.page, 'Alex');
+  await a.page.getByRole('button', { name: 'Same room? Use a code' }).click();
   const code = (await a.page.locator('.short-code-tiles .visually-hidden').textContent()) ?? '';
 
   await s.page.getByRole('button', { name: 'Back' }).click();
@@ -1826,6 +1864,8 @@ test('asks for a new link, not the used one, when the partner leaves mid-game', 
   await m.page.getByRole('button', { name: 'Play with Sam' }).click();
   await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
 
+  // The invite has a Back of its own, so wait for the game to open.
+  await expect(m.page.getByRole('heading', { level: 1 })).toHaveText(/turn$/);
   await m.page.getByRole('button', { name: 'Back' }).click();
   await m.page.getByRole('button', { name: 'Menu' }).click();
   await m.page.getByRole('button', { name: 'Your team' }).click();

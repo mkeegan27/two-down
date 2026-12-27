@@ -1,8 +1,11 @@
+import { partnerOf } from '@two-down/game';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isJoinLink, peekInvite, type GoneInvite, type InvitePreview } from '../lib/api';
 import { BackButton, Tile } from '@two-down/ui';
 import { GoButton } from '../components/GoButton';
+import { HowToButton } from '../components/HowToButton';
 import { InAppWarning } from '../components/InAppWarning';
+import { FarSide, NearSide } from '../components/Table';
 import { WaitingPage } from '../components/Waiting';
 import { describeKnowledge, describeRow, whatNext } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
@@ -92,72 +95,98 @@ function JoinForm({
   // A new friend who tapped a link has nothing here to go back to. Kept from when the screen
   // opened, as joining changes the address and the form stays until the game opens.
   const [canLeave] = useState(() => !(newHere() && isJoinLink()));
+  const [firstTime] = useState(newHere);
   // New to the game, with a hint to answer: they play first, and give their name when they send it.
   const playFirst = !!hint && preview.name === null && newHere();
 
-  return (
-    <main class={`screen setup${hint ? ' hint-invite' : ''}`}>
-      {canLeave && <BackButton onClick={leaveInvite} />}
-      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        {hint ? `${from} left you a hint` : `${from} invited you`}
-      </h1>
-      {hint ? (
-        <>
-          <HintForYou
-            hint={hint}
-            length={preview.length ?? hint.word.length}
-            from={from}
-            landing={landing}
-          />
-          <p class="muted">
-            Teal is in the right spot. Orange is in your word, but somewhere else. Grey isn’t in it.
-          </p>
-        </>
-      ) : known && !preview.practice ? null : (
-        <p class="lede">
-          {preview.practice
-            ? 'A practice game of 2 Down, each on your own phone. It doesn’t count toward your stats.'
-            : 'Play 2 Down together, each on your own phone.'}
+  const seat = preview.seat ?? 2;
+
+  const nameInput = !playFirst && !known && (
+    <div class="field">
+      <label htmlFor="join-name" class={hint ? '' : `seat-mark seat-mark--${seat}`}>
+        Your name
+      </label>
+      <input
+        id="join-name"
+        class="text-input"
+        type="text"
+        value={name}
+        required
+        maxLength={20}
+        autoComplete="given-name"
+        onInput={(e) => {
+          setName(e.currentTarget.value);
+        }}
+      />
+    </div>
+  );
+  const actions = (
+    <>
+      {notice.value && (
+        <p class="status status--error" role="alert">
+          {notice.value}
         </p>
       )}
-      <InAppWarning />
-      <form
-        class="setup-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (playFirst) void answerInvite(code, from);
-          else void join(code, name, preview.name !== null);
-        }}
+      <GoButton
+        type="submit"
+        class="button button--primary button--big"
+        doing={playFirst ? 'Dealing your tiles' : 'Joining'}
       >
-        {!playFirst && !known && (
-          <div class="field">
-            <label htmlFor="join-name">Your name</label>
-            <input
-              id="join-name"
-              class="text-input"
-              type="text"
-              value={name}
-              required
-              maxLength={20}
-              autoComplete="given-name"
-              onInput={(e) => {
-                setName(e.currentTarget.value);
-              }}
-            />
-          </div>
-        )}
-        {notice.value && (
-          <p class="status status--error" role="alert">
-            {notice.value}
-          </p>
-        )}
-        <GoButton
-          type="submit"
-          class={`button button--primary ${hint || known ? 'button--big' : 'button--wide'}`}
-          doing={playFirst ? 'Dealing your tiles' : 'Joining'}
-        >
-          {hint || known ? `Play with ${from}` : `Join ${from}`}
-        </GoButton>
+        {hint || known ? `Play with ${from}` : `Join ${from}`}
+      </GoButton>
+      {firstTime && <HowToButton />}
+    </>
+  );
+  const submit = (event: Event) => {
+    event.preventDefault();
+    if (playFirst) void answerInvite(code, from);
+    else void join(code, name, preview.name !== null);
+  };
+
+  if (!hint) {
+    return (
+      <main class="screen setup table">
+        {canLeave && <BackButton onClick={leaveInvite} />}
+        <FarSide name={from} seat={partnerOf(seat)} rack="full" />
+        <div class="table-middle">
+          <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+            {from} invited you
+          </h1>
+          {preview.practice && (
+            <p class="muted">
+              A practice game of 2 Down, each on your own phone. It doesn’t count toward your stats.
+            </p>
+          )}
+          <InAppWarning />
+        </div>
+        <form class="table-form" onSubmit={submit}>
+          <NearSide seat={seat} rack="empty">
+            {nameInput || undefined}
+          </NearSide>
+          <div class="table-actions">{actions}</div>
+        </form>
+      </main>
+    );
+  }
+  return (
+    <main class="screen setup hint-invite">
+      {canLeave && <BackButton onClick={leaveInvite} />}
+      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+        {from} left you a hint
+      </h1>
+      <HintForYou
+        hint={hint}
+        length={preview.length ?? hint.word.length}
+        from={from}
+        landing={landing}
+      />
+      <p class="muted">
+        Teal is in the right spot. Orange is in your word, but somewhere else. Grey isn’t in it.
+      </p>
+      <InAppWarning />
+      <form class="setup-form" onSubmit={submit}>
+        {nameInput}
+        {actions}
       </form>
     </main>
   );
@@ -230,15 +259,21 @@ function HintForYou({
 function ExpiredLink({ from }: { from: string }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
-    <main class="screen setup">
+    <main class="screen setup table">
       <BackButton onClick={leaveInvite} />
-      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        {from}’s link has expired
-      </h1>
-      <p class="lede">Ask {from} for a new one. While you wait, try a round on your own.</p>
-      <button type="button" class="button button--primary button--big" onClick={startSolo}>
-        Try a round on your own
-      </button>
+      <FarSide name={from} seat={1} rack="none" />
+      <div class="table-middle">
+        <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+          {from}’s link has expired
+        </h1>
+        <p class="muted">Ask {from} for a new one. While you wait, try a round on your own.</p>
+      </div>
+      <NearSide seat={2} rack="full" />
+      <div class="table-actions">
+        <button type="button" class="button button--primary button--big" onClick={startSolo}>
+          Try a round on your own
+        </button>
+      </div>
     </main>
   );
 }

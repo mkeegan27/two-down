@@ -1,4 +1,5 @@
 import { Blank, useCover } from '@two-down/ui';
+import { useState } from 'preact/hooks';
 import { MAX_TURNS, type PairStats, type PlayerStats, type Seat } from '@two-down/game';
 
 /** One decimal place, or a dash before there's anything to average. */
@@ -27,8 +28,8 @@ const PLAYER_ROWS: readonly { label: string; value: (p: PlayerStats) => number |
   { label: 'Best hint of the day', value: (p) => p.bestHints },
 ];
 
-/** The chart's place in the line of blocks that lift in turn: after the pair's numbers and average. */
-const CHART = 5;
+/** The chart's place in the line of blocks that lift in turn: after the pair's numbers. */
+const CHART = 4;
 const AFTER_CHART = CHART + MAX_TURNS + 1;
 
 /** Each player's numbers, side by side, with what's counted between them. */
@@ -109,60 +110,89 @@ function Stat({
   );
 }
 
+/** With more than this many words on one turn, tiles would be slivers, so each row is one block. */
+const MOST_TILES = 15;
+
 /**
- * How many turns each win took, as horizontal bars, like the NYT games. Each
- * bar is labeled with its count, so the chart needs no axis, and a screen
- * reader hears each row as a sentence. The latest game's bar is filled.
+ * Which turn each player solved their word on, across the table from each
+ * other: one tile a word, building out from the turn numbers down the middle.
+ * Every row shares one scale, so the graph fits however many games there are.
+ * Tapping a row, pointing at it or tabbing to it shows its counts, and a
+ * screen reader hears them all.
  */
 export function TurnChart({
-  pair,
-  latest,
+  players,
+  seats,
+  names,
   labelledBy,
   waiting,
 }: {
-  pair: PairStats;
-  /** Turns the latest game took, if it was won. */
-  latest: number | null;
+  players: Record<Seat, PlayerStats>;
+  /** Whose words go on the left, then on the right. This phone's player is first. */
+  seats: readonly [Seat, Seat];
+  names: Record<Seat, string>;
   /** The id of the chart's heading. */
   labelledBy: string;
   waiting: boolean;
 }) {
   const cover = useCover(waiting);
-  const most = Math.max(1, ...pair.distribution);
-  const last = pair.distribution.length - 1;
+  const [shown, setShown] = useState<number | null>(null);
+  const [me, them] = seats;
+  const most = Math.max(1, ...players[me].solvedOn, ...players[them].solvedOn);
+
   return (
-    <ol
+    <div
       class={cover ? `turn-chart turn-chart--${cover}` : 'turn-chart'}
-      aria-labelledby={labelledBy}
+      style={{ '--most': most }}
     >
-      {pair.distribution.map((count, i) => {
-        const turns = i + 1;
-        const label = i === last ? `${MAX_TURNS + 1}+` : String(turns);
-        const isLatest = latest !== null && Math.min(latest, last + 1) === turns;
-        const row = i === last ? `More than ${MAX_TURNS} turns` : plural(turns, 'turn');
-        const spoken = `${row}: ${plural(count, 'game')}${isLatest ? ', including your last game' : ''}`;
-        return (
-          <li
-            key={label}
-            class={isLatest ? 'turn-chart-row turn-chart-row--latest' : 'turn-chart-row'}
-          >
-            <span class="visually-hidden">{spoken}</span>
-            <span class="turn-chart-label" aria-hidden="true">
-              {label}
-            </span>
-            <span class="turn-chart-track" aria-hidden="true">
-              <span
-                class="turn-chart-bar"
-                style={{ '--share': count / most, '--order': CHART + i }}
+      <div class="turn-chart-names section-label" aria-hidden="true">
+        <span class={`seat-mark seat-mark--${me}`}>You</span>
+        <span class={`seat-mark seat-mark--${them}`}>{names[them]}</span>
+      </div>
+      <ol aria-labelledby={labelledBy}>
+        {players[me].solvedOn.map((mine, i) => {
+          const theirs = players[them].solvedOn[i] ?? 0;
+          const turn = i === MAX_TURNS ? `${i + 1}+` : i + 1;
+          return (
+            <li key={i}>
+              <button
+                type="button"
+                class="turn-chart-row"
+                style={{ '--order': CHART + i }}
+                aria-pressed={shown === i}
+                aria-label={`Turn ${turn}: you ${mine}, ${names[them]} ${theirs}`}
+                onClick={() => {
+                  setShown(shown === i ? null : i);
+                }}
               >
-                {count}
-              </span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+                <Solves seat={me} count={mine} tiles={most <= MOST_TILES} />
+                <span class="turn-chart-label">{turn}</span>
+                <Solves seat={them} count={theirs} tiles={most <= MOST_TILES} />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** One player's words on one turn, as tiles or a single block, then the count. */
+function Solves({ seat, count, tiles }: { seat: Seat; count: number; tiles: boolean }) {
+  return (
+    <span class={`turn-chart-side turn-chart-side--${seat}`}>
+      {count > 0 && (
+        <span class="turn-chart-bar" style={{ '--count': count }}>
+          {tiles ? (
+            Array.from({ length: count }, (_, i) => (
+              <span key={i} class="turn-chart-block" style={{ '--tile': i }} />
+            ))
+          ) : (
+            <span class="turn-chart-block turn-chart-block--long" />
+          )}
+        </span>
+      )}
+      <span class="turn-chart-count">{count}</span>
+    </span>
+  );
+}

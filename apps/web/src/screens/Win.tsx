@@ -3,6 +3,7 @@ import { Tile } from '@two-down/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { burstMs, burstTileSize, layBurst, meetMs, spotAt } from '../lib/burst';
 import { useFocusOnMount } from '../lib/focus';
+import { playTune } from '../lib/sound';
 import { finishWin, names, partner, playMode, view } from '../store';
 
 /** The loose letters are seen for a moment before they go. */
@@ -13,7 +14,7 @@ const READ_MS = 1050;
 /**
  * The win, between the last guess and the results: the letters you've been
  * holding burst into the words you've solved, and the two words meet with a
- * bump. It plays by itself, and a tap anywhere goes straight to the results.
+ * bump, on the last chord of their tune if sound is on. It plays by itself, and a tap anywhere goes straight to the results.
  */
 export function WinScreen() {
   const v = view.value;
@@ -22,6 +23,7 @@ export function WinScreen() {
   const two = v?.words[2] ?? '';
   const seat = live && v ? v.seat : null;
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const stopTuneRef = useRef<() => void>(undefined);
   const tilesRef = useRef<HTMLDivElement>(null);
   const [met, setMet] = useState(false);
   const [size] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
@@ -45,6 +47,7 @@ export function WinScreen() {
       if (ms < burstMs(moving)) frame = requestAnimationFrame(draw);
     };
     draw();
+    stopTuneRef.current = playTune({ 1: one, 2: two }, LOOSE_MS + meetMs(moving));
     return () => {
       cancelAnimationFrame(frame);
     };
@@ -64,6 +67,11 @@ export function WinScreen() {
   }, [one, two, seat, size]);
 
   if (!v) return null;
+  // Left to itself, the last chord rings on over the results.
+  const skip = () => {
+    stopTuneRef.current?.();
+    finishWin();
+  };
   const n = names.value;
   const who = live ? `You and ${n[partner.value]}` : `${n[1]} and ${n[2]}`;
   return (
@@ -93,7 +101,7 @@ export function WinScreen() {
           </span>
         ))}
       </div>
-      <button type="button" class="win-skip" aria-label="See the results" onClick={finishWin} />
+      <button type="button" class="win-skip" aria-label="See the results" onClick={skip} />
     </main>
   );
 }

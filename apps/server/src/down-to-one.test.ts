@@ -85,14 +85,12 @@ describe('Down to one scores', () => {
     await sam.phone.clear(DOLPHIN);
     await sam.phone.clear({ id: '1', bests: [['hold']] });
     expect(await maya.phone.countPlay()).toBe(200);
-    const [hint, cleared, mayas, ...more] = world.counted;
-    const none = { date: '2026-12-28', played: 0, cleared: 0, inOne: 0 };
-    expect(hint).toMatchObject({ ...none, played: 1 });
-    expect(cleared).toMatchObject({ ...none, played: 1, cleared: 1, inOne: 1 });
-    expect(mayas).toMatchObject({ ...none, played: 1 });
-    expect(more).toEqual([]);
-    expect(cleared?.player).toBe(hint?.player);
-    expect(mayas?.player).not.toBe(hint?.player);
+    const { solo } = await world.rows();
+    const day = { date: '2026-12-28', played: 1 };
+    expect(solo.sort((a, b) => b.cleared - a.cleared)).toMatchObject([
+      { ...day, cleared: 1, inOne: 1 },
+      { ...day, cleared: 0, inOne: 0 },
+    ]);
   });
 
   it('come together when two phones turn out to be one player’s', async () => {

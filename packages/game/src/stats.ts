@@ -3,9 +3,9 @@
  * totals for the pair and for each player. Like the share card, a summary
  * never holds a letter of the puzzle, so it's safe to keep forever.
  *
- * The pair wins or loses together, so streaks and the turn chart are the
- * pair's. Each player solves their own word, so "solved", "solved on turn"
- * and "first try" are each player's. So is a
+ * The pair wins or loses together, so streaks are the pair's. Each player
+ * solves their own word, so "solved", "solved on turn", "first try" and the
+ * chart of turns to solve are each player's. So is a
  * "one-hint solve", while the best hint counts for whoever gave it.
  */
 
@@ -81,7 +81,8 @@ export interface PairStats {
   averageTurns: number | null;
   /**
    * Games won in each number of turns: index 0 is 1 turn, through `MAX_TURNS`;
-   * the last entry counts every win past the cap.
+   * the last entry counts every win past the cap. The app now charts each
+   * player's `solvedOn`, but one left open since an older version reads this.
    */
   distribution: number[];
 }
@@ -93,6 +94,8 @@ export interface PlayerStats {
   solved: number;
   /** Mean turn this player solved their word on, or null before the first. */
   averageSolvedOn: number | null;
+  /** Words solved on each turn, with the last entry for any past `MAX_TURNS`. */
+  solvedOn: number[];
   /** Words solved without a wrong guess. */
   firstTry: number;
   /** Games where they gave the best hint. */
@@ -120,6 +123,13 @@ export interface LifetimeStats extends TeamStats {
   bestHint: AnsweredHint | null;
 }
 
+/** How many of `turns` were each turn: index 0 is turn 1, and the last entry is any past `MAX_TURNS`. */
+const countTurns = (turns: readonly number[]): number[] =>
+  Array.from(
+    { length: MAX_TURNS + 1 },
+    (_, i) => turns.filter((t) => Math.min(t, MAX_TURNS + 1) === i + 1).length,
+  );
+
 const mean = (values: readonly number[]): number | null =>
   values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
 
@@ -127,11 +137,6 @@ const mean = (values: readonly number[]): number | null =>
 export function teamStats(games: readonly GameSummary[], today: IsoDate): TeamStats {
   const sorted = [...games].sort((a, b) => a.date.localeCompare(b.date));
   const wins = sorted.filter((g) => g.result === 'won');
-
-  const distribution = Array.from(
-    { length: MAX_TURNS + 1 },
-    (_, i) => wins.filter((g) => Math.min(g.turns, MAX_TURNS + 1) === i + 1).length,
-  );
 
   const wonOn = new Set(wins.map((g) => g.date));
   let longestStreak = 0;
@@ -160,10 +165,12 @@ export function teamStats(games: readonly GameSummary[], today: IsoDate): TeamSt
 
   const player = (seat: Seat): PlayerStats => {
     const solved = sorted.filter((g) => g.solvedOn[seat] !== null);
+    const solvedOn = solved.map((g) => g.solvedOn[seat] ?? 0);
     return {
       played: sorted.length,
       solved: solved.length,
-      averageSolvedOn: mean(solved.map((g) => g.solvedOn[seat] ?? 0)),
+      averageSolvedOn: mean(solvedOn),
+      solvedOn: countTurns(solvedOn),
       firstTry: solved.filter((g) => g.misses[seat] === 0).length,
       bestHints: sorted.filter((g) => g.best?.seat === seat).length,
       // Nobody can hint once their partner has solved, so every hint came before.
@@ -178,7 +185,7 @@ export function teamStats(games: readonly GameSummary[], today: IsoDate): TeamSt
       streak,
       longestStreak,
       averageTurns: mean(wins.map((g) => g.turns)),
-      distribution,
+      distribution: countTurns(wins.map((g) => g.turns)),
     },
     players: { 1: player(1), 2: player(2) },
     latest: sorted.at(-1) ?? null,

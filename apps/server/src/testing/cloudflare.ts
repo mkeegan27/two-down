@@ -8,6 +8,8 @@
  * storage, but anything can while it's waiting for another object.
  */
 
+import { DatabaseSync } from 'node:sqlite';
+
 type Listener = (message: unknown) => void;
 
 /** One end of a WebSocket. */
@@ -61,6 +63,20 @@ export class FakeResponse extends Response {
 class FakeStorage {
   readonly data = new Map<string, unknown>();
   private alarmAt: number | null = null;
+  private database: DatabaseSync | undefined;
+
+  readonly sql = {
+    exec: (query: string, ...values: unknown[]) => {
+      this.database ??= new DatabaseSync(':memory:');
+      // Several statements at once, as when making tables, take no values.
+      if (query.includes(';')) {
+        this.database.exec(query);
+        return { toArray: () => [] };
+      }
+      const rows = this.database.prepare(query).all(...values);
+      return { toArray: () => rows.map((row) => ({ ...row })) };
+    },
+  };
 
   get(key: string): Promise<unknown> {
     return Promise.resolve(structuredClone(this.data.get(key)));

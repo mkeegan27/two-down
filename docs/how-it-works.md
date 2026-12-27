@@ -15,6 +15,8 @@ One Worker serves the built web app as static files and handles `/api/*` itself,
 
 **A new player's second turn** on two phones, for the friend and for whoever started the game, is taken a step at a time (`apps/web/src/screens/SecondTurn.tsx`). It's the first time they have a hint to go on and a choice to make. It shows their word and asks "Do you know your word?", with a button to give another hint and one to guess, and each opens a screen with just that to do. Back returns to the question, and letters already down stay. Someone who's already spelling when their turn comes isn't interrupted. After one such turn, every turn has both words up.
 
+**How to play** replays a sample game in five steps: what you see, what your partner sees, a hint each way, then both words solved (`apps/web/src/components/HowToPlay.tsx`, with the game in `lib/replay.ts`). It opens from the start screen, the About page, the ⋯ menu during a game, and an invite on a phone that has never played, so a new friend can see what they're joining first.
+
 **Help during a game.** The ⋯ menu on the turn screen opens How to play, and the letters already spelled stay where they are. Until a player has chosen between a hint and a guess, a turn with both words up has a line saying what a turn is ("Give Sam a hint, or guess your word."). That's a first turn on one phone, or going first on two before there's any hint. The phone remembers the choice: once on two phones, and once for each seat on one phone.
 
 When the invite has a hint in it, they play that turn before joining. `GET /api/join/:code/turn` sends their view of the game and checks the hint they spell, without storing anything. They give their name when they send it (`screens/SignHint.tsx`), which takes the seat and then plays the hint. If something goes wrong in between, their turn opens with the letters still on the rack.
@@ -53,6 +55,10 @@ Once one of you has solved, either of you can pass (`canPass` in `packages/game/
 
 When the last word goes in, the letters each player has been holding burst into the words they've solved, and the two words meet with a bump (`screens/Win.tsx`). Then the results come up. It plays by itself, takes about three seconds, and a tap skips it. On two phones, the letters you held leap off the top of your screen and your own word drops in from the top, so it reads the same wherever the two of you sit. Then your partner's word comes in to meet yours, and both phones end on both words. Each phone works the flights out from the words alone (`lib/burst.ts`), so nothing extra is sent. A partner who was away sees it the first time they open the game. With Reduce Motion on, the results come up right away.
 
+With sound on, the win plays a tune. Every letter has its own wooden note, always the same one, so the two words write it, and both phones play the same one (`lib/tune.ts`). Both words play at once, over the letters' flight, and the last chord comes as the words bump. During play, a letter that a hint puts in its spot plays its note as it gets there. A note comes from its letter alone, so it gives nothing away that the tiles don't show. The sounds are made on the phone as they're needed, with nothing to download (`lib/sound.ts`). With Reduce Motion on, the tune plays over the results.
+
+Sound is off until a player turns it on in the menu, and the choice stays on that phone.
+
 The results end on tomorrow: who goes first, and when the puzzle opens. If that's your partner, a button turns on notifications for when they've played (`components/NextPuzzle.tsx`). A game finished after midnight points to today's puzzle instead. If your partner leaves the team while you're looking, their name stays on the game, and the end of the results offers a link to invite them back (`components/PartnerLeft.tsx`).
 
 ## Playing with several people
@@ -86,6 +92,8 @@ The words are always new to both, from the same lists.
 **Your games** on the start screen opens "You & Sam": the pair's main numbers, then every game they've finished, newest first, with both words and how many turns they took (`screens/Games.tsx`). A word nobody solved is gray and struck through. Extra games are on the list too, though they stay out of the numbers. Each game opens its results, and **All stats** opens the rest of the numbers. The button at the top plays the next game with them (`components/PlayButton.tsx`, the same one the start screen has).
 
 The team keeps which games are finished, and each game's own room keeps its words and turns, so a list comes from both (`finishedGames` in `apps/server/src/teams.ts`). It's sent 20 games at a time, so a long history doesn't wake every room. A game that's still going is never on it.
+
+**All stats** has the graph of turns to solve (`TurnChart` in `components/StatNumbers.tsx`): the words you solved on each turn build out to the left, and your partner's to the right. It's one tile a word until either of you has more than 15 on one turn, when each row becomes a single block on the same scale. Counts show when a row is tapped, pointed at or focused. A word counts for whoever solved it, even if the pair didn't solve both.
 
 ## While something loads
 

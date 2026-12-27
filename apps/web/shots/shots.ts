@@ -222,6 +222,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page);
     await page.getByRole('button', { name: 'How to play' }).click();
   },
+  ...Object.fromEntries(
+    [2, 3, 4, 5].map((step) => [
+      `howto${step}`,
+      async (page: Page) => {
+        await openWithTeam(page);
+        await page.getByRole('button', { name: 'How to play' }).click();
+        for (let at = 1; at < step; at++) await page.getByRole('button', { name: 'Next' }).click();
+      },
+    ]),
+  ),
   // Every game with Sam, and one of them opened.
   games: async (page) => {
     await openGames(page);
@@ -253,6 +263,16 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   stats: async (page) => {
     await openStats(page);
     await page.getByRole('heading', { name: 'Sam & Maya' }).waitFor();
+  },
+  // One game in, with a row's counts showing.
+  statsfirst: async (page) => {
+    await openStats(page, wins([6]));
+    await page.getByRole('button', { name: /^Turn 5:/ }).tap();
+  },
+  // A year in: each row is one block, on the same scale.
+  statsyear: async (page) => {
+    await openStats(page, yearOfWins());
+    await page.getByRole('button', { name: /^Turn 5:/ }).tap();
   },
   hintstats: async (page) => {
     await openStats(page);
@@ -295,6 +315,21 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.routeWebSocket(/\/api\/room/, () => undefined);
     await page.getByRole('button', { name: 'Invite your partner' }).click();
     await page.getByRole('heading', { name: 'Invite your partner' }).waitFor();
+  },
+  // The same with the code for someone in the room, and as it is on a phone with a share sheet.
+  invitecode: async (page) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+    });
+    await screens.invite?.(page);
+    await page.getByRole('button', { name: 'Same room? Use a code' }).click();
+    await page.getByText('Works for 10 minutes.').waitFor();
+  },
+  inviteshare: async (page) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+    });
+    await screens.invite?.(page);
   },
   code: async (page) => {
     await page.goto('/');
@@ -566,6 +601,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     );
     await page.goto('/join/sample.invite');
     await page.getByRole('heading', { name: 'Sam left you a hint' }).waitFor();
+  },
+  // A link with no hint in it, opened by someone new.
+  linkinvite: async (page) => {
+    await page.route('**/api/join/*', (route) =>
+      route.fulfill({ json: { from: 'Alex', name: null, seat: 2 } }),
+    );
+    await page.goto('/join/sample.invite');
+    await page.getByRole('heading', { name: 'Alex invited you' }).waitFor();
   },
   // Invites opened by someone who has a partner already, with a hint and without.
   partnerinvite: async (page) => {
@@ -959,6 +1002,22 @@ const wins = (days: number[]): GameSummary[] =>
     best: { seat: i % 5 < 2 ? 1 : 2, steps: i === 9 ? 7 : 5 },
   }));
 
+/** 365 games, with each player's solves spread around turn 5 or 6. */
+const yearOfWins = (): GameSummary[] => {
+  const spread = (counts: number[]) => counts.flatMap((n, i) => Array<number>(n).fill(i + 2));
+  const mine = spread([9, 31, 68, 104, 80, 45, 18, 6, 4]);
+  const theirs = spread([13, 38, 76, 95, 75, 40, 17, 8, 3]);
+  return mine.map((turn, i) => ({
+    date: addDays('2025-12-19', i),
+    result: 'won',
+    turns: Math.max(turn, theirs[i] ?? 0),
+    solvedOn: { 1: theirs[i] ?? null, 2: turn },
+    misses: { 1: i % 3, 2: i % 4 },
+    hints: { 1: i % 4 === 0 ? 1 : 2, 2: i % 6 === 0 ? 1 : 2 },
+    best: { seat: i % 2 === 0 ? 1 : 2, steps: 5 },
+  }));
+};
+
 const GAMES = [
   finishedGame('2026-12-18', ['jacket', 'wooden'], 7, { extra: 2 }),
   finishedGame('2026-12-18', ['dolphin', 'harvest'], 3),
@@ -1014,8 +1073,13 @@ async function openGames(page: Page) {
   await page.getByRole('button', { name: /^Today, extra game/ }).waitFor();
 }
 
-async function openStats(page: Page) {
+async function openStats(page: Page, games?: GameSummary[]) {
   await openGames(page);
+  if (games) {
+    await page.route('**/api/team/stats?*', (route) =>
+      route.fulfill({ json: { ...teamStats(games, SAMPLE.date), bestHint: null } }),
+    );
+  }
   await page.getByRole('button', { name: 'All stats' }).click();
 }
 

@@ -31,7 +31,10 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Turn screen:** `screens/Turn.tsx` (a new player's first two are guided: `FirstTurn.tsx`, `SecondTurn.tsx`), `components/WordPanel.tsx`, `components/Keys.tsx`
 - **The look every game shares** (tiles, block buttons, Back, colors and type): `packages/ui/`. It never imports a game, and changing it changes every game
 - **Game layout and keys:** `styles/game.css`
+- **How to play:** `components/HowToPlay.tsx` replays the sample game in `lib/replay.ts`
+- **The table** (your partner's rack across the top, yours at the bottom), on invites and expired links: `components/Table.tsx`, `components/Rack.tsx`
 - **Motion:** on a screen, `apps/web/src/lib/motion.ts`. Between screens, `transition.ts`: they dissolve on their own, and a tile marked `data-leaves` travels to the one marked `data-arrives` with the same name. Switching light and dark is `recolor`, there too
+- **Sound:** `apps/web/src/lib/sound.ts` (off until turned on in the menu). The tune at a win, and each letter's note, is `tune.ts`
 - **Loading:** `Blank` in `packages/ui` covers what's on its way, at its real size. `components/Waiting.tsx` has the page for when that isn't known, and the words. `components/GoButton.tsx` is any button that waits on the server
 - **Pair play that any game could use** (seats, join links, codes, sending notifications, and the live room and team storage in `src/objects/`): `packages/pair/`. It never imports a game
 - **2 Down's two-phone play**, on top of that: `apps/server/src/objects.ts`, `live.ts`
@@ -41,6 +44,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Down to one** (the game for one player, `/down-to-one`): `apps/web/src/lab/solo/`, `components/SoloRow.tsx`, `lib/lab.ts`, `packages/game/src/down-to-one.ts`, and its scores in `apps/server/src/down-to-one.ts`
 - **Lab** (experiments at `/lab`, which nothing links to): `apps/web/src/lab/`
 - **Games a pair has finished:** `finishedGames` in `apps/server/src/teams.ts`, `screens/Games.tsx`, `screens/PastGame.tsx`. Results share `components/GameResult.tsx`
+- **Metrics:** `apps/server/src/metrics.ts`, `metrics-page.ts`. The funnel from first visit to coming back is `funnel.ts` and `visits-live.ts`, told by `apps/web/src/lib/visits.ts`
 - **Email sign-up:** `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`
 - **Rate limits:** `apps/server/src/limits.ts`. Only `e2e/limits.spec.ts` plays with them on
 - **Page addresses:** `apps/web/public/_redirects`. Anything not listed is a 404

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { unlessFull } from '../lib/describe';
 import { pushOn, pushSupport, turnOffPush, turnOnPush } from '../lib/push';
 import { announce, notice } from '../store';
-import { closeSheet, Sheet } from './Sheet';
+import { closeSheet, openSheet, Sheet } from './Sheet';
 
 /** Turns notifications on or off, or on an iPhone's browser, opens the steps to allow them. */
 function useNotify(sheet: RefObject<HTMLDialogElement | null>) {
@@ -11,7 +11,7 @@ function useNotify(sheet: RefObject<HTMLDialogElement | null>) {
   const on = pushOn.value;
   async function toggle() {
     if (pushSupport() === 'install-first') {
-      sheet.current?.showModal();
+      openSheet(sheet.current);
       return;
     }
     setBusy(true);
