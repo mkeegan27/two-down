@@ -2692,6 +2692,11 @@ html:has(.screen:not(.turn) > .screen-bar) {
   cursor: pointer;
 }
 
+/* The ring goes inside the circle: outside, it runs past the sheet's heading row and gets cut off. */
+.sheet-close:focus-visible {
+  outline-offset: -3px;
+}
+
 /*
  * The table: your partner's side across the top, a shade darker, and yours at
  * the bottom. Each has a rack, a ledge with letters standing on it.
