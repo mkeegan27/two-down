@@ -313,6 +313,14 @@ const learned = signal(loadLearned());
 const learner = () => (playMode.value === 'live' ? 'two-phones' : `seat-${seat.value}`);
 /** Whether this player has yet to choose between a hint and a guess, so it says what a turn is. */
 export const newToTurns = computed(() => !learned.value.includes(learner()));
+// The server knows who has played, whatever this phone has kept: it may be new, or have been cleared.
+effect(() => {
+  if (!teams.value?.some((t) => t.knowsTurns)) return;
+  const known = learned.peek();
+  if (known.includes('two-phones')) return;
+  learned.value = [...known, 'two-phones'];
+  saveLearned(learned.peek());
+});
 /** A new player's answer on their guided second turn. `both` if they'd started on both words already. */
 const chosen = signal<'hint' | 'guess' | 'both' | null>(null);
 /** Whether they've come back to the question, so what's on the screen isn't news. */

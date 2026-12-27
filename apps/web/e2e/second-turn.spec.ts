@@ -162,3 +162,40 @@ test('never interrupts a new player who’s already spelling when their turn com
   await sam.close();
   await maya.close();
 });
+
+test('never asks someone who has played before, on a phone that has forgotten it', async ({
+  browser,
+}, info) => {
+  const sam = await phone(browser, info);
+  const maya = await phone(browser, info);
+  await sam.page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+  });
+  await firstHints(sam, maya);
+
+  await sam.page.goto('/');
+  await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
+  await sam.page.getByRole('button', { name: 'Give Maya another hint' }).click();
+  await opened(sam.page, 'Give Maya another hint');
+  await sam.page.keyboard.type(await newHint(sam));
+  await sam.page.keyboard.press('Enter');
+  await opened(sam.page, 'Maya’s turn');
+  await opened(maya.page, QUESTION);
+  await maya.page.getByRole('button', { name: 'Give Sam another hint' }).click();
+  await opened(maya.page, 'Give Sam another hint');
+  await maya.page.keyboard.type(await newHint(maya));
+  await maya.page.keyboard.press('Enter');
+  await expect(sam.page.getByRole('heading', { level: 1 })).toHaveText('Your turn');
+
+  await sam.page.goto('/');
+  await sam.page.evaluate(() => {
+    localStorage.clear();
+  });
+  await sam.page.reload();
+  await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
+  await opened(sam.page, 'Your turn');
+  await expect(sam.page.getByRole('region')).toHaveCount(2);
+
+  await sam.close();
+  await maya.close();
+});

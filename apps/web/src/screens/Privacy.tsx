@@ -27,10 +27,10 @@ export function PrivacyScreen() {
       <h2 class="section-title">What we keep</h2>
       <ul>
         <li>
-          <strong>On two phones:</strong> the name you type, your time zone, and your team’s games
-          and results. Your partner sees your name and your turns. While you spell a word, they also
-          see how many letters you have down, but not which ones. If you knock, they see where you
-          tapped. We don’t keep either.
+          <strong>On two phones:</strong> the name you type, your time zone, your team’s games and
+          results, and whether you’ve learned how turns go. Your partner sees your name and your
+          turns. While you spell a word, they also see how many letters you have down, but not which
+          ones. If you knock, they see where you tapped. We don’t keep either.
         </li>
         <li>
           <strong>On one phone, or with the bot:</strong> your names and game stay on your phone. We
