@@ -1,14 +1,22 @@
 /**
  * What the one-phone game keeps on the device: today's game, so a reload or
  * a locked phone doesn't lose it, and the two players' names. Nothing leaves
- * the phone. A two-phone game lives on the server; the phone keeps only its
+ * the phone. A game with the bot is kept the same way. A two-phone game lives on the server; the phone keeps only its
  * seat cookie, which no script can read, the hint or guess being tried out, and
- * what the start and stats screens last showed. Scores in Down to one are on
+ * what the start screen, stats and list of games last showed. Scores in Down to one are on
  * the server too, with a copy here so they're there right away.
  */
 
-import type { GameState, IsoDate, LifetimeStats, SoloWord, TeamInfo } from '@two-down/game';
+import type {
+  GameState,
+  IsoDate,
+  LifetimeStats,
+  PastGames,
+  SoloWord,
+  TeamInfo,
+} from '@two-down/game';
 import type { TodayGames } from './api';
+import type { BotGame } from './bot';
 import type { Draft } from './compose';
 import type { Names } from './describe';
 
@@ -18,6 +26,7 @@ const PLAYED_KEY = `${PREFIX}played`;
 const VISITED_KEY = `${PREFIX}visited`;
 const GUIDE_KEY = `${PREFIX}guide`;
 const LEARNED_KEY = `${PREFIX}learned`;
+const PUSH_SENT_KEY = `${PREFIX}push-sent`;
 const GAME_PREFIX = `${PREFIX}game:`;
 
 /**
@@ -79,6 +88,18 @@ export function clearGame(date: IsoDate): void {
   }
 }
 
+const BOT_KEY = `${PREFIX}bot`;
+
+/** The last game with the bot, going or over. */
+export function loadBotGame(): BotGame | null {
+  const saved = read(BOT_KEY) as { version: number; game: BotGame } | null;
+  return saved?.version === VERSION ? saved.game : null;
+}
+
+export function saveBotGame(game: BotGame): void {
+  write(BOT_KEY, { version: VERSION, game });
+}
+
 /** A hint and a guess being tried out in a two-phone game, kept while waiting for the partner. */
 export interface SavedDraft {
   /** Which game it's for: its date, or `extra-3`. */
@@ -116,6 +137,7 @@ export function forgetTeam(teamId: string): void {
     localStorage.removeItem(seenKey(teamId, ''));
     localStorage.removeItem(seenKey(teamId, 'extra'));
     localStorage.removeItem(statsKey(teamId));
+    localStorage.removeItem(gamesKey(teamId));
   } catch {
     // Nothing to forget.
   }
@@ -156,6 +178,20 @@ export function loadSavedStats(teamId: string): LifetimeStats | undefined {
 
 export function saveStats(teamId: string, stats: LifetimeStats): void {
   write(statsKey(teamId), { version: STATS_VERSION, stats });
+}
+
+/** Bumped whenever the shape of a finished game or its view changes, like VERSION above. */
+const GAMES_VERSION = 1;
+const gamesKey = (teamId: string) => `${PREFIX}games:${teamId}`;
+
+/** The newest of a team's finished games as this phone last saw them, so their list opens on them. */
+export function loadSavedGames(teamId: string): PastGames | undefined {
+  const saved = read(gamesKey(teamId)) as { version: number; page: PastGames } | null;
+  return saved?.version === GAMES_VERSION ? saved.page : undefined;
+}
+
+export function saveGames(teamId: string, page: PastGames): void {
+  write(gamesKey(teamId), { version: GAMES_VERSION, page });
 }
 
 /** How far into a two-phone game this phone has looked. */
@@ -271,6 +307,13 @@ export function loadGuide(): string | null {
 
 export function saveGuide(teamId: string | null): void {
   write(GUIDE_KEY, teamId);
+}
+
+/** What the server was last told about notifications, and when: see `syncPush`. */
+export const loadPushSent = () => read(PUSH_SENT_KEY);
+
+export function savePushSent(sent: string | null): void {
+  write(PUSH_SENT_KEY, sent);
 }
 
 /** Who on this phone has played a turn with both words up, and needs no more telling how. */

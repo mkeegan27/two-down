@@ -113,12 +113,16 @@ async function expectNoAxeViolations(page: Page) {
   expect(violations).toEqual([]);
 }
 
-/** Keeps every screen heading from now on, in order. Call what it returns to read them. */
-async function headings(page: Page) {
-  await page.evaluate(() => {
+/**
+ * Keeps every screen heading from now on, or whatever else `selector` picks, in order. Call what it
+ * returns to read them.
+ */
+async function headings(page: Page, selector = 'h1') {
+  // Each watcher keeps its own list, under its selector.
+  await page.evaluate((selector) => {
     const said: string[] = [];
     const listen = () => {
-      const text = document.querySelector('h1')?.textContent;
+      const text = document.querySelector(selector)?.textContent;
       if (text && text !== said.at(-1)) said.push(text);
     };
     listen();
@@ -127,9 +131,13 @@ async function headings(page: Page) {
       characterData: true,
       subtree: true,
     });
-    (window as unknown as { said: string[] }).said = said;
-  });
-  return () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+    (window as unknown as Record<string, string[]>)[selector] = said;
+  }, selector);
+  return () =>
+    page.evaluate(
+      (selector) => (window as unknown as Record<string, string[]>)[selector],
+      selector,
+    );
 }
 
 /**
@@ -331,7 +339,9 @@ test('shows how many letters a partner has down as they type, never which', asyn
   await m.close();
 });
 
-test('knocks for a partner who’s looking, and only then', async ({ browser }, info) => {
+test('knocks on both phones, or only your own when your partner is away', async ({
+  browser,
+}, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   await pair(s.page, m.page);
@@ -375,8 +385,25 @@ test('knocks for a partner who’s looking, and only then', async ({ browser }, 
   expect((await moved(first.page)).tiles).toBeLessThanOrEqual(5);
   expect((await moved(first.page)).keys).toBe(0);
 
-  // Knocking again straight away does nothing, so it can't nag.
-  await tiles.click();
+  // Here, every tap moves the tiles, as it lands. The partner still hears one, so it can't nag.
+  await second.page.evaluate(() => {
+    const count = { jumps: 0 };
+    (window as unknown as { count: typeof count }).count = count;
+    const tile = document.querySelector('.word-panel--small .word-cells .tile');
+    if (!tile) throw new Error('No tiles to knock on');
+    tile.animate = (...how) => {
+      count.jumps++;
+      return Element.prototype.animate.apply(tile, how);
+    };
+  });
+  const jumps = () =>
+    second.page.evaluate(() => (window as unknown as { count: { jumps: number } }).count.jumps);
+  await tiles.hover();
+  for (let tap = 1; tap <= 5; tap++) {
+    await second.page.mouse.down();
+    expect(await jumps()).toBe(tap);
+    await second.page.mouse.up();
+  }
   await second.page.waitForTimeout(300);
   expect(knocks(first)).toHaveLength(1);
 
@@ -423,11 +450,12 @@ test('knocks for a partner who’s looking, and only then', async ({ browser }, 
   await first.page.waitForTimeout(400);
   expect((await moved(first.page)).tiles).toBe(0);
 
-  // Nobody's there to hear it once they look away.
+  // Once they look away, nothing is sent, and the tiles here still move.
   await setVisible(first.page, false);
   await gap();
-  await tiles.click();
-  await second.page.waitForTimeout(300);
+  await watch(second.page);
+  await second.page.locator(title).click();
+  await expect.poll(async () => (await moved(second.page)).tiles).toBeGreaterThan(0.5);
   expect(knocks(first)).toHaveLength(heard + 1);
 
   await s.close();
@@ -530,6 +558,7 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   await expect(first.page.getByRole('group', { name: 'Letters' })).toBeVisible();
   await first.page.keyboard.type(firstWord);
   const said = await headings(first.page);
+  const counted = await headings(first.page, '.turn-dots');
   await first.page.keyboard.press('Enter');
 
   // Both phones celebrate, and move on to the results by themselves.
@@ -545,6 +574,8 @@ test('pairs two phones by link and plays a game live, never sending a phone its 
   }
   // The game's over, so the winning phone never says it's anyone's turn on the way there.
   expect(await said()).toEqual(['Your turn', 'Solved!', 'You solved it!', 'Solved together']);
+  // Nor does it count a turn that will never be played.
+  expect(await counted()).toEqual(['3/9']);
   // Each phone's share card marks its own player as the sender.
   await expect(s.page.locator('.share-player')).toHaveText(['Me', 'Maya']);
   await expect(m.page.locator('.share-player')).toHaveText(['Me', 'Sam']);
@@ -802,6 +833,70 @@ test('sends the hint’s tiles off once the invite is shared', async ({ browser 
   // Copies go, and the hint stays.
   await expect(s.page.locator('.tile-flying')).toHaveCount(0);
   await expect(s.page.locator('.tile-row .tile')).toHaveText(Array.from(hint.toUpperCase()));
+  await s.close();
+});
+
+test('shows your hint on your own invite, and sends it again from there', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const invite = await inviteWithHint(s.page);
+  await s.page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: (data: ShareData) => {
+        (window as unknown as { shared: ShareData }).shared = data;
+        return Promise.resolve();
+      },
+    });
+  });
+  await s.page.goto(`/hint/${invite}`);
+  await opened(s.page, 'This is your own invite');
+  const [team] = (await (await s.page.request.get('/api/teams')).json()) as {
+    hint?: { word: string };
+  }[];
+  const letters = Array.from(team?.hint?.word.toUpperCase() ?? '');
+  expect(letters.length).toBeGreaterThan(0);
+  await expect(s.page.locator('.tile-row .tile')).toHaveText(letters);
+
+  await s.page.getByRole('button', { name: 'Send to a friend' }).click();
+  await expect(s.page.getByRole('button', { name: 'Send it again' })).toBeVisible();
+  const shared = await s.page.evaluate(() => (window as unknown as { shared: ShareData }).shared);
+  expect(shared.url).toMatch(new RegExp(`/hint/${invite.replace('.', '\\.')}$`));
+  expect(shared.text).toMatch(/^I left you a hint in 2 Down\. Your turn\./);
+
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await expect(s.page).toHaveURL(/\/$/);
+  await s.close();
+});
+
+test('copies your own invite where there is no share sheet, and says if it couldn’t', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const invite = await inviteWithHint(s.page);
+  await s.page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    let tries = 0;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: (text: string) => {
+          if (++tries === 1) return Promise.reject(new Error('blocked'));
+          (window as unknown as { copied: string }).copied = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await s.page.goto(`/hint/${invite}`);
+  await s.page.getByRole('button', { name: 'Copy the invite' }).click();
+  await expect(s.page.getByRole('alert')).toHaveText('Couldn’t copy the invite. Try again.');
+  await s.page.getByRole('button', { name: 'Copy the invite' }).click();
+  await expect(s.page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await expect(s.page.getByRole('alert')).toHaveCount(0);
+  expect(await s.page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain(
+    `/hint/${invite}`,
+  );
   await s.close();
 });
 

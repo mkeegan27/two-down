@@ -49,6 +49,7 @@ describe('describing the game in words', () => {
   it('counts turns against the cap, and past it', () => {
     expect(turnLabel(3)).toBe('Turn 3 of 9');
     expect(turnLabel(11)).toBe('Turn 11, past 9');
+    expect(turnLabel(5, true)).toBe('Solved in 5 turns');
   });
 
   it('explains a refused move plainly', () => {

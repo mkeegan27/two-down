@@ -101,6 +101,17 @@ ${stat('Tried one', r.extras.people, 'people')}
 ${stat('Pairs', r.extras.pairs, `of ${r.pairs} have tried one`)}
 ${stat('Games', r.extras.games, `${r.extras.finished} finished`)}
 </dl>
+<h2>Games with the bot</h2>
+<dl>
+${stat('Playing today', r.bot.playedToday, 'people')}
+${stat('Playing this week', r.bot.playedThisWeek, 'people, last 7 days')}
+${stat('Everyone who has', r.bot.people, 'people')}
+${stat('The next day', percent(r.bot.nextDay), outOf(r.bot.nextDay, 'came back'))}
+${stat('Any later day', percent(r.bot.anotherDay), outOf(r.bot.anotherDay, 'came back'))}
+${stat('Bot games', r.bot.started, `${r.bot.finished} finished`)}
+${stat('Solved', percent(r.bot.solved), r.bot.finished === 0 ? 'None finished yet' : outOf(r.bot.solved, 'finished games'))}
+${stat('Average turns', r.bot.averageTurns === null ? '–' : r.bot.averageTurns.toFixed(1), 'in solved games')}
+</dl>
 ${table('days', 'Last two weeks', ['New pairs', 'Played', 'Solved'], days)}
 <h2>Down to one</h2>
 <dl>
@@ -115,7 +126,7 @@ ${stat('Words a day', r.solo.wordsPerDay === null ? '–' : r.solo.wordsPerDay.t
 ${stat('Words cleared', r.solo.inOne.of, `${r.solo.inOne.count} in one hint`)}
 </dl>
 ${table('solo-days', 'Down to one, last two weeks', ['New', 'Played', 'Cleared'], soloDays)}
-<p>Counts two-phone daily games. Coming back is measured from a pair’s first game, on exactly the next day and exactly seven days later. One-phone and practice games aren’t counted. Extra games appear only under their own heading: someone has tried one once they’ve taken a turn in it, and a person playing with two partners counts once for each. Someone plays Down to one when they give a hint, and a word counts the first time they clear it, so going back to beat a score isn’t counted.</p>
+<p>Counts two-phone daily games. Coming back is measured from a pair’s first game, on exactly the next day and exactly seven days later. One-phone and practice games aren’t counted. Extra games appear only under their own heading: someone has tried one once they’ve taken a turn in it, and a person playing with two partners counts once for each. Games with the bot are only under theirs too, counted by person, from the player’s first move. Coming back there means playing the bot again. Someone plays Down to one when they give a hint, and a word counts the first time they clear it, so going back to beat a score isn’t counted.</p>
 </main>
 </body>
 </html>`;

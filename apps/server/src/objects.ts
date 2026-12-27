@@ -83,7 +83,7 @@ import {
 } from './referee.ts';
 import type { Party } from './party-object.ts';
 import type { LimitEnv } from './limits.ts';
-import type { ExtraRow, GameRow, PairRow, SoloRow } from './metrics.ts';
+import type { BotRow, ExtraRow, GameRow, PairRow, SoloRow } from './metrics.ts';
 import {
   cameBackOn,
   newVisitor,
@@ -887,6 +887,11 @@ export class Metrics extends DurableObject<Env> {
         played INTEGER NOT NULL, cleared INTEGER NOT NULL, inOne INTEGER NOT NULL,
         PRIMARY KEY (player, date)
       ) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS bot_days (
+        player TEXT NOT NULL, date TEXT NOT NULL, started INTEGER NOT NULL,
+        finished INTEGER NOT NULL, solved INTEGER NOT NULL, turns INTEGER NOT NULL,
+        PRIMARY KEY (player, date)
+      ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS landed (
         date TEXT NOT NULL, invited INTEGER NOT NULL, people INTEGER NOT NULL,
         PRIMARY KEY (date, invited)
@@ -1025,11 +1030,29 @@ export class Metrics extends DurableObject<Env> {
     );
   }
 
+  /** Adds to a player's day of games with the bot. */
+  countBot({ player, date, started, finished, solved, turns }: BotRow): void {
+    this.ctx.storage.sql.exec(
+      `INSERT INTO bot_days (player, date, started, finished, solved, turns) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT DO UPDATE SET started = started + excluded.started,
+       finished = finished + excluded.finished,
+       solved = solved + excluded.solved,
+       turns = turns + excluded.turns`,
+      player,
+      date,
+      started,
+      finished,
+      solved,
+      turns,
+    );
+  }
+
   rows(): {
     pairs: PairRow[];
     games: GameRow[];
     extras: ExtraRow[];
     solo: SoloRow[];
+    bot: BotRow[];
     landed: LandedRow[];
     visitors: VisitorRow[];
   } {
@@ -1042,6 +1065,9 @@ export class Metrics extends DurableObject<Env> {
         .toArray(),
       solo: sql
         .exec<Row<SoloRow>>('SELECT player, date, played, cleared, inOne FROM solo_days')
+        .toArray(),
+      bot: sql
+        .exec<Row<BotRow>>('SELECT player, date, started, finished, solved, turns FROM bot_days')
         .toArray(),
       landed: sql.exec<Row<LandedRow>>('SELECT date, invited, people FROM landed').toArray(),
       visitors: sql.exec<Row<VisitorRow>>('SELECT * FROM visitors').toArray(),

@@ -14,6 +14,7 @@
     "samples": "node src/cli/samples.ts",
     "party": "node src/cli/party.ts",
     "solo": "node src/cli/solo.ts",
+    "bot": "node src/cli/bot.ts",
     "preview": "node src/cli/preview.ts",
     "typecheck": "tsc -p ."
   },

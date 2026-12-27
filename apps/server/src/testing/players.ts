@@ -14,12 +14,14 @@ import {
   type PastGames,
   type PlayerView,
   type Seat,
+  type SentGames,
   type ServerMessage,
   type SoloWord,
   type TeamInfo,
   type TeamStats,
 } from '@two-down/game';
 import { EXTRA_COUNT, puzzleFrom, puzzleOn } from '../api.ts';
+import { handleBotGame } from '../bot-games.ts';
 import { handleDownToOne } from '../down-to-one.ts';
 import { handleLive } from '../live.ts';
 import { metricsReport, type MetricsReport } from '../metrics.ts';
@@ -99,8 +101,8 @@ export class World {
 
   /** The metrics page's numbers, as read on `today`. */
   async metrics(today: IsoDate): Promise<MetricsReport> {
-    const { pairs, games, extras, solo, landed, visitors } = await this.rows();
-    return metricsReport(pairs, games, today, extras, solo, landed, visitors);
+    const { pairs, games, extras, solo, landed, visitors, bot } = await this.rows();
+    return metricsReport(pairs, games, today, extras, solo, landed, visitors, bot);
   }
 
   person(name: string): Person {
@@ -196,7 +198,8 @@ export class Phone {
       (await handleLive(request, env)) ??
       (await handleOpening(request, env)) ??
       (await handleOnePhone(request, env)) ??
-      (await handleDownToOne(request, env));
+      (await handleDownToOne(request, env)) ??
+      (await handleBotGame(request, env));
     if (!response) throw new Error(`Nothing answers ${path}`);
     for (const cookie of response.headers.getSetCookie()) {
       const [, name = '', value = ''] = /^([^=]+)=([^;]*)/.exec(cookie) ?? [];
@@ -247,11 +250,11 @@ export class Phone {
     return (await this.read<TeamInfo>(`/api/team/invite?team=${teamId}`, {})).invite ?? '';
   }
 
-  /** Opens a link, down to the tiles for a first turn if there's a hint in it. */
+  /** Opens a link, down to the tiles for a first turn if there's a hint in it from someone else. */
   async open(link: string): Promise<Peeked> {
     const response = await this.ask(`/api/join/${link}`);
     const peeked = await response.json<Peeked>();
-    if (peeked.hint) {
+    if (peeked.hint && !peeked.own) {
       const { view } = await this.read<{ view: PlayerView }>(`/api/join/${link}/turn`);
       this.person.see(view, extraRoomName(link.split('.')[0] ?? '', 1), this.today);
     }
@@ -280,6 +283,11 @@ export class Phone {
     return (await this.ask('/api/down-to-one/played', {})).status;
   }
 
+  /** Says what happened in a game with the bot. */
+  async countBot(game: object): Promise<number> {
+    return (await this.ask('/api/bot-game', game)).status;
+  }
+
   get hasCookie(): boolean {
     return this.cookies.size > 0;
   }
@@ -300,6 +308,11 @@ export class Phone {
       this.person.see(view, this.world.gameId(teamId, extra, date), date);
     }
     return page;
+  }
+
+  /** The same list for a phone that has `have` already. Those come without their words. */
+  known(teamId: string, have: readonly string[]): Promise<SentGames> {
+    return this.read<SentGames>(`/api/team/games?team=${teamId}&have=${have.join(',')}`);
   }
 
   async start(teamId: string): Promise<Today> {

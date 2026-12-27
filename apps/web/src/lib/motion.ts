@@ -4,7 +4,7 @@
  *
  * These work on the DOM directly, with the browser's own animations, so the
  * game state never waits on them except where a move would otherwise leave
- * the screen mid-motion. With Reduce Motion on, every one is a no-op.
+ * the screen mid-motion. With Reduce Motion on, nothing moves.
  */
 
 import { playLetters } from './sound';
@@ -143,6 +143,7 @@ let origin: Pose | null = null;
 
 /** Notes where the next placed tile comes from: the key just pressed. */
 export function launchFrom(key: HTMLElement | null): void {
+  endNudge();
   origin = key && !reducedMotion() ? poseOf(key) : null;
 }
 
@@ -184,6 +185,7 @@ export function sendBack(letter: string | undefined, slot?: number): void {
  * on the way, so nothing changes size or color once it's there.
  */
 export function sendAllBack(items: readonly { letter: string; slot?: number | undefined }[]): void {
+  endNudge();
   if (!items.length || reducedMotion()) return;
   const row = activeRow();
   const typed = row ? Array.from(row.children).filter((t) => t.textContent) : [];
@@ -215,9 +217,11 @@ export function sendAllBack(items: readonly { letter: string; slot?: number | un
         item.slot === undefined ? null : key,
         {
           backgroundColor: 'transparent',
+          backgroundImage: 'none',
+          textShadow: 'none',
           boxShadow: 'none',
           color: 'transparent',
-          outline: '1px dashed var(--tile-empty)',
+          outline: '1px dashed var(--slot-line, var(--tile-empty))',
           outlineOffset: '-1px',
         },
       );
@@ -301,6 +305,36 @@ export function shake(): void {
   unstraighten(row);
   if (reducedMotion()) return;
   shakeNo(row);
+}
+
+let nudging: Animation | null = null;
+
+/**
+ * A letter that isn't in the hand: the row gives a small shake, less than a
+ * refused move's. With Reduce Motion on, it dims for a moment instead.
+ */
+export function nudge(): void {
+  const row = activeRow();
+  if (!row) return;
+  nudging?.cancel();
+  nudging = reducedMotion()
+    ? row.animate([{ opacity: 0.5 }, { opacity: 0.5 }], { duration: 200 })
+    : row.animate(
+        [
+          { transform: 'none' },
+          { transform: 'translateX(-4px)' },
+          { transform: 'translateX(3px)' },
+          { transform: 'translateX(-1px)' },
+          { transform: 'none' },
+        ],
+        { duration: 240, easing: 'ease-out' },
+      );
+}
+
+/** Puts the row back where it rests, before anything measures it. */
+function endNudge(): void {
+  nudging?.cancel();
+  nudging = null;
 }
 
 function shakeNo(row: Element, delay = 0): Animation {
@@ -456,7 +490,7 @@ function greenLook(): Keyframe {
   return {
     backgroundColor: v('--tile-right'),
     color: v('--tile-right-ink'),
-    boxShadow: `0 ${v('--tile-depth')} 0 ${v('--tile-right-edge')}`,
+    boxShadow: `0 ${v('--tile-depth')} 0 ${v('--tile-right-edge')}, var(--tile-cast), var(--tile-shine)`,
     borderColor: 'transparent',
   };
 }
@@ -510,7 +544,8 @@ export function liftUp(
     const b = tile.getBoundingClientRect();
     const dx = a.left - b.left;
     const dy = a.top - b.top;
-    const lifted = '0 var(--tile-depth) 0 var(--edge), 0 10px 10px rgb(0 0 0 / 20%)';
+    const lifted =
+      '0 var(--tile-depth) 0 var(--edge), var(--tile-cast), var(--tile-shine), 0 10px 10px rgb(0 0 0 / 20%)';
     const k = a.width / b.width;
     const o = 'top left';
     const delay = after + n * LIFT_GAP;
@@ -633,16 +668,18 @@ export type Spot = 'nothing' | 'slot' | 'pinned';
 const PLAIN = {
   backgroundColor: 'var(--color-surface)',
   color: 'var(--color-ink)',
-  boxShadow: '0 var(--tile-depth) 0 var(--tile-edge)',
+  boxShadow: '0 var(--tile-depth) 0 var(--tile-edge), var(--tile-cast), var(--tile-shine)',
   borderColor: 'transparent',
   // A wrong guess is struck through once it's been shaken.
   textDecorationColor: 'transparent',
 };
 
 const NO_TILE = {
-  backgroundColor: 'transparent',
-  boxShadow: 'none',
-  outline: 'var(--tile-border) dashed var(--tile-empty)',
+  backgroundColor: 'var(--well, transparent)',
+  backgroundImage: 'none',
+  textShadow: 'none',
+  boxShadow: 'var(--well-in, none)',
+  outline: 'var(--tile-border) dashed var(--slot-line, var(--tile-empty))',
   outlineOffset: 'calc(-1 * var(--tile-border))',
 };
 
@@ -1012,7 +1049,10 @@ export function slam(row: Element | null | undefined, placed: number, wait = 0):
       return;
     }
     const far = held(to.x, 300, big, -5);
-    const lifted = { boxShadow: `0 var(--tile-depth) 0 var(--edge), ${shade}`, zIndex: 2 };
+    const lifted = {
+      boxShadow: `0 var(--tile-depth) 0 var(--edge), var(--tile-cast), var(--tile-shine), ${shade}`,
+      zIndex: 2,
+    };
     const move = ({ x, y, rest }: typeof far) => `translate(${x}px, ${y}px) ${rest}`;
     settling.push(
       tile.animate(
@@ -1034,7 +1074,8 @@ export function slam(row: Element | null | undefined, placed: number, wait = 0):
           },
           { ...lifted, transform: move(poised), offset: at(drop), easing: 'ease-in' },
           {
-            boxShadow: '0 var(--tile-depth) 0 var(--edge), 0 0 0 transparent',
+            boxShadow:
+              '0 var(--tile-depth) 0 var(--edge), var(--tile-cast), var(--tile-shine), 0 0 0 transparent',
             transform: 'translate(0px, 0px) scale(1) rotate(0deg)',
             zIndex: 2,
             offset: at(lands),
@@ -1170,7 +1211,9 @@ export async function sendOff(): Promise<void> {
   if (reducedMotion()) return;
   // The page may still be opening, or behind the share sheet.
   await allStill();
-  const tiles = document.querySelectorAll<HTMLElement>('.hint-waiting .tile-row .tile');
+  const tiles = document.querySelectorAll<HTMLElement>(
+    ':is(.hint-waiting, .own-invite) .tile-row .tile',
+  );
   if (!tiles.length) return;
   endArrival();
   const flights: Flight[] = [];
@@ -1238,7 +1281,8 @@ const JOSTLE_PX = 5;
  * A knock on the table, at a spot on the screen in percent: the tiles in both
  * words give a little jump, the nearest first and highest. The keys stay
  * still, so it never costs anyone a letter. It moves tiles on top of whatever
- * else they're doing, so one still flying in lands where it should.
+ * else they're doing, so one still flying in lands where it should, and quick
+ * knocks build on each other instead of starting the jump over.
  */
 export function jostle(x: number, y: number, strength = 1): void {
   if (reducedMotion()) return;
@@ -1270,7 +1314,7 @@ export function jostle(x: number, y: number, strength = 1): void {
         { translate: `0 ${up * -0.25}px`, rotate: '0deg', offset: 0.84, easing: 'ease-in' },
         { translate: '0 0', rotate: '0deg' },
       ],
-      { duration: 340, delay: away * 0.45 },
+      { duration: 340, delay: away * 0.45, composite: 'add' },
     );
   });
 }

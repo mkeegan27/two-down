@@ -9,7 +9,8 @@
  * every number about the daily.
  *
  * Down to one, the solo game, has a row per player per day, under the same
- * random number as their scores.
+ * random number as their scores. So do games with the bot, which stay out of
+ * every number about pairs.
  *
  * The funnel, from a first visit to coming back, has rows of its own (see funnel.ts).
  *
@@ -90,6 +91,35 @@ export interface SoloDay {
   cleared: number;
 }
 
+/** A player's day of games with the bot. A game may start on one day and finish on another. */
+export interface BotRow {
+  player: string;
+  date: IsoDate;
+  /** Games the player made a first move in, and games that ended after one. */
+  started: number;
+  finished: number;
+  /** Games where both words were solved, and the turns those took in all. */
+  solved: number;
+  turns: number;
+}
+
+export interface BotMetrics {
+  /** People who've made a move in one. */
+  people: number;
+  playedToday: number;
+  playedThisWeek: number;
+  /** As for pairs. */
+  nextDay: Share;
+  /** People who've played on any later day, of those whose first day is over. */
+  anotherDay: Share;
+  started: number;
+  finished: number;
+  /** Of the games finished. */
+  solved: Share;
+  /** Mean turns over the games solved, or null before the first. */
+  averageTurns: number | null;
+}
+
 /** `count` out of `of`; the page shows both, since a percentage of a few pairs misleads. */
 export interface Share {
   count: number;
@@ -121,6 +151,7 @@ export interface MetricsReport {
   averageTurns: number | null;
   extras: ExtraMetrics;
   solo: SoloMetrics;
+  bot: BotMetrics;
   /** The last two weeks, newest first. */
   days: DayMetrics[];
 }
@@ -160,6 +191,7 @@ export function metricsReport(
   solo: readonly SoloRow[] = [],
   landed: readonly LandedRow[] = [],
   visitors: readonly VisitorRow[] = [],
+  bot: readonly BotRow[] = [],
 ): MetricsReport {
   const weekStart = addDays(today, -6);
   const inWeek = (date: IsoDate) => date >= weekStart && date <= today;
@@ -184,6 +216,7 @@ export function metricsReport(
     averageTurns: solved.length === 0 ? null : solvedTurns / solved.length,
     extras: extraMetrics(extras),
     solo: soloMetrics(solo, today),
+    bot: botMetrics(bot, today),
     days: lastDays(today, (date) => {
       const played = games.filter((g) => g.date === date);
       return {
@@ -212,25 +245,46 @@ function extraMetrics(rows: readonly ExtraRow[]): ExtraMetrics {
   };
 }
 
-function soloMetrics(rows: readonly SoloRow[], today: IsoDate): SoloMetrics {
+/** How many people there are, and how many of them play now and came back. */
+function playing(people: Map<string, Set<IsoDate>>, today: IsoDate) {
   const weekStart = addDays(today, -6);
-  const played = rows.filter((r) => r.played);
-  const people = datesBy(played.map(({ player, date }) => ({ who: player, date })));
   const count = (test: (dates: IsoDate[]) => boolean) =>
     [...people.values()].filter((dates) => test([...dates])).length;
-  const sum = (key: 'cleared' | 'inOne') => rows.reduce((total, r) => total + r[key], 0);
-  const cleared = sum('cleared');
-  const firstDays = [...people.values()].map(firstOf);
   return {
     people: people.size,
     playedToday: count((dates) => dates.includes(today)),
     playedThisWeek: count((dates) => dates.some((d) => d >= weekStart && d <= today)),
     nextDay: cameBack(people, 1, today),
-    weekLater: cameBack(people, 7, today),
     anotherDay: {
       count: count((dates) => dates.length > 1 && firstOf(dates) < today),
-      of: firstDays.filter((d) => d < today).length,
+      of: count((dates) => firstOf(dates) < today),
     },
+  };
+}
+
+function botMetrics(rows: readonly BotRow[], today: IsoDate): BotMetrics {
+  const people = datesBy(rows.map(({ player, date }) => ({ who: player, date })));
+  const sum = (key: 'started' | 'finished' | 'solved' | 'turns') =>
+    rows.reduce((total, r) => total + r[key], 0);
+  const solved = sum('solved');
+  return {
+    ...playing(people, today),
+    started: sum('started'),
+    finished: sum('finished'),
+    solved: { count: solved, of: sum('finished') },
+    averageTurns: solved === 0 ? null : sum('turns') / solved,
+  };
+}
+
+function soloMetrics(rows: readonly SoloRow[], today: IsoDate): SoloMetrics {
+  const played = rows.filter((r) => r.played);
+  const people = datesBy(played.map(({ player, date }) => ({ who: player, date })));
+  const sum = (key: 'cleared' | 'inOne') => rows.reduce((total, r) => total + r[key], 0);
+  const cleared = sum('cleared');
+  const firstDays = [...people.values()].map(firstOf);
+  return {
+    ...playing(people, today),
+    weekLater: cameBack(people, 7, today),
     clearedAny: {
       count: new Set(played.filter((r) => r.cleared).map((r) => r.player)).size,
       of: people.size,

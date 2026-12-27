@@ -11,6 +11,9 @@
  *   server's game room, which sends this phone only its own view over a
  *   WebSocket and referees every move.
  *
+ * A game with the **bot** is played like one on two phones, with a room that
+ * runs on this phone in place of the server's (see `lib/bot-room.ts`).
+ *
  * There's also the **solo round**, a short taste of the game for someone who
  * opens it alone. It lives here and isn't saved (see `lib/solo.ts`).
  */
@@ -45,11 +48,13 @@ import {
   type Turn,
 } from '@two-down/game';
 import * as api from './lib/api';
+import { BOT_ID, BOT_PARTNER, botTeam, isBot, toCount, type BotGame } from './lib/bot';
 import * as compose from './lib/compose';
 import * as motion from './lib/motion';
 import {
   describeError,
   describeFull,
+  isOver,
   NOT_CONNECTED,
   describeTurn,
   unlessFull,
@@ -58,26 +63,30 @@ import {
   type Names,
 } from './lib/describe';
 import { canShare, copyInviteLink, sendInvite } from './lib/invite';
-import { closeNotices, inHomeScreenApp, syncPush } from './lib/push';
+import { closeNotices, forgetPushSent, inHomeScreenApp, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { playTune } from './lib/sound';
-import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
+import { partnerSolves, showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
 import {
   clearGame,
   forgetEmptySolo,
   forgetTeam,
   loadHome,
+  loadSavedGames,
   loadSavedStats,
+  saveGames,
   saveHome,
   saveStats,
   saveSeen,
   turnsSeen,
+  loadBotGame,
   loadDraft,
   loadGame,
   loadGuide,
   loadLearned,
   loadNames,
   loadPlayed,
+  saveBotGame,
   saveDraft,
   saveGame,
   saveGuide,
@@ -143,6 +152,8 @@ export const gaveUp = signal(loadGame(localDate.value)?.gaveUp ?? false);
 
 /** The solo round, while it's being played. */
 export const soloGame = signal<GameState | null>(null);
+/** Whether the partner in it is working out their word from your hint, while you watch. */
+export const soloWatching = signal(false);
 
 /**
  * A game with a friend that's being started: the tiles for the first hint, or
@@ -172,15 +183,30 @@ export const team = signal<TeamInfo | null | undefined>(undefined);
 const teamIds = computed(() => teams.value?.map((t) => t.id).join(' ') ?? '');
 // With notifications on, a team joined later gets them too.
 effect(() => {
-  if (teamIds.value) void syncPush();
+  if (teamIds.value) void syncPush(teamIds.value);
 });
 /** The phone's saved partner's team: the first one it joined or started. */
 export const savedTeam = computed(() => teams.value?.[0] ?? null);
 /** The team picked on the start screen's "Playing with" chips; the saved partner until one is tapped. */
 const pickedId = signal<string | null>(null);
-export const homeTeam = computed<TeamInfo | null>(
-  () => teams.value?.find((t) => t.id === pickedId.value) ?? savedTeam.value,
+export const homeTeam = computed<TeamInfo | null>(() =>
+  pickedId.value === BOT_ID
+    ? botTeam(today.value, botNumber())
+    : (teams.value?.find((t) => t.id === pickedId.value) ?? savedTeam.value),
 );
+/** The last game with the bot, going or over. */
+const botGame = signal<BotGame | null>(loadBotGame());
+/** The one that's going, as the player sees it, or null. */
+export const botView = computed<PlayerView | null>(() => {
+  if (!botGame.value) return null;
+  const { state, gaveUp } = botGame.value;
+  const v = viewFor(state, BOT_PARTNER, gaveUp);
+  return isOver(v) ? null : v;
+});
+/** Which game with the bot is next: the one that's going, or a new one. */
+const botNumber = () => (botGame.value?.n ?? 0) + (botView.value ? 0 : 1);
+/** Whether the start screen is on the bot, whose games it needn't ask the server about. */
+const botPicked = computed(() => isBot(homeTeam.value));
 /** Whether this phone has ever been on a team or started a one-phone game. */
 const played = signal(loadPlayed());
 /** Someone opening the game for the first time: the start screen says what it is. */
@@ -219,11 +245,19 @@ export const teamsLoading = computed(() => teams.value === undefined && !teamsFa
 export const teamsUnknown = computed(() => teams.value === undefined && teamsFailed.value);
 /** It knows who, but not yet where their game stands: true while asking, false if that failed. */
 export const todayLoading = computed(
-  () => !!homeTeam.value && !todayViews.value.has(homeTeam.value.id) && !todayFailed.value,
+  () =>
+    !!homeTeam.value &&
+    !botPicked.value &&
+    !todayViews.value.has(homeTeam.value.id) &&
+    !todayFailed.value,
 );
 /** It couldn't find that out either. */
 export const todayUnknown = computed(
-  () => !!homeTeam.value && !todayViews.value.has(homeTeam.value.id) && todayFailed.value,
+  () =>
+    !!homeTeam.value &&
+    !botPicked.value &&
+    !todayViews.value.has(homeTeam.value.id) &&
+    todayFailed.value,
 );
 effect(() => {
   if (!teams.value) return;
@@ -258,6 +292,8 @@ export const practiceVisible = computed(
 );
 /** Whether the game being played is a practice game. */
 export const practicing = computed(() => playMode.value === 'live' && !!team.value?.practice);
+/** Whether it's a game with the bot. */
+export const withBot = computed(() => playMode.value === 'live' && isBot(team.value));
 /** Whether it's one an invite opened with, which counts like a day's. */
 export const inviteGame = signal(false);
 /** The team whose invite brought this phone to its first game, until it has taken a turn there. */
@@ -283,11 +319,13 @@ const chosen = signal<'hint' | 'guess' | 'both' | null>(null);
 export const askedAgain = signal(false);
 /**
  * The step of a new player's guided second turn on screen, or null on any other turn. It's their
- * first turn with a hint for them, when there's a choice between giving one and guessing.
+ * first turn with a hint for them, when there's a choice between giving one and guessing. A game
+ * with the bot goes straight to both words.
  */
 export const turnStep = computed<'ask' | 'hint' | 'guess' | null>(() => {
   const v = view.value;
-  if (playMode.value !== 'live' || guiding.value || !newToTurns.value || !v) return null;
+  if (playMode.value !== 'live' || withBot.value || guiding.value || !newToTurns.value || !v)
+    return null;
   if (!myTurn.value || !canHint() || !canGuess() || !hinted(v) || chosen.value === 'both')
     return null;
   return chosen.value ?? 'ask';
@@ -314,6 +352,10 @@ export const stats = signal<LifetimeStats | null | undefined>(undefined);
 let statsFrom: Screen = 'start';
 /** The team's finished games, as far back as they've been asked for: undefined until loaded, null if they couldn't be. */
 export const pastGames = signal<PastGames | null | undefined>(undefined);
+/** What to do about it, if they couldn't be. */
+export const gamesTrouble = signal('');
+/** The last game each team finished on this phone, which its saved list may not have yet. */
+const justFinished = new Map<string, string>();
 /** The one of them being looked at. */
 export const pastGame = signal<PastGame | null>(null);
 let socket: RoomSocket | null = null;
@@ -463,7 +505,9 @@ export const partnerSpelling = signal<Pick<Spelling, 'kind' | 'count'> | null>(n
 
 /** Which screen the player sees: `screen`, or the step on one that has several. */
 export const place = computed(() => {
-  if (screen.value === 'solo' && view.value) return `solo-${soloStep(view.value)}`;
+  // Watching their guess is still the hint's screen, so the hint lands on the board there.
+  if (screen.value === 'solo' && view.value)
+    return soloWatching.value ? 'solo-hint' : `solo-${soloStep(view.value)}`;
   if (screen.value === 'turn' && guiding.value) return 'first-turn';
   // Guessing counts as the turn itself, so a guess lands on the board as it always does.
   if (screen.value === 'turn' && (turnStep.value === 'ask' || turnStep.value === 'hint'))
@@ -629,9 +673,12 @@ export function closePage(): void {
 export function goToStart(): void {
   if (location.pathname !== '/') history.replaceState(null, '', '/');
   notice.value = null;
+  if (withBot.value) leaveRoom();
   if (playMode.value === 'solo') {
     playMode.value = 'local';
     soloGame.value = null;
+    soloWatching.value = false;
+    partnerSpelling.value = null;
   }
   if (playMode.value === 'opening') {
     playMode.value = 'local';
@@ -789,6 +836,7 @@ export function startSolo(): void {
   leaveRoom();
   soloGame.value = startSoloGame();
   playMode.value = 'solo';
+  soloWatching.value = false;
   resetTurn();
   mode.value = 'guess';
   screen.value = 'solo';
@@ -806,6 +854,46 @@ function soloMoved(next: GameState): void {
   guessDraft.value = '';
   notice.value = null;
   mode.value = soloStep(next) === 'guess' ? 'guess' : 'hint';
+}
+
+/** A look at the hint first, then their letters go down one by one, with a think partway. */
+const LOOK_MS = 1100;
+const LETTER_MS = 240;
+const THINK_MS = 750;
+/** All down, before they play it, and then the solved word, before the celebration. */
+const SURE_MS = 550;
+const SOLVED_MS = 900;
+
+/**
+ * The partner's turn, played out as it looks on two phones: blank blocks go down
+ * under their word, then turn over into it. `won` is the game once they have.
+ */
+async function watchSoloGuess(won: GameState): Promise<void> {
+  const hinted = soloGame.value;
+  // Back leaves the round, and a new one starts with another game.
+  const wait = async (ms: number) => {
+    await new Promise((done) => setTimeout(done, ms));
+    return screen.value === 'solo' && soloGame.value === hinted;
+  };
+  const { length } = secretFor(won.puzzle, partnerOf(YOU)).word;
+  for (let count = 1; count <= length; count++) {
+    const pause = count === 1 ? LOOK_MS : count === 4 ? THINK_MS : LETTER_MS;
+    if (!(await wait(pause))) return;
+    motion.noteBoard(false);
+    partnerSpelling.value = { kind: 'guess', count };
+  }
+  if (!(await wait(SURE_MS))) return;
+  motion.noteBoard(false);
+  batch(() => {
+    partnerSpelling.value = null;
+    soloGame.value = won;
+  });
+  await new Promise((done) => setTimeout(done, SOLVED_MS));
+  if (screen.value !== 'solo' || soloGame.value !== won) return;
+  batch(() => {
+    soloWatching.value = false;
+    celebrate();
+  });
 }
 
 // One phone.
@@ -891,15 +979,18 @@ export async function loadStats(): Promise<void> {
   }
 }
 
-/** Picks who the start screen's Play button plays with, and fetches where that game stands. */
+/** Picks who the start screen's Play button plays with. */
 export function pickHomeTeam(teamId: string): void {
-  pickedId.value = teamId;
-  void loadToday(teamId);
+  batch(() => {
+    pickedId.value = teamId;
+    // The last partner's trouble isn't this one's. The start screen asks for their game.
+    todayFailed.value = false;
+  });
 }
 
 /** Fetches where a team's game stands today, for the start screen. Quiet when offline. */
 export async function loadToday(teamId: string | undefined = homeTeam.value?.id): Promise<void> {
-  if (!teamId) return;
+  if (!teamId || teamId === BOT_ID) return;
   todayFailed.value = false;
   try {
     const { view, daily, yesterday, extra } = await api.fetchToday(teamId);
@@ -937,31 +1028,47 @@ export function closeStats(): void {
 export function openGames(teamId: string): void {
   selectTeam(teamId);
   if (team.value) stats.value ??= loadSavedStats(team.value.id);
-  pastGames.value = undefined;
+  // The list as it was last time, unless a game is known to be missing from the top of it:
+  // then it's worth the wait, so nothing moves down when that comes.
+  const saved = loadSavedGames(teamId);
+  const has = (id: string) => saved?.games.some((g) => g.id === id);
+  const finished = justFinished.get(teamId);
+  const missing =
+    (finished !== undefined && !has(finished)) ||
+    (isOver(todayViews.value.get(teamId)) && !has(today.value));
+  pastGames.value = missing ? undefined : saved;
   notice.value = null;
   screen.value = 'games';
   void loadStats();
   void loadGames();
 }
 
-/** Fetches the newest of the team's finished games. */
+/**
+ * Fetches the newest of the team's finished games. Any that are showing stay until the
+ * answer is in, and stay for good if there isn't one.
+ */
 export async function loadGames(): Promise<void> {
   const id = team.value?.id;
   if (id === undefined) return;
-  pastGames.value = undefined;
-  let fresh: PastGames | null = null;
+  pastGames.value ??= undefined;
+  const saved = loadSavedGames(id);
   try {
-    fresh = await api.fetchGames(id);
-  } catch {
-    // The screen says so, and offers to try again.
+    const fresh = await api.fetchGames(id, { held: pastGames.value?.games ?? saved?.games ?? [] });
+    saveGames(id, fresh);
+    justFinished.delete(id);
+    if (team.value?.id !== id) return;
+    const shown = pastGames.value;
+    pastGames.value = shown ? withNewest(shown, fresh) : fresh;
+  } catch (error) {
+    if (team.value?.id !== id || pastGames.value) return;
+    gamesTrouble.value = whatNext(error);
+    pastGames.value = saved ?? null;
   }
-  if (team.value?.id === id) pastGames.value = fresh;
 }
 
 /**
  * The phone is back with the list up, or a screen opened from it: a game may
- * have finished meanwhile. What's showing stays until the answer is in, and
- * stays for good if there isn't one.
+ * have finished meanwhile.
  */
 function refreshGames(): void {
   const at = screen.value;
@@ -974,17 +1081,7 @@ function refreshGames(): void {
   void loadStats();
   void loadToday(id);
   void checkTeam();
-  if (pastGames.value === null) {
-    void loadGames();
-    return;
-  }
-  void api.fetchGames(id).then(
-    (fresh) => {
-      const shown = pastGames.value;
-      if (team.value?.id === id && shown) pastGames.value = withNewest(shown, fresh);
-    },
-    () => undefined,
-  );
+  void loadGames();
 }
 
 /** The list with its newest page fetched again. Older games already asked for stay on the end. */
@@ -1004,7 +1101,7 @@ export async function loadOlderGames(): Promise<void> {
   busy.value = true;
   notice.value = null;
   try {
-    const older = await api.fetchGames(id, shown.more);
+    const older = await api.fetchGames(id, { after: shown.more });
     // The list may have taken in a new game meanwhile. Unless it no longer ends where it did.
     const now = pastGames.value;
     if (team.value?.id === id && now?.more === shown.more) {
@@ -1051,11 +1148,13 @@ function keepTeams(all: readonly TeamInfo[]): void {
   teamsChecked = true;
   teams.value = all;
   if (all.length > 0) markPlayed();
-  // A practice game being played isn't among the teams; it stays the current one.
+  // A practice game being played isn't among the teams, nor is one with the bot. It stays the
+  // current one.
   const current = team.value;
-  team.value = current?.practice
-    ? current
-    : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
+  team.value =
+    current && (current.practice || isBot(current))
+      ? current
+      : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
 }
 
 /** The start screen's Try again, when it couldn't find out who this phone plays with. */
@@ -1076,6 +1175,10 @@ function selectTeam(teamId: string): void {
 
 /** Puts a fresh copy of a team in place, as the current team; a new one goes at the end. */
 function keepTeam(t: TeamInfo): void {
+  if (isBot(t)) {
+    team.value = t;
+    return;
+  }
   if (t.practice) {
     // Practice games are listed apart, newest first, and never among the teams.
     const p = practice.value ?? { unlocked: false, games: [] };
@@ -1338,6 +1441,10 @@ export async function copyLink(): Promise<void> {
  */
 export async function playTogether(teamId?: string, day: string | null = null): Promise<void> {
   notice.value = null;
+  if (teamId === BOT_ID) {
+    await playBot();
+    return;
+  }
   const wanted = teamId ?? team.value?.id ?? savedTeam.value?.id;
   // The one this phone knows is going opens by its number, as in `playExtra`.
   const known = teams.value?.find((t) => t.id === wanted);
@@ -1552,6 +1659,8 @@ export async function join(
     leaveRoom();
     if (guide) setGuide(joined.id);
     joinedAs?.(joined);
+    // A seat taken again starts with nowhere to notify, even on a team this phone had.
+    forgetPushSent();
     keepTeam(joined);
     joinCode.value = null;
     history.replaceState(null, '', '/');
@@ -1647,6 +1756,10 @@ export function playPractice(teamId: string): void {
 export async function playExtra(teamId = team.value?.id): Promise<void> {
   if (!teamId || busy.value) return;
   notice.value = null;
+  if (teamId === BOT_ID) {
+    await playBot();
+    return;
+  }
   // The one this phone knows is going opens by its number. The partner may have just finished it,
   // and asking the server for the one that's going would then start another, with the win unseen.
   const known = teams.value?.find((t) => t.id === teamId);
@@ -1686,6 +1799,62 @@ function openExtra(t: TeamInfo, n: number): void {
   enterRoom(t, t.today, n);
 }
 
+// The bot.
+
+/** Opens the game with the bot that's going, or deals another. */
+export async function playBot(): Promise<void> {
+  if (busy.value) return;
+  leaveResults();
+  leaveRoom();
+  const from = screen.value;
+  notice.value = null;
+  busy.value = true;
+  try {
+    const { dealBotGame, openBotRoom } = await import('./lib/bot-room');
+    if (screen.value !== from) {
+      busy.value = false;
+      return;
+    }
+    const playing = (botView.value && botGame.value) ?? dealBotGame(botNumber());
+    markPlayed();
+    batch(() => {
+      keepBotGame(playing);
+      pickHomeTeam(BOT_ID);
+      soloGame.value = null;
+      dropOpening();
+      team.value = botTeam(today.value, playing.n);
+      playMode.value = 'live';
+      roomDate.value = today.value;
+      extraNumber.value = playing.n;
+    });
+    // Stays busy until the game opens.
+    socket = openBotRoom(playing, {
+      today: today.value,
+      onMessage: onRoomMessage,
+      onStatus: onSocketStatus,
+      onChange: (next) => {
+        const news = botGame.value && toCount(botGame.value, next);
+        keepBotGame(next);
+        // Only for the metrics, so a miss is fine.
+        if (news) api.countBotGame(news).catch(() => undefined);
+      },
+      onTrouble: () => {
+        moveInFlight = false;
+        busy.value = false;
+        refuse('network');
+      },
+    });
+  } catch {
+    busy.value = false;
+    notice.value = 'Couldn’t open the game. Check your connection and try again.';
+  }
+}
+
+function keepBotGame(next: BotGame): void {
+  botGame.value = next;
+  saveBotGame(next);
+}
+
 // Two phones: the game room.
 
 /**
@@ -1723,6 +1892,8 @@ function enterRoom(t: TeamInfo, day = t.today, extra: number | null = null): voi
 function leaveRoom(): void {
   socket?.close();
   socket = null;
+  // The bot is only the current team while its game is up.
+  if (isBot(team.value)) team.value = savedTeam.value ?? (teams.value ? null : undefined);
   roomDate.value = null;
   extraNumber.value = null;
   inviteGame.value = false;
@@ -1745,12 +1916,15 @@ function celebrate(): void {
   const still = motion.reducedMotion();
   const words = view.value?.words;
   if (still && words?.[1] && words[2]) playTune({ 1: words[1], 2: words[2] });
-  screen.value = still ? 'results' : 'win';
+  screen.value = still ? afterWin() : 'win';
 }
+
+/** Where a win leads: the results, or the end of the solo round. */
+const afterWin = (): Screen => (playMode.value === 'solo' ? 'solo' : 'results');
 
 /** The celebration is over, or was tapped past. */
 export function finishWin(): void {
-  if (screen.value === 'win') screen.value = 'results';
+  if (screen.value === 'win') screen.value = afterWin();
 }
 
 /** Opens the game on this phone, saying what the partner played last. `news` is said first. */
@@ -1813,7 +1987,7 @@ effect(() => {
 effect(() => {
   const v = liveView.value;
   const t = team.peek();
-  if (!v || !t || t.practice) return;
+  if (!v || !t || t.practice || isBot(t)) return;
   if (extraNumber.peek() !== null) {
     extraViews.value = new Map(extraViews.peek()).set(t.id, v);
     return;
@@ -1865,30 +2039,29 @@ function onSpelling({ turn, kind, count }: Spelling): void {
   partnerSpelling.value = count > 0 ? { kind, count } : null;
 }
 
-/** How long before the next knock counts, so it says hello and never nags. */
+/** How long before a partner hears the next knock, so it says hello and never nags. */
 const KNOCK_GAP_MS = 1200;
 let knockedAt = -Infinity;
 let heardAt = -Infinity;
 
-/** Whether there's a partner on the other side of the table to knock for. */
 const canKnock = () =>
-  playMode.value === 'live' &&
-  connection.value === 'open' &&
-  partnerOnline.value &&
-  liveView.value !== null &&
-  !over.value &&
-  !guiding.value;
+  playMode.value === 'live' && liveView.value !== null && !over.value && !guiding.value;
 
 /**
- * Knocks at a spot on the screen, in percent: the partner's tiles jostle, and a little less, these.
- * It's an Easter egg, so nothing on screen says it's there.
+ * A finger landed on the table, at a spot on the screen in percent: these tiles jostle. Every tap
+ * counts, however fast. It's an Easter egg, so nothing on screen says it's there.
  */
+export function tapTable(x: number, y: number): void {
+  if (canKnock()) motion.jostle(x, y, 0.6);
+}
+
+/** The tap was a knock, not the start of a scroll: if the partner is looking, their tiles jostle. */
 export function knock(x: number, y: number): void {
+  if (!canKnock() || connection.value !== 'open' || !partnerOnline.value) return;
   const now = performance.now();
-  if (!canKnock() || now - knockedAt < KNOCK_GAP_MS) return;
-  if (!socket?.send({ type: 'knock', x: Math.round(x), y: Math.round(y) })) return;
+  if (now - knockedAt < KNOCK_GAP_MS) return;
   knockedAt = now;
-  motion.jostle(x, y, 0.4);
+  socket?.send({ type: 'knock', x: Math.round(x), y: Math.round(y) });
 }
 
 /** The partner knocked. The same gap holds here, whatever their phone sends. */
@@ -2028,6 +2201,9 @@ function onRoomMessage(message: ServerMessage): void {
     if (!before || moves.length > 0) partnerSpelling.value = null;
   });
   if (!sameDay && screen.value === 'turn') resetTurn();
+  if (team.value && over.value && roomKey.value) {
+    justFinished.set(team.value.id, roomKey.value);
+  }
   if (team.value) {
     const filled = !partnerJoined(team.value) && bothSeated(message.team);
     keepTeam({
@@ -2200,6 +2376,8 @@ export function addLetter(letter: string, slot?: number): void {
   const next = compose.addLetter(hand(), draft.value, letter.toLowerCase(), slot);
   if (!next) {
     announce(`No ${upper(letter)} left in your tiles.`);
+    // While a word is being played, its tiles are already moving.
+    if (!busy.value) motion.nudge();
     return;
   }
   motion.launchFrom(motion.findKey(letter, next.at(-1)?.slot));
@@ -2280,11 +2458,13 @@ export function clearGuess(): void {
 // Whichever word the keyboard is on.
 
 export function typeLetter(letter: string): void {
+  if (soloWatching.value) return;
   if (mode.value === 'hint') addLetter(letter);
   else addGuessLetter(letter);
 }
 
 export function backspace(): void {
+  if (soloWatching.value) return;
   if (mode.value === 'hint') removeLetter();
   else removeGuessLetter();
 }
@@ -2296,6 +2476,7 @@ export function clearAll(): void {
 }
 
 export function submitMode(): void {
+  if (soloWatching.value) return;
   if (mode.value === 'hint') void playHint();
   else void guess(guessDraft.value);
 }
@@ -2355,7 +2536,12 @@ async function submit(move: Move, words: string[]): Promise<void> {
       await motion.wave();
     if (solo) {
       motion.noteBoard(true);
-      soloMoved(result.state);
+      const won = partnerSolves(result.state);
+      batch(() => {
+        soloWatching.value = won !== null;
+        soloMoved(result.state);
+      });
+      if (won) void watchSoloGuess(won);
       if (result.turn.kind === 'guess' && !result.turn.correct) {
         announce(`${upper(result.turn.guess)} isn’t it. Hints light up, guesses don’t.`);
       }

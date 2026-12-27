@@ -1,7 +1,7 @@
 import { partnerOf } from '@two-down/game';
 import { useRef, useState } from 'preact/hooks';
 import { useKeepFocus } from '../lib/focus';
-import { giveUp, keepPlaying, names, playMode, revealAsk, seat } from '../store';
+import { giveUp, keepPlaying, names, playMode, revealAsk, seat, withBot } from '../store';
 
 /**
  * Giving up and seeing both words. Ending early takes two taps, so a stray
@@ -29,7 +29,8 @@ export function GiveUp({
     setAsking(false);
     onDone?.();
   };
-  const live = playMode.value === 'live';
+  // The bot has no say in it.
+  const live = playMode.value === 'live' && !withBot.value;
   const me = seat.value;
   const them = names.value[partnerOf(me)];
   const ask = live ? revealAsk.value : null;

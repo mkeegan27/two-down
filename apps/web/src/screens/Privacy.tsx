@@ -33,7 +33,8 @@ export function PrivacyScreen() {
           tapped. We don’t keep either.
         </li>
         <li>
-          <strong>On one phone:</strong> your names and game stay on your phone.
+          <strong>On one phone, or with the bot:</strong> your names and game stay on your phone. We
+          only count games with the bot.
         </li>
         <li>
           <strong>Which puzzles you’ve had:</strong> a list under a random number, so you never get
@@ -57,7 +58,9 @@ export function PrivacyScreen() {
         <li>
           <strong>Counts:</strong> how many games teams play and finish, and which of the two
           players have tried an extra game, under a random team number with no names. For Down to
-          one, which days you played and how many words you cleared, under your random number.
+          one, which days you played and how many words you cleared, under your random number. For
+          games with the bot, which days you played, how many you started, finished and solved, and
+          in how many turns, under the same number.
         </li>
         <li>
           <strong>Group games we’re still trying out:</strong> the name you type, your moves and
@@ -78,9 +81,9 @@ export function PrivacyScreen() {
         Cookies remember which teams your phone is on and which list of puzzles and scores is yours,
         and the day you first came and whether an invite brought you, for up to 400 days. Your phone
         also saves your settings, whether you’ve played before, the day you last opened the game,
-        the move you’re working on and your Down to one scores, and what your start and stats
-        screens last showed, so it opens right away. None of it follows you to other sites, so Do
-        Not Track settings change nothing here.
+        the move you’re working on and your Down to one scores, and what your start screen, stats
+        and list of games last showed, so it opens right away. None of it follows you to other
+        sites, so Do Not Track settings change nothing here.
       </p>
       <p>
         An iPhone’s Home Screen app has its own cookies. If you get a code to bring your teams

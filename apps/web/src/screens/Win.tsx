@@ -18,7 +18,8 @@ const READ_MS = 1050;
  */
 export function WinScreen() {
   const v = view.value;
-  const live = playMode.value === 'live';
+  // The solo round is played like two phones, with the partner's part written in advance.
+  const live = playMode.value !== 'local';
   const one = v?.words[1] ?? '';
   const two = v?.words[2] ?? '';
   const seat = live && v ? v.seat : null;

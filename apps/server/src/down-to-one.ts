@@ -11,13 +11,13 @@
  */
 
 import { clears, type SoloWord } from '@two-down/game';
-import { cleanTimeZone, sameOrigin, todayIn } from '@two-down/pair/server';
+import { sameOrigin } from '@two-down/pair/server';
 import solo from '../../../data/solo.json';
 import { lexicon, playedWords } from './api.ts';
 import { answer, error, readBody } from './live.ts';
 import type { SoloRow } from './metrics.ts';
 import type { Env } from './objects.ts';
-import { callerOf, knownPlayer, remember, type SoloScore } from './player.ts';
+import { callerOf, knownPlayer, playerToday, remember, type SoloScore } from './player.ts';
 
 const PATH = '/api/down-to-one';
 /** The app sends as many as this at once. Playing hints again takes a moment. */
@@ -117,10 +117,8 @@ async function count(
   what: Partial<Omit<SoloRow, 'player' | 'date'>>,
 ): Promise<void> {
   try {
-    // Two phones that are one player count as one.
-    const player = await env.PLAYERS.getByName(id).whose(id);
-    const date = todayIn(cleanTimeZone(request.cf?.timezone), now);
-    const row: SoloRow = { player, date, played: 0, cleared: 0, inOne: 0, ...what };
+    const who = await playerToday(request, env, now, id);
+    const row: SoloRow = { ...who, played: 0, cleared: 0, inOne: 0, ...what };
     await env.METRICS.getByName('all').countSolo(row);
   } catch (cause) {
     console.error('Couldn’t count for metrics', cause);

@@ -37,7 +37,7 @@ export function WaitingWords({ first, shown = false }: { first: string; shown?: 
 
 /**
  * A page that can't show its shape yet, because it depends on what comes back:
- * the logo's letters drop down their column until it does.
+ * the logo's blocks fall into their stack until it does.
  */
 export function WaitingPage({ children }: { children: string }) {
   const late = useStillTrying(true);

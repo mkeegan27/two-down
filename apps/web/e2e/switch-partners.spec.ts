@@ -88,6 +88,20 @@ test('opens the card up for yesterday’s game, and nothing above it moves', asy
   await expect.poll(async () => (await card(page).boundingBox())?.height).toBe(height);
 });
 
+test('asks for a partner’s game once when they’re picked', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/team/today') asked.push(url.searchParams.get('team') ?? '');
+  });
+  const server = await openStart(page, begun(2));
+  server.answer();
+  asked.length = 0;
+  await page.getByRole('radio', { name: 'Alex' }).check();
+  await expect(card(page).getByRole('button', { name: 'Finish yesterday’s game' })).toBeVisible();
+  expect(asked).toEqual(['alex']);
+});
+
 test('says when yesterday’s game is waiting for the partner', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const server = await openStart(page, begun(1));

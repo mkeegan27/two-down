@@ -14,13 +14,15 @@
  */
 
 import { DurableObject } from 'cloudflare:workers';
-import { mergeWords, type SoloWord } from '@two-down/game';
+import { mergeWords, type IsoDate, type SoloWord } from '@two-down/game';
 import {
+  cleanTimeZone,
   cookieValue,
   newSeatToken,
   privateCookie,
   seatsFromRequest,
   sha256,
+  todayIn,
 } from '@two-down/pair/server';
 import type { Env } from './objects.ts';
 import type { Given, GivenList, Person, PuzzleKey } from './words.ts';
@@ -246,4 +248,17 @@ export async function callerOf(request: Request, env: Env): Promise<Caller> {
 export function remember({ cookie }: Caller, response: Response): Response {
   if (cookie) response.headers.append('set-cookie', cookie);
   return response;
+}
+
+/** Who to count in the metrics, and the day it is where they are. Two phones that are one player count as one. */
+export async function playerToday(
+  request: Request,
+  env: Env,
+  now: Date,
+  id: string,
+): Promise<{ player: string; date: IsoDate }> {
+  return {
+    player: await env.PLAYERS.getByName(id).whose(id),
+    date: todayIn(cleanTimeZone(request.cf?.timezone), now),
+  };
 }

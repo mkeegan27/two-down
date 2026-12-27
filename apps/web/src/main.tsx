@@ -9,6 +9,7 @@ import { smoothScreens } from './lib/transition';
 import { watchVisits } from './lib/visits';
 import { gameOpened, init, place } from './store';
 import './styles/game.css';
+import './styles/wood.css';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app root element');

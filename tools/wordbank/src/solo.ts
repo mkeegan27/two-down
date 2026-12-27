@@ -38,7 +38,7 @@ const FIT_COUNTS = [1, 3, 4, 2];
 /** Words most people know well: a round shouldn't turn on a word you've never seen. */
 const WELL_KNOWN_ZIPF = 3.8;
 /** Swear words are fine to play, but the game shouldn't bring them up itself. */
-const RUDE = /fuck|shit|cunt|bitch|bastard|whor|slut|dick|cock|piss|porn|rape|rapis|tits/;
+export const RUDE = /fuck|shit|cunt|bitch|bastard|whor|slut|dick|cock|piss|porn|rape|rapis|tits/;
 /** Names the word list also has as words, and British spellings of words the bank has in American. */
 const ODD = [
   ...['broncos', 'davies', 'manila', 'newton'],
@@ -46,6 +46,8 @@ const ODD = [
 ];
 /** The sample game's words come first. How to play shows them, so they're never real answers either. */
 const SAMPLES = ['dolphin', 'harvest'];
+/** Words no solo game should use, besides the ones turned down for the daily by hand. */
+export const UNFIT = [...ODD, ...SAMPLES];
 
 export interface SoloData {
   /** Everyday words by length, most familiar first: what "possible" is counted from. */
@@ -141,7 +143,7 @@ export function buildSolo(
 
   const daily = new Set(schedulable(bank, false).map((w) => w.word));
   /** Turned down for the daily by hand, so not right for this either. */
-  const unfit = new Set([...vetoed, ...ODD, ...SAMPLES]);
+  const unfit = new Set([...vetoed, ...UNFIT]);
   const obvious = known.filter((w) => w.length >= OBVIOUS);
   const inside = (word: string) => obvious.filter((w) => w !== word && word.includes(w));
   const spare = Object.values(everyday)

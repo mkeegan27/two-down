@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatSeat, newSeatToken, newTeamId } from '@two-down/pair/server';
-import { mayProceed, type LimitEnv } from './limits';
+import { gamesCost, mayProceed, type LimitEnv } from './limits';
 
 /** A limiter that counts like Cloudflare's: a call passes while the count is under the limit. */
 function limiter(limit: number) {
@@ -69,6 +69,7 @@ describe('mayProceed', () => {
     const seats = `seat=${Array.from({ length: 20 }, seat).join('~')}`;
     for (const [path, method] of [
       ['/api/down-to-one/played', 'POST'],
+      ['/api/bot-game', 'POST'],
       ['/api/opening', 'GET'],
       ['/api/puzzle/2026-12-28', 'GET'],
       ['/api/join/some-code', 'GET'],
@@ -86,10 +87,8 @@ describe('mayProceed', () => {
     }
   });
 
-  it('counts a page of finished games for more than one', async () => {
-    const { env, live } = setup();
-    await mayProceed(request('/api/team/games'), env);
-    expect(live.counts.get('203.0.113.7')).toBe(8);
+  it('counts finished games by how many rooms are asked for them', () => {
+    expect([0, 1, 20].map(gamesCost)).toEqual([0, 1, 7]);
   });
 
   it('leaves word checks alone', async () => {

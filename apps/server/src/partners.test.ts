@@ -251,6 +251,9 @@ describe('a new friend', () => {
     const { link } = await sam.phone.invite();
     expect(await sam.phone.open(link)).toMatchObject({ own: true });
     expect(await app.open(link)).toMatchObject({ own: true });
+    // The hint they sent is there to see again, on both.
+    expect((await sam.phone.open(link)).hint).toMatchObject({ word: 'seat' });
+    expect((await app.open(link)).hint).toMatchObject({ word: 'seat' });
     await expect(app.join(link)).rejects.toThrow('403');
   });
 
@@ -394,6 +397,13 @@ describe('a partner you have', () => {
         expect(view.turns.length).toBeGreaterThan(0);
       }
     }
+    // A phone that has some of them is still told they're on the list, without their words.
+    const { games } = await sam.phone.known(team, [TODAY, 'extra-1']);
+    expect(games.map((g) => [g.id, g.view !== undefined])).toEqual([
+      ['extra-2', true],
+      [TODAY, false],
+      ['extra-1', false],
+    ]);
     await expect(alex.phone.past(team)).rejects.toThrow('401');
   });
 

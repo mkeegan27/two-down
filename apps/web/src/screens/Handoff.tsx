@@ -38,7 +38,8 @@ export function HandoffScreen() {
           I’m {next}
         </button>
       </div>
-      <GiveUp />
+      {/* Nobody is stuck before the first move. */}
+      {last && <GiveUp />}
     </main>
   );
 }

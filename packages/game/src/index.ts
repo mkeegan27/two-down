@@ -31,6 +31,7 @@ export function handSize(wordLength: WordLength): number {
 // Seats and dates come from the shared pair-play code; games and screens read them from here.
 export * from '@two-down/pair';
 export * from './best-hint.ts';
+export * from './bot.ts';
 export * from './calendar.ts';
 export * from './color.ts';
 export * from './down-to-one.ts';

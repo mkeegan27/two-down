@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { press, settle, startSample, startTurn, WIN } from './sample';
+import { press, SAMPLE, settle, startSample, startTurn, WIN } from './sample';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -13,6 +13,7 @@ async function expectNoAxeViolations(page: Page) {
 
 test('plays the sample game to 5 of 9 by keyboard alone', async ({ page }) => {
   await startSample(page);
+  await expect(page.getByRole('button', { name: 'Stuck? Reveal the words' })).toBeHidden();
   await expectNoAxeViolations(page);
 
   // Turn 1, Sam types HARE as a hint for Maya's word, HARVEST.
@@ -197,8 +198,13 @@ test('keeps your place after each letter, a refused word and backing out of a re
   await expect(page.getByRole('alert')).toHaveText('HVT isn’t in the word list.');
   await expect(page.getByRole('button', { name: 'Play HVT' })).toBeFocused();
 
-  await press(page, 'Back');
-  await press(page, 'Continue on one phone');
+  // Giving up is offered once a turn has been taken.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
+  await page.keyboard.type('hare');
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Maya' }),
+  ).toBeFocused();
   await press(page, 'Stuck? Reveal the words');
   await expect(
     page.getByRole('group', { name: 'Reveal both words and end this game?' }),
@@ -325,6 +331,47 @@ test('keeps every key on two rows when the word has 8 letters', async ({ page })
   await expectNoAxeViolations(page);
 });
 
+test('switching keyboards never stretches delete on its way', async ({ page }) => {
+  // With 8 letters, delete is two tiles wide in the hand, so it has the furthest to shrink.
+  await startSample(page, {
+    ...SAMPLE,
+    words: [
+      { word: 'countess', decoys: 'aghp' },
+      { word: 'relative', decoys: 'bfmo' },
+    ],
+  });
+  await startTurn(page, 'Sam');
+  await settle(page);
+
+  for (const to of ['Guess yours', 'Hint for Maya']) {
+    const icons = await page.evaluate(async (name) => {
+      const toggle = Array.from(document.querySelectorAll<HTMLElement>('.mode-toggle button')).find(
+        (b) => b.textContent === name,
+      );
+      toggle?.click();
+      // The new keyboard is in place by the next frame. Stop its keys there and step through.
+      await new Promise(requestAnimationFrame);
+      const icon = document.querySelector(
+        '.keyboard-layer:not(.keyboard-layer--idle) .key--delete svg',
+      );
+      const glides = icon?.parentElement?.getAnimations() ?? [];
+      return [0, 100, 150, 200, 300].map((ms) => {
+        for (const glide of glides) {
+          glide.pause();
+          glide.currentTime = ms;
+        }
+        const box = icon?.getBoundingClientRect();
+        return glides.length && box ? [Math.round(box.width), Math.round(box.height)] : null;
+      });
+    }, to);
+    expect(icons).toEqual(Array(5).fill([22, 22]));
+    await page.evaluate(() => {
+      for (const a of document.getAnimations()) if (a.playState === 'paused') a.finish();
+    });
+    await settle(page);
+  }
+});
+
 test('shuffles the tiles without touching the hint being spelled', async ({ page }) => {
   await startSample(page);
   await page.getByRole('button', { name: 'I’m Sam' }).tap();
@@ -441,6 +488,25 @@ const themes = [
 for (const { name, colorScheme, contrast } of themes) {
   test(`has no WCAG 2.2 AA violations on a turn in the ${name} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, contrast });
+    await startSample(page);
+    await page.getByRole('button', { name: 'I’m Sam' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeFocused();
+    await page.keyboard.type('hare');
+    await expectNoAxeViolations(page);
+  });
+}
+
+for (const { colorScheme, contrast } of [
+  { colorScheme: 'light', contrast: 'no-preference' },
+  ...themes,
+] as const) {
+  test(`has no WCAG 2.2 AA violations in carved wood, ${colorScheme}, contrast: ${contrast}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme, contrast });
+    await page.addInitScript(() => {
+      localStorage.setItem('2down:blocks', 'wood');
+    });
     await startSample(page);
     await page.getByRole('button', { name: 'I’m Sam' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sam’s turn' })).toBeFocused();

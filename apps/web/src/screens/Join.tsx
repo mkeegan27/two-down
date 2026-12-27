@@ -6,14 +6,17 @@ import { GoButton } from '../components/GoButton';
 import { HowToButton } from '../components/HowToButton';
 import { InAppWarning } from '../components/InAppWarning';
 import { FarSide, NearSide } from '../components/Table';
+import { TileRow } from '../components/TileRow';
 import { WaitingPage } from '../components/Waiting';
 import { describeKnowledge, describeRow, whatNext } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
+import { canShare, sendInvite } from '../lib/invite';
 import { knowledge } from '../lib/knowledge';
-import { openHint } from '../lib/motion';
+import { openHint, sendOff } from '../lib/motion';
 import { useNameField } from '../lib/name';
 import { STATE_OF } from '../lib/tile-state';
 import {
+  announce,
   answerInvite,
   closedInvite,
   goToStart,
@@ -70,7 +73,7 @@ export function JoinScreen() {
     if (!preview.from) return <BadLink />;
     return preview.taken ? <Taken from={preview.from} /> : <ExpiredLink from={preview.from} />;
   }
-  if (preview.own) return <OwnInvite />;
+  if (preview.own) return <OwnInvite code={code} preview={preview} />;
   return <JoinForm code={code} preview={preview} landing={preview !== known} />;
 }
 
@@ -328,16 +331,66 @@ function BadLink() {
   );
 }
 
-/** Opened by whoever sent it, often just to see what it looks like. It isn't used up. */
-function OwnInvite() {
+/**
+ * Opened by whoever sent it, often just to see what it looks like. It isn't used up, so they can
+ * send it from here, with the hint that's waiting in it.
+ */
+function OwnInvite({ code, preview }: { code: string; preview: InvitePreview }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const [sent, setSent] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { hint, name } = preview;
+  const theirs = preview.seat ?? 2;
+  const mine = partnerOf(theirs);
+
+  async function send() {
+    const names = { 1: null, 2: null, [mine]: preview.from };
+    const went = await sendInvite({ ...(hint && { hint }), names, seat: mine, invite: code });
+    // Closing the share sheet isn't a failure.
+    setFailed(!went && !canShare());
+    if (!went) return;
+    setSent(true);
+    announce(canShare() ? 'Invite sent.' : 'Invite copied.');
+    if (canShare()) void sendOff();
+  }
+
+  const label = canShare()
+    ? sent
+      ? 'Send it again'
+      : `Send to ${name ?? 'a friend'}`
+    : sent
+      ? 'Copied'
+      : 'Copy the invite';
   return (
-    <main class="screen setup">
-      <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-        This is your own invite
-      </h1>
-      <p class="lede">Send it to your partner. The game starts when they open it.</p>
-      <Leave />
+    <main class="screen setup table own-invite">
+      <BackButton onClick={leaveInvite} />
+      <FarSide {...(name && { name })} seat={theirs} rack="empty" />
+      <div class="table-middle">
+        {hint && <TileRow word={hint.word} colors={hint.colors} label="Your hint" />}
+        <h1 ref={headingRef} tabIndex={-1} class="screen-title">
+          This is your own invite
+        </h1>
+        <p class="muted">
+          {hint
+            ? `Your hint is waiting in it. It’s ${name ?? 'your friend'}’s turn as soon as they open it.`
+            : `Send it to ${name ?? 'your partner'}. The game starts when they open it.`}
+        </p>
+      </div>
+      <NearSide seat={mine} rack="full" />
+      <div class="table-actions">
+        {failed && (
+          <p class="status status--error" role="alert">
+            Couldn’t copy the invite. Try again.
+          </p>
+        )}
+        <button
+          type="button"
+          class="button button--primary button--big"
+          onClick={() => void send()}
+        >
+          {label}
+        </button>
+      </div>
     </main>
   );
 }
