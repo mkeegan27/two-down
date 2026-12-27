@@ -3,6 +3,7 @@ import { openLab } from '../lib/lab';
 import { FIRST_SOLO_WORD, loadSolo } from '../lib/storage';
 import { busy } from '../store';
 import { GoButton } from './GoButton';
+import { SoloMark } from './Mark';
 
 const GAME = '/down-to-one';
 
@@ -25,7 +26,6 @@ export const hasSoloWords = () => progress().words.length > 0;
 export function SoloRow() {
   const { words, next } = useMemo(progress, []);
   const play = () => void openLab(next ? `${GAME}/${next.id}` : `${GAME}/words`);
-  const count = `${words.length} ${words.length === 1 ? 'word' : 'words'}`;
   const library = (
     <button
       type="button"
@@ -42,13 +42,14 @@ export function SoloRow() {
       'A word game for one'
     ) : (
       <>
-        <span>{count}</span>
+        <span>Solo game</span>
         {library}
       </>
     );
 
   return (
     <section class="side-row solo-row" aria-labelledby="solo-title">
+      <SoloMark />
       <div>
         <h2 id="solo-title" class="side-row-title">
           Down to one

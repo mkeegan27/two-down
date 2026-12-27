@@ -11,3 +11,12 @@ export function Mark() {
     </span>
   );
 }
+
+/** The logo of Down to one: a single block of 2 Down's, with a 1. Shown beside the name. */
+export function SoloMark() {
+  return (
+    <span class="mark-square solo-mark" aria-hidden="true">
+      <b>1</b>
+    </span>
+  );
+}
