@@ -385,6 +385,10 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('button', { name: 'How to play' }).click();
   },
+  // The first pass, before anyone has moved.
+  handofffirst: async (page) => {
+    await startSample(page);
+  },
   handoff: async (page) => {
     await startSample(page);
     await play(page, 'Sam', 'hare');

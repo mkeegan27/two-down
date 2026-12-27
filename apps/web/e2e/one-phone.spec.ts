@@ -13,6 +13,7 @@ async function expectNoAxeViolations(page: Page) {
 
 test('plays the sample game to 5 of 9 by keyboard alone', async ({ page }) => {
   await startSample(page);
+  await expect(page.getByRole('button', { name: 'Stuck? Reveal the words' })).toBeHidden();
   await expectNoAxeViolations(page);
 
   // Turn 1, Sam types HARE as a hint for Maya's word, HARVEST.
@@ -197,8 +198,13 @@ test('keeps your place after each letter, a refused word and backing out of a re
   await expect(page.getByRole('alert')).toHaveText('HVT isn’t in the word list.');
   await expect(page.getByRole('button', { name: 'Play HVT' })).toBeFocused();
 
-  await press(page, 'Back');
-  await press(page, 'Continue on one phone');
+  // Giving up is offered once a turn has been taken.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
+  await page.keyboard.type('hare');
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pass the phone to Maya' }),
+  ).toBeFocused();
   await press(page, 'Stuck? Reveal the words');
   await expect(
     page.getByRole('group', { name: 'Reveal both words and end this game?' }),
