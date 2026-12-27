@@ -4,6 +4,7 @@ import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
 import { Keyboard, leaveNoFocus, ShuffleButton } from '../components/Keys';
 import { NotifyBell } from '../components/Notify';
+import { Robot } from '../components/Robot';
 import { TopBar } from '../components/TopBar';
 import { WaitingButton } from '../components/WaitingButton';
 import { useBoardMotion, WordPanel } from '../components/WordPanel';
@@ -120,6 +121,9 @@ function BothWords() {
       : waiting
         ? `${n[them]}’s turn`
         : 'Your turn';
+  // The bot is drawn where its name would stand alone.
+  const bot = withBot.value;
+  const partnerLabel = bot ? <Robot /> : n[them];
   // A guess only echoes what the hints proved: a letter in a pinned spot shows
   // green. Anything more would give the word away.
   const guessColors = Array.from(guessing, (letter, i) =>
@@ -151,7 +155,7 @@ function BothWords() {
         >
           {/* Keyed, so a new turn comes in with a little lift. */}
           <span key={title} class="turn-title-text">
-            {title}
+            {bot && waiting && !done ? <>{partnerLabel}’s turn</> : title}
           </span>
         </h1>
       </TopBar>
@@ -194,7 +198,7 @@ function BothWords() {
 
       <WordPanel
         id="theirs"
-        title={`${n[them]}’s word`}
+        title={<>{partnerLabel}’s word</>}
         owner={them}
         giver={me}
         size="small"
@@ -270,7 +274,7 @@ function BothWords() {
                 setMode('hint');
               }}
             >
-              Hint for {n[them]}
+              Hint for {partnerLabel}
             </button>
           </div>
         )}

@@ -83,7 +83,15 @@ export function ResultsScreen() {
   return (
     <main class="screen results">
       <BackButton onClick={goToStart} />
-      <GameResult view={v} names={n} live={live} date={viewDate.value} tag={tag} shared={daily} />
+      <GameResult
+        view={v}
+        names={n}
+        live={live}
+        date={viewDate.value}
+        tag={tag}
+        shared={daily}
+        bot={bot}
+      />
 
       {live && daily && (
         // Its line is there from the start, so nothing moves when the numbers come.
