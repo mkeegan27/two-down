@@ -4,7 +4,7 @@ import { knock } from '../store';
 /** What a tap is for something else on: a control, the space between the keys, or the menu. */
 const NOT_TABLE = 'button:not(.word-input), a, input, dialog, .controls, .game-menu';
 
-/** On two phones, a tap on the tiles or any empty space knocks for the partner, right where it lands. */
+/** On two phones, a tap on the tiles or any empty space knocks, right where it lands. */
 export function useKnocking(): void {
   useEffect(() => {
     // Safari on iPhone only sends a tap on plain page to an element that listens for it.
