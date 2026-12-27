@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Doing } from './GoButton';
 import { fetchUpdatesOpen, signUpForUpdates } from '../lib/api';
 import { unlessFull } from '../lib/describe';
-import { closeSheet, Sheet } from './Sheet';
+import { closeSheet, openSheet, Sheet } from './Sheet';
 import { PageLink } from './PageLink';
 
 /** Whether the site takes sign-ups, asked once per visit. */
@@ -71,7 +71,7 @@ export function UpdatesSignUp() {
         onClick={() => {
           setState('asking');
           setProblem(null);
-          sheet.current?.showModal();
+          openSheet(sheet.current);
         }}
       >
         Want more?
