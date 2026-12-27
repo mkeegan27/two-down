@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { openPage, type Page } from '../store';
+import { showPage, type Page } from '../store';
 
 /** A link to About or Privacy. A plain tap stays in the app, so the screen dissolves into it. */
 export function PageLink({
@@ -19,7 +19,7 @@ export function PageLink({
         // Opening it in a new tab or window is still the browser's to do.
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        openPage(page);
+        showPage(page);
       }}
     >
       {children}

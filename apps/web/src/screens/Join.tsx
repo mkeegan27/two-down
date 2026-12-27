@@ -308,7 +308,7 @@ function Taken({ from }: { from: string }) {
         doing="Dealing your tiles"
         onClick={() => {
           joinCode.value = null;
-          history.replaceState(null, '', '/');
+          history.replaceState(history.state, '', '/');
           void playWithSomeoneNew();
         }}
       >

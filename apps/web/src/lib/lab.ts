@@ -5,10 +5,10 @@
 
 import { signal } from '@preact/signals';
 import type { ComponentType } from 'preact';
-import { go, inLab } from '../lab/path';
+import { arrive, go } from '../lab/path';
 import { fetchSolo } from './api';
 import { hasSoloCopy, loadSolo, saveSolo } from './storage';
-import { announce, busy, goToStart, notice, screen } from '../store';
+import { announce, busy, notice, screen } from '../store';
 
 /** The lab, once it's here. */
 export const labPage = signal<ComponentType | null>(null);
@@ -44,10 +44,9 @@ export async function findScores(): Promise<void> {
   }
 }
 
-/** The browser's own back and forward, out of the lab and into it again. */
-export function watchLab(): void {
-  window.addEventListener('popstate', () => {
-    if (inLab() && labPage.value) screen.value = 'lab';
-    else if (!inLab() && screen.value === 'lab') goToStart();
-  });
+/** The browser went forward into the lab again. */
+export function reopenLab(): void {
+  if (!labPage.value) return;
+  arrive();
+  screen.value = 'lab';
 }
