@@ -1,14 +1,22 @@
 /**
  * The solo round: a taste of the game for someone who opens it alone. The
  * partner's part is written in advance. Two of their hints are already on the
- * table; you guess your word from those, then spell one hint for theirs.
+ * table; you guess your word from those, then spell one hint for theirs. If
+ * both went well, they solve theirs with it, and the round ends in a win.
  *
  * It's a real game under the real rules, on a puzzle of its own. Its words
  * aren't in the word bank, so the daily can never use them (a test checks),
  * and its decoys come from the same script as every other puzzle's.
  */
 
-import { applyMove, newGame, type GameState, type Move, type Puzzle } from '@two-down/game';
+import {
+  applyMove,
+  newGame,
+  secretFor,
+  type GameState,
+  type Move,
+  type Puzzle,
+} from '@two-down/game';
 
 export const SOLO_PUZZLE: Puzzle = {
   words: [
@@ -48,6 +56,21 @@ export function startSoloGame(): GameState {
 /** The word shown to a player who asked for it. It's still their move: the hint. */
 export function showSoloWord(state: GameState): GameState {
   return { ...state, solved: { ...state.solved, [YOU]: true } };
+}
+
+/**
+ * The partner's last move, once you've given your hint: they get their word from
+ * it, and the round is won like any other. Null when that wouldn't be earned,
+ * because you were shown your word or the hint has no letter of theirs.
+ */
+export function partnerSolves(state: GameState): GameState | null {
+  const guessed = state.turns.some((t) => t.kind === 'guess' && t.seat === YOU && t.correct);
+  const hint = state.turns.at(-1);
+  if (!guessed || hint?.kind !== 'hint' || hint.seat !== YOU) return null;
+  if (hint.colors.every((color) => color === 'grey')) return null;
+  const move: Move = { kind: 'guess', word: secretFor(state.puzzle, PARTNER).word };
+  const result = applyMove(withTurnFor(state, PARTNER), PARTNER, move, { isWord: () => true });
+  return result.ok ? result.state : null;
 }
 
 /** First your guess, then your hint, then it's over. */
