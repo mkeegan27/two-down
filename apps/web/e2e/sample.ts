@@ -4,6 +4,7 @@ import {
   currentSeat,
   newGame,
   viewFor,
+  type GameState,
   type PastGame,
   type Puzzle,
 } from '@two-down/game';
@@ -148,4 +149,25 @@ export function finishedGame(
     ...which,
     view: viewFor(state, 2, revealed),
   };
+}
+
+/**
+ * Puts the sample game on the phone as one with the bot, played as far as `turns`. The player
+ * solves DOLPHIN and goes first.
+ */
+export async function startBot(page: Page, turns: GameState['turns'] = [], first: 1 | 2 = 1) {
+  const fresh = newGame({ words: SAMPLE.words } as unknown as Puzzle, {
+    firstSeat: first,
+    maxTurns: null,
+  });
+  const game = { n: 1, state: { ...fresh, turns }, gaveUp: false };
+  await page.addInitScript(
+    (saved) => {
+      localStorage.setItem('2down:played', 'true');
+      localStorage.setItem('2down:learned', '["two-phones"]');
+      // Only the first time, so a reload finds the game as it was left.
+      if (!localStorage.getItem('2down:bot')) localStorage.setItem('2down:bot', saved);
+    },
+    JSON.stringify({ version: 2, game }),
+  );
 }

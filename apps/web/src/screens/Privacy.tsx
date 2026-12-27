@@ -33,7 +33,7 @@ export function PrivacyScreen() {
           tapped. We don’t keep either.
         </li>
         <li>
-          <strong>On one phone:</strong> your names and game stay on your phone.
+          <strong>On one phone, or with the bot:</strong> your names and game stay on your phone.
         </li>
         <li>
           <strong>Which puzzles you’ve had:</strong> a list under a random number, so you never get

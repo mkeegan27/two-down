@@ -10,6 +10,7 @@ import {
   type Turn,
 } from '@two-down/game';
 import { Tile } from '@two-down/ui';
+import { BOT_NAMES } from '../lib/bot';
 import { upper, type Names } from '../lib/describe';
 import { useFocusOnMount } from '../lib/focus';
 import { BestHintNod } from './BestHintNod';
@@ -60,7 +61,8 @@ export function GameResult({
         {order.map((s, row) => (
           <li key={s} style={{ '--row': row }}>
             <p class={`results-word-label seat-mark seat-mark--${s}`}>
-              {n[s]}’s word
+              {/* With the bot there's no name to go by. */}
+              {n[s] === BOT_NAMES[1] ? 'Your' : `${n[s]}’s`} word
               <span class="visually-hidden">: {upper(v.words[s] ?? '')}</span>
               {v.solved[s] ? (
                 <span class="visually-hidden">, solved</span>

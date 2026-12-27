@@ -25,6 +25,7 @@
     "puzzles:unlock": "pnpm --filter @two-down/wordbank unlock",
     "puzzles:samples": "pnpm --filter @two-down/wordbank samples",
     "puzzles:solo": "pnpm --filter @two-down/wordbank solo",
+    "puzzles:bot": "pnpm --filter @two-down/wordbank bot",
     "puzzles:preview": "pnpm --filter @two-down/wordbank preview",
     "metrics:link": "pnpm --silent --filter @two-down/admin metrics-link",
     "practice:key": "pnpm --silent --filter @two-down/admin practice-key"

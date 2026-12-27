@@ -42,6 +42,7 @@ import {
   submitMode,
   turnStep,
   view,
+  withBot,
 } from '../store';
 
 type Hint = Extract<Turn, { kind: 'hint' }>;
@@ -136,7 +137,7 @@ function BothWords() {
             ? 'Practice'
             : finishingYesterday.value
               ? 'Yesterday'
-              : extraNumber.value !== null && !inviteGame.value
+              : extraNumber.value !== null && !inviteGame.value && !withBot.value
                 ? 'Extra game'
                 : undefined
         }
@@ -270,7 +271,9 @@ function BothWords() {
         <Keyboard hinting={hinting} hand={v.hand} letters={mineFacts.letters} fresh={freshKeys} />
         <div class="controls-actions">
           {hinting && <ShuffleButton />}
-          {waiting && live && !practicing.value && <NotifyBell partner={n[them]} />}
+          {waiting && live && !practicing.value && !withBot.value && (
+            <NotifyBell partner={n[them]} />
+          )}
           {canPass(v, me) && !waiting && (
             <button
               type="button"

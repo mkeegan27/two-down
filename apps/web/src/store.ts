@@ -11,6 +11,9 @@
  *   server's game room, which sends this phone only its own view over a
  *   WebSocket and referees every move.
  *
+ * A game with the **bot** is played like one on two phones, with a room that
+ * runs on this phone in place of the server's (see `lib/bot-room.ts`).
+ *
  * There's also the **solo round**, a short taste of the game for someone who
  * opens it alone. It lives here and isn't saved (see `lib/solo.ts`).
  */
@@ -45,6 +48,7 @@ import {
   type Turn,
 } from '@two-down/game';
 import * as api from './lib/api';
+import { BOT_ID, BOT_PARTNER, botTeam, isBot, type BotGame } from './lib/bot';
 import * as compose from './lib/compose';
 import * as motion from './lib/motion';
 import {
@@ -75,12 +79,14 @@ import {
   saveStats,
   saveSeen,
   turnsSeen,
+  loadBotGame,
   loadDraft,
   loadGame,
   loadGuide,
   loadLearned,
   loadNames,
   loadPlayed,
+  saveBotGame,
   saveDraft,
   saveGame,
   saveGuide,
@@ -181,9 +187,24 @@ effect(() => {
 export const savedTeam = computed(() => teams.value?.[0] ?? null);
 /** The team picked on the start screen's "Playing with" chips; the saved partner until one is tapped. */
 const pickedId = signal<string | null>(null);
-export const homeTeam = computed<TeamInfo | null>(
-  () => teams.value?.find((t) => t.id === pickedId.value) ?? savedTeam.value,
+export const homeTeam = computed<TeamInfo | null>(() =>
+  pickedId.value === BOT_ID
+    ? botTeam(today.value, botNumber())
+    : (teams.value?.find((t) => t.id === pickedId.value) ?? savedTeam.value),
 );
+/** The last game with the bot, going or over. */
+const botGame = signal<BotGame | null>(loadBotGame());
+/** The one that's going, as the player sees it, or null. */
+export const botView = computed<PlayerView | null>(() => {
+  if (!botGame.value) return null;
+  const { state, gaveUp } = botGame.value;
+  const v = viewFor(state, BOT_PARTNER, gaveUp);
+  return isOver(v) ? null : v;
+});
+/** Which game with the bot is next: the one that's going, or a new one. */
+const botNumber = () => (botGame.value?.n ?? 0) + (botView.value ? 0 : 1);
+/** Whether the start screen is on the bot, whose games it needn't ask the server about. */
+const botPicked = computed(() => isBot(homeTeam.value));
 /** Whether this phone has ever been on a team or started a one-phone game. */
 const played = signal(loadPlayed());
 /** Someone opening the game for the first time: the start screen says what it is. */
@@ -222,11 +243,19 @@ export const teamsLoading = computed(() => teams.value === undefined && !teamsFa
 export const teamsUnknown = computed(() => teams.value === undefined && teamsFailed.value);
 /** It knows who, but not yet where their game stands: true while asking, false if that failed. */
 export const todayLoading = computed(
-  () => !!homeTeam.value && !todayViews.value.has(homeTeam.value.id) && !todayFailed.value,
+  () =>
+    !!homeTeam.value &&
+    !botPicked.value &&
+    !todayViews.value.has(homeTeam.value.id) &&
+    !todayFailed.value,
 );
 /** It couldn't find that out either. */
 export const todayUnknown = computed(
-  () => !!homeTeam.value && !todayViews.value.has(homeTeam.value.id) && todayFailed.value,
+  () =>
+    !!homeTeam.value &&
+    !botPicked.value &&
+    !todayViews.value.has(homeTeam.value.id) &&
+    todayFailed.value,
 );
 effect(() => {
   if (!teams.value) return;
@@ -261,6 +290,8 @@ export const practiceVisible = computed(
 );
 /** Whether the game being played is a practice game. */
 export const practicing = computed(() => playMode.value === 'live' && !!team.value?.practice);
+/** Whether it's a game with the bot. */
+export const withBot = computed(() => playMode.value === 'live' && isBot(team.value));
 /** Whether it's one an invite opened with, which counts like a day's. */
 export const inviteGame = signal(false);
 /** The team whose invite brought this phone to its first game, until it has taken a turn there. */
@@ -636,6 +667,7 @@ export function closePage(): void {
 export function goToStart(): void {
   if (location.pathname !== '/') history.replaceState(null, '', '/');
   notice.value = null;
+  if (withBot.value) leaveRoom();
   if (playMode.value === 'solo') {
     playMode.value = 'local';
     soloGame.value = null;
@@ -909,7 +941,7 @@ export function pickHomeTeam(teamId: string): void {
 
 /** Fetches where a team's game stands today, for the start screen. Quiet when offline. */
 export async function loadToday(teamId: string | undefined = homeTeam.value?.id): Promise<void> {
-  if (!teamId) return;
+  if (!teamId || teamId === BOT_ID) return;
   todayFailed.value = false;
   try {
     const { view, daily, yesterday, extra } = await api.fetchToday(teamId);
@@ -1067,11 +1099,13 @@ function keepTeams(all: readonly TeamInfo[]): void {
   teamsChecked = true;
   teams.value = all;
   if (all.length > 0) markPlayed();
-  // A practice game being played isn't among the teams; it stays the current one.
+  // A practice game being played isn't among the teams, nor is one with the bot. It stays the
+  // current one.
   const current = team.value;
-  team.value = current?.practice
-    ? current
-    : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
+  team.value =
+    current && (current.practice || isBot(current))
+      ? current
+      : (all.find((t) => t.id === current?.id) ?? all[0] ?? null);
 }
 
 /** The start screen's Try again, when it couldn't find out who this phone plays with. */
@@ -1092,6 +1126,10 @@ function selectTeam(teamId: string): void {
 
 /** Puts a fresh copy of a team in place, as the current team; a new one goes at the end. */
 function keepTeam(t: TeamInfo): void {
+  if (isBot(t)) {
+    team.value = t;
+    return;
+  }
   if (t.practice) {
     // Practice games are listed apart, newest first, and never among the teams.
     const p = practice.value ?? { unlocked: false, games: [] };
@@ -1354,6 +1392,10 @@ export async function copyLink(): Promise<void> {
  */
 export async function playTogether(teamId?: string, day: string | null = null): Promise<void> {
   notice.value = null;
+  if (teamId === BOT_ID) {
+    await playBot();
+    return;
+  }
   const wanted = teamId ?? team.value?.id ?? savedTeam.value?.id;
   // The one this phone knows is going opens by its number, as in `playExtra`.
   const known = teams.value?.find((t) => t.id === wanted);
@@ -1665,6 +1707,10 @@ export function playPractice(teamId: string): void {
 export async function playExtra(teamId = team.value?.id): Promise<void> {
   if (!teamId || busy.value) return;
   notice.value = null;
+  if (teamId === BOT_ID) {
+    await playBot();
+    return;
+  }
   // The one this phone knows is going opens by its number. The partner may have just finished it,
   // and asking the server for the one that's going would then start another, with the win unseen.
   const known = teams.value?.find((t) => t.id === teamId);
@@ -1704,6 +1750,57 @@ function openExtra(t: TeamInfo, n: number): void {
   enterRoom(t, t.today, n);
 }
 
+// The bot.
+
+/** Opens the game with the bot that's going, or deals another. */
+export async function playBot(): Promise<void> {
+  if (busy.value) return;
+  leaveResults();
+  leaveRoom();
+  const from = screen.value;
+  notice.value = null;
+  busy.value = true;
+  try {
+    const { dealBotGame, openBotRoom } = await import('./lib/bot-room');
+    if (screen.value !== from) {
+      busy.value = false;
+      return;
+    }
+    const playing = (botView.value && botGame.value) ?? dealBotGame(botNumber());
+    markPlayed();
+    batch(() => {
+      keepBotGame(playing);
+      pickHomeTeam(BOT_ID);
+      soloGame.value = null;
+      dropOpening();
+      team.value = botTeam(today.value, playing.n);
+      playMode.value = 'live';
+      roomDate.value = today.value;
+      extraNumber.value = playing.n;
+    });
+    // Stays busy until the game opens.
+    socket = openBotRoom(playing, {
+      today: today.value,
+      onMessage: onRoomMessage,
+      onStatus: onSocketStatus,
+      onChange: keepBotGame,
+      onTrouble: () => {
+        moveInFlight = false;
+        busy.value = false;
+        refuse('network');
+      },
+    });
+  } catch {
+    busy.value = false;
+    notice.value = 'Couldn’t open the game. Check your connection and try again.';
+  }
+}
+
+function keepBotGame(next: BotGame): void {
+  botGame.value = next;
+  saveBotGame(next);
+}
+
 // Two phones: the game room.
 
 /**
@@ -1741,6 +1838,8 @@ function enterRoom(t: TeamInfo, day = t.today, extra: number | null = null): voi
 function leaveRoom(): void {
   socket?.close();
   socket = null;
+  // The bot is only the current team while its game is up.
+  if (isBot(team.value)) team.value = savedTeam.value ?? (teams.value ? null : undefined);
   roomDate.value = null;
   extraNumber.value = null;
   inviteGame.value = false;
@@ -1834,7 +1933,7 @@ effect(() => {
 effect(() => {
   const v = liveView.value;
   const t = team.peek();
-  if (!v || !t || t.practice) return;
+  if (!v || !t || t.practice || isBot(t)) return;
   if (extraNumber.peek() !== null) {
     extraViews.value = new Map(extraViews.peek()).set(t.id, v);
     return;

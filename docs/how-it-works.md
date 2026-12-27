@@ -115,6 +115,16 @@ The game follows the phone, and the menu can pin light or dark (`apps/web/src/li
 
 The menu also picks what the blocks are made of: plain, or carved wood. Wood has a light and a dark side of its own, so it goes with either theme, and it opens out from the option tapped in the same way. It's only paint, laid over the plain look by `data-blocks='wood'` on the page: the shared parts are in `packages/ui/src/wood.css`, and 2 Down's own in `apps/web/src/styles/wood.css`. The grain pictures download only once wood is picked or the menu is opened. The choice stays on the phone, and `public/theme.js` puts it on before the first paint.
 
+## Games with the bot
+
+Someone on their own can play whole games with a bot. It's a choice beside your partners on the start screen, and the end of the solo round offers it too. It's a game like any other: 6 letters each, taking turns, with the same tiles, hints and win. The bot thinks for a moment, puts its letters down one at a time as blank blocks, and knocks back if you knock. It goes first in every other game.
+
+**How it plays** (`packages/game/src/bot.ts`). It gets the same view a person in its seat would, without its own word in it. Of the words that fit its hints, only some come to mind: familiar ones sooner, and more as letters fall into place. It guesses once one stands out, so now and then it misses. It never guesses from a single hint unless that placed four letters. Its hints are the best of a handful it thinks of, and never put more than three new letters in place at once. Against a simulated typical player it needs 2 to 5 hints for its word, most often 3, and the pair solves both in about 8 turns. Everything it does follows from the game's number, so a game picked up later has the same bot in it.
+
+**Where it's played** (`apps/web/src/lib/bot-room.ts`). All on the phone. The room answers with the same messages as the server's, so the screens don't know the difference, and only the words you play go to the server, to be checked. The phone keeps the last game (`loadBotGame` in `storage.ts`), so a new phone starts over. Leave during the bot's turn and it plays on, unless that would win the game. These games count toward no stats, streaks or metrics and have no share card.
+
+**Its words** (`tools/wordbank/src/bot.ts`, in `data/bot.json`). There are 50 games, and then they come round again. No real game or other solo game can use their words. Yours are ones the daily turned down for having a big part of themselves spelled by their own letters, which the bot won't play. The bot's are ones the daily has no use for, like plurals and past tenses.
+
 ## Down to one
 
 A game for one player (`/down-to-one`). You see a word, and thousands of everyday words are possible. Each hint you give for it rules out the words its colors don't fit. Get down to one in as few hints as you can. You can use any letters, not just a partner's tiles, in hints of any length. Every word has at least one hint that does it alone. The words have 6 to 8 letters, and no familiar word inside to give away as a hint. About one in six does have one, and there it's off limits: no START for STARTS. After every second word comes one of the daily's, oldest first, once everyone has had 3 full days since it was played (`/api/played`). The rest are ones the daily never uses (`tools/wordbank/src/solo.ts`).

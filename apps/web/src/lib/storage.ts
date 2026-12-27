@@ -1,7 +1,7 @@
 /**
  * What the one-phone game keeps on the device: today's game, so a reload or
  * a locked phone doesn't lose it, and the two players' names. Nothing leaves
- * the phone. A two-phone game lives on the server; the phone keeps only its
+ * the phone. A game with the bot is kept the same way. A two-phone game lives on the server; the phone keeps only its
  * seat cookie, which no script can read, the hint or guess being tried out, and
  * what the start screen, stats and list of games last showed. Scores in Down to one are on
  * the server too, with a copy here so they're there right away.
@@ -16,6 +16,7 @@ import type {
   TeamInfo,
 } from '@two-down/game';
 import type { TodayGames } from './api';
+import type { BotGame } from './bot';
 import type { Draft } from './compose';
 import type { Names } from './describe';
 
@@ -85,6 +86,18 @@ export function clearGame(date: IsoDate): void {
   } catch {
     // Nothing to clear.
   }
+}
+
+const BOT_KEY = `${PREFIX}bot`;
+
+/** The last game with the bot, going or over. */
+export function loadBotGame(): BotGame | null {
+  const saved = read(BOT_KEY) as { version: number; game: BotGame } | null;
+  return saved?.version === VERSION ? saved.game : null;
+}
+
+export function saveBotGame(game: BotGame): void {
+  write(BOT_KEY, { version: VERSION, game });
 }
 
 /** A hint and a guess being tried out in a two-phone game, kept while waiting for the partner. */

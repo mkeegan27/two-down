@@ -1,0 +1,778 @@
+{
+ "games": [
+  {
+   "words": [
+    {
+     "word": "shower",
+     "decoys": "abct"
+    },
+    {
+     "word": "liking",
+     "decoys": "estw"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "spinal",
+     "decoys": "cdot"
+    },
+    {
+     "word": "tuning",
+     "decoys": "aers"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "button",
+     "decoys": "acdi"
+    },
+    {
+     "word": "rugged",
+     "decoys": "cfot"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "factor",
+     "decoys": "demp"
+    },
+    {
+     "word": "allied",
+     "decoys": "gnrt"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "iconic",
+     "decoys": "adel"
+    },
+    {
+     "word": "posing",
+     "decoys": "ertu"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "triple",
+     "decoys": "bmou"
+    },
+    {
+     "word": "typing",
+     "decoys": "losu"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "kindle",
+     "decoys": "ampt"
+    },
+    {
+     "word": "hiding",
+     "decoys": "beow"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "status",
+     "decoys": "clno"
+    },
+    {
+     "word": "bodily",
+     "decoys": "aepr"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "maiden",
+     "decoys": "cort"
+    },
+    {
+     "word": "cities",
+     "decoys": "adpr"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "tender",
+     "decoys": "apuv"
+    },
+    {
+     "word": "hiring",
+     "decoys": "celo"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "closet",
+     "decoys": "aimp"
+    },
+    {
+     "word": "losing",
+     "decoys": "artu"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "mighty",
+     "decoys": "acov"
+    },
+    {
+     "word": "airing",
+     "decoys": "opvy"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "matter",
+     "decoys": "dnow"
+    },
+    {
+     "word": "baking",
+     "decoys": "elru"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "treaty",
+     "decoys": "blnu"
+    },
+    {
+     "word": "coping",
+     "decoys": "efrt"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "verbal",
+     "decoys": "gitu"
+    },
+    {
+     "word": "copies",
+     "decoys": "ablr"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "bought",
+     "decoys": "aemn"
+    },
+    {
+     "word": "duties",
+     "decoys": "alnr"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "fellow",
+     "decoys": "inrt"
+    },
+    {
+     "word": "wiring",
+     "decoys": "cemo"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "dollar",
+     "decoys": "eimt"
+    },
+    {
+     "word": "tapped",
+     "decoys": "brsu"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "bottom",
+     "decoys": "ader"
+    },
+    {
+     "word": "rising",
+     "decoys": "bcou"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "sector",
+     "decoys": "ailp"
+    },
+    {
+     "word": "daring",
+     "decoys": "klos"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "signal",
+     "decoys": "ertu"
+    },
+    {
+     "word": "mapped",
+     "decoys": "frsu"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "change",
+     "decoys": "dlos"
+    },
+    {
+     "word": "begged",
+     "decoys": "nort"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "makeup",
+     "decoys": "hiln"
+    },
+    {
+     "word": "boring",
+     "decoys": "ampt"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "modern",
+     "decoys": "acit"
+    },
+    {
+     "word": "hoping",
+     "decoys": "aely"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "ballot",
+     "decoys": "impr"
+    },
+    {
+     "word": "adding",
+     "decoys": "oprt"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "singer",
+     "decoys": "optu"
+    },
+    {
+     "word": "waking",
+     "decoys": "celo"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "though",
+     "decoys": "aces"
+    },
+    {
+     "word": "filing",
+     "decoys": "eosw"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "finale",
+     "decoys": "cdrt"
+    },
+    {
+     "word": "raging",
+     "decoys": "klos"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "rabbit",
+     "decoys": "eghn"
+    },
+    {
+     "word": "summed",
+     "decoys": "alpt"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "course",
+     "decoys": "blmw"
+    },
+    {
+     "word": "during",
+     "decoys": "emow"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "broken",
+     "decoys": "cgis"
+    },
+    {
+     "word": "relies",
+     "decoys": "agmt"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "poetry",
+     "decoys": "adil"
+    },
+    {
+     "word": "hiking",
+     "decoys": "ostu"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "golden",
+     "decoys": "acit"
+    },
+    {
+     "word": "simply",
+     "decoys": "afru"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "hungry",
+     "decoys": "amot"
+    },
+    {
+     "word": "ladies",
+     "decoys": "cnrt"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "colony",
+     "decoys": "adem"
+    },
+    {
+     "word": "always",
+     "decoys": "eopr"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "severe",
+     "decoys": "imot"
+    },
+    {
+     "word": "drying",
+     "decoys": "elos"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "dental",
+     "decoys": "opsw"
+    },
+    {
+     "word": "copied",
+     "decoys": "ahmr"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "urgent",
+     "decoys": "aimp"
+    },
+    {
+     "word": "canned",
+     "decoys": "iklw"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "pillow",
+     "decoys": "aent"
+    },
+    {
+     "word": "making",
+     "decoys": "delp"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "creepy",
+     "decoys": "alnt"
+    },
+    {
+     "word": "ending",
+     "decoys": "orst"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "fought",
+     "decoys": "aemn"
+    },
+    {
+     "word": "bodies",
+     "decoys": "acnr"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "resign",
+     "decoys": "ablu"
+    },
+    {
+     "word": "flying",
+     "decoys": "eosw"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "museum",
+     "decoys": "cnot"
+    },
+    {
+     "word": "dipped",
+     "decoys": "ahsu"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "single",
+     "decoys": "adho"
+    },
+    {
+     "word": "fading",
+     "decoys": "elou"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "dealer",
+     "decoys": "bgno"
+    },
+    {
+     "word": "biting",
+     "decoys": "elsu"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "listen",
+     "decoys": "amov"
+    },
+    {
+     "word": "asking",
+     "decoys": "epry"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "driver",
+     "decoys": "abct"
+    },
+    {
+     "word": "spying",
+     "decoys": "bdeo"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "monkey",
+     "decoys": "alpr"
+    },
+    {
+     "word": "pinned",
+     "decoys": "clot"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "holder",
+     "decoys": "bikt"
+    },
+    {
+     "word": "relied",
+     "decoys": "agpt"
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "word": "corner",
+     "decoys": "ahps"
+    },
+    {
+     "word": "coding",
+     "decoys": "aekt"
+    }
+   ]
+  }
+ ],
+ "knows": [
+  {
+   "zipf": 7.7,
+   "words": "the"
+  },
+  {
+   "zipf": 7.4,
+   "words": "and"
+  },
+  {
+   "zipf": 7,
+   "words": "for that you"
+  },
+  {
+   "zipf": 6.9,
+   "words": "with"
+  },
+  {
+   "zipf": 6.8,
+   "words": "this was"
+  },
+  {
+   "zipf": 6.7,
+   "words": "are have not"
+  },
+  {
+   "zipf": 6.6,
+   "words": "but from"
+  },
+  {
+   "zipf": 6.5,
+   "words": "all can his one they will your"
+  },
+  {
+   "zipf": 6.4,
+   "words": "about has just like more out what when"
+  },
+  {
+   "zipf": 6.3,
+   "words": "been get had her new people she their there time were which who would"
+  },
+  {
+   "zipf": 6.2,
+   "words": "also how now other some them"
+  },
+  {
+   "zipf": 6.1,
+   "words": "after any could first good him into its know make only our over see than then think two"
+  },
+  {
+   "zipf": 6,
+   "words": "back because being day did even here may most much need really right said should these too very want way well where work year years"
+  },
+  {
+   "zipf": 5.9,
+   "words": "before down going got great last life made many never off say still take those through while why world"
+  },
+  {
+   "zipf": 5.8,
+   "words": "always around best better between both come every find help high home little long look love man old part same since state such three use used"
+  },
+  {
+   "zipf": 5.7,
+   "words": "again against another big does during each end ever family feel found game give house keep might must next own place please put school show sure team thing things under without"
+  },
+  {
+   "zipf": 5.6,
+   "words": "already anything away business called care case city company days doing done few free getting god group having however left let looking lot money name night nothing number person play public real second set someone start system thought times today top until week women"
+  },
+  {
+   "zipf": 5.5,
+   "words": "actually area bad based believe black call came car change children country enough everyone face far five four full general hard head job kind later law less line live makes making maybe mean men music national once open order party per point power read run says season seen service side small states stop story support tell thank though together told took try trying united using war water went white whole working yes yet"
+  },
+  {
+   "zipf": 5.4,
+   "words": "able ago air almost along anyone become bit body book cause class close comes coming control course court death due early else fact food friend friends games girl given guy guys half hand happy health history hit hope hours human idea john known large least level local looks lost matter means members mind months move needs news nice office often others past pay playing possible post pretty probably problem question remember research room saying series several single social south started taking talk thanks true video wait wanted win within woman wrong yeah young"
+  },
+  {
+   "zipf": 5.3,
+   "words": "across act action age although among art ask asked baby behind bring building buy chance check child clear college current data deal easy either example father final fire form former front fun further future gave gets heard heart himself kids late leave light list living low major march market media meet million minutes month morning myself near north outside phone plan players police process program quite rather ready reason red report saw self services short six son song soon special stay street students study taken talking third turn type watch west whether word words works yourself"
+  },
+  {
+   "zipf": 5.2,
+   "words": "above account added alone answer areas average bank became bill board books boy break brought center certain church club common cool cost county couple cut date dead design died director east energy english event exactly eyes field fight film finally fine force girls giving goes gold gone ground guess hands happen happened hear held higher hold hot hour include industry inside instead interest issue issues killed king knew land lead learn likely longer main medical meeting member middle military miss moment mother movie needed original parents park perfect period personal played player points policy position present press price private problems project provide received record rest result results return rights road role running security seems sense sent sex share shot shows similar site society sorry sound source space star strong summer takes term test thinking total town training tried usually value view wants weeks wife wish won worked worth"
+  },
+  {
+   "zipf": 5.1,
+   "words": "access add amazing amount army article attack august base bed began below blood blue born brother built cannot career central changed changes chief china choice code complete continue council cover crazy created cup daily damn daughter decided decision deep die dog door drive earth eat economic election enjoy entire events evidence fall fast federal feeling felt figure follow followed football foreign forget forward french goal green groups hair hate hell hey hospital huge increase involved itself key kill knows language league led legal listen lives looked lord lose loss lower mark match met missing model modern mom natural offer official oil okay ones page paid paper parts pass perhaps pick picture poor popular practice property quality race range rate reading related release released review risk round rules safe save schools science sea seem send serious seven sign simple simply sir size sleep staff stage stand starting step stuff style success super systems table tax ten terms title towards trade trust truth turned union upon various version voice vote waiting walk ways whatever whose writing written"
+  },
+  {
+   "zipf": 5,
+   "words": "ability addition agree ahead album allow allowed anti asking ass author ball beat beyond box boys brown build calling campaign capital card cases centre century charge claim clean coach cold computer consider contact content costs create credit cross culture dad dark designed despite district double drop earlier effect eight episode except expect expected extra eye fair fans favorite fear feet female fit focus forces funny gas german gives global goals growth gun happens heavy hotel husband ice included includes income island jobs join judge justice kept kid lady leader leading leaving letter levels limited lines link loved manager married material message miles mine minister minute moved movement moving named nature nearly network nobody normal note numbers officer pain peace percent photo piece places plans plus positive posted pressure previous product products provided quick quickly radio recent recently region regular reported required respect response river rock safety sale sales scene search section seeing sell shall sister sold sort sounds speak specific speed spend spent standard station store stories straight student studies subject sun teams text tomorrow tonight tour track train travel unit unless via visit wall watching weight welcome western wide winning workers wow write wrote"
+  },
+  {
+   "zipf": 4.9,
+   "words": "accept active activity actual address advice agency analysis annual anymore anyway appear approach attempt avoid award awesome band bar basic battle beach biggest block bought brain broke broken calls camera cancer captain carry cars cash catch caught caused cell channel choose civil claims clearly closed coast coffee color comment comments compared complex congress contract crime damage dance defense degree details direct directly disease distance division doctor doubt dream drink driving drug easily eating economy effects effort ended evening exchange explain families fan fat features feels fell fighting finding finish finished fish flight floor foot freedom fully gay glad glass grand greater grow growing hall heat helped highest highly holding holy hurt image imagine impact japan killing lack largest latest laws learned learning library lived located location losing lots luck machine majority male marriage mass master meaning meant mission mobile multiple murder names nation nine none northern notice offered officers older opened opening opinion overall parties passed patients peter physical pictures placed planning plant politics pop powerful prices primary prior pro produced programs protect purpose putting queen ran rates reach reached reality reasons receive records reports rich ride royal rule screen seconds secret senior serve ship shop showed showing shown sick signed sit sitting skin slow smith speaking species speech sports spot spring standing stars status stock stupid supposed sweet teacher telling texas theory thus touch traffic tree trial trip truly trump types uses walking wear wearing weather weekend whom winter wonder worse worst"
+  },
+  {
+   "zipf": 4.8,
+   "words": "acting actions adult agent agreed aid airport alive animal animals apart appeared appears apple apply arms arrived artist aware bag balance basis beauty becomes becoming begin believed benefit benefits bet billion birth birthday boss bottom brand bridge budget bus busy buying camp cards carried cast cat cells cent chairman changing cities classes click concept copy corner correct count covered criminal critical cultural dear decide demand develop digital dinner dogs dollars draw dress driver drugs dude easier eastern edition efforts ends engine enter estate existing failed faith famous farm fashion feature fellow fifth file firm fix fly follows forced fourth frank fresh function fund gain garden gift grade greatest guide handle healthy hearing helping herself hill horse host housing ideas images improve indeed items jack joe journal keeping knowing labor lake larger leaders leaves length lie liked louis lucky magic managed map memory mental metal method mid mike missed mostly mouth movies nations negative neither net nor notes onto option owned owner paris partner patient paying photos plays possibly prevent prime prison produce profile progress projects proud prove provides pull push raise raised rare realize remain remains removed request require returned ring rise roll rose runs sad scale score seat seemed selling senate separate served setting sexual shooting shut silver skills slightly smaller smart software solution somebody songs soul sources southern spirit spread square starts stick stone stopped strength suggest supply surface surprise target tells thinks thoughts throw till tom totally tough treat trouble turns twice twitter unique units users van variety vehicle videos views village violence volume wake waste weapons wedding weird wild wind window winner wood worry yours youth"
+  },
+  {
+   "zipf": 4.7,
+   "words": "abuse accepted accident accounts actor adding advance advanced affairs afraid allows ancient angry anywhere appeal applied arm articles artists arts attacks attorney audience awards banks bay bear beer behavior ben bigger boat bodies border boston breaking bringing brothers capacity chain chair chapter charges cheap citizens classic climate closer clothes combined command concern contains cook core creating crew crowd cute dating debt device discuss domestic download drama drinking dropped dry duty edge electric elements ending enemy ensure entered entirely entry equal era evil excited exercise exist express factor facts failure fake falling feed feelings festival figures filled finance fixed flat flow flying focused forest forever formed forms fox fuel funds golden governor grant grew grown guard guns harry heads hello helps henry hero hits hole holiday homes honest honestly honor hoping houses hundred identity ill illegal initial injury intended internal iron issued jersey joined joint joke jones journey jump keeps kick kitchen labour laugh launch lawyer leads lee leg legs letters liberal lies likes limit links listed loan lovely loves lunch lying mad magazine mail maintain martin massive matters max measure measures medicine mention methods milk minimum mistake mix models moon mountain museum native noted nuclear numerous ocean offers options ordered orders owners pack pair path payment perform picked pieces plane planet planned plants platform plenty policies pool port posts powers prepared presence prince profit promise proof proper proposed pulled purchase quarter quiet rain ray reaction recorded reduce regional religion remove requires revealed route saved schedule sector selected session sets shape shared sharing shoes shoot shopping sides signs sites sky smoke snow soft soldiers solid spending split sport squad stated steel steps storm strategy streets stress strike stuck studio sub suddenly sugar suit supreme survey task taste taught taxes tea teach teachers teaching terrible testing tests tired toward transfer treated trees turning twenty update upper urban useful user valley values vice victory walked warm watched weak web willing windows wine wins writer yellow younger zone"
+  },
+  {
+   "zipf": 4.6,
+   "words": "academic academy accurate achieve acts admit adults affect affected afford agents aircraft alcohol allowing amazon answers anybody approved argument armed arrest arrested aside assembly assets assume attend attitude ban begins bell besides bird birds blame blow bob bomb bond bottle bowl branch brazil bright brings bunch button capable carbon careful carrying category catholic causes champion charged chat cheese chemical chicken chose chosen circle claimed combat concerns concert conflict consumer context counter coverage crash cream creation creative crisis crown cry crying customer cutting cycle danger dealing deals debate decades declared defined deliver delivery depth deputy describe deserve desire detail devices diet directed dirty display doctors dollar don draft drawing dreams drivers drunk dying earned editor elected empty enjoyed error escape examples excuse expert extended extreme faces facility factors factory fail falls false familiar faster fault favor fields fill films finds fired flag flowers folks forgot frame friendly fruit funding gender giant golf goods grace granted guest guilty hang harder headed heaven holds humans hundreds identify improved index info inspired instance interior item jail joy kingdom kiss ladies laid lane largely latter laughing launched lay lights load mainly manner markets matches mate matt maximum mayor meat medium mess mile millions mining ministry minor mixed mode moments motion moves navy nearby neck nick noise normally noticed novel object obvious occurred offering opposite orange origin pacific pages painting panel papers parent partners passing pattern phase plate pleasure plot prefer pregnant premier prepare prize promote properly pure random realized recovery reduced referred register relevant relief remained rent replace replaced republic reserve retail returns revenue reviews rice roads roof rooms row rural salt sat saving scared scenes scheme scored secure seek seeking sees senator sending sentence serving severe shame shares shift ships shirt shots signal singing sleeping slowly smile solo somewhat spoke stadium stands staying stood storage stores strange stream stronger struggle suicide suppose surely surgery switch talent talked talks tank teeth tend theme thousand threat ticket tickets tight tiny tip tips tony tool tools trading trained troops truck turkey typical unable universe unlike updated upset usual vehicles victim victims vision voted votes voting wales walls warning wars wave weekly whenever wing worried writers yard zero"
+  },
+  {
+   "zipf": 4.5,
+   "words": "absolute accused achieved acid actress admitted adopted aged agencies ages aim alan angel anxiety approval argue aspects attached attacked attempts attended audio authors auto awful babies balls barely bars baseball bathroom battery bedroom belief bible bike bills blind bone bonus bound bread breaks breath brief broad burn burning bush cabinet cable cake calm campus cap castle cats causing chamber chances charity chart checked chest choices circuit client clients clinical closely closing clothing cloud clubs coal colorado colors colour comedy compare conduct confused constant contain contest contrast cooking courses courts covering covers curious dancing dates deaths debut decade defeat defence defend degrees depends destroy detailed divided document doors drawn drew driven duke dumb earn egg eggs element empire employee engaged engineer entitled everyday exact exciting exists experts exposed extent external faced facing fairly fantasy fed fee fees filed files finals finger fingers fishing flash ford formal format formula fort fought founded founder gained gallery gang gap gate gear gotten grab graduate gray greek grey gross guitar haha hanging hardly harm hat heading heavily height hidden hide highway hills hip historic hitting hong horses hungry hunt ignore inch incident informed injured inner innocent invited islands jews joining jordan joseph junior jury killer kinds lesson lets letting lewis license lift limits linked loans lock loose losses loud loving mac machines manage managers marine marked marks math meal meetings memories messages miller minds mirror mistakes monster monthly moral motor mount musical mystery networks nights nose objects obtained occur offices operate opposed package paint palace pants parking passes payments peak penalty pet phones pilot pink plastic pocket pointed portion pounds poverty pride princess print promised proposal protein protest proved province purposes puts quit quote racing railway rating raw reaching refer reform refused regions relative repeat reply rescue respond rid riding rising rolling roman rough rush sample seasons seats select semi server sessions sharp shipping shock shortly shoulder shower sight silence silent sing singer smell smoking soccer solar soldier somehow sons sought soviet speaker spoken stable stations stayed steam strongly studied suffer suffered suggests superior supplies survive suspect swear symptoms tall tears temple tested theatre therapy thick thin threw tie tied tone tons topic tower tracks trail trend trick tries ultimate uncle unknown unusual valuable vast violent visited visitors visual voters wanting wash waters wealth weapon wet wheel widely wise witness woods yards"
+  },
+  {
+   "zipf": 4.4,
+   "words": "abroad acquired actors adds alleged alliance alright amounts android anger angle anna annoying argued arrival arrive asks asleep aspect assault assigned assist assumed avenue awarded badly bags bands banking banned bath beating begun behalf believes belong belt bench berlin bid bishop blocks boost boring bother breast bro buddy bureau buried butter bye cant capture captured cares carter centers cents ceremony channels charlie chase checking citizen cleaning clock coat collect colonel comfort comic commerce commonly compete concrete confirm connect consent consists controls cop copies cops cotton cousin crack crap creek cricket crimes critics crossed crystal currency custom cuts daddy damaged dean decent deck decline deeply delay demands denied desert designer designs desk diamond dies disaster discount discover diseases divorce doc downtown dozen dragon dramatic dressed drinks drove dust dutch ear ears elite emotions employed enemies engage engines enjoying entering entrance epic episodes equally exit expand explains exposure fallen fancy farmers fate featured females fiction figured findings firms fitness flower foods forth forum fraud funeral gaming gene genuine ghost gifts glory gods gorgeous grass grateful grounds guests gym handed handling hearts helpful hence heritage heroes hire hired hockey holes honey honour hook hop hopes horrible horror hunter hunting ideal idiot illness inches indicate injuries input insane intense jane jay jean jimmy johnny josh judges juice kelly keys kicked kings kit knife knock lab label landing lands lately lawyers layer leather legacy legend lessons lifetime lips liquid lists locked log logic lowest luxury lyrics makeup managing maps marry masters medal meets memorial merely mill mini minority monitor mood morgan mortgage mum muscle nah naked narrow nervous newly nowhere nurse observed obtain occasion odd opens operated opinions ordinary organic ought outcome output oxford pace painted pan passion patterns pen persons physics picking pitch pizza plain pleased poetry poll pope posting pot pray prayer presents printed priority privacy producer profits pulling pushed pushing races racist rail raising rank ranked rapid rarely ratio readers rear recall reducing reflect refuse regard regret rejected remind remote removal rep repair reporter resident resort resource resulted retired reveal reverse risks rob rocks roger roles romantic root roughly routine rugby saint sake salary sand savings scary sciences scores scoring script sections seed sept sequence serves settle settled sexy shadow shaped sheet shell signing silly sin singles sisters sixth skill smooth soil solve speaks spell spin stages steal stolen stomach stops stretch string strip struck studying styles subjects suck sucks sudden suitable summary supports survival swimming sword tag tape tear tennis theater thirty tho thread throwing thrown ties titles tongue towns trans trash tube twelve ugly ups vacation valid versions victoria virgin virus visible visiting vital voices wage walker ward waves welfare whereas whilst whoever wings winners wire wishes wolf worker writes yep"
+  },
+  {
+   "zipf": 4.3,
+   "words": "absence acted ads affair agenda aids aimed alarm alert alien allies alpha amongst angels anime announce answered apparent arena arguing arranged arsenal asshole ate athletes auction autumn awkward backed bang bass bat bears beast beef beliefs billy bite blast blocked bloody blues boards boats bold bonds bones boom boots borders bow boxes brands brave breathe brick bull burned butt calendar cameras candy cape carrier chaos checks chip choosing churches cited claiming clay clip coaches coaching coins colleges column commit composed con concepts convince cooper copper corps counting counts couples courage craft creates credits crossing crucial cure dare darkness database dated dawn deeper default define del density deny derived deserves devil dialogue disabled disorder dispute distinct domain drag drives dropping drops dual duties dynamic earnings ease edit edited editing educated eligible emperor enable enormous equality equipped equity errors estimate ethnic eve exam executed existed expanded expenses explore extend faculty failing fails fame favour feedback feeding fewer fifty fighter filter firing fiscal fits fleet flood focusing fool footage forgive fortune foster frequent frozen funded gains galaxy garage gardens gates gathered gen genetic genius giants glasses globe goodbye grades graham grave greatly guardian guards guidance gulf handled hardware hiding homeless hoped hosted huh humanity hurts ignored inquiry instant intent invest invite involve involves jacket jazz jerry jet jokes judgment jumped khan kills knee knight las liberty lighting lion listing literary loaded logo lonely loop lover mall manual margin maria mars mask mature measured menu mercy midnight moderate mothers mounted mouse murdered mutual nazi nope nursing nuts occupied occurs odds offense ongoing opera operator oral outer overcome overseas oxygen packed painful panic parallel parks partly passage pays peaceful peoples periods petition phrase piano pin pipe pit poem polish pound powder powered praise precious premium pretend priest printing promises proven publicly pump punch purple pursue quest quotes racial racism radical railroad rally rapidly rated ratings reader reads realise recover refers refugees regarded regime relation relax releases reliable rely removing repeated replied requests reveals revenge reward rick rings rip rivers robin rocket romance roots rounds rude ruin ruined ruled ruling samples sauce scope screw seal sec secrets seeds segment seventh shake shelter shield shocked shops shore signals sized slave slide slip sole sooner spaces spare spectrum spider spots stats stays steady stem stocks stones stopping stranger strikes stroke stunning submit succeed suits sum summit survived swing symbol tables tail tale talented tanks tap targets ted teen terminal terror texts threats throat tiger timing tissue toilet ton topics touched tourism toy toys tracking trailer trains trap treating treaty trends trials tribute trigger triple tune twin uniform unlikely upcoming updates utility vary venture venue versus vessel veterans viewed virtual visits wages waited walks warren warriors weed wells wheels wherever wildlife wisdom wooden wore worn worship worthy wounded yea"
+  },
+  {
+   "zipf": 4.2,
+   "words": "abortion accuracy acres actively adapted adopt adoption advised advisory advocate affects aims airlines alaska albums amateur annually anytime appeals applies applying arc arriving artistic ash asset assuming attract aunt aviation backing backup bacon bacteria baker balanced bare barrel barrier basement bases batman battles bearing beaten beats beds beings belongs beloved beneath benjamin beside beta bias bin biology bits bitter blacks blade bless blessed blowing blown bobby bombs boot bored bottles boxing branches briefly bronze brush bubble bucks bug bulk bullet burden burns burst buyers camps canal cancel caps cargo caring carl carpet carries casino casting casual catching cattle cave ceiling census charging charter charts cheaper cheating chef cherry chill chips chronic chuck cinema civilian cleared clever climb clinic closest clouds clue coastal codes coin cole collapse collins colonial colored colours comics complain compound contents contrary corn costa costume couch counsel counties creator creature cried criteria crop cruise crush cultures custody customs dam deadly dealer dealt decides declined decrease deemed defeated delayed delete deleted democrat depend deposit desired destiny devoted diabetes dig dirt dish distant diverse divine dominant dose dressing duck eagles earl earning egyptian eighth elderly embrace emerged emerging emotion emphasis employer endless escaped essay ethics examine excess exhibit expense export farmer farming fastest fears fence fever fighters fights filling filming finest fires flesh flew flights flip floating fluid folk forcing formerly forming forty franklin garbage gather generate generous genre gentle germans gospel grain grammar grants graphic graphics gravity grid grows habit habits hammer handsome harbor hated hates healing heating hiring holder holidays hood hosting hosts hotels humor hung icon imperial imposed infinite inform insight inter invasion invented invested ion isolated jake jam jealous jumping ken kent kicking kidding knees knocked landed lap laptop laser laughed laura layers laying lazy leaf lease legally lens lesbian licensed lied lions listened lit liver loads longest lovers loyal loyalty magical magnetic maker makers males mama mar marathon marshall marvel meals mentally meters metres metro mills minded mines missions mixture modified monsters moreover morris nail nasty naval nelson nerve neutral noble nonsense notion oak oldest opponent ours outdoor outfit owns palm par parade paradise parker partial pat patch patent patience pension permit perry phoenix pic picks pics pie placing planes plates playoffs pleasant poet pointing pole portrait poster premiere preserve prisoner proceed produces promoted protests protocol pub punk pupils pussy qualify quarters quietly quoted radar raid ram rangers ranging ranking ranks rat reaches react receives recipe regards relate relating remarks reminded reminds reserved reserves resist resolve restore retain reviewed rifle rival robot rocky rolled rolls routes rubber runner sacred sadly safely saints salad sandy scandal scenario scratch secured sends serial settings shade shed sheep sheets sheriff shine shirts shoe shorter shy sink sits situated sizes skip slavery slaves slept slight smiling snake snap soap solely sometime sorts souls soup speakers spirits sporting spotted spray springs spy stake stating stealing stepped stole stored strain stressed strict strictly striking sue suite sunshine supplied swift swim swiss syndrome tackle tactics targeted tasks taxi teens tension terry themes theories thou tier tigers timeline tobacco tommy torture touching tourist toxic trace traded transit trapped treasure treasury tricks trips trophy tropical trucks trusted tunnel turner tweet twins twist ugh ultra unfair unions unity upgrade urgent usage useless verse vertical vessels veteran victor viewers villa villages vintage vocal volumes wallet warned warrant warrior wasted weakness wealthy welsh wider winds wireless woke wondered workshop worlds worries wound wrap wrapped wright yield yoga"
+  },
+  {
+   "zipf": 4.1,
+   "words": "aboard abstract accent ace acquire activist adequate adjacent adjust adjusted adorable advances advise agrees alike allied ally alter animated anxious apology approve archives array arrives arrow artwork ashamed assess assisted assure assured athlete athletic avoided avoiding awake babe backs bailey ballot banner basin basket beam beans beard bee beg belly bend binding bio blank blanket bleeding blessing blew blocking bombing booked booth boundary bout bowling brad brains brass breach breed breeding bride bridges bros brutal bucket bud buffalo burger butler buzz cabin cafe cage cam canon cared careers cartoon cemetery centres chains chambers chapters charm charming chasing cheat cheer cheers chick chiefs chile circles cliff climbing closet closure coke colin colony combine comeback commons compact console contacts convert cooked cookie cookies cooling corners corrupt cos courtesy cow crops cruel cult cups curse curve cycling dairy damages darling deadline deciding declare deer defender deficit delta demanded demo demon dental derby deserved detect detected diameter diary diesel dining dip disagree disc dishes displays dive divide doll donated dot dozens dragons drain draws dresses drill drum dump duo duration dynamics eagle earliest easter eaten edges elder elephant eleven embassy enabled engaging enhanced entity entries essays eternal ethical euro evolved examined exports fabric fabulous facial fairy faithful farms fatal fathers feminist fiber fifteen fig filing filmed fitted fitting fixing flags flame fled flexible flies flows focuses fold forecast forests foul frankly freak freely freeze freezing fried fruits gaining gambling generic genes gently glorious goodness grabbed grandma graph grief grip grocery guided guilt guinea hack halfway ham handful happier happily hardest harmony harsh hatred haven heal heated heels heights hint hmm holland homework honored horizon horn hostile hub hug hull humble hunger hurry hurting hybrid iconic ignorant imagined immune import indoor infected ink inn insisted install intend interact intimate jeans jets jewelry judging judicial jungle justify keen keyboard kicks knights labels lacking lakes lamp lasted lasting laughs laughter laundry lawsuit layout leak lean lecture legends lemon lesser liberals lifted lifting lighter linear lined lip loading locally lodge logical lords loses lung majesty martial mason matching matrix median medieval mentions merchant mere merit meter mice micro mighty mild minimal miracle missile mixing mobility momentum monetary monkey mud murders murphy muscles myth nancy nearest neighbor nest nicely ninth noon notable novels nowadays nurses observe obsessed olive openly operates optical ore organ oriented outcomes outlook oven overview owe packing pairs pale panels parish passport password pastor pathetic patrol pearl peer penis penny pepper pets petty pig pile pills pilots pine planets playoff plug pockets poems poison polls poorly ports pose potato potatoes potter pour prayers precise predict pressed pressing prints proceeds prof prospect proteins proves provider publish pulse purely pursuit quantity quantum queens rabbit rage rainbow raises ralph ranges rap rational rats realised realm rebel rebels receiver reed reflects reforms reign reminder rental repairs resolved restored resume retained retire retreat rev revenues revised rewards rhythm rides ridge riot ripped rises rod rogers rookie rope roster rotation ruth safer sandwich sang savage saves scan scare scholars scream sealed sectors seeks selfish sells senators sergeant servant servers setup severely sexually shadows shaking shark shaw shocking shook shooter shorts shout siblings sierra silk ski skilled skull slim slot smash solved someday sounded span speeds spencer sri stack stairs stamp stance staring starring static statue sterling sticks streak streams studios subtle subway sunny surgeon surgical sweat switched symbols tablet tales tastes tattoo teenage teenager tender tends tent theft thesis throne throws thunder thy tide titled toe toll tooth tops torn tourists tours tragedy tragic trainer trauma traveled travels treats tribe tweeted unhappy urge vacuum valued valve variable viewing viral visa voter warfare warming warner washed washing wasting watches wears weekends whites widow witch withdraw wives wont worrying wounds youngest yup zones zoo"
+  },
+  {
+   "zipf": 4,
+   "words": "abandon absent absurd abused acoustic acute adapt admiral admire advisor aging airline aliens altered aluminum amber amid analyst anchor ankle annoyed anyways apples arabic arch archive arctic argues armor arrange assists asylum atomic audit autism ave axis bachelor badge bail ballet banana bargain barn barriers beaches bean bees behave belonged bent berry betting bicycle billions binary bizarre blend blonde blows boarding bolt borrow bothered bounce brake bristol broader brooks buck bugs builds bullets bulls bullying bump burnt buses bust buttons buyer cab calories camping cannabis cannon canvas canyon capitol carol carriers cart caution cease centered chairs chapel cheek chi chin circular circus civic clan clash clause cleaned clearing clerk clips closes cloth cluster cocaine col collar columns comedian commands compiled comply concerts congrats consumed cooler cope cord cottage cough counted coup coupled cousins cowboys cracked crashed creepy critic crowded crude crushed cum curry cylinder dale dame dancer dash deaf dealers debates debts deceased defended defining delays delicate delight demons den denial dense denying deployed deposits depot desires diamonds differ digging dignity disk disposal disputes distress diving divorced dock doctrine donate donation doubts dragged drake drank drawings dried drone dudes eager eats echo editors ego elect elegant elevated elevator employ enforce enhance ensuring enters entities equation escort essence evaluate evident exams excuses execute explicit expose extends extract eyed failures feast feat ferry finale firmly fisher flames flavor flooding floors florence flour flowing flu fork formally fossil founding fraction frames freaking freight freshman fridge frontier frost fur furious fusion gauge geneva gig gloves goat goddamn goddess grasp guides gut habitat handy harbour hardcore harmful harper hart harvest hats hazard headache headline heck helmet herald hers hes hike holders holdings hollow homeland honesty hydrogen hype ideology idiots ignoring impacts implies imported indie indirect induced infant infantry innings insects insert insist inspire insult intact intake integral interim investor java jaw jerk jesse jin joins joking judged junk kane keeper kidney kindly kindness kissed kissing kitty ladder lamb lame lanes lawn leaked lectures legit liar licence lightly likewise liking lily limiting lineup linking liquor lobby locals locker logan loser lottery lungs madness mainland mandate mansion marble marc maritime marking massage matched mates meantime medals melt mercury merger messed metals mineral minus missiles mistaken mob modes modest motors musician nails namely neat needing needle nephew nerves newest nominee notably noting nude nut oath offence offset olds opposing orbit ordering organize organs origins outbreak outlet outlets oval packages pad pal palmer passive paths patriots pause pee peers pencil pending performs pigs pill pillow pipeline pipes pirate pirates pity planted plasma platinum plea pledge poker polar pond pork portable portal porter portions possess posters praised praying premises preview prey priced pricing priests prizes probe prophet propose proving pulls punish punished puppy purse pursuing puzzle ranch randomly rankings rapper rays recalled recipes reduces ref refugee refuses refusing reject relaxed relieved remix renewed renowned replies resign resigned rhetoric rider riders ritual rivals robbery robots rockets roller roses rounded rub ruby ruins rumors runners rushed rushing sail sailing sally salmon sanders satisfy scales schemes scholar scout screens screwed searched seasonal secretly secular segments seized seller semester sen sensible sequel servants shades shallow shanghai shapes sharks sheer shelf shifted shifting shifts shining shipped shoots shouting sigh silicon sins sixteen sketch skinny skirt slam slap slice slipped slower smallest smells sneak socially socks soda solving sore spa spark spelling spends spike spinning spite sponsor spouse sprint spurs stakes stark starter stat steak steep stepping sticking stir straw strings stuffed suburbs suited sunset superb superman surfaces surveys survivor sweep sympathy tab tactical talents tan teaches tendency tense thee theirs thereby thermal thorough thumb til timber tin tire tires toast toes touches towers township tracked traders trades traits trek tribal tribes tricky triumph troubles troy trunk tuition tumor tweets twisted unto upload upside urged utterly vaccine vampire varied varying vector vegan verdict viable vinyl visitor vitamin void voltage wade waist waking warn weigh welcomed whale wheat whip wicked width wipe wished wit wolves wonders workout wreck wrist writings yelling"
+  },
+  {
+   "zipf": 3.9,
+   "words": "abbey abs absorbed abusive accepts accessed acids acre admits adverse adviser advocacy aerial aiming aired airplane airports albeit alley altitude alumni amazed ambition amen ana anal analyzed anatomy angles ant anthem antique appetite arguably arise armies ashes assessed autonomy averaged awhile aye backyard bait bake baked baking balloon baptist bark baron batch beers begging bells beth bets biblical bids bikes blades blah blamed blaming bloom blunt bomber boo boobs booking bore borrowed bosses bra brakes breasts breeze brigade broker browns browser builder bully bundle bunny burial burke bury buys cables cakes canceled candle cardinal carnival carriage carved catalog catches cellular cement chad champ cheated chess chicks choir chorus chrome citing clarify clarity classics cleaner clicking climbed clown clutch coconut cod colonies coloured comp composer conclude consist consult consume coral corridor costly costumes councils coupon cowboy cows cox cracking cracks crane crashes credited crews cries crosses crowds cubs curtain curves cycles damaging damned dancers dangers danish darker davies debris defines delivers dentist descent desktop develops diagram dial dislike dismiss ditch dodge dodgers dolphins dome dominate donor dope doubled doubles dough downs drafted dreaming drilling drought drums ducks dug dull dumped dynasty easiest editions educate embedded emerge enables enabling endorsed enjoys enrolled envelope erected estates esteem exceed excluded exotic expects explored explorer exterior fade fare farewell farther fatigue feared feeds feminine feminism fierce filters finances finishes firearms fist flaws float fog fond foolish fools forehead forums fountain fourteen fragile framed freed fringe frog fry fulfill fury gaps garlic gasoline gem genesis genocide geometry gesture ghosts gibson gifted gilbert ginger glance glen glow gosh gossip governed grandson granite graves greens griffin grind grinding grove guessing guild gum hacking hail halls halt handbook handles hardy haul haunted hawks hay header heather heavier heir heroin highways hiking hints hobby holly homer hometown hon honda honors hooked hostage hottest hunters idol illusion imaging immense immunity implied imports impose impress inclined incoming informal ins insights instinct inviting irony ivory jar jenny jew joey journals jumps jun junction juvenile karma kay kerry killers kirk knocking labeled lacks lad lads lakers lance landlord landmark lang lasts launches leagues leaks leaning leap learnt legion leisure lend lending lengths lengthy lethal leverage levy liable lime lining listings literacy lively locate locks lone lounge lowered luckily lynch maid manages manila mankind manning maple mapping marines marker marsh marshal masks massacre masses maturity maya med medicare mentor messy metric mickey midst migrants militia mindset minerals miners mint misery misses mistress mock mod modeling module moisture molly mommy moms mon monk monkeys monument morality mortal mosque moss motive mounting museums naming nazis necklace newer newton niche nickname ninja node norm notices nova nursery obscure observer occupy offended offshore oils onion opener oppose opt optimal optional orthodox outline outlined outs overhead overtime owed owl pac packs painter panama papa para parked particle pasta paste patches peaks peanut permits pharmacy phrases pickup pierce pioneer pistol plague plains plaza poles polite pools popped pops porch postal pouring prep prevents printer profiles profound prompt prompted prone pros pursued quicker rack radius raiders raids railways randy ranger readily readings rebuild receipt recruit reds referee refuge refund regiment regulate relaxing relay rendered rented repeal rescued respects resting reunion reversed revival rex rig riley rim riots risen risky roast robbed robust rode rogue romans rows rubbish runway sack sadness saga salaries salon scam scrap scroll seals searches seas seated secondly securing seniors senses sensor sensors settling shaft sharply shells shepherd shields shiny shortage showcase showers shuttle sided siege sings sixty skies sleeve sliding slope smarter smiled smiles smoked snack snacks snakes sober sodium sonic sounding sour speeches sphere spice spinal spine spiral spit splash sponsors spoon squeeze stabbed stamps stare steering stern stiff storms striker strips stunt suburban sucked sucking sued sums sung sunlight surf surplus suspects sustain swallow swap swept sworn symbolic sync tablets taxpayer teddy tel tempted tenants tens tenth tenure terrace terrain terribly terrific texture thankful theaters themed theology theres thief thirds thirteen threads threaten thrilled thriller thrust timely titans tomato tomatoes tomb topped tory toss touring towel traces trails triangle tribunal trilogy trim trinity trio troubled tub tubes tuned turtle umbrella unaware unclear uncommon underway unified uniforms unite unlock unstable upgraded uploaded upstairs uranium utter vague varies vault velocity venues verbal verified verify vet vibe villain violated virtue vocals voyage wagon wax weaker wee weights whats whistle wiped wires wishing wizard woo wool yahoo yang yay yearly yell yields zip zombie"
+  },
+  {
+   "zipf": 3.8,
+   "words": "absorb abundant accord activate addicted adopting afghan agreeing algebra aligned allergic alt altar amended amp amusing analyses analysts analyze antenna apollo appealed applause archer ark armour arrows asses assumes atlas atoms attach audition avengers awaiting awe axe backpack balcony bald bangkok banker bankers banning barber barrels bash basics bats batting beams behold belle betrayed biased bidding bind bishops bites biting bliss bodily boil boiling bombers bonuses borough bot bowls boycott bracket branded branding bravo bred brewing bricks broadly broncos bubbles buddies buffer builders bulletin bum burton busted butcher bypass caesar calcium calif candles cane cans capita cardiac catalyst cautious cavalry ceased cedar chandler chapman chatting cheapest cheeks cheering chickens chooses chop chopped circuits citation clinics clues coding coffin colorful combo compares cone confess confined confirms confront congo connects conquer conquest cons convey copied corpse cosmic crab crashing crawl creators credible creep critique crow cruelty crushing crystals cube cue cuisine curb cursed curved daisy dances daylight decay decisive decree dee deed deeds deepest defects definite dementia departed depicted depths despair dessert destined detached detained dev devils devon dice digit dinosaur dioxide diploma disclose disco dispatch disputed dividend doe dolls dom dong donna donors doom doomed doses dots dragging drainage drawer dreamed drift drones drowning dubbed duchess dwarf dye eclipse eighteen eighty elbow elders electron embraced enacted endure enforced enlisted envy enzyme epidemic eternity euros evolve evolving exceeded exclude exempt exhaust exhibits exile expired explode exploded exploit exposing eyebrows faction factions faint fairness fascist fatty favored feathers fellows felony filthy fines finite fixtures flagship flats flee fletcher flint flooded floods floral flown flush foam foil folded font foremost forensic forge formats fortress forwards founders freeman fries fuels fuller futures gal gallon gamble gateway gel gems genetics geology glimpse globally glowing glucose glue goose gore gown grabbing gram grams grandpa greedy grill grounded guru guts hacked hairs hairy halo handing harmless hatch hating hawk hearings hears hearted heath heavenly heel herb herd heroic hesitate hid hips homemade homicide hopeful hormone hormones horns horny horrific humidity humour husbands hut hygiene ideally ideals imagery immortal imply improves infamous infants inferior infinity inherent inland inmates inning insect insider insulin interval intro invalid iris ironic isle issuing ivy jackets jade jelly jill johns jointly joints kashmir kindle kits knives labs lace lacked lateral latino lenses lent lib licenses lick lid lifelong lifts lin liner literal locking logging logs losers louder loudly lowering luggage lunar madame mafia maiden majors manners manor marched marching margins marina marrying mat maternal maths maxwell mechanic mel melody melted melting membrane memo memoir merge merry mesh messing metallic metre mick migrant minimize miracles mirrors modi modify mold monitors monopoly morocco moron mortar murderer myths nailed naive nap napoleon narrator naughty neglect nets neural newborn nickel niece nitrogen nodes noises norms notch notified numbered obesity obey obliged oceans omega onions ooh ops opted ounce outfits outrage outright overly owning packers packet pads pains paired panthers pardon parental parody parole partisan patents pathway payroll peach pedro peel penguin pens pensions perfume persuade phantom phases picnic pictured pier pinch ping pins pitched pitcher pitching planting pleasing plots poets polished polling polo pony popping posed poses pots poured premise premiums prestige prisons probable prom promo promotes promptly prop protects psychic pumped pumping pumpkin pumps punched pupil puppet pushes pyramid python queer queue quiz rails rainfall rains ramp rand raven reactor realizes rebounds receptor reckless reckon reef refined refusal registry regrets rehab relates reliance relied relies relieve relying remake remedies remedy remotely render renewal repaired replay res reset resorts responds restrict resumed retailer retiring revision rewarded ribbon ribs rifles rigid rivalry rom roommate rooted rotating rotten rover royalty ruler sage sailor sailors sampling sands sausage scar scars scent scouts screams seating seize sellers seminar settlers seventy shah shave shawn shelves shipment shores shotgun shouted shrimp sickness sights silva sim simpler sims sincere singers sinking skating skeleton skiing skins slate slides slopes slots smashed snapped sofa softly somerset sorted sox sparks spatial specify spelled spells sperm spicy spiders spill splendid spoil spoiled stab staged stained stall startup starving statute steadily stellar stems stereo sticky stimulus sting strap stripes stripped strokes stubborn suburb suffers summers summoned sunrise supplier surge surgeons surrey surround swamp swan sweater sweeping swinging switches swords symphony syrup tackles tagged tags tapes tapping tasty tattoos taxation teammate tearing tee temp temper tenant tended tensions tesla testify textbook textile thieves thrones thru tick tightly timothy tissues toddler token tolerate tones tories tornado tortured tossed traced traction tractor trader traps tray treason trillion trout trustees trusts tucker tunes tunnels turf turnover tutorial twilight twitch typing undergo unlocked unsure unveiled unwanted upgrades upwards urine utilize utilized vacant vaccines vagina vanilla variant vein veins velvet vendor vendors vent ventures verses vicinity vicious viewer vikings violate violet visions vivid vodka voiced volcano wan wardrobe warmer warmth warnings watts waving webster weddings weighed weighing whales wheeler wherein whiskey whoa wholly wines wired woody worm worms yacht yelled zombies zoom"
+  },
+  {
+   "zipf": 3.7,
+   "words": "abnormal abuses accuse accusing acne activism addict admired adore advent aide aided airborne airways aisle akin alas ale alec almighty alphabet amino ample analog analogy ants apex apparel appoint apt arcade arising arose arrests arrogant artery assassin assholes assign asthma atom auburn aurora avatar backlash backward badass baggage bakery balloons bamboo bananas banging bankrupt bans barracks barred baseline basil bathing baths battling beacon beads beasts beck bedrooms believer belts bending benedict betrayal beverage beware bikini bingo bisexual blankets blaze bleed blink boiled boiler bonding bonnie booze borne boulder bounds bounty boxer brace bracelet breeds brent brewery briefing brighter brock brokers brook budgets bulb bullied bumper bunker burgers buzzing caffeine calf caliber capped capsule caption captive captures carr cartoons casually caves ceramic cereal chalk chang chaotic chargers chased chew chic childish chili chilling choke chord christie cinnamon cite clarence classy clearer clergy clicks cliffs clone clusters coaster coated coating coats coil cola coma combines communal compass condemn confuse contempt contests convoy cooks coping copying cork corporal cosmetic costing courier covenant coward crafted crafts creed crest crisp crowned crunch crust cubic cured curtains cutter cyclists cyprus danced dang daring daytime debating declares decor defeats defect defenses delegate dell deluxe demise denies dent depart deploy deprived deputies destroys detector devotion dictator dietary diets differs digest digits dilemma dime diplomat dire dis disgrace disguise distract dolphin domains dominion dos dove downhill downward drafting drained dreadful driveway drown drowned drummer drunken drying duel dumping durable dusty dwelling earnest ecology efficacy einstein eldest elf emirates emission empathy employs enclosed enduring eng ensemble entirety equals erase erotic escaping evenly eventual excel exodus expelled extinct faded falcon fallout faults favors feasible feather fetch fibre figuring fills fin financed fined firearm firstly fixture flashing flavour flawed flex flipped flock flora fluids flyers focal folder folding forbid forestry forged forgiven fracture freezer friction funk fuzzy gala gamma gangs garrison gases gays gaze gears generals genome genres genus ghetto gin gladly gloria glove goats goodwill gothic govern grabs gradual graffiti grains granting gravel grease greed greet greeted greeting grenade grilled grim groove guessed guiding guitars hacker hackers haircut haired hallway hamlet hangs hank hare harness healed heavens hedge heh helm helpless herbs herein hides highland holt honorary honoured honours hooker hooks hopeless hose hourly housed hugely hugs hulk hustle hyper icons idle ignition immature imminent impacted impaired imposing impulse incomes indies infrared initiate injected insanity insecure inserted insists insured intends intern invaded invasive invites jealousy jeep jerseys jess jewel joker juicy jumper justices killings kin kisses knit knot kris laden lag lambert lamps laps lastly lava lays leaking learns lecturer lenders limb limbs lipstick litter lobster locality logged longtime loops lump lure lust mack macro madonna mae mag magnet malaria mammals manifest manly mans manually marginal markers mart masked mattress mayo maze meanings medicaid merged merits meta metaphor midlands midway mil minors mist modules moist mole molecule monarch monarchy monks monte moody morale morals mornings motives motto mourning mouths mug muscular mustard mute mutually nam narrowly natives navigate needles needless nerd neurons nexus nicer ninety nod noisy nominees noodles notebook notify novelty null obese obsolete obstacle offences offender offs ole onset oops openings optic optimism oracle orgasm oriental otto outdated outdoors outreach overlap owes owing oxide pact paints palette panda pandemic panther panties paranoid parcel passages patriot patron patrons peas peasants peculiar peek pence penguins pentagon peppers perceive persona peters petrol pike pinned pint piper pits pixel plaque pleaded pod poetic poop popcorn posing posture potent pottery prairie prank prayed preach preacher preceded predator prefers prepares princes prophecy proposes props prose prostate proudly proxy psycho pulp punches punching puppies purity quad quartz quitting quoting rabbi rabbits raging raining rainy rams rang ranged ransom rant rash ravens razor realism recalls receipts recorder recruits reel refresh refs reg regain rejects remark removes renew repay replica resemble reside restart retrieve retro reunited reverend revive revolt richer richest rightly rigorous ringing ripe rituals roar roasted rocking romeo ropes rot rouge royals rubbing rug ruining rulers rumor rumours rust ruthless sac sacked saddle sailed salty salute salvage samurai sane sank santos satire saul savior scanning scares scarf scenery scenic scoop scotch scots screamed screened scripts scrub scrutiny scum seafood seizure sensory serum severity sewing shady shakes shale shaping shaved shelters sherlock shin shooters shove shrine shrink shutting sidewalk simplest singular sip skate sketches skipped slack slapped slash sleeps sleepy sleeves slick slipping slogan slowed slowing smashing smoothly snail snaps sniper soaked softball sol solitary sorrow spear spears specials specimen speeding speedy spies spreads spun spur spying squadron squares squirrel staging stain staple starred starters statues steals steer stein stella sticker stickers stigma stirring stoke stove strains strand stranded stray strive stud stumbled stunned stylish subs sunk supper suppress surfing surveyed sushi suspend sway sweating swelling swings systemic taco tactic tails takeover taller tangible tapped tasted tasting tate template temples tempo tempting theorem thereof thigh thighs thirsty thrill thrive thumbs tidal tile tiles tilt timer tinder tipped titan toby toilets tonnes torch tore torque tougher tow towels tract trailers trainers trait traitor transmit treaties trench tribune trivial troll troop trophies trousers trustee trusting truths tuning turbo turks turnout turtles tutor tying unarmed unlawful unpaid unsafe updating upright uprising upward urges urging vacancy vain validity vanished vanity var variants varsity veil vera verb verge vest veto vibrant villains vine violin viruses vista visually vogue volatile volcanic vows waits wakes wander warns warranty warsaw watt weakened wed weighs weighted whereby whipped whisper wickets wildly willow winding withdrew woodland wrath yeast yen yuan zinc"
+  },
+  {
+   "zipf": 3.6,
+   "words": "abdomen abducted abide abruptly abusing accents adapter adaptive adhere advisers advising advisors affinity agony aha airing alarms alerts align allergy alloy alma alpine alps altering ambient ambush amend amidst amnesty aquarium aquatic arises armored arse aspiring assemble assert asserted asteroid atheist atop attacker attain attained attic attracts autopsy avail averages await awaited awaits baba backdrop balances bale ballots bam banners banquet baptism barbecue barker bates baton batter beau beaver bedtime begged behaved benny berries billed billing binge bipolar births biscuits blackout bladder blames blasting blitz bloc blockade bloke blond blossom bluff blur blush boasts bolts bombed boogie booker booster booty bothers bouncing bourbon bowel brackets bravery braves breaker breakup brew brit brow browse browsing bruins brushed brushes brutally buds buff bulbs bulldogs bumps bun bushes cabbage cache calculus caller calmly calorie camel campuses cancers canned canton capitals captains caravan careless carmen carrot carrots cartel cashier caste casts casualty cater catering caucus cavity cellar cerebral champs chant chanting chap charcoal charger checkout cheerful cheesy chefs chewing chimney choking chunk cigar cinemas circa cis cites citrus clad claw claws clears clicked climax clippers cloak clocks cloudy coached coca cocoa coded coherent collects cologne colon coloring colt colts comet comfy commence commute comprise comrade comrades conceded condo condom condoms consul contend contexts converts convict cooled coolest corpus cortex cory coupons cove cozy crank crater craving crawling creeping crescent crimson crises crooked crusade crypto culinary curator curly currents cushion cyclist cynical dads damp darkest darn debated debit decks deity deported deserted devised dexter diaries diarrhea dictate dim din ding directs discrete discs disgust disposed disrupt dissent disturb divers dividing docks doctoral donating donkey dorm doubling dow drafts draining drains dramas drastic dread drifting drills drip dub duct dummy dungeon dwell dynamite earns earrings echoes edged edible educator elastic electro elites emblem emerald emerges eminent endeavor endorse endured enlarged ensures enzymes erica erosion escapes evenings examines exceeds expands explores expo exported extras fabrics factual fading falcons falsely famed famine fares fart fascism fasting fats faulty faux favoured fax fearful fearing fearless fences fencing fertile festive fetish fetus feud fiat fibers fiery finch fixes flank flare flashes flavors flaw flawless fleeing flick flipping flirting flop fluffy flux flyer follower fooled foreman fortunes fowler fragment framing freaks freedoms freeway freshly frogs fronts fueled fulfil funky funniest furnace furry fuse fuss gadgets gag gaga galaxies gale gallons gamer gamers gangster garment garner gazette geared gee geek gestures gigantic gigs gill gimme giveaway glacier glitter gluten goodman goofy gorilla gracious grad granny graphs grin groom guarded hale halftime hamburg handicap handmade hanged happiest harassed hardship hash hassle hath hazards heap heater hector helmets hen hercules hereby hicks highs hobbies hog hogan holden homage homo hostages hotter hum humane humility humorous hunted hydro hymn ignores implying improper inactive incurred indoors induce influx inputs inspect insults intimacy invade invent inventor isles isolate jailed jasmine jasper jaws jewels jockey jolly journeys karate kat kernel kingdoms kite kitten knockout knocks knots labeling labelled lantern larvae latitude laurel lawful lawsuits lea leafs leased leasing leftist lender leone leopard lesbians lettuce lever liaison lima linen listens lithium lizard lobbying lookout loosely lore lotus lowe lumber luna lush lyric madam mailing mails majestic mandated mango mantle mare mariners marital marketed mascot mash mastered mastery mats maximize meadow meadows meltdown memoirs messiah meteor meth midfield mileage militant milo miner mis mister mocking moose morally mosaic mosquito motel motions motivate mound muddy mummy muse mushroom mustang mutant mutation mystic mystical nanny needy neon ness nineteen nipples noel nominal nominate noticing noun novelist nucleus nun oaks oasis oddly odyssey offend offenses onboard oneself ons onwards optics orbital orchard organism orphan ottoman ouch outgoing outlines outraged outsider overdose overhaul overs paced paddy pagan painters pairing palms pals pam pancakes paradigm paradox parsons pas passions pathways patty paved pavement pavilion payday peasant pedal periodic perks pest phi piercing pies pigeon piles pillar pillars pioneers pitches planners plastics plateau playboy playlist plead pledged plotting plum plumbing plural podium pointer poisoned poke policing poly polymer poorer poppy portray pounding praising precinct presume presumed prevail prick printers prolific promoter psalm pseudo pubs puck pudding puff pun pup purge pursuant puzzles quarry query raced rag raj rallies rampant rapids ratios reacted reacting reacts rebuilt rec recycled referral reformed refrain regina remarked renting rents repeats replaces replying reps residing resin resisted rested restless rests retains reversal revived rhino rhyme rib riches ridden rift rigged ripping risking rite rods roofs rooftop rooting rosemary rotary rotate routing rubbed rue rugged rum rusty sabotage sacks safari safest salesman sans sap sarcasm savannah savvy scaled scaling scanner scans scarce scarlet scissors scooter scorer screws seaside secrecy sedan seeded seekers seizures seldom sensing sermon sewage sewer sexist shaken shameful shampoo shaving sheikh sheila shes shines shoppers shortest shri shutdown sibling sic silently sinister sis sitcom skipping skirts slammed slams slang slender sliced slices slid slippery slips sloppy smack smelling soak societal sock soils sonny sorting soviets soy spared sparked spec spices spilled spirited spoiler sponge spree springer squash stabbing stacked stalking stamped staples stared steroids stint stitch stitches stokes storey storing strait stresses styled subsidy sucker suicidal suitcase sultan summed summon suns sup surreal survives sweaty sweetie sweets swell swipe swollen symptom tabs tailor tailored tally tame tang tango tanner taps tar tariffs tavern teamed tease teasing telegram temporal tents termed thanked thicker thinner thirst thriving thugs tiffany tighter timed tipping tis titanic titanium tolerant topping tor toughest toxicity tracing tracker trailing traveler trending triggers trolls trumpet tuck tucked tumors tuna turbine typhoon ulster umm undo uneven unlucky unnamed unreal unrest unseen unused upheld upstream urgency utmost vale valencia valleys valves vampires vans vapor vastly venom veronica vibes viking vile vinegar vines visuals vitamins vomiting vow waiter waitress walnut warden wards ware warp warrants wartime wary watering weakest weary weaver weber wedge welcomes wellness whining whisky whispers wicket wig wills willy windy winger winters wisely witches witty wizards womb wording woven wrapping wraps wrecked yarn yogurt youthful youths"
+  },
+  {
+   "zipf": 3.5,
+   "words": "abiding abolish academia adapting addicts adobe advert afforded ain airs ala alarmed alarming algae alias alleging almond aloud alto ama ammo amounted amused analyse analysed anarchy ancestor ancestry anchored angular ankles annex annexed annoy anomaly anterior antibody antiques anyhow apache ape aperture apes apostle apostles appendix applaud arbor arches ariel arrivals arteries asbestos ashore asphalt aspire assaults atheism attends attire auctions audible auditor aura authored ava avenues avid avocado avoids axle bach backbone badger badges ballroom bangs banter baptized barge barking barley bashing baskets bathtub bearings beep beetle beginner behaving benches benign bidder billie birch biscuit bitten bland blasted blasts blatant blazing bleach blended blinded blizzard blurred boarded boast bodied bohemian bolivia bombings bondage bonded bong booklet boon boosted boosting boredom bottled bottoms bounced bounded boutique bowler bowman bows braces brag brandy brat brawl breadth breakout breeders brethren brewer brewers bribe bridal brink brits broccoli brunch brushing buckets buckle buffet bullies bumped bundles bunk burgess burgundy burner bursting bursts buster butts cabinets cain cameo canals candid canoe canopy caramel carts carving casa cascade casinos castles catcher catchy ceilings centred cervical changer char charms chassis cheeky chemist cheque cherish chestnut chevy chilled chilly choked chords chores chuckle chunks cider cisco clamp clans clap clashes cleaners cleanse cleanup cling clowns clueless cobb cobra coco coincide colder comb commits competed compose conceal concede concise concord conducts conform consoles convent converse cores corpses cosmos coughing counters countess coupling covert cracker crackers cradle crafting crappy crate crave crib cringe crippled crowns crows cruiser cruising cub cues cuff cunning curl curling cyclone dagger dalton dams dared dart dealings dearly debuted decency declines dedicate defends deferred defiance deficits deleting denim depicts depleted derive derrick descend despise deter devote dew diabetic dialect dialog diaper diaspora diluted diminish dine diner dinners diocese dipped dipping disable discord dispose dissolve diverted divides divinity docs dolly donuts doorstep doorway doping dorsal dosage doubtful downfall downside drilled dripping dryer dubious dunk eagerly ecstasy eddy eleventh elk elusive embarked empower empress endings energies engraved enriched enroll ensuing ensured envoy epilepsy equip erased erect erection eruption escorted ethanol ethic evacuate examiner excerpt existent exits expire expires exploits extracts extremes famously fandom fanny fauna feds feeder fella fellas fidelity fielding filtered finalist finely fir flair flap flirt floats flourish fluent flute foe folklore footing forcibly fore forks fossils francs freaked frontal fugitive fullest fungi fungus funnel gadget galactic gardener garland garments gasp genital getaway glamour glee glitch gloss goalie gong graded graders gradient grading graft grail gravy grazing greasy grenades grieving grips grooming grouped grouping growers grumpy guarding guise gunfire gunshot habitats hacks hah hailed halted halves handler hangover harden hardened harmed hateful haters haunt haunting havoc hazel headset heed heirs heroine herring hiatus hideous hind hires hitter hive hoax holiness honoring hoops hopper horizons horribly horrors howe hue hugging humid hurdles hush hyped iced icing icy idols imam immoral implant implants implicit indicted inducing indulge inflated informs inherit initials inlet inmate innate inspires insulted insurer insurers invading ions jackpot jaguar jars jays jeez jeopardy jihad jurors kaiser kangaroo kappa keepers ketchup kettle keynote keystone kidnap kidneys kittens knitting knob kudos lama lapse laptops lasers lax layered learners leash ledger legged lest leukemia lex liars licking lieu lineage ling lingerie liquids listener lite liter litre loaf loch lockdown lodged loft logos longing loot looting lotion lows lurking madden magician mailed mains makeover mandarin maneuver manned manpower mantra mapped marcel markings marquis marrow martyr mas mast mater mating matte mattered mayhem meats mediated mediocre melodies menace mercer merging mermaid mesa methane metrics milky mimic mindful misuse mitigate mixer mixes modeled modular mono morons morse moth motorway mould mounts multiply mural musk myriad nan nana nasal nausea nautical neatly nicest nicotine nightly nipple nobility noir nordic nos noses notation notions nuggets nuisance numb nuns nutrient objected obscene occupies octopus odor omitted onstage onward opium optimum oranges ordained ordeal organise orphans ounces outing outlaw outward ovarian overdue overload overlook oversee oyster packaged packets paddle pageant pans parasite parrot partying pastoral pastry patented patrols paw pawn payable paycheck pea peaches peaked peanuts pear pearls peck peg penal pep persist petals pianist pickles pierced piers pilgrims pillows pinnacle piracy pistols piston pivot pivotal pixels placebo plagued plank planner plaster plated platoon playful pleading pleas plight plugs plunge pods pointers politely pollen ponds pong poorest postage postpone poultry practise praises presses primer privy prohibit prophets prosper provoke provoked psi psych puberty punt quake quartet quasi queries quirky quota racer rad radial radiant radicals raft raided raping rappers raptors rave reactive reactors realms reap reboot rebound recap recess recreate redeem reeves refinery regained regent reggae regimes reigning reigns rejoice relics remnants remorse renamed reopened resides residual residue resumes rethink reviewer revise revoked rewrite rhymes rinse roadside roam roaming roaring robbins robe robotic robotics rocked rodeo router routines rovers runaway runoff rye sabbath sails sal salsa sandals sanity sawyer scalp scandals scanned scotia scouting scrapped sealing sears seasoned sect seismic seminars seminary ser serpent sesame severed sew sexism shaky sham sheds shire shocks shootout shouts shoved shovel showdown shredded shuffle shuts shutter sideways siding sighted sigma simplify sinks siren skinned skinner skipper skyline slab slain slater slayer sleeper slit smartest smear smelled smokers smokes snapping snatch snatched sneakers sneaky snowy sobbing socket softer soothing sourced spanning spans sparrow spawned specs spectral spikes spinach spins spitting splits spoilers spooky spouses sprayed squads squat squeezed stacks stadiums staffing stains stalk stalker stalls startups starve starved stash stature statutes stealth stew steward stink stirred stocking stoned stool stormy stout strained stricken stripe striped stripper striving stroll stuffing stump styling sublime subset succeeds suffice suing suites summons surname suspense swat swearing swiftly swimmer swimmers swine swore swung symmetry syntax taboo tackling tad tae tallest tandem tangled tao taped tariff tasked taxed teamwork teaser tedious teller tempered tequila tertiary textiles textures thanking thatcher theatres thinkers thorn throttle thug thyroid ticking tides tidy tighten timeless tit tokens toledo toned tongues topical totals toxins tram trance tread trenches trendy trimmed tripping trivia truce trumps tsunami tug turbines turmoil tweeting twelfth twenties twisting twists typed tyranny tyre tyres uncover underage uneasy unfit unfold unicorn uniquely upbeat upfront uphold urgently usable usher vaguely vanguard variance vascular vase vat vectors veggies vested vets vigorous vineyard viola violates virtues visas vita vomit vortex voucher vouchers vulgar wagons waived waiver walkers wally wand wandered warmed waterloo waved weaken weave weaving weeds weir welding wen wharf wink wiring wiser workload workouts wrestle wrestler wrongly yah yells yielded yum yummy zoning"
+  },
+  {
+   "zipf": 3.4,
+   "words": "abbas abbot abigail abrupt abyss accuses aces ache acronym acrylic adhesive adorned adultery advises afar affirmed affluent aft ageing agile agitated aides aiding als amateurs amir ammonia anchors anguish annals annuity antics approves apron aqua archaic archived aria arid aroused arson artifact artworks ascent aspen asserts autistic avant awaken awarding awfully axes azure babes baffled ballad bandit bandits banged banished barefoot barlow baroness barrage barren barring barrow basal batsman battered bazaar bead bearer beauties bedding bedside begs bel bender berth besieged bestowed bethesda betray bicycles bigotry biker biking binds bins biomass bleak blender blending blouse blowjob bogus boilers bonnet boob boomers booming boosts bop bordeaux botany bots bouquet bourne boxers bragging braking bras breached breaches breakers breeder bribery brides brightly brochure broom broth browning bruised bruises brunette brute buffy buildup bulldog bullock buns burglary burr burying busiest busting butch buzzer cabins cactus cad cadet cages calming canary cannons carbs carpets carve casing cassette catfish censor censored centric ceramics chained chaired chants chaplain chats chatter cheats cheered chiefly chills chloride chlorine chopping chops chow chubby cigars clapping classify clauses cleavage clement cleric clerical climbs clinging clones closures clover clumsy coarse coasts coatings cobalt cohort coils coined collage collier colossal comedic commuter compile compiler compute conceive cones conn conserve contour convened conveyed cookbook coop cords corona coronary coroner cottages cougar cowardly coyote crabs craze creamy creeps crispy crook cropped crore cruises cubes cucumber cuddle culprit cupboard cupcake cupcakes curated curfew curls cutler daft darts daunting dazzling deacon dearest debuts deceive deceived decker deco decorate defences defy delaying deli delusion demos denotes densely depended depict derives desks devoid diagnose diagonal diagrams diapers dictated digs dildo dirk discard disciple discreet disks disliked distrust ditto diva diver divert dizzy dopamine dormant dotted doubted douche downing drawers dreaded dresser drifted dues duet duff dui duly dumbest dumps dunes dusk dyed dyer eater echoed echoing eclectic ecstatic edgy edits eff ejected elbows elegance elevate elm elves embark embraces empires ems emulate enact enamel encoding encore endemic endowed engages enlist enquiry entails err erupted escalate escorts espresso estrogen eta ether evade evasion evicted eviction evils excerpts excludes exert exiled exited explodes exposes eyebrow facade fades fairs faked faking farmland fascists felicity fender fetal fetched feudal fiance fiddle fiercely fife figs filler filth finer fins fishes fists fittings flakes flaming flashed flavored flavours flea fleece floated flushing fodder foes folds foliage footwear forgets formulas foxes freaky freeing frenzy freshmen fritz froze frying fulham fumble funnier fused futile gearing geese geez genera genie germs giggle giggles git glacial gland glands glare gloomy glossy glued goa goggles golfer goo goodies gorge gourmet graceful gran graphite gripping grit gritty groves gutted gutter hallmark hammered handbag handgun handheld harming harp haste hauled hauling hayward haze hearty heats heaviest hectares hefty heist helium helper hemp herbal heresy herpes hesitant hillside hinder hinted hippie hipster hitch hobbit hoodie hoop hopping hops hospice hostel hostess hotline hound hovering hubby hubs hugged hump hun hunts hurdle hybrids hysteria iceberg idiotic ids ignite illicit immersed imprint incest indices infancy infect infested infused inject injuring inquire insomnia insure integer interns intrigue intruder invaders inverse inverted inward itch itching jab jacks jams jogging joyful joys jubilee judas juices jumbo juniors kale karaoke kemp keywords kicker kickoff kinetic kinky kitchens kraft kremlin lacrosse lagoon lam landfill landings langley lars lash lashes latex lattice launcher lavender lavish leaned leaps learner leases ledge leftover legality lemonade lends lesions lessen levin lighten limp liners locating lodging loosen louie lowers lucifer lunatic lunches lyrical madras magnets magnum malls malt mammoth mandates mania manuals marches maroon martian martyrs mashed masonry matchup matured maxim mayors mead mecca medic melts menus mergers meridian merlin midday midi midland migrate mildly mina mined mir mischief misty moan moaning mocked modem momma monsieur moods moons moor mop morphine morrow mos mosques motif mourn muffin mule mums mundane mustache muster mutants muted mythical narrowed natal nay nearer nearing necks nerds nesting nests neutron newcomer nirvana nobles nodded nonstop noodle novice nudity nutshell nylon oatmeal oats obi obituary oceanic oily olives ominous oncology opaque openness opposes orderly ordnance orient otter outpost outputs outset overflow override overrun owls ozone pacing palate pancake pandora panicked panorama papal paranoia parcels parity parkway parry parted parting pascal pasture patio paused paving paws payload payout pedestal pedigree peep pelvic pencils pendant penned pennies peril pests petite pew phoebe phony pickle pigeons pigment piled pilgrim pimp pines pinky pinpoint pip piping pitchers plainly playable pledges plugged plumber plunged poised poking pol ponder populist populous pores porous posh postcard postwar pouch pow preached predicts preface presided prism probes pronouns proofs proton prowess prudent psyche pulses punitive puppets pursuits quickest quits racially racists racks radios rake rampage rarity ratified rattle realty rebirth reborn recharge reclaim recycle reddish redesign reefs referees refining reflex refunds regulars rein reliably reliant relic relocate rematch renal rentals reopen repealed repent reprint reptiles rescuing resent restroom retina reunite reuse revert revisit revolver revolves rhythmic rhythms ribbons riddle ridges riff rigging rightful rink ripple risked rites roach roadway robber robbers robbing robes roe rotor roulette rounding rowing rubble rulings rumble rumored rumour rupees rustic saliva saloon salts sampled sanction sanitary santo sapphire satin savages scams scarcity scatter scorpion scramble scraps screwing scripted scrolls seam sediment seeker seeming selves semantic semen sensual sentinel sermons setback settles sexes sha shack shaming sharif shea shear shedding sherry shortcut shorten shrubs sighs silenced silicone simulate sinner sinners sire sirens sixties sizable skeletal skulls slamming slapping slated slay slime slippers slows slump sly smiley smoker smoother snapshot sneaking sniff snoop soaking soar soaring soften solemn solitude soluble solvent sos souvenir sow spaced spacing spacious sparkle sparse spartan spawn spence spheres spilling spills spinner spotting spraying sprinkle spruce sprung squared squid stables staffed stale stalled stamina standby steamer sterile stimuli stocked stoked straits strands strapped straps streamed stride strife strikers stumble stun stunts sturdy stylist subdued suction suffrage sugars suicides sulfur surfaced surpass surveyor swapped swarm sweetest synopsis synth tack tackled tacos tagging tailed tainted takeoff tammy tanker tart tat tattooed taxable taxing taxis tenor terra therein thinker thrift throats ticks ting tiring toddlers tonic topless torah torment torpedo torrent torso tossing totaled toured towed trainee traitors trapping traverse treatise trey tricked tripped trolley trolling trooper trough trucking trunks truthful tumble tummy tumour turret twain tyrant umpire unbeaten unborn undone unfairly unheard unjust unleash untrue uphill uterus utopia vaginal validate vanish vending verbally verbs vicar vie villas vis visibly vitality vocalist voodoo vowed wager walled wallets waltz warped wasp wastes wat weaponry weep weeping welch westward wetlands whack wheeled whipping whoops widened widening widows wigan wildcats wilder wildfire winged wipes wiping withheld woes woken wooded workings wreath wrecking wrench wretched wrists wrought yearbook yielding yikes yin zebra zodiac"
+  },
+  {
+   "zipf": 3.3,
+   "words": "aba abort abound abusers acclaim aches achieves aching acidic acquires adamant additive adept adjunct admiring adopts adored adverts aero afloat agendas agility ahem airbus airfield airspace alba alerted alkaline alleges allocate allotted almonds alum amends ami amnesia analogue analytic angered angled angrily angst annoys anon ante antennas antidote anus apathy archers archery archival arcs ardent arenas armoured aromatic arrays arterial artisan artisans ascended aspirin assay assorted atheists attest audacity auditing auditors auditory audits auntie avenge aversion awakened axel badgers bailed ballpark balm bane banjo barb barbaric barbed bard bargains baroque basins bastion battled bays beak bearded beards bedrock beech beetles behaves beige bends berg bey biases bidders biennial bikers billings binder biopsy bios birdie bis bison bitterly biz blacked blanks blazer blazers blends blindly blinds blinking bloated blooded blooming blooms blossoms blower blurry boar boasting boating bog boils boldly bologna bolster bolted bonfire bony bookings boomer booths borrower bowed boxed bran bravely bray breathes breaths bribes bridging briefs brig brigades brighten brittle broaden brood brothel brows budding buggy bulky bullpen bumping bundled bungalow burdens burglar burrito burrows bytes cadets cafes cairns calmed calves camels camped camper campers cams canine canning capsules carb carnage carver casket causal cavities ceases celery cello cemented chariot charisma charley charmed charters chateau cheaply cheddar chemists chemo cherries chevron chilli chipped cholera chopper christy chunky circling citadel classed clerks climates climbers clinch clipped clogged clothed coercion cohesion cohesive collagen colleen collide collided comedies comforts comma commando commend commune compel complied computed concerto conduit consular contra convex conveyor convicts coo cooker cor corvette cosy coupe couture coveted cowards coworker coyotes cramped cramps cranes crates cravings crawled crease crochet crotch crouch cruisers crumble crumbs cultured cures curing curled cursing cutest cutie cutters cypress dab dal dandy dangling dank daphne dashed dashing decimal deem defunct degrade degraded delights demonic denote dentists deposed deserts desserts detox devout dex dharma dialects dialysis dictates differed diffuse dips disdain dismal dismay disperse distal ditched dives divisive docking dodger dodging dodgy doggy dogma dole donut doodle dossier doubting downed dreamer dreamt dun dune dungeons dwellers dyes earthly eased easing eaters ebony eerie effected electing elective electors embargo embodied embryo embryos emeritus emery emit emitted emptied encoded enhances enraged enrich ensign enslaved ensued entrants entropy epitome equator eroded errands erratic esteemed estuary etched ethos eureka evoke excise excite excused exec exiting expel exporter extant eyesight facets fad fairies fang farce farmed fatally fathom favours fay feral fern fiancee fiasco fiesta fil finder fishy fitch fixation flagged flanked flares flashy flatter fledged fleeting fleets fling flips flooring floppy flops flowed flung fluoride flushed folly fooling footed forearm forfeit forging foundry frail frantic frat fray freezes fret fright fro frown fruitful fruity fudge fumes funerals fungal gall gals garnered garth gastric gathers geeks gemma genders geologic giggling gilded giraffe glaciers glaring glaze glazed glide gloom glover goblin godly goldfish golfers gospels gowns grader grange granger grasping grasses greats grieve grimes grinder grizzly groin grooves grossly grudge gruesome guineas gunman gunner gunners hammers hamper hampered hamster hangar harass hardwood harmonic harms harshly hastily hasty hatched healer heals heaps hectic hedgehog hedges heinous helix heller hens heroism hex highness hijacked hikes hinge hinges hoe holistic hooded hooking hooper hopped hormonal hornets horrid hover howling humbled hurley hurtful husky huts hydra hydrated hymns hypnosis imitate impetus impulses inbound incense incur indexed indexes indigo inducted inferno inflict infusion inhabit inhale inhibit inhuman injure insanely insiders instruct invoice invoke invoked irons issuance itchy jackass jacked jaguars jammed jamming jerks jock jog joked joyous judo jug jumpers junkie junta kart kelvin keyword khalifa kilos kinase kinder kiwi knack kneeling knuckles kosher kyrie laborers labrador lac laced lacey lament latch latency latent latinos latte lawless leach leaflets leafy leans leftists lefty legalize leggings legions lemons leveled libel licences licked ligament likeness limbo limo linger lipid literate loaned lobe lofty loo loom looming lordship lousy lowly lucid lulu luncheon lured lux lymphoma mace mach macho maestro mahogany maids mailbox maize malice mamma mammal mana mane manic manifold markedly marries martini mascara matilda maverick maxi mayoral measles meddling mediator medina meditate medley meek mellow melon mend mentors meow merciful midget midterm midtown midwife migraine migrated milling minions mirage mirrored misled missy mitt mockery modelled mods mojo molten monoxide monsoon montage morales morbid motifs muller mutiny muzzle myrtle nagging narrated narrower nectar nemesis nephews nil nip nitrate nods nouns nuanced nuke nurture oblivion observes occult ode oft oilers omission opioid optimize opting orb orbiting orbits orchid orioles ornament outage outweigh ovation overcame oversaw oversees overt overtake oysters pacers packer paisley pajamas palaces pamphlet pap parades parishes parlor parsley pastel pastors paternal pats pax payback payoff peat pebble peeled pellets pelvis pendulum peptide perch perish perished perjury persists pervert petit pharaoh phased phoned photon physique picket picky piggy piling pious pistons pizzas plaid platter playback playbook pleases plotted plush plywood poignant polio polluted polymers ponies pooh populace pore portals portrays potency potion potty pounded powdered powering prelude prepaid pretends pretext prettier previews pricey prima primal pristine prized proclaim prod prodigy prompts proverbs psalms puddle puke pundits pups puzzled pyramids quadrant quaint quarrel quay quid quieter quilt quotas raccoon racket radiator rags raider raiding railing rained raja rallied ramps rapping readable realist reaper reasoned reassure rebate recital recite reckoned recourse recovers rector redeemed rees refine regal regency regents regimen reindeer reins relapse relish reload rem remnant renders repaid reptile reputed resale rescues resided residues restrain retake retires revered revoke richly richness ridicule ridley rioting rips riviera roasting roc rocker rodents rollers rookies rooster rosy rotated rotting rounder roundup routed rowan rupture rushes sag salads saline salted satanic sauna sausages saver saviour scanners scarcely scaring scarred scented scot scraping scrum scuba sculptor scumbag seamless seams securely seizing selects selfless seminal sensed sequels serene serenity serviced shabby shaded shading shafts shalt sharper sheen shelly shipyard shiva shorty shred shrug shrugged sideline siemens sighting silica silky simmer sinful singled sinus sipping skater skates skid slander slaying sleek slew sling slogans slug sluggish slum smallpox smelly smokey smoky smoothie smug snag snails snare snipers snoring snuck sob sod solace solids solos solves sonar soprano sorority sourcing spade spanking spat spawning spectra sped spines splinter spoiling spoils spoons sporadic spores spurred squats squire stacking stag stagnant stair standout starch stares starship startled steaks steamed steaming stemming steroid stills stomp stoner stony stormed strata straws streaks strides strung studded studs stung sturgeon subpoena subtly suede sunken surfer swam swans swapping sweaters swedes sweeps sweeter swimsuit sykes syllable syllabus synod syringe tabloid taj takeaway tam tanning taper tau teal teaming teased teaspoon tees tempest temps tenders tending tendon terraces textual thematic thine thinly thorns thorpe tiers tights tilted timers timid tinker tinted toad toasted toaster tofu tolls tombs tortoise totaling tote towering towing toxin tractors tracts trainees treble tributes trickle trident tripoli troopers troupe truss tubing turk tweak tweed typo unbiased uncanny uncles uncut undead underdog undue unequal unionist unison uniting unmanned unsolved untold uplift upscale upsets upstate uptake uptown urinary utilizes vacated valiant vantage veg veggie veiled venetian vents ventured vigilant viper virgins visceral viva vividly volt vowel voyager wacky waffle warships washer washes wasps wasteful watchers watered wearable weekday weekdays weirdest weirdo weld welded werewolf wha whaling whim whine whistles wick widen widest wielding wiggle wigs winery wingers withhold wits woe worldly wreckage wrinkles writ wrongful wrongs yachts yeh yelp zeal zeppelin zipper"
+  },
+  {
+   "zipf": 3.2,
+   "words": "abba aborted abrasive absentee absorbs acetate acidity admirer admirers ado adoptive aerobic affirm agrarian ailments airway airy aisles alchemy alderman allege alloys allure amassed amaze ambushed amin amplify amps analyzes anecdote anemia anew ani anorexia anthrax antigen apiece appalled appease appoints aptitude aqueous arched arduous arisen armchair armory aroma ars arsenic ascend assigns assures att attested augment aunts aunty auspices awakens awoke axial backers backlog backseat backside bagel bagged baggy bailout bakers ballads ballast bandage barons bas baseman basing basque bassist batches bathe batted bayonet beggar beggars beheaded bertha bespoke bigfoot biggie bigot bile biotech bled blight blinding blocker blowout boa boasted boner booted bordered boroughs botched bottling boulders bounces bouncy bouts bowing bowled braid branched brasil breathed brewed briefed brisk britt brownie brownies browsers bruise bruising bubbling bubbly budge bulge bullion bummer bumpy bums bunnies burnout bustling busts buttocks buyout byte cabaret cabs calamity calibre canteen captions captives carat carcass cardigan carefree carers carousel carp carte cartels carton castor catheter cavalier caveat caviar cayman celeste centrist cereals chainsaw chakra charting chases chatted cheater cheeses cheetah chests chewed chico chipping choral chore chute cicero circled clam cleans cleverly cliche climatic climber clinched clipping clique clocked cloning clot clout clutches clutter coasters codex coldest coles coliseum collars combs comets comical competes compost concur condemns condone confer confines conner consort consumes conte contends converge conveys coolant cornered corny corolla cot cougars coz crafty crammed cranky craven craziest creams crept crickets cripple croft crooks crucible crunchy crusader crushes cryptic cuffs cults cupid curses curt curvy cushions custard cutoff cyanide cyborg cyclic cyclical damning dares davy deb debacle deceit deducted deepen defaults defer defiant deflect deformed defying deities deletion delicacy deluded demeanor demolish denoted denounce departs deport deprive deranged derry descends desolate despised detain detour devise devotees devour digger diligent dilute disarm discern dislikes docked domino dons doomsday doubly doughnut downtime downturn drags drawback dreamy drenched drier dries drinker drizzle drugged drumming dukes dummies dung dwarfs dynamo earners eastward eau edging eel eels eighties elixir eloquent embodies embody emergent eminence emitting emperors enclave endanger endgame enigma enlarge entail entice envious envision epiphany epoch equate equities eras ers esoteric eth ethereal euphoria evolves exalted excelled expanse eyeballs eyeing eyelids eyeliner fable facet faiths fakes fallacy familial fanatic fanatics fanfare farts fashions fatality fated fates favoring feats feces feeble felon femme fenced fend ferries fibres fibrosis fielder fifties filings filly finesse fireball fireman firewood firmware firth fishery flake flanks flannel flaps flask floss fluff foggy folders fondly fonts footnote footy forceful foresee forgery forsaken forte forts fostered fouls fours fragrant franks frees fringes frosty frowned fruition fueling fuji fullback furthest gabby gage gallant galley gambler gaping garnet gated gator gators gazing gearbox genitals geniuses genoa gent gentry gents germ germanic gibbons giddy gimmick girly gist giver glanced glimpses glitches glossary gnome golfing goons governs grandeur grassy grate greener grievous grinning groomed grossed grunt guesses gums gunmen gunpoint gunshots gusts gyms hackney hades hailing handbags handlers hanger hanks hardness hast haunts haute hawking hawthorn hays heaters helpers hem herds heres hermit hilly hindered hitherto hitters hoard hogg hogs hone hookers hookup hooray horde hordes hornet horsemen hounds howl humbly humming huskies ich ifs ignited imp imposes improv impunity incision inciting incline indebted indecent indexing inertia infer inquest inserts insignia iodine ionic ire isotope jails janitor jargon jerking jesuit jigsaw jingle johannes jokingly juggling juniper jus kayak keel kennel kern kiddo kindred kink kinks kneel knitted knuckle lacy ladders lager lagging laguna lair laird lakh lambs lander lanterns lauded laureate lawns layouts laziness leakage leaping lear leech lei lev levant leveling levied lewd liberate libs lice lien lifeboat lifeless lifeline lighted lilies linden lineman liters litres liturgy lizards loathing loco locus lodges lollipop looms loophole looted lorry lotto loudest lovable luminous lumps lupus lymph machete madly madman magma magnolia manhood maniac mansions manure marbles marlins marquee marshals marshes masse matrices medalist medial melanoma melee melodic memorize menacing messes methyl microbes midterms militias milking mindless mingle minimise mink mislead misogyny mobilize mobs modesty mol molded molding molested monies moo moors moot mor mortals moths mounds movable mover movers mucus muffins mugs mulberry musicals mustered nag nameless napkin nativity naw nebula nee nelly nerdy netting neuron newsroom newt nifty nigh nitro nodding nom nook nozzle nuances nuclei nudes nudge nugget nutty obedient oblique obscured oculus offside omnibus opal operas opus orchards orgasms orgy ornate orphaned ousted outback outburst outcry outlawed outlaws ova ovaries ovens overland overlay overseen overtly overturn paces padded padding padres painless palpable palsy pant pantheon pantry partake passer passover pastures patched pathogen pauses pave payer payers pears pebbles pedals peeing peeling pelicans peptides perched perilous perk perverse pesos photons piazza pickled pints pitfalls pitiful pitted pixie plaques platonic playa pleads plethora plow ploy plucked plume plump ply poaching poisons poked politico polka pollard polled pollock pom posse pours powders pranks prefix prenatal prepping prequel primates primed probate probing proctor procure prog prologue prolong pronoun propane propel provost proximal pueblo pulpit puma pumpkins puncture purest purified pussies putt quaker quantify queues rabies racers racking raffle ragged rainbows rallying rambling rancho rapport raptor rapture ras ratchet ration rations rattled rattling ravaged ravine raving realises rebates recoil recon recount recounts rectify redhead redirect redo redress redwood refill reflexes refunded reigned rejoin relays relive remanded rename renegade renewing renounce renters repel replays resigns resonate resorted respite ret retirees retreats reusable revamp revamped revising reviving revolve rewind rhinos riddled rife rigs rims rin ripper ritz rodent rolf romances roofing rosary rowdy rubs rudd rudder rugs rundown rung ruptured ruse saber sabine sabres saddened saddest sadistic saffron samba sash sassy sauces sax sayings scariest scarves scorers scourge scrubs seaman seaweed secluded seconded seduce seduced seeding seine selector sender seneca septic serge setbacks settler sevens sever sewers sewn sexiest shadowy shaggy shaker shaman shamed sharpen shatter shawl sheath shelling shielded shilling shone shopper shoving showered shrapnel shreds shrines shroud shrub shrunk shun shutout shutters sickle sidekick signage signify sissy sitter sizeable sizing sketchy skewed skier skiers skim skips skis skit slabs slag slant slaps slashed sled slider sludge slumber slums slur smacked smiths smuggled sneeze sniffing snowball snowfall snowman snuff soaps sobriety sobs sockets softened soles solidly soma someones soothe sorely sorrows spectre speedway spelt spiked spinoff sprays sprinter sprite sprouts squarely squirt staffers staffs staining stairway stalked stalks stalling stallion stamping stardust starry staunch stead stemmed stewards stiles stinks stitched stoic stoppage storming stricter strut subtitle suckers sulfate sulphur surfers swag swagger swallows swamps swaps swayed swears swirl swirling swoop synergy synonyms tacky taker takers takin tangent tankers tapered tapestry taping tarzan teas telly tempt terminus terrier tester textured thaw theorist theses theta thirties thistle thong thrash threaded thrills thumping thwarted tic tickle timbers timeout tint titties tod tome tong tonne topology torches tori toro tot tout touted tracer tramp trashed trays triad trimming tripod triumphs tropics trot trumpets tsar tubular tulip tumbling turd turkeys turnpike turrets tutoring tutors tweaks twinkle tycoon tyne unbroken unfolded unfolds unifying unites unload unloaded unmarked unravel unsigned unspoken untitled unveil unworthy upkeep uproar urn utensils utilised utopian uttered valet valor vaults vendetta versed vertex vertigo vests vigil virtuous viscount vocation voicing volley volts vowels vox voyages vulture waffles waged waiters waive waivers walkway warcraft wares warmest warmly warms warship watchdog waterway watery wavy weakly weasel weiner wept wheeling whew whiff whips whistler whoop whooping whopping widowed wield wiener wight wildest willed wilt windmill winnings wis woodwork worded wounding wrapper yearning yogi zee zenith zest zoned zoology"
+  },
+  {
+   "zipf": 3.1,
+   "words": "abode abstain abuser accords accrued acorn acreage actin acutely adhered adhering adhesion adjutant adrift aegis affords aga ailing airflow airliner ais alamo albino alfa alibi alimony allegory alleys alluded almanac aloe aloft aloha alp alters amazes amuse analyzer ancients aneurysm angelic angelica animate anointed antelope aortic aptly arcadia ares argus arias armada arming arousal arrears artistry ascot asp assuring asterisk astral astray astute atrium attaches atypical audited automate autos avenger averse avert averted avian azalea backfire backups baffling bah bal bandages banded banish barges barns barre barter baseless bashed basilica bassett bathed batters bayou beacons beaded beagle bearers beater beavers beet beets bellows bennet beset bethel biceps bigoted bistro blaster bleep blisters blob blockers blokes blunder bluntly blushing bod bohemia bollocks bonanza bonkers booed booing bookshop boosters bootleg bora bos bosom bouncer bowels bowers bowlers boyhood bracing braided brazen bree breezy bribed brie brill brim brine brooding brownish brunt bugged bugging bullish bummed bunkers burdened burrow busty butchers butte cadence caged callers callous calmer campfire campsite cancels candies canes canister cannibal canons cantor capping carlin carney cashed cashing cashmere caster castes catalogs cate catered caters cauldron cavern celebs certify chairmen chalet chao chaps charred chaser chastity checker checkers cheques chime chimes chivalry chromium chuckled chuckles churn churning cipher claimant clams clapped clarinet clashed clasp cleanser clerics clipper cloned closets cloths clouded cloves cocoon coerced colossus compress condos coney conical conjure contours cookery cools copious corals cordial cordon corral cortical coulter courting coy cram crayon crazed crazier credence creditor creeks cremated creme creole crisps cropping crores crossbow crowding crowning crusades crusher crutches crux crypt cubicle cuckoo cuddling cuddly cummins curators currie cursor curving cusp cyclops cynicism cyst cystic dada dah dahl dainty dak darkened daw dazed deans debtor decaying decipher decked decoding decreed decrees deduct deems deepened defied deluge delve derail derailed derelict desist detects deviate devolved devoured dey dialing dieting dill dilution diners diode diseased dispel dispense diss distort ditches ditching divas doable dobson dodged dolce donkeys doorbell dork dory doth doves downer dowry draught dreamers dreary dredging dribble drinkers drooling droplets dropout duality ducking ducts dumber duped duplex dusted dusting dutchman dwarves earring eczema edict egos ejection elicit elitist emir emphatic emptying emu enacting engulfed enticing epilogue epoxy equates equine ere errand esquire ester etching evoked evokes excesses excites executes exempted exerted exes exhale exiles expedite eyeball eyre failings fainted fairer fairest fancied fanning fared farthest fastball fateful fatter faucet fave fearsome fedora feeders feisty feline fer ferns fervor fickle fiend fifths filament fillers fingered finisher fink firefly firemen fished fission fives flak flamingo flared flax fleas flemish flexing flicker flicks flimsy fluke flurry flutter fob focussed folio fondness foodie footer foothold footwork forage foraging forbids foreword fosters fouled foyer franc fraught fresco frigate frighten fronted frosting frugal fuelled furnaces furnish fuselage fuses fuzz gable gags gait galilee gallows galore gambit gamblers gan garages gasping gauges gauntlet gendered genomic gestapo ghastly ghostly gills gilt gleaming glider gliding glimmer globes glorify goers golds goon gorillas gout graces grapple grated grating gravely greets grids grille grilling grime gripped groan groovy grossing grouse growl grub guernsey guilds gullible gully gunned gunning gurney gust gymnast habitual hae haiku hails haircuts hairline hallways hammock handball handouts handset hangout harem harrow harsher hatchet hatching hater haw hazy headers hearth heathen hectare hegemony heiress hells hepatic heretics heron hertz het heyday hiccups hickey hickory hijack hikers hilltop hinged hinting hippo hiss hives hoarding hobo hoist hologram holster homers hoods hoof horseman hotspur howdy hoy huddle hues huff humanist humanoid humbling hunch hunk hurled hurling hurried hurst hypnotic idealism illegals imagines impala impart impeach impede importer inaction incite induces inept inert inferred inflamed ingested inhaled inhibits inhumane inked inks innovate inns insides insofar invests invoices invoking ironing irritate islander ism isotopes issuer italics jag jagged jagger jerky jest jesuits jig jinx jive jobless joss juries juror keenly keg kiln kilo kinship koi laces lactose lakeside lakhs lambda lamented lancet landfall lark lasagna lass lat lawfully lawmaker layoffs leaflet leaky leapt lenient lesion levers lexicon liang libido licks lids ligand likened lilac limerick linkage linn lis lister littered livery loader loathe lobbied lobbyist lobes lockers lockout logistic loner lonesome longed loosing louvre lovingly lube lug lukewarm lull lullaby lumbar lumen lurk luv luxuries lynching lynx macaroni mackerel macon mage mags mahatma mainline mainstay mantis marge markup marred martins masking masonic massa massages maturing maximal maximise mayan meager mediate medics mediums medusa midwives mig millers mime mimics minding minion minivan mismatch mistook mistrust misused mite mites mixtures moans moat mobiles modal modestly mogul moira molds moles monarchs monastic moniker mons mora morgue morn morph mort mortars mot motley motorist mouthed mow mower mowing muck mules mullen mulligan munch munster murals murky mussels mutated nab nada namesake napkins naps narrows nascent nauseous nave nellie neonatal netted neuronal neurotic newborns newfound nib niches nicks nieces nimble nineties ninjas nit nomad nomadic nosed nostrils notary nouveau novella nuance nukes nurtured oblige obstruct occupant octane octave ogre oiled oldies omen omit oncoming opioids ora orally orchids ostrich otters outages outcast outfield outings outlying overcast pacifist paddock padre pallet pancreas pandas pane pang parable paragon pardoned parkland parlour pasha pastime pastries patsy payouts peaking pedagogy peed peeps pegged pelican pellet penance penchant perils perm peroxide pesky petting phew phobia pia pickups piedmont piety pigments pinball pinched pinning pinot pinto placenta planar planks plankton planter planters plat plating plenary plough pluck plugging plunder plunging pointy polarity polygamy pompous ponytail popes poplar porridge postings postman prays prefect premiers prentice prevails primate procured propped protons proverb proxies prudence pruning pry pubic puffs puffy pug pullman pundit puns punter purged purify purses pursues puzzling quack quail quark quarries quests queuing quill quirk quizzes quorum rabbis rabid raged rages rah raisins ranchers ranting rants raps rarer rarest rascal reared rearing rebuke rebuttal recited reciting redacted redefine redneck reeling reels reformer refute refuted regroup rei reinvent reliever remedial remit remixes renovate renown repo requiem resented resists resolute resolves resonant restores retainer retinal reused revel revere reverses reverted revue reworked riffs rigor ringer rioters robins rockers rollout romano rooftops rook roosters roper rosters rotates rouse rout rower ruff rump runways rut sacking sae salaam salient salvaged sampler sari saucer savoy scant scarring scents schema scheming schiller schooled scorched scorn scrappy scribe sculpted seater seawater secs sects secures semis sentient sentry sera servings sexton shackles shambles shank shards shay sheik shelled sheriffs shetland shingles shippers shiv shiver shocker showroom shrewd shrinks shudder shunned sidebar sighed signaled sine sinned sizzling ska skaters skeptics skillet skillful skirmish skunk slalom slashing sledge slicing slimy slipper sloping sloth slotted slough slowdown slowest slugs slurs smeared smog smuggle snippet snippets snitch snout snowing snug soared soggy solder solicit solstice solvents somber sonata sorcerer sorcery soulful soups sous soybean spades spank spanned spar sparking sparkly sparring sparsely specter spied spindle spinners spire spits spleen splendor spoilt sponges spoof spooked sporty spotless spout sprang sprints sprout squeaky stabs staffer stampede standoff stardom stately steamy steeped steered stench stinging stings stinky stomachs stomping stools stoop stopper stow strewn strives stroking stroller stub stuffs stumps stylized subbed subdue subgroup subtlety subtract subunit succumb sues suffix sugary suitably sully sumo supra surges swaying sweats swede swells synonym syphilis tabletop tact tactile talisman tangle tanned tantrum tapering tarot taxonomy tectonic teeny tele telecast templar tenacity tenancy tendered tenets thence thinning thirdly thoracic thrice thrives thwart thyme ticked tiered tiki tilting tinged tingling tiniest tins tiresome todays toggle toms tonal toner tonga topper tort tortilla totem touchy tourney trackers trailed trampled trams tranquil trashy tremor trespass tripled triplets trope truffle tubs tufts tumours tundra tung tungsten tunic tuxedo tweaked tweaking twigs twister ulcers umpires unclean undercut undoing unharmed unholy unicorns unify unitary unruly untimely unveils unwell unwind unwise upheaval upland uploads upped ushered vacate vail valkyrie valuing vases vaulted veal vegans veneer venomous venting ventral verbatim vetted vetting vial vibrate vibrator viceroy vouch vultures wad wading wafer waging wailing waning warlord warring watchful waxed wayward wearer webs wedges weirdly wetland whence whey whiplash whisk whit whiting whomever wildcat willful wishful wiz wondrous woof woolly workable worsen worsened wrecks wren wrestled wrinkle wronged wynn yak yawn yoke yuck zeros zeta zig zoos"
+  },
+  {
+   "zipf": 3,
+   "words": "abject abridged absences acacia accorded adjusts adorn aerosol afield agar agnostic airmen alameda alienate alight aligning alluring amending amethyst ammonium amour angling anil antennae anvil apnea armament armpit ascribed assent atrocity austere axiom backdoor backer bagels bagging bailiff baiting banco banger banked barks basalt bastille beamed beaming beatings belated berserk betrays bibles bigots biopic bleached bleeds blinked blissful blister blockage blondes bloods blot bluffs bode boggling bookmark booms boos botanic bovine bower braced braids braille bravest breasted breather brooch brothels buckeyes budgeted buffers buffs bugger bulging bunting buoy burials burners buzzed bylaws cabal cadre canoes canyons capes carvings catapult cathode causeway ceded celeb cellars censors cervix chalice cheaters cheery chia chimneys chino chit civility clamps cleanly clearest cleaver cob coexist coffees coffins cog cohorts coinage combing concave confetti confuses convene convoys corrects corset cortisol coughs coven cramp craters crayons crock cronies crucifix crusty cumin curate curran cutlery cuttings cyclones czar daggers dawned daybreak dazzle decadent decal decode decoy defected defies demoted depots depraved detract deviant devious dialed dials diced dieter digested dilemmas diplomas dissuade divorces doggie domes dorado drab dredge drool dubs duchy ducked dugout dup duress dyslexia earths earthy ebb ecu eggplant elects emits encased endorses enmity ensues episodic equinox erasing erode eros erotica escrow eulogy evasive eventful execs expat expiring expiry eyelid fainting faintly fancies fangs fas fastened fawn fecal felonies femur ferret fervent fewest fielded fitter fixer flagrant flanking flapping flinders flirty flocks florist fluency foray forbade foreplay forested forgave forties fowl foxy frauds freckles fresher friar fronting frosted fructose fullness furs fussy gallop gambia garb garnish garvey gassed gelatin genomes gentile gentiles giro glances glancing glaucoma glazing gnu goblins goody gosling granular grasped graze greenish grocer groping grower grunge gull gulls gusto hajj halfback hallowed halting handguns handout hap harbors hatches havens headband headless headway hearsay heralded heretic hernia hideout hippies hippy holed honed hoodies horned hove huddled hula hummus hutch hydrate idyllic ills impotent infernal infield inflate inhaling instill insular integers intrepid isolates jarring jazzy jetty jolt juggle jukebox jumpsuit juncture junkies kami kanji kayaking kebab kerosene keto khaki kilogram kingpin kiosk kip knobs koala kos lags landline lashed lashing lectured lees legacies lentils leprosy levelled levies licensee likeable lingo lisp locator locust longs looney looping loyalist macs magenta magnate magneto mallet manhunt mannered mariner marlin masons matron maud mays meaty merle mew milder mince minced mints misfits mishap mixers mocks molasses monde mongols monogram moray mortuary motoring mott moulded mouthful muffled mun mus muses mustangs mutton mystique mythic nacho nailing napping narcotic natured nested nestled neutrons nite nix nobleman notched numerals numeric nutmeg oars obeyed obeying obtains obtuse ohm optimist orc orcs outbound outflow overalls overlord overtook overture overuse panned papacy parr parrots parton pasted pausing peddling perfumes pertains pes peso petal pheasant phonetic piccolo pied piloted piloting pinching pita pitting placid plagues playtime plumbers pointe poise polygon poodle pooping populism portage ported postcode pox precedes preclude preorder pretense prickly pricks priory profiled progeny promos puritan pus pushy puss quart quell quinoa rabble racked radiance rafters railings raisin rammed rancher reappear redding redeemer reeds reissue rejoined relayed remade replicas reprints repulsed reread resistor resuming retract revolved rhapsody rhea ria ripples roadshow roadways roared rogues rondo roost roscoe rousseau routers roux rubles ruddy rumoured rune rupee sabre sahib salons sanctity sandbox saucepan savory scaffold scarier schism schooner scion scooped scooters scrabble scrubbed seaboard seagull sedition seer sepsis shag shalom shard shelved shh shifter shipper shoddy shopped shotguns showbiz shrugs sickly sieve sift sill silo silvery skew skimming sleazy sleepers slumped smacking smacks smashes smirk smitten snapper snappy sneaker sneaks sneezing snickers snipe snooker snooping snort snuggle solemnly soloist soot sopranos soreness sores sowing spares sparing speck spewing sphinx spiced spicer spiegel splashed spore sprained squishy stances stanza starfish starling stave stifle stingy stinking stipend stoves strangle streamer stringer stuffy stumbles stylus subclass submits subsided summits sunsets superbly supercar surged surging suture swain swami swarming sweetly swelled swims swimwear syn synaptic tailgate takedown tamed tampons tarmac tas tasteful taunting tendons tenet tensor tenuous terraced testers threes thrived ticker tickled tiff tiled tireless titty toil toon toot toothed toppings tots travesty trekking tremble tricking tropes trove trusty tsk tumbled tutu twas twig typos ukulele ulcer ump undated unhinged unisex unpack uterine vane vanishes vapour varnish vas vee veer vengeful vetoed vials vices vigor wag walnuts wanderer wanders warhead warheads warts watcher watchman waxing weakens weavers weirder westerly whatnot wicker widower winch wither wobble wobbly wot wraith wrinkled xerox yam yank yanks yawning yeti yew yoghurt yolk zed"
+  }
+ ]
+}

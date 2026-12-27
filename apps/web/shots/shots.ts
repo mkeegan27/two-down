@@ -8,6 +8,7 @@ import {
   bestHint,
   teamStats,
   viewFor,
+  type GameState,
   type GameSummary,
   type Puzzle,
   type TeamInfo,
@@ -18,6 +19,7 @@ import {
   playedBefore,
   SAMPLE,
   settle,
+  startBot,
   startSample,
   startTurn,
 } from '../e2e/sample';
@@ -170,6 +172,26 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('radio', { name: 'Alex' }).check();
     await page.getByRole('button', { name: 'Finish yesterday’s game' }).waitFor();
     await page.waitForTimeout(500);
+  },
+  // On your own, with the bot picked as the partner.
+  botstart: async (page) => {
+    await openWithTeam(page);
+    await startBot(page, BOT_TURNS);
+    await page.reload();
+    await page.getByRole('radio', { name: 'Bot' }).check();
+    await page.getByRole('heading', { name: 'Your turn' }).waitFor();
+  },
+  // Its turn, with some of its hint down.
+  botturn: async (page) => {
+    await openBotGame(page, BOT_TURNS.slice(0, 1));
+    await page.waitForTimeout(3300);
+  },
+  botresults: async (page) => {
+    await openBotGame(page, BOT_TURNS);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Reveal the words' }).click();
+    await page.getByRole('button', { name: 'Reveal', exact: true }).click();
+    await page.getByRole('heading', { name: 'The words were…' }).waitFor();
   },
   extra: async (page) => {
     await openWithTeam(page, { extra: { open: null, left: 5 } }, SOLVED_VIEW);
@@ -1123,6 +1145,19 @@ const sayFull = (page: Page) =>
   page.route('**/api/**', (route) =>
     route.fulfill({ status: 503, json: { error: '2 Down is full', full: 'today' } }),
   );
+
+const BOT_TURNS: GameState['turns'] = [
+  { kind: 'hint', seat: 1, word: 'hare', colors: colorWord('hare', 'harvest') },
+  { kind: 'hint', seat: 2, word: 'hold', colors: colorWord('hold', 'dolphin') },
+];
+
+async function openBotGame(page: Page, turns: GameState['turns']) {
+  await startBot(page, turns);
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Bot' }).check();
+  await page.getByRole('button', { name: 'Play with Bot' }).click();
+  await page.getByRole('heading', { level: 1, name: /turn$/ }).waitFor();
+}
 
 async function openSolo(page: Page) {
   await page.goto('/');
