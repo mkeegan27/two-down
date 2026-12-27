@@ -59,7 +59,7 @@ import {
   type Names,
 } from './lib/describe';
 import { canShare, copyInviteLink, sendInvite } from './lib/invite';
-import { closeNotices, inHomeScreenApp, syncPush } from './lib/push';
+import { closeNotices, forgetPushSent, inHomeScreenApp, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
 import { playTune } from './lib/sound';
 import { showSoloWord, soloStep, startSoloGame, withTurnFor, YOU } from './lib/solo';
@@ -175,7 +175,7 @@ export const team = signal<TeamInfo | null | undefined>(undefined);
 const teamIds = computed(() => teams.value?.map((t) => t.id).join(' ') ?? '');
 // With notifications on, a team joined later gets them too.
 effect(() => {
-  if (teamIds.value) void syncPush();
+  if (teamIds.value) void syncPush(teamIds.value);
 });
 /** The phone's saved partner's team: the first one it joined or started. */
 export const savedTeam = computed(() => teams.value?.[0] ?? null);
@@ -898,10 +898,13 @@ export async function loadStats(): Promise<void> {
   }
 }
 
-/** Picks who the start screen's Play button plays with, and fetches where that game stands. */
+/** Picks who the start screen's Play button plays with. */
 export function pickHomeTeam(teamId: string): void {
-  pickedId.value = teamId;
-  void loadToday(teamId);
+  batch(() => {
+    pickedId.value = teamId;
+    // The last partner's trouble isn't this one's. The start screen asks for their game.
+    todayFailed.value = false;
+  });
 }
 
 /** Fetches where a team's game stands today, for the start screen. Quiet when offline. */
@@ -1565,6 +1568,8 @@ export async function join(
     leaveRoom();
     if (guide) setGuide(joined.id);
     joinedAs?.(joined);
+    // A seat taken again starts with nowhere to notify, even on a team this phone had.
+    forgetPushSent();
     keepTeam(joined);
     joinCode.value = null;
     history.replaceState(null, '', '/');

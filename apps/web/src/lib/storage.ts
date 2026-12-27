@@ -25,6 +25,7 @@ const PLAYED_KEY = `${PREFIX}played`;
 const VISITED_KEY = `${PREFIX}visited`;
 const GUIDE_KEY = `${PREFIX}guide`;
 const LEARNED_KEY = `${PREFIX}learned`;
+const PUSH_SENT_KEY = `${PREFIX}push-sent`;
 const GAME_PREFIX = `${PREFIX}game:`;
 
 /**
@@ -293,6 +294,13 @@ export function loadGuide(): string | null {
 
 export function saveGuide(teamId: string | null): void {
   write(GUIDE_KEY, teamId);
+}
+
+/** What the server was last told about notifications, and when: see `syncPush`. */
+export const loadPushSent = () => read(PUSH_SENT_KEY);
+
+export function savePushSent(sent: string | null): void {
+  write(PUSH_SENT_KEY, sent);
 }
 
 /** Who on this phone has played a turn with both words up, and needs no more telling how. */
