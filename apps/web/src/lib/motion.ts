@@ -1170,7 +1170,9 @@ export async function sendOff(): Promise<void> {
   if (reducedMotion()) return;
   // The page may still be opening, or behind the share sheet.
   await allStill();
-  const tiles = document.querySelectorAll<HTMLElement>('.hint-waiting .tile-row .tile');
+  const tiles = document.querySelectorAll<HTMLElement>(
+    ':is(.hint-waiting, .own-invite) .tile-row .tile',
+  );
   if (!tiles.length) return;
   endArrival();
   const flights: Flight[] = [];

@@ -247,11 +247,11 @@ export class Phone {
     return (await this.read<TeamInfo>(`/api/team/invite?team=${teamId}`, {})).invite ?? '';
   }
 
-  /** Opens a link, down to the tiles for a first turn if there's a hint in it. */
+  /** Opens a link, down to the tiles for a first turn if there's a hint in it from someone else. */
   async open(link: string): Promise<Peeked> {
     const response = await this.ask(`/api/join/${link}`);
     const peeked = await response.json<Peeked>();
-    if (peeked.hint) {
+    if (peeked.hint && !peeked.own) {
       const { view } = await this.read<{ view: PlayerView }>(`/api/join/${link}/turn`);
       this.person.see(view, extraRoomName(link.split('.')[0] ?? '', 1), this.today);
     }

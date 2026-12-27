@@ -251,6 +251,9 @@ describe('a new friend', () => {
     const { link } = await sam.phone.invite();
     expect(await sam.phone.open(link)).toMatchObject({ own: true });
     expect(await app.open(link)).toMatchObject({ own: true });
+    // The hint they sent is there to see again, on both.
+    expect((await sam.phone.open(link)).hint).toMatchObject({ word: 'seat' });
+    expect((await app.open(link)).hint).toMatchObject({ word: 'seat' });
     await expect(app.join(link)).rejects.toThrow('403');
   });
 

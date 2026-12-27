@@ -2831,6 +2831,10 @@ html:has(.screen:not(.turn) > .screen-bar) {
   text-align: center;
 }
 
+.table-middle .tile-row {
+  margin-bottom: var(--space-2);
+}
+
 .table-middle .in-app {
   text-align: left;
 }

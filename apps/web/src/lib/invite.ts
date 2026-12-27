@@ -27,7 +27,9 @@ export async function copyInviteLink(t: TeamInfo): Promise<boolean> {
 }
 
 /** Shares a team's invite, or copies it. False if it didn't go anywhere. */
-export async function sendInvite(t: TeamInfo): Promise<boolean> {
+export async function sendInvite(
+  t: Pick<TeamInfo, 'hint' | 'names' | 'seat' | 'invite'>,
+): Promise<boolean> {
   if (!t.invite) return false;
   const text = inviteMessage(t);
   const url = inviteLink(t, t.invite);

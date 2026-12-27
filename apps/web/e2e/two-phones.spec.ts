@@ -805,6 +805,70 @@ test('sends the hint’s tiles off once the invite is shared', async ({ browser 
   await s.close();
 });
 
+test('shows your hint on your own invite, and sends it again from there', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const invite = await inviteWithHint(s.page);
+  await s.page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: (data: ShareData) => {
+        (window as unknown as { shared: ShareData }).shared = data;
+        return Promise.resolve();
+      },
+    });
+  });
+  await s.page.goto(`/hint/${invite}`);
+  await opened(s.page, 'This is your own invite');
+  const [team] = (await (await s.page.request.get('/api/teams')).json()) as {
+    hint?: { word: string };
+  }[];
+  const letters = Array.from(team?.hint?.word.toUpperCase() ?? '');
+  expect(letters.length).toBeGreaterThan(0);
+  await expect(s.page.locator('.tile-row .tile')).toHaveText(letters);
+
+  await s.page.getByRole('button', { name: 'Send to a friend' }).click();
+  await expect(s.page.getByRole('button', { name: 'Send it again' })).toBeVisible();
+  const shared = await s.page.evaluate(() => (window as unknown as { shared: ShareData }).shared);
+  expect(shared.url).toMatch(new RegExp(`/hint/${invite.replace('.', '\\.')}$`));
+  expect(shared.text).toMatch(/^I left you a hint in 2 Down\. Your turn\./);
+
+  await s.page.getByRole('button', { name: 'Back' }).click();
+  await expect(s.page).toHaveURL(/\/$/);
+  await s.close();
+});
+
+test('copies your own invite where there is no share sheet, and says if it couldn’t', async ({
+  browser,
+}, info) => {
+  const s = await phone(browser, info);
+  const invite = await inviteWithHint(s.page);
+  await s.page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    let tries = 0;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: (text: string) => {
+          if (++tries === 1) return Promise.reject(new Error('blocked'));
+          (window as unknown as { copied: string }).copied = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await s.page.goto(`/hint/${invite}`);
+  await s.page.getByRole('button', { name: 'Copy the invite' }).click();
+  await expect(s.page.getByRole('alert')).toHaveText('Couldn’t copy the invite. Try again.');
+  await s.page.getByRole('button', { name: 'Copy the invite' }).click();
+  await expect(s.page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await expect(s.page.getByRole('alert')).toHaveCount(0);
+  expect(await s.page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain(
+    `/hint/${invite}`,
+  );
+  await s.close();
+});
+
 test('keeps a new friend’s hint when the connection drops as they send it', async ({
   browser,
 }, info) => {
