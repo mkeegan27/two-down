@@ -30,8 +30,7 @@ export function AboutScreen() {
       </p>
       <p>
         I wanted to create a game that felt impossible to do on your own, but achievable with a
-        partner’s help. I’m not quite sure if this game is there yet, so I’ll be looking at balance
-        tweaks to make sure it feels satisfying to solve.
+        partner’s help. I may still tweak the balance to make sure it feels satisfying to solve.
       </p>
 
       <h2 class="section-title">Playing together</h2>
