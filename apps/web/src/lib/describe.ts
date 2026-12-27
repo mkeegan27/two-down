@@ -21,8 +21,9 @@ export const COLOR_NAME: Record<TileColor, string> = {
 
 export const upper = (word: string) => word.toUpperCase();
 
-/** "Turn 3 of 9", or past the cap: "Turn 11, past 9". */
-export function turnLabel(n: number): string {
+/** "Turn 3 of 9", or past the cap: "Turn 11, past 9". Once solved: "Solved in 3 turns". */
+export function turnLabel(n: number, solved = false): string {
+  if (solved) return `Solved in ${n} turns`;
   return n <= MAX_TURNS ? `Turn ${n} of ${MAX_TURNS}` : `Turn ${n}, past ${MAX_TURNS}`;
 }
 

@@ -128,6 +128,7 @@ function BothWords() {
     <main class="screen turn">
       <TopBar
         turns={v.turns}
+        solved={done}
         onBack={leaveGame}
         menu={<GameMenu reveal={live} howTo />}
         tag={
