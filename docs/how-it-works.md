@@ -89,9 +89,9 @@ The words are always new to both, from the same lists.
 
 ## Games you've finished
 
-**Your games** on the start screen opens "You & Sam": the pair's main numbers, then every game they've finished, newest first, with both words and how many turns they took (`screens/Games.tsx`). A word nobody solved is gray and struck through. Extra games are on the list too, though they stay out of the numbers. Each game opens its results, and **All stats** opens the rest of the numbers. The button at the top plays the next game with them (`components/PlayButton.tsx`, the same one the start screen has).
+**Your games** on the start screen opens "You & Sam": the pair's main numbers, then every game they've finished, newest first, with both words and how many turns they took (`screens/Games.tsx`). Words are spelled in plain tiles, and one nobody solved is in faded ones. Extra games are on the list too, though they stay out of the numbers. Each game opens its results, and **All stats** opens the rest of the numbers. The button at the top plays the next game with them (`components/PlayButton.tsx`, the same one the start screen has).
 
-The team keeps which games are finished, and each game's own room keeps its words and turns, so a list comes from both (`finishedGames` in `apps/server/src/teams.ts`). It's sent 20 games at a time, so a long history doesn't wake every room. A game that's still going is never on it.
+The team keeps which games are finished, and each game's own room keeps its words and turns, so a list comes from both (`finishedGames` in `apps/server/src/teams.ts`). It's sent 20 games at a time, so a long history doesn't wake every room. The phone keeps the newest page, so the list opens on it, and names the games it has (`?have=`) so only new ones are asked for. That also keeps opening the list cheap against the rate limit, which counts a third of the rooms asked. A game that's still going is never on it.
 
 **All stats** has the graph of turns to solve (`TurnChart` in `components/StatNumbers.tsx`): the words you solved on each turn build out to the left, and your partner's to the right. It's one tile a word until either of you has more than 15 on one turn, when each row becomes a single block on the same scale. Counts show when a row is tapped, pointed at or focused. A word counts for whoever solved it, even if the pair didn't solve both.
 
@@ -101,7 +101,7 @@ A page takes its final shape at once, with a blank block over each thing that's 
 
 A button that needs the server goes down and stays down until there's an answer (`GoButton`). A word being checked or sent has its tiles tapped along the row. Tiles turning straight or teal aren’t a wait, so the button says nothing while they do. If a two-phone game loses its connection, only Play goes down, since the rest still works. A connection can also die without closing, so a move with no answer after 10 seconds connects again, and the word stays on the rack unless the server already has it.
 
-Quick answers show no words. After 4 seconds a wait says it's still trying, and after 10 a request gives up, so the screen can say what went wrong. The start and stats screens open on what they last showed, kept on the phone. With Reduce Motion on, nothing moves and a short line says it's loading.
+Quick answers show no words. After 4 seconds a wait says it's still trying, and after 10 a request gives up, so the screen can say what went wrong. The start screen, stats and Your games open on what they last showed, kept on the phone. With Reduce Motion on, nothing moves and a short line says it's loading.
 
 When the site has used up what its Cloudflare plan allows in a day, screens say 2 Down is full and when to try again: midnight UTC, in the player's own time. The server says so when its storage stops answering (`apps/server/src/full.ts`), and the app also knows Cloudflare's own error 1027, which arrives in the server's place (`fullIn` in `apps/web/src/lib/api.ts`). At a spending limit on a paid plan it only says to try later, since that has no set end.
 

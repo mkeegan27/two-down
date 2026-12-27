@@ -14,6 +14,7 @@ import {
   type PastGames,
   type PlayerView,
   type Seat,
+  type SentGames,
   type ServerMessage,
   type SoloWord,
   type TeamInfo,
@@ -300,6 +301,11 @@ export class Phone {
       this.person.see(view, this.world.gameId(teamId, extra, date), date);
     }
     return page;
+  }
+
+  /** The same list for a phone that has `have` already. Those come without their words. */
+  known(teamId: string, have: readonly string[]): Promise<SentGames> {
+    return this.read<SentGames>(`/api/team/games?team=${teamId}&have=${have.join(',')}`);
   }
 
   async start(teamId: string): Promise<Today> {

@@ -1456,10 +1456,10 @@ html:has(.screen:not(.turn) > .screen-bar) {
   gap: var(--space-3);
   width: 100%;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-rule);
+  border: 0;
   border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: 0 var(--tile-depth) 0 var(--color-rule);
+  background: var(--color-far);
+  box-shadow: 0 var(--tile-depth) 0 var(--tile-empty);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -1496,7 +1496,8 @@ html:has(.screen:not(.turn) > .screen-bar) {
 .game-card-words {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 0.5rem;
+  width: 100%;
   min-width: 0;
 }
 
@@ -1510,21 +1511,25 @@ html:has(.screen:not(.turn) > .screen-bar) {
   flex: none;
 }
 
-/* A word in spaced capitals. Tiles for all of them made the list one wall of color. */
-.game-card-name {
-  display: block;
-  min-width: 6.5em;
-  height: 1.375rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  line-height: 1.375rem;
-  text-align: left;
-  white-space: nowrap;
+/*
+ * Both words in tiles, with no color: teal for all of them made the list one
+ * wall of it. They shrink to fit a long word on a narrow phone.
+ */
+.game-card-word .blank {
+  flex: 0 1 1.625rem;
+  margin-right: 2px;
 }
 
-.game-card-name--missed {
-  color: var(--color-ink-muted);
-  text-decoration: line-through;
+.game-card-word .blank-under {
+  display: grid;
+  width: 100%;
+}
+
+.game-card-word .tile {
+  width: 100%;
+  height: 1.625rem;
+  border-radius: 0.3125rem;
+  font-size: var(--text-sm);
 }
 
 .game-card-score {

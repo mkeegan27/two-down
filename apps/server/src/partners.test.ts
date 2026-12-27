@@ -394,6 +394,13 @@ describe('a partner you have', () => {
         expect(view.turns.length).toBeGreaterThan(0);
       }
     }
+    // A phone that has some of them is still told they're on the list, without their words.
+    const { games } = await sam.phone.known(team, [TODAY, 'extra-1']);
+    expect(games.map((g) => [g.id, g.view !== undefined])).toEqual([
+      ['extra-2', true],
+      [TODAY, false],
+      ['extra-1', false],
+    ]);
     await expect(alex.phone.past(team)).rejects.toThrow('401');
   });
 

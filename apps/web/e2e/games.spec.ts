@@ -139,13 +139,18 @@ for (const width of [320, 412]) {
     await openList(page);
     await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true');
     const third = page.locator('.game-card').nth(2);
-    await expect(third.locator('.blank--on')).toHaveCount(4);
+    // A block for the day and the turns, and one for each letter.
+    await expect(third.locator('.blank--on')).toHaveCount(16);
     await settle(page);
     const before = await third.boundingBox();
 
     answer();
     await expect(third).toBeEnabled();
     await expect(page.locator('.blank--on')).toHaveCount(0);
+    // No game shows before its blocks lift, the ones that had no place held for them either.
+    for (const box of await page.locator('.game-card').all()) {
+      expect(await box.locator('.blank:not(.blank--off)').count()).toBe(0);
+    }
     expect(await third.boundingBox()).toEqual(before);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     for (const box of await page.locator('.game-card').all()) {
@@ -189,6 +194,48 @@ test('adds a game that finished while the phone was away', async ({ page }) => {
   await failed;
   await expect(cards).toHaveCount(RECENT.length + OLDER.length);
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('opens on the games it showed last time, and asks only for new ones', async ({ page }) => {
+  await openHome(page, () => Promise.resolve({ games: RECENT, more: null }));
+  await openList(page);
+  await expect(page.locator('.game-card')).toHaveCount(RECENT.length);
+
+  // The next time, even with no answer, and nothing to wait for or apologize for.
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.route('**/api/team/games?*', (route) =>
+    route.fulfill({ status: 429, json: { error: 'Too many requests. Wait a minute.' } }),
+  );
+  const asked = page.waitForResponse('**/api/team/games?*');
+  await openList(page);
+  const have = new URL((await asked).url()).searchParams.get('have');
+  expect(have).toBe(RECENT.map((g) => g.id).join());
+  await expect(page.locator('.game-card')).toHaveCount(RECENT.length);
+  await expect(page.locator('.games-list .blank--on')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  // A finished game it already has comes back without its words.
+  await page.route('**/api/team/games?*', (route) =>
+    route.fulfill({ json: { games: RECENT.map((g) => ({ ...g, view: undefined })), more: null } }),
+  );
+  await page.reload();
+  const answered = page.waitForResponse('**/api/team/games?*');
+  await openList(page);
+  await answered;
+  await expect(page.locator('.game-card').first()).toHaveAccessibleName(/WOODEN/);
+  await expect(page.locator('.game-card')).toHaveCount(RECENT.length);
+});
+
+test('says to wait after too many tries, and still shows the numbers', async ({ page }) => {
+  await openHome(page, () => Promise.resolve(null));
+  await page.route('**/api/team/games?*', (route) =>
+    route.fulfill({ status: 429, json: { error: 'Too many requests. Wait a minute.' } }),
+  );
+  await openList(page);
+  await expect(page.getByRole('alert')).toHaveText(
+    'Couldn’t load your games. That was a lot of tries. Wait a minute, then try again.',
+  );
+  await expect(page.getByText('Best streak')).toBeVisible();
 });
 
 test('says so when there are no games yet, or they can’t be loaded', async ({ page }) => {

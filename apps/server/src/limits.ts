@@ -32,10 +32,11 @@ const STATELESS = /^\/api\/(health$|played$|words$)/;
 const ASKS_WHO = /^\/api\/(opening$|puzzle\/|join($|\/)|down-to-one($|\/)|teams\/bring$)/;
 
 /**
- * What a page of finished games counts for. It asks up to 20 rooms, but
- * someone scrolling back through a long list needs a few pages in a minute.
+ * What asking `rooms` rooms for their finished games counts for, on top of the
+ * request itself. It's less than one each, since someone scrolling back
+ * through a long list needs a few pages in a minute.
  */
-const GAMES_COST = 8;
+export const gamesCost = (rooms: number) => Math.ceil(rooms / 3);
 
 /** Whether a request may go ahead, counting it if so. */
 export async function mayProceed(request: Request, env: LimitEnv): Promise<boolean> {
@@ -57,7 +58,6 @@ export async function mayProceed(request: Request, env: LimitEnv): Promise<boole
   let cost = 1;
   if (everySeat) cost = seats;
   else if (pathname === '/api/practice') cost = practiceSeatsFromRequest(request).length;
-  else if (pathname === '/api/team/games') cost = GAMES_COST;
   const asksWho = ASKS_WHO.test(pathname) || (starting && pathname === '/api/team');
   if (asksWho && !hasPlayer(request)) cost = Math.max(1, cost, seats) + 1;
   return spend(env, key, Math.max(1, cost));

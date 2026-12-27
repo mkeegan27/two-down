@@ -50,6 +50,7 @@ import * as motion from './lib/motion';
 import {
   describeError,
   describeFull,
+  isOver,
   NOT_CONNECTED,
   describeTurn,
   unlessFull,
@@ -67,7 +68,9 @@ import {
   forgetEmptySolo,
   forgetTeam,
   loadHome,
+  loadSavedGames,
   loadSavedStats,
+  saveGames,
   saveHome,
   saveStats,
   saveSeen,
@@ -314,6 +317,10 @@ export const stats = signal<LifetimeStats | null | undefined>(undefined);
 let statsFrom: Screen = 'start';
 /** The team's finished games, as far back as they've been asked for: undefined until loaded, null if they couldn't be. */
 export const pastGames = signal<PastGames | null | undefined>(undefined);
+/** What to do about it, if they couldn't be. */
+export const gamesTrouble = signal('');
+/** The last game each team finished on this phone, which its saved list may not have yet. */
+const justFinished = new Map<string, string>();
 /** The one of them being looked at. */
 export const pastGame = signal<PastGame | null>(null);
 let socket: RoomSocket | null = null;
@@ -937,31 +944,47 @@ export function closeStats(): void {
 export function openGames(teamId: string): void {
   selectTeam(teamId);
   if (team.value) stats.value ??= loadSavedStats(team.value.id);
-  pastGames.value = undefined;
+  // The list as it was last time, unless a game is known to be missing from the top of it:
+  // then it's worth the wait, so nothing moves down when that comes.
+  const saved = loadSavedGames(teamId);
+  const has = (id: string) => saved?.games.some((g) => g.id === id);
+  const finished = justFinished.get(teamId);
+  const missing =
+    (finished !== undefined && !has(finished)) ||
+    (isOver(todayViews.value.get(teamId)) && !has(today.value));
+  pastGames.value = missing ? undefined : saved;
   notice.value = null;
   screen.value = 'games';
   void loadStats();
   void loadGames();
 }
 
-/** Fetches the newest of the team's finished games. */
+/**
+ * Fetches the newest of the team's finished games. Any that are showing stay until the
+ * answer is in, and stay for good if there isn't one.
+ */
 export async function loadGames(): Promise<void> {
   const id = team.value?.id;
   if (id === undefined) return;
-  pastGames.value = undefined;
-  let fresh: PastGames | null = null;
+  pastGames.value ??= undefined;
+  const saved = loadSavedGames(id);
   try {
-    fresh = await api.fetchGames(id);
-  } catch {
-    // The screen says so, and offers to try again.
+    const fresh = await api.fetchGames(id, { held: pastGames.value?.games ?? saved?.games ?? [] });
+    saveGames(id, fresh);
+    justFinished.delete(id);
+    if (team.value?.id !== id) return;
+    const shown = pastGames.value;
+    pastGames.value = shown ? withNewest(shown, fresh) : fresh;
+  } catch (error) {
+    if (team.value?.id !== id || pastGames.value) return;
+    gamesTrouble.value = whatNext(error);
+    pastGames.value = saved ?? null;
   }
-  if (team.value?.id === id) pastGames.value = fresh;
 }
 
 /**
  * The phone is back with the list up, or a screen opened from it: a game may
- * have finished meanwhile. What's showing stays until the answer is in, and
- * stays for good if there isn't one.
+ * have finished meanwhile.
  */
 function refreshGames(): void {
   const at = screen.value;
@@ -974,17 +997,7 @@ function refreshGames(): void {
   void loadStats();
   void loadToday(id);
   void checkTeam();
-  if (pastGames.value === null) {
-    void loadGames();
-    return;
-  }
-  void api.fetchGames(id).then(
-    (fresh) => {
-      const shown = pastGames.value;
-      if (team.value?.id === id && shown) pastGames.value = withNewest(shown, fresh);
-    },
-    () => undefined,
-  );
+  void loadGames();
 }
 
 /** The list with its newest page fetched again. Older games already asked for stay on the end. */
@@ -1004,7 +1017,7 @@ export async function loadOlderGames(): Promise<void> {
   busy.value = true;
   notice.value = null;
   try {
-    const older = await api.fetchGames(id, shown.more);
+    const older = await api.fetchGames(id, { after: shown.more });
     // The list may have taken in a new game meanwhile. Unless it no longer ends where it did.
     const now = pastGames.value;
     if (team.value?.id === id && now?.more === shown.more) {
@@ -2028,6 +2041,9 @@ function onRoomMessage(message: ServerMessage): void {
     if (!before || moves.length > 0) partnerSpelling.value = null;
   });
   if (!sameDay && screen.value === 'turn') resetTurn();
+  if (team.value && over.value && roomKey.value) {
+    justFinished.set(team.value.id, roomKey.value);
+  }
   if (team.value) {
     const filled = !partnerJoined(team.value) && bothSeated(message.team);
     keepTeam({

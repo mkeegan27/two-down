@@ -117,6 +117,11 @@ export interface PastGames {
   more: string | null;
 }
 
+/** The same as it's sent: a game the phone said it has comes without its view. */
+export interface SentGames extends Omit<PastGames, 'games'> {
+  games: (Omit<PastGame, 'view'> & { view?: PlayerView })[];
+}
+
 export type RefusalReason =
   | MoveError
   /** The move was for a turn that has already been played. */
