@@ -28,7 +28,7 @@
   color: var(--color-bg);
 }
 
-.button:is(:disabled, [aria-disabled='true']) {
+.button:is(:disabled, [aria-disabled='true']):not(:where(.button--going)) {
   border-color: transparent;
   background: var(--color-rule);
   box-shadow: none;
@@ -36,18 +36,14 @@
   cursor: default;
 }
 
-/* Down until there's an answer (a game says when), and still itself, not switched off. */
-.button--going,
-.button--going:is(:disabled, [aria-disabled='true']) {
-  background: var(--button-face);
+/*
+ * Down until there's an answer (a game says when). It keeps the face, edge and
+ * ink it was pressed with, wherever it is, so a tap changes nothing but its height.
+ */
+.button--going {
   box-shadow: none;
-  color: var(--color-ink);
+  cursor: default;
   transform: translateY(var(--tile-depth));
-}
-
-.button--primary.button--going:is(:disabled, [aria-disabled='true']) {
-  background: var(--button-main-face);
-  color: var(--color-bg);
 }
 
 /*
@@ -128,6 +124,7 @@
   /* A button that's only off for a moment doesn't blink. */
   .button:is(:disabled, [aria-disabled='true']):not(.button--going) {
     transition:
+      border-color 120ms 120ms,
       background-color 120ms 120ms,
       box-shadow 120ms 120ms,
       color 120ms 120ms;

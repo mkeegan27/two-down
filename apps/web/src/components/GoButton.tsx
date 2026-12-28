@@ -1,12 +1,12 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { effect } from '@preact/signals';
-import { busy, slow } from '../store';
+import { busy, longWait } from '../store';
 
 /**
  * A button that starts something the server has to answer. It goes down and
- * stays down, in its own color, until there's an answer; past a moment, it
- * says what it's doing. Other buttons are only switched off meanwhile.
+ * stays down, in its own color, until there's an answer; past a second, it
+ * says what it's doing. Others do nothing meanwhile, and past a second look it.
  */
 export function GoButton({
   class: look,
@@ -53,7 +53,7 @@ export function GoButton({
       class={going ? `${look} button--going` : look}
       aria-label={label}
       // Not `disabled` while it works: that would drop a screen reader's place.
-      aria-disabled={busy.value || undefined}
+      aria-disabled={going || longWait.value || undefined}
       disabled={disabled}
       onClick={(event) => {
         if (busy.value) {
@@ -65,7 +65,7 @@ export function GoButton({
         onClick?.();
       }}
     >
-      {going && slow.value && doing ? <Doing>{doing}</Doing> : children}
+      {going && longWait.value && doing ? <Doing>{doing}</Doing> : children}
     </button>
   );
 }
@@ -83,8 +83,8 @@ export function ReconnectingButton() {
 export function Doing({ children }: { children: string }) {
   return (
     <>
-      {children}
-      <span class="steps" aria-hidden="true">
+      <span class="doing">{children}</span>
+      <span class="steps doing" aria-hidden="true">
         <i />
         <i />
         <i />

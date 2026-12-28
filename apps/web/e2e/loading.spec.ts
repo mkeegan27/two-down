@@ -210,6 +210,76 @@ test('a tapped button stays down until there’s an answer', async ({ page }) =>
   await expect(going).toHaveClass(/button--going/);
 });
 
+test('a tapped button keeps its look, and its words unless it takes a while', async ({ page }) => {
+  // Someone who has cleared a word of Down to one, on Sam's turn: both buttons are plain.
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      '2down:down-to-one',
+      JSON.stringify({
+        version: 1,
+        words: [{ id: '1', word: 'dolphin', bests: [['hold']] }],
+        next: { id: '2', word: 'harvest' },
+      }),
+    );
+  });
+  const server = await serve(page, viewAfter());
+  await page.goto('/');
+  const play = page.locator('.today-card .button--big');
+  await expect(play).toHaveText('See your game');
+  const look = () =>
+    page.locator('.today-card .button--big, .solo-row .button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { backgroundColor, borderColor, color } = getComputedStyle(button);
+        return { backgroundColor, borderColor, color };
+      }),
+    );
+  const before = await look();
+  server.hold();
+  // The look half a second after the tap, timed in the page so a slow test machine can't be late.
+  await play.evaluate((button: HTMLElement) => {
+    button.click();
+    setTimeout(() => (button.dataset.words = button.textContent), 500);
+  });
+  await expect(play).toHaveClass(/button--going/);
+  expect(await look()).toEqual(before);
+  await expect(play).toHaveAttribute('data-words', 'See your game');
+  await expect(play).toHaveText('Opening your game');
+});
+
+test('a tap while screens are still changing isn’t lost', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Mid-change, a finger comes down on nothing, and then Safari on iPhone sends no click at all.
+    let onNothing = false;
+    const listen = { capture: true };
+    window.addEventListener(
+      'pointerdown',
+      (event) => (onNothing = event.target === document.documentElement),
+      listen,
+    );
+    window.addEventListener(
+      'click',
+      (event) => {
+        if (event.isTrusted && onNothing) event.stopImmediatePropagation();
+      },
+      listen,
+    );
+  });
+  await serve(page, FINISHED);
+  await page.goto('/');
+  await page.evaluate(() => {
+    const slowly = new CSSStyleSheet();
+    slowly.replaceSync('::view-transition-new(root) { animation-duration: 20s !important; }');
+    document.adoptedStyleSheets = [slowly];
+  });
+  await page.getByRole('button', { name: 'Join with a code' }).tap();
+  const back = page.getByRole('button', { name: 'Back' });
+  await expect(back).toBeAttached();
+  const box = await back.boundingBox();
+  if (!box) throw new Error('No Back button');
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('button', { name: 'Join with a code' })).toBeVisible();
+});
+
 test('a link into a game doesn’t show the start screen on the way', async ({ page }) => {
   const server = await serve(page, null);
   server.hold();

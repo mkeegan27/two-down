@@ -2148,6 +2148,19 @@ html:has(.screen:not(.turn) > .screen-bar) {
 }
 
 /* Three small blocks stepping in place, after what a button is doing. */
+/* What a button says once it's been a while: it comes in softly over the button's own words. */
+@media (prefers-reduced-motion: no-preference) {
+  .doing {
+    animation: doing-in 200ms ease-out backwards;
+  }
+}
+
+@keyframes doing-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .steps {
   display: inline-flex;
   gap: 4px;
@@ -2246,7 +2259,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
 }
 
 /* The card is as light as a plain block, so its own are the page's color. */
-.today-card .button:not(.button--primary, .button--blank, .button--going) {
+.today-card .button:not(.button--primary, .button--blank) {
   background: var(--color-bg);
 }
 
