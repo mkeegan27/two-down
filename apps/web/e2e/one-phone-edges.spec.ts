@@ -216,3 +216,18 @@ test('doesn’t say it’s checking a guess once the answer is showing', async (
   await expect(page.getByRole('heading', { level: 1, name: 'Solved together' })).toBeFocused(WIN);
   expect((await words()).join()).not.toContain('Checking');
 });
+
+test('keeps the way back clear of the status bar', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be given a status bar.');
+  // iOS can stretch a Home Screen app up under it, after a trip to another app.
+  const statusBar = 59;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: statusBar } });
+  const back = page.getByRole('button', { name: 'Back' });
+  const top = async () => (await back.boundingBox())?.y;
+
+  await startSample(page);
+  expect(await top()).toBeGreaterThanOrEqual(statusBar);
+  await startTurn(page, 'Sam');
+  expect(await top()).toBeGreaterThanOrEqual(statusBar);
+});
