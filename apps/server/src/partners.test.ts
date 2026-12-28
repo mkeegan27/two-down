@@ -149,6 +149,45 @@ describe('a new friend', () => {
     await finish(waiting, room);
   });
 
+  it('joins and answers the hint at once, so the sender never sees one without the other', async () => {
+    const { link, id } = await sam.phone.invite();
+    const waiting = await sam.phone.play(id);
+    await maya.phone.open(link);
+    await maya.phone.join(link, 'seat');
+    const together = waiting.views.filter(({ team }) => team.names[2] !== null);
+    expect(together.length).toBeGreaterThan(0);
+    for (const { view } of together) {
+      expect(view.turns).toMatchObject([{ seat: 1 }, { kind: 'hint', word: 'seat', seat: 2 }]);
+    }
+    expect(waiting.mine).toBe(true);
+    await finish(waiting, await maya.phone.play(id));
+  });
+
+  it.each(['zzz', 'notaword', '', '?'])(
+    'still joins if the answer can’t be played: “%s”',
+    async (hint) => {
+      const { link, id } = await sam.phone.invite();
+      const waiting = await sam.phone.play(id);
+      await maya.phone.join(link, hint);
+      expect(waiting.view?.team.names).toEqual({ 1: 'Sam', 2: 'Maya' });
+      const room = await maya.phone.play(id);
+      expect(room.game.turns).toHaveLength(1);
+      expect(room.mine).toBe(true);
+      await finish(waiting, room);
+    },
+  );
+
+  it('never plays an answer on words it wasn’t spelled for', async () => {
+    const { link, id } = await sam.phone.invite();
+    const seen = world.team(id).extras?.[0]?.puzzle ?? -1;
+    const other = world.team(await pairUp(maya, alex));
+    await world.env.PLAYERS.getByName(other.players?.[1] ?? '').hold(ownKey(seen), 'that game');
+    await maya.phone.join(link, 'seat');
+    const room = await maya.phone.play(id);
+    expect(room.game.turns).toHaveLength(0);
+    expect(room.mine).toBe(true);
+  });
+
   it('ends up on one team when you invite each other, with both games kept', async () => {
     const [mine, theirs] = [await sam.phone.invite(), await maya.phone.invite()];
     await maya.phone.open(mine.link);

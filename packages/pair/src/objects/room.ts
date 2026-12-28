@@ -267,7 +267,7 @@ export abstract class PairRoom<
       .filter((ws) => ws.readyState === WebSocket.OPEN && attachment(ws).seat === seat);
   }
 
-  private async setNames(names: TeamView['names']): Promise<void> {
+  protected async setNames(names: TeamView['names']): Promise<void> {
     if (names[1] === this.names[1] && names[2] === this.names[2]) return;
     this.names = names;
     await this.ctx.storage.put('names', names);

@@ -165,7 +165,7 @@ const opening = signal<api.Opening | null>(null);
 export const openingHint = signal<Extract<Turn, { kind: 'hint' }> | null>(null);
 /** The invite this phone is answering, while it plays its first turn before joining. */
 const answering = signal<{ code: string; from: string } | null>(null);
-/** The answer, from joining with it until the game room has played it. */
+/** The answer, from joining with it until the game opens. */
 let answer: { team: string; game: string; word: string } | null = null;
 
 // Two phones.
@@ -1355,9 +1355,9 @@ const linkGone = (error: unknown) =>
   error instanceof api.ApiError && (error.status === 404 || error.status === 410);
 
 /**
- * Joins with a name, then plays the hint they spelled. It's kept as a draft
- * first, so if anything goes wrong in between, their turn opens with the
- * letters still on the rack.
+ * Joins with a name and the hint they spelled, which the server plays as they
+ * join. It's kept as a draft too, so if it wasn't played, their turn opens
+ * with the letters still on the rack.
  */
 export async function sendAnswer(name: string): Promise<void> {
   const invite = answering.value;
@@ -1365,7 +1365,7 @@ export async function sendAnswer(name: string): Promise<void> {
   const hint = openingHint.value;
   if (!invite || !from || !hint || busy.value) return;
   const kept = draft.value;
-  await join(invite.code, name, false, (t) => {
+  const joinedAs = (t: TeamInfo) => {
     // By its number there: the two of them may have been on a team already.
     const n = leadingExtra(t);
     const game = n === null ? from.puzzle : `extra-${n}`;
@@ -1373,14 +1373,24 @@ export async function sendAnswer(name: string): Promise<void> {
     answer = { team: t.id, game, word: hint.word };
     answering.value = null;
     opening.value = null;
-  });
+  };
+  await join(invite.code, name, false, joinedAs, hint.word);
 }
 
-/** Plays the answer they joined with, if this is its game and it's still their turn. */
+/**
+ * Joining usually played their answer, and then there's only the draft to clear. If it didn't,
+ * this plays it, if this is its game and it's their turn.
+ */
 function playAnswer(): boolean {
   const a = answer;
   answer = null;
-  if (!a || a.team !== team.value?.id || a.game !== roomKey.value || !myTurn.value) return false;
+  const v = view.value;
+  if (!a || !v || a.team !== team.value?.id || a.game !== roomKey.value) return false;
+  if (v.turns.some((t) => t.seat === v.seat)) {
+    saveDraft(a.team, { game: a.game, hint: [], guess: '' });
+    return false;
+  }
+  if (!myTurn.value) return false;
   sendMove({ kind: 'hint', word: a.word });
   return moveInFlight;
 }
@@ -1710,18 +1720,20 @@ export async function leave(teamId: string): Promise<void> {
 /**
  * Takes the seat a join link holds. `returning` is a player coming back to
  * their own seat, on a new phone say, who needs no introduction. `joinedAs`
- * hears about the team before its game opens.
+ * hears about the team before its game opens. `hint` is their answer to the
+ * one in the invite.
  */
 export async function join(
   code: string,
   name: string,
   returning: boolean,
   joinedAs?: (t: TeamInfo) => void,
+  hint?: string,
 ): Promise<boolean> {
   busy.value = true;
   notice.value = null;
   try {
-    const joined = await api.joinTeam(code, name.trim());
+    const joined = await api.joinTeam(code, name.trim(), hint);
     if (!joined) {
       inviteClosed(code);
       busy.value = false;
@@ -2332,7 +2344,7 @@ function onRoomMessage(message: ServerMessage): void {
     const joined = wasWaiting ? `${names.value[partner.value]} joined. ` : '';
     if (joined) announce(`${joined}${turnLine()}`);
     if (elsewhere) return;
-    // They spelled their first hint before joining, so it's played before anything else shows.
+    // If joining didn't play the hint they'd spelled, it goes before anything else shows.
     if (playAnswer()) return;
     showRoom(joined);
     return;

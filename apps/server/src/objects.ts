@@ -1205,7 +1205,32 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
       this.send(ws, outcome.reply);
       return;
     }
-    const next = outcome.room;
+    await this.played(room, outcome.room, seat, message);
+  }
+
+  /**
+   * A friend took `seat` with their answer to the invite's hint already spelled. The sender's
+   * phone hears of both at once, so it goes straight to its turn. If the answer can't be played,
+   * as when the words had to change, they've still joined.
+   */
+  async joinedWith(names: TeamView['names'], seat: Seat, message: ClientMessage): Promise<void> {
+    const room = this.game;
+    const outcome = room && !room.moved ? judge(room, seat, message, lexicon) : null;
+    if (!room || outcome?.kind !== 'changed') {
+      await this.refresh(names);
+      return;
+    }
+    await this.setNames(names);
+    await this.played(room, outcome.room, seat, message);
+  }
+
+  /** Stores the game after `seat`'s move, and tells everyone who should hear of it. */
+  private async played(
+    room: RoomRecord,
+    next: RoomRecord,
+    seat: Seat,
+    message: ClientMessage,
+  ): Promise<void> {
     await this.save(next);
     if (!begun(room) && begun(next) && counts(next)) this.countStart(next);
     if (firstExtraTurn(room, next, seat)) this.countTry(next, seat);

@@ -261,9 +261,9 @@ export class Phone {
     return { ...peeked, status: response.status };
   }
 
-  /** Takes the seat. The team it answers with can be one they were on already. */
-  join(link: string): Promise<TeamInfo> {
-    return this.read<TeamInfo>('/api/join', { code: link, name: this.person.name });
+  /** Takes the seat, playing `hint` if there's one. It can answer with a team they were on already. */
+  join(link: string, hint?: string): Promise<TeamInfo> {
+    return this.read<TeamInfo>('/api/join', { code: link, name: this.person.name, hint });
   }
 
   /** What the server has of this player's scores in Down to one. */
@@ -399,6 +399,8 @@ type View = Extract<ServerMessage, { type: 'view' }>;
 /** A phone with a game open. */
 export class Room {
   view: View | null = null;
+  /** Every view this phone has been sent, oldest first. */
+  readonly views: View[] = [];
   /** Where the game went, if it's on another team now. */
   moved: { team: string; extra: number } | null = null;
   private changed: (() => void)[] = [];
@@ -417,6 +419,7 @@ export class Room {
 
   private hear(message: ServerMessage): void {
     if (message.type === 'view') {
+      this.views.push(message);
       const { world } = this.person;
       const game = world.gameId(this.teamId, message.extra, message.date);
       this.person.see(message.view, game, message.date);
