@@ -518,8 +518,9 @@ export const partnerSpelling = signal<Pick<Spelling, 'kind' | 'count'> | null>(n
 /** Which screen the player sees: `screen`, or the step on one that has several. */
 export const place = computed(() => {
   // Watching their guess is still the hint's screen, so the hint lands on the board there.
-  if (screen.value === 'solo' && view.value)
-    return soloWatching.value ? 'solo-hint' : `solo-${soloStep(view.value)}`;
+  // The round's own game, not `view`: its last screen stays up while the next game opens.
+  if (screen.value === 'solo' && soloView.value)
+    return soloWatching.value ? 'solo-hint' : `solo-${soloStep(soloView.value)}`;
   if (screen.value === 'turn' && guiding.value) return 'first-turn';
   // Guessing counts as the turn itself, so a guess lands on the board as it always does.
   if (screen.value === 'turn' && (turnStep.value === 'ask' || turnStep.value === 'hint'))
@@ -1969,7 +1970,6 @@ export async function playBot(): Promise<void> {
     batch(() => {
       keepBotGame(playing);
       pickHomeTeam(BOT_ID);
-      soloGame.value = null;
       dropOpening();
       team.value = botTeam(today.value, playing.n);
       playMode.value = 'live';
