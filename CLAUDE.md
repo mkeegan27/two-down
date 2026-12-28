@@ -31,6 +31,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Turn screen:** `screens/Turn.tsx` (a new player's first two are guided: `FirstTurn.tsx`, `SecondTurn.tsx`), `components/WordPanel.tsx`, `components/Keys.tsx`
 - **The look every game shares** (tiles, block buttons, Back, colors and type): `packages/ui/`. It never imports a game, and changing it changes every game
 - **Game layout and keys:** `styles/game.css`
+- **Sideways, folded and unfolded phones:** `styles/sideways.css`. A sideways page has the words on the left and the keys on the right. Check a new screen with `SIZE=594x340 pnpm shots` and `SIZE=951x543 pnpm shots`, an iPhone Duo held sideways, folded and unfolded
 - **Carved wood**, the other look for the blocks, picked in the menu: `packages/ui/src/wood.css`, `styles/wood.css`. Check a new screen in it with `BLOCKS=wood pnpm shots`
 - **How to play:** `components/HowToPlay.tsx` replays the sample game in `lib/replay.ts`
 - **The table** (your partner's rack across the top, yours at the bottom), on invites and expired links: `components/Table.tsx`, `components/Rack.tsx`

@@ -397,13 +397,16 @@ function Chips({
 
 /**
  * Scrolls the page just far enough that `row` is in view, above the keys stuck to the bottom.
+ * On a page too short for that, the keys are beside the words instead (sideways.css).
  * With `glide`, it moves there smoothly.
  */
 function showAboveKeys(row: HTMLElement, glide = false) {
   const keys = document.querySelector('.controls');
   if (!keys) return;
-  const { top, bottom } = row.getBoundingClientRect();
-  const hidden = bottom + 8 - keys.getBoundingClientRect().top;
+  const { top, bottom, right } = row.getBoundingClientRect();
+  const over = keys.getBoundingClientRect();
+  // Beside them, the row's ledge needs room above the screen's edge too.
+  const hidden = over.left >= right ? bottom + 16 - window.innerHeight : bottom + 8 - over.top;
   const by = hidden > 0 ? hidden : Math.min(0, top - 8);
   if (by === 0) return;
   window.scrollBy({ top: by, behavior: glide && !reducedMotion() ? 'smooth' : 'instant' });
@@ -442,6 +445,22 @@ function useRowInView(
       current = false;
     };
   }, [rowRef, active, ready]);
+
+  // Turning or unfolding the phone lays the page out again, which can leave the row out of sight.
+  // Only a new width counts: the browser's bars change the height while the player scrolls.
+  useLayoutEffect(() => {
+    if (!active) return;
+    let width = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      if (rowRef.current) showAboveKeys(rowRef.current);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+    };
+  }, [rowRef, active]);
 }
 
 /**

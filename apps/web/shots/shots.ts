@@ -32,6 +32,7 @@ import {
  *   pnpm shots -g guess         one screen, light and dark
  *   pnpm shots -g "guess dark"  one picture
  *   BLOCKS=wood pnpm shots      the same in carved wood
+ *   SIZE=382x580 pnpm shots     a page of another size, here a folded iPhone Duo's
  *   SHARP=1 pnpm shots          full phone resolution, for showing to people
  *
  * To picture something new, add a screen below: play to it, then stop.
