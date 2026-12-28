@@ -501,11 +501,11 @@ const LIFT_GAP = 80;
 
 /**
  * Letters a new hint just placed: once its row is down, each lifts out of its
- * hint tile, which dips as it lets go, and slides up into its spot in the
- * word, or into the chips if its spot isn't known yet. `hints` is what holds
- * the hint rows, when that isn't the word's own panel. With `thrown`, the hit
- * throws the ones it placed up into the word, and the chips follow. With sound
- * on, each letter plays its note as it gets to its spot.
+ * hint tile, which dips as it lets go, and slides up over the hints into its
+ * spot in the word, or into the chips if its spot isn't known yet. `hints` is
+ * what holds the hint rows, when that isn't the word's own panel. With
+ * `thrown`, the hit throws the ones it placed up into the word, and the chips
+ * follow. With sound on, each letter plays its note as it gets to its spot.
  */
 export function liftUp(
   panel: HTMLElement,
@@ -547,39 +547,32 @@ export function liftUp(
     const lifted =
       '0 var(--tile-depth) 0 var(--edge), var(--tile-cast), var(--tile-shine), 0 10px 10px rgb(0 0 0 / 20%)';
     const k = a.width / b.width;
-    const o = 'top left';
     const delay = after + n * LIFT_GAP;
     if (thrown && !chip) {
       throwUp(tile, { dx, dy, k }, n % 2 ? 1 : -1, delay);
       markSpot(tile, delay);
       return;
     }
+    // It starts inside its hint tile, which is shorter, and grows as it comes
+    // up: at full size, it stands on the hint's bottom edge, clear of the row below.
+    const x = dx + (a.width - b.width) / 2;
+    const inside = `translate(${x}px, ${dy + (a.height - b.height) / 2}px) scale(${Math.min(a.width / b.width, a.height / b.height)})`;
+    const full = Math.max(k, 1) * 1.05;
+    const above = dy + a.height - (b.height * (1 + full)) / 2 - 4;
+    // Over the hints and the word all the way.
+    const zIndex = 3;
     tile.animate(
       [
+        { transform: inside, zIndex, visibility: 'hidden' },
+        { transform: inside, zIndex, visibility: 'visible', offset: 0.01 },
         {
-          transformOrigin: o,
-          transform: `translate(${dx}px, ${dy}px) scale(${k})`,
-          visibility: 'hidden',
-        },
-        {
-          transformOrigin: o,
-          transform: `translate(${dx}px, ${dy}px) scale(${k})`,
-          visibility: 'visible',
-          offset: 0.01,
-        },
-        {
-          transformOrigin: o,
-          transform: `translate(${dx}px, ${dy - 8}px) scale(${Math.max(k, 1) * 1.05})`,
+          transform: `translate(${x}px, ${above}px) scale(${full})`,
           boxShadow: lifted,
+          zIndex,
           offset: 0.25,
         },
-        {
-          transformOrigin: o,
-          transform: 'translateY(-5px) scale(1.05)',
-          boxShadow: lifted,
-          offset: 0.8,
-        },
-        { transformOrigin: o, transform: 'none' },
+        { transform: 'translateY(-5px) scale(1.05)', boxShadow: lifted, zIndex, offset: 0.8 },
+        { transform: 'none', zIndex },
       ],
       { duration: LIFT_MS, delay, easing: 'ease-in-out', fill: 'backwards' },
     );
@@ -611,16 +604,18 @@ function markSpot(tile: HTMLElement, ms: number): void {
 }
 
 /** Where a tile is once it's at rest, whatever is moving it now. */
-function restingBox(el: HTMLElement): { left: number; top: number; width: number } {
+function restingBox(el: HTMLElement): { left: number; top: number; width: number; height: number } {
   const css = getComputedStyle(el);
   const box = el.getBoundingClientRect();
   // Turned or scaled, a block's middle stays put.
   const m = new DOMMatrixReadOnly(css.transform);
   const width = parseFloat(css.width);
+  const height = parseFloat(css.height);
   return {
     left: box.left + box.width / 2 - m.e - width / 2,
-    top: box.top + box.height / 2 - m.f - parseFloat(css.height) / 2,
+    top: box.top + box.height / 2 - m.f - height / 2,
     width,
+    height,
   };
 }
 
