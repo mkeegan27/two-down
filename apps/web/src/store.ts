@@ -404,11 +404,14 @@ export const notice = signal<string | null>(null);
 export const keptPlaying = signal<string | null>(null);
 /** This phone took back its own ask to reveal, so the ask going away isn't the partner's answer. */
 let withdrewReveal = false;
+/** True once something has taken long enough for the tiles being sent to show it. */
+const slow = signal(false);
 /**
- * True once something has taken long enough to say so. Buttons change their
- * words on this rather than on `busy`, so a quick answer doesn't flash them.
+ * True once something has taken long enough to say so. Buttons change their words, and the
+ * ones that can't be used meanwhile turn gray, on this rather than on `busy`. Opening a game
+ * over a phone connection often takes half a second, and that shouldn't flash them.
  */
-export const slow = signal(false);
+export const longWait = signal(false);
 /** Text for the polite live region. Set it to announce; it's read once. */
 export const announcement = signal('');
 export const busy = signal(false);
@@ -421,11 +424,15 @@ const landing = signal(false);
 effect(() => {
   if (!busy.value || landing.value) {
     slow.value = false;
+    longWait.value = false;
     return;
   }
-  const timer = setTimeout(() => (slow.value = true), 300);
+  const timers = [
+    setTimeout(() => (slow.value = true), 300),
+    setTimeout(() => (longWait.value = true), 1000),
+  ];
   return () => {
-    clearTimeout(timer);
+    for (const timer of timers) clearTimeout(timer);
   };
 });
 // A word that's taking a while to check or send: its tiles are tapped along the row.

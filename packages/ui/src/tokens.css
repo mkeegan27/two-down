@@ -91,6 +91,9 @@
   --button-main-face: #38342d;
   --button-main-edge: #14120f;
 
+  /* How long a pressed block stays down once let go. Touch screens need some: see below. */
+  --let-go: 0ms;
+
   /* Laid over whatever is under the mouse, in its own ink. */
   --hover-tint: linear-gradient(
     color-mix(in srgb, currentcolor 6%, transparent),
@@ -158,5 +161,16 @@
     --motion-fast: 0ms;
     --motion-tile: 0ms;
     --motion-keys: 0ms;
+  }
+}
+
+/*
+ * A phone ends the press a frame or two before it sends the tap. A block that
+ * came up at once would be on its way when the tap sends it down again, or
+ * opens the next screen.
+ */
+@media (hover: none) {
+  :root {
+    --let-go: 120ms;
   }
 }

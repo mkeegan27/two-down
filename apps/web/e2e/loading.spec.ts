@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   applyMove,
   teamStats,
@@ -208,6 +208,124 @@ test('a tapped button stays down until there’s an answer', async ({ page }) =>
   const going = page.getByRole('button', { name: 'Opening your game' });
   await expect(going).toBeDisabled();
   await expect(going).toHaveClass(/button--going/);
+});
+
+test('a tapped button keeps its look, and its words unless it takes a while', async ({ page }) => {
+  // Someone who has cleared a word of Down to one, on Sam's turn: both buttons are plain.
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      '2down:down-to-one',
+      JSON.stringify({
+        version: 1,
+        words: [{ id: '1', word: 'dolphin', bests: [['hold']] }],
+        next: { id: '2', word: 'harvest' },
+      }),
+    );
+  });
+  const server = await serve(page, viewAfter());
+  await page.goto('/');
+  const play = page.locator('.today-card .button--big');
+  await expect(play).toHaveText('See your game');
+  const look = () =>
+    page.locator('.today-card .button--big, .solo-row .button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { backgroundColor, borderColor, color } = getComputedStyle(button);
+        return { backgroundColor, borderColor, color };
+      }),
+    );
+  const before = await look();
+  server.hold();
+  // The look half a second after the tap, timed in the page so a slow test machine can't be late.
+  await play.evaluate((button: HTMLElement) => {
+    button.click();
+    setTimeout(() => (button.dataset.words = button.textContent), 500);
+  });
+  await expect(play).toHaveClass(/button--going/);
+  expect(await look()).toEqual(before);
+  await expect(play).toHaveAttribute('data-words', 'See your game');
+  await expect(play).toHaveText('Opening your game');
+});
+
+/**
+ * Presses a button and lets go, as a phone does: the press ends, and the tap comes a couple of
+ * frames later. Returns how far down `block` was in each frame until the next screen came.
+ */
+async function framesOfTap(page: Page, button: Locator, block = button): Promise<number[]> {
+  await button.hover();
+  const frames = await block.evaluateHandle((el) => {
+    const seen: number[] = [];
+    const look = () => {
+      if (!el.isConnected) return;
+      seen.push(new DOMMatrix(getComputedStyle(el).transform).m42);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    window.addEventListener(
+      'click',
+      (event) => {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        const tapped = (event.target as Element).closest('button');
+        setTimeout(() => tapped?.click(), 34);
+      },
+      { capture: true, once: true },
+    );
+    return seen;
+  });
+  await page.mouse.down();
+  await expect.poll(async () => (await frames.jsonValue()).at(-1)).toBeGreaterThan(0);
+  await page.mouse.up();
+  await expect(block).not.toBeAttached();
+  return frames.jsonValue();
+}
+
+test('a tapped button goes down once, and stays down until the next screen', async ({ page }) => {
+  const goesDownOnce = (frames: number[]) => {
+    const down = frames.slice(frames.findIndex((y) => y > 0));
+    expect(down.length).toBeGreaterThan(2);
+    expect(new Set(down).size, `it moved: ${down.join(', ')}`).toBe(1);
+  };
+  await page.goto('/');
+  // One that opens a screen itself, one that may have to ask the server first, and Back.
+  goesDownOnce(await framesOfTap(page, page.getByRole('button', { name: 'Try it on your own' })));
+  const back = page.getByRole('button', { name: 'Back' });
+  goesDownOnce(await framesOfTap(page, back, back.locator('.back-block')));
+  const start = page.getByRole('button', { name: 'Start a game with a friend' });
+  goesDownOnce(await framesOfTap(page, start));
+});
+
+test('a tap while screens are still changing isn’t lost', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Mid-change, a finger comes down on nothing, and then Safari on iPhone sends no click at all.
+    let onNothing = false;
+    const listen = { capture: true };
+    window.addEventListener(
+      'pointerdown',
+      (event) => (onNothing = event.target === document.documentElement),
+      listen,
+    );
+    window.addEventListener(
+      'click',
+      (event) => {
+        if (event.isTrusted && onNothing) event.stopImmediatePropagation();
+      },
+      listen,
+    );
+  });
+  await serve(page, FINISHED);
+  await page.goto('/');
+  await page.evaluate(() => {
+    const slowly = new CSSStyleSheet();
+    slowly.replaceSync('::view-transition-new(root) { animation-duration: 20s !important; }');
+    document.adoptedStyleSheets = [slowly];
+  });
+  await page.getByRole('button', { name: 'Join with a code' }).tap();
+  const back = page.getByRole('button', { name: 'Back' });
+  await expect(back).toBeAttached();
+  const box = await back.boundingBox();
+  if (!box) throw new Error('No Back button');
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('button', { name: 'Join with a code' })).toBeVisible();
 });
 
 test('a link into a game doesn’t show the start screen on the way', async ({ page }) => {

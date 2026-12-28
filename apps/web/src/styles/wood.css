@@ -73,7 +73,7 @@
   }
 
   /* The start screen's card is light wood, so its blocks needn't be paler to stand out. */
-  .today-card .button:not(.button--primary, .button--blank, .button--going),
+  .today-card .button:not(.button--primary, .button--blank),
   .sheet .button:not(.button--primary, .button--text, .button--bare) {
     background-color: var(--button-face);
   }
