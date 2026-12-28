@@ -107,6 +107,28 @@ test('still opens the app at its own addresses', async ({ request }) => {
   }
 });
 
+test('lets search engines list the public pages, and no one’s invite or game', async ({
+  request,
+}) => {
+  const robots = async (path: string) =>
+    (await request.get(path, { maxRedirects: 0 })).headers()['x-robots-tag'];
+  for (const path of ['/', '/about', '/privacy', '/down-to-one', '/down-to-one/words']) {
+    expect(await robots(path), path).toBeUndefined();
+  }
+  for (const path of [
+    '/join/some.code',
+    '/hint',
+    '/hint/some.code',
+    '/play',
+    '/play/some-team',
+    '/practice?key=x',
+    '/lab',
+    '/lab/party',
+  ]) {
+    expect(await robots(path), path).toBe('noindex');
+  }
+});
+
 test('previews an invite with a hint in it with its own card', async ({ request }) => {
   const card = async (path: string) => {
     const response = await request.get(path);
