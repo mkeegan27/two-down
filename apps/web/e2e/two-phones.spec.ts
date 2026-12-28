@@ -1106,6 +1106,71 @@ test('plays a solo round while the invite waits, and can take the invite back', 
   await s.close();
 });
 
+for (const when of ['partway through the round', 'while its last screen is up'] as const) {
+  test(`leads from the solo round to the game with a friend who joins ${when}`, async ({
+    browser,
+  }, info) => {
+    const s = await phone(browser, info);
+    const m = await phone(browser, info);
+    await copyInsteadOfShare(s.page);
+    await playedBefore(m.page);
+    const { page } = s;
+    await page.goto('/');
+    await page.keyboard.type(await startWithHint(page));
+    await page.keyboard.press('Enter');
+    await opened(page, 'Now send it');
+    await page.getByLabel('Your name').fill('Sam');
+    await page.getByRole('button', { name: 'Copy the invite' }).click();
+    await page.getByRole('button', { name: 'Try a round on your own' }).click();
+    await opened(page, 'Two hints are in');
+
+    const joins = async () => {
+      const teams = (await (await page.request.get('/api/teams')).json()) as { invite: string }[];
+      const joined = await m.page.request.post('/api/join', {
+        data: { code: teams[0]?.invite, name: 'Maya' },
+      });
+      expect(joined.ok()).toBe(true);
+      await expect(page.getByRole('status').filter({ hasText: 'Maya joined.' })).toBeAttached();
+    };
+    const finish = async () => {
+      await page.keyboard.type('cake');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('heading', { level: 1, name: /^Got it/ })).toBeFocused();
+      await page.keyboard.type('coast');
+      await page.keyboard.press('Enter');
+      // They watch the guess, then the win plays.
+      await page.getByRole('button', { name: 'See the results' }).click();
+    };
+
+    await page.keyboard.type('pan');
+    if (when === 'partway through the round') {
+      await joins();
+      // Sam stays in the round, with the letters they had down.
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Two hints are in');
+      await finish();
+    } else {
+      await finish();
+      await expect(page.getByRole('heading', { level: 1, name: 'That’s the game' })).toBeFocused(
+        WIN,
+      );
+      const place = () => page.locator('.first-actions .button--primary').boundingBox();
+      await expectNoAxeViolations(page);
+      const before = await place();
+      await joins();
+      expect(await place()).toEqual(before);
+    }
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Maya joined' })).toBeVisible(WIN);
+    await expect(page.getByText('Your real game is ready to play.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to your invite' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Play a game with a bot' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Play with Maya' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Maya’s turn');
+    await Promise.all([s.close(), m.close()]);
+  });
+}
+
 test('celebrates for a partner who opens the win later, once', async ({ browser }, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);

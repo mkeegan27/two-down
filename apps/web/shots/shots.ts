@@ -642,6 +642,36 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Send to a friend' }).click();
     await page.getByRole('heading', { name: 'Your hint is on its way' }).waitFor();
   },
+  // The end of a solo round played while that hint waits, then once the friend has joined.
+  solowaiting: async (page) => {
+    await screens.hintsent?.(page);
+    await finishSolo(page);
+  },
+  solojoined: async (page) => {
+    await screens.hintsent?.(page);
+    const names = { 1: 'Sam', 2: 'Maya' };
+    let join: () => void = () => undefined;
+    await page.routeWebSocket(/\/api\/room/, (ws) => {
+      join = () => {
+        ws.send(
+          JSON.stringify({
+            type: 'view',
+            date: SAMPLE.date,
+            view: LIVE_VIEW,
+            team: { names, online: { 1: true, 2: true } },
+            revealAsk: null,
+            notified: false,
+          }),
+        );
+      };
+    });
+    await finishSolo(page);
+    await page.route('**/api/teams', (route) =>
+      route.fulfill({ json: [{ ...TEAM, id: OPENED_TEAM.id, seat: 1, names }] }),
+    );
+    join();
+    await page.getByRole('heading', { name: 'Maya joined' }).waitFor();
+  },
   hintinvite: async (page) => {
     await page.route('**/api/join/*', (route) =>
       route.fulfill({ json: { from: 'Sam', name: null, hint: OPENING_HINT, length: 7 } }),
@@ -1194,6 +1224,18 @@ async function openSolo(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try it on your own' }).click();
   await page.getByRole('heading', { name: 'Two hints are in' }).waitFor();
+}
+
+/** From an invite that's out, a solo round to its last screen. */
+async function finishSolo(page: Page) {
+  await page.getByRole('button', { name: 'Try a round on your own' }).click();
+  await page.getByRole('heading', { name: 'Two hints are in' }).waitFor();
+  await page.keyboard.type('pancake');
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { name: 'Got it. Now you give the hint' }).waitFor();
+  await page.keyboard.type('coast');
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { name: 'That’s the game' }).waitFor();
 }
 
 async function play(page: Page, player: string, word: string) {
