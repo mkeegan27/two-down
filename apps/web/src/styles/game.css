@@ -789,6 +789,8 @@ html:has(.screen:not(.turn) > .screen-bar) {
 
 .controls {
   position: sticky;
+  /* Over letters rising from a hint that's still behind the keys (liftUp in lib/motion.ts). */
+  z-index: 4;
   bottom: 0;
   display: flex;
   flex-direction: column;

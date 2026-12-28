@@ -141,6 +141,54 @@ test('a hint lands once, and is just there on the way back into the game', async
   await expect(thrown).toHaveCount(0);
 });
 
+test('letters rise out of a hint over the hints around it', async ({ page }) => {
+  const hint = (seat: 1 | 2, word: string) => ({
+    seat,
+    kind: 'hint' as const,
+    word,
+    colors: colorWord(word, seat === 2 ? 'dolphin' : 'harvest'),
+  });
+  await startBot(page, [hint(2, 'nor'), hint(1, 'hare'), hint(2, 'dial')], 2);
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Bot' }).check();
+  // Holds the letter as it passes the hint above its own.
+  const held = page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const look = () => {
+          const rising = document.querySelector('.word-cells .tile[data-from]')?.getAnimations();
+          if (!rising?.length) return requestAnimationFrame(look);
+          const { delay = 0, duration } = rising[0]?.effect?.getTiming() ?? {};
+          for (const a of rising) {
+            a.pause();
+            a.currentTime = delay + Number(duration) * 0.3;
+          }
+          resolve();
+        };
+        look();
+      }),
+  );
+  await page.getByRole('button', { name: 'Play with Bot' }).click();
+  await held;
+  await opened(page, 'Your turn');
+  const seen = () =>
+    page.evaluate(() => {
+      const tile = document.querySelector('.word-cells .tile[data-from]');
+      const box = tile?.getBoundingClientRect();
+      if (!tile || !box) return null;
+      const above = document.querySelector('[data-row="0"] .tile')?.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      return {
+        overTheHintAbove: !!above && box.top < above.bottom && box.bottom > above.top,
+        // From its top edge to its bottom one, nothing is in front of it.
+        inFront: [0.1, 0.5, 0.9].every(
+          (part) => document.elementFromPoint(x, box.top + box.height * part) === tile,
+        ),
+      };
+    });
+  await expect.poll(seen).toEqual({ overTheHintAbove: true, inFront: true });
+});
+
 test('leaving a game with the bot keeps it, and the bot plays on', async ({ page }) => {
   await startBot(page);
   await page.goto('/');
