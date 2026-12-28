@@ -3516,6 +3516,10 @@ html:has(.screen:not(.turn) > .screen-bar) {
   padding-top: var(--space-8);
 }
 
+.solo-bot--off {
+  visibility: hidden;
+}
+
 /* The keys are gone the whole time your partner guesses, so even without motion. */
 .solo .controls--done {
   opacity: 0;

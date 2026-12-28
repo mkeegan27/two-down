@@ -155,6 +155,9 @@ export const gaveUp = signal(loadGame(localDate.value)?.gaveUp ?? false);
 export const soloGame = signal<GameState | null>(null);
 /** Whether the partner in it is working out their word from your hint, while you watch. */
 export const soloWatching = signal(false);
+export const soloView = computed(() => soloGame.value && viewFor(soloGame.value, YOU));
+/** The friend who took up this phone's invite during the solo round, by name. */
+export const friendJoined = signal<string | null>(null);
 
 /**
  * A game with a friend that's being started: the tiles for the first hint, or
@@ -450,7 +453,7 @@ effect(() => {
 /** What the player looking at the screen may see of today's game. */
 export const view = computed<PlayerView | null>(() => {
   if (playMode.value === 'live') return liveView.value;
-  if (playMode.value === 'solo') return soloGame.value && viewFor(soloGame.value, YOU);
+  if (playMode.value === 'solo') return soloView.value;
   if (playMode.value === 'opening') return opening.value?.view ?? null;
   const g = game.value;
   return g ? viewFor(g, currentSeat(g), gaveUp.value) : null;
@@ -908,10 +911,72 @@ export function startSolo(): void {
   soloGame.value = startSoloGame();
   playMode.value = 'solo';
   soloWatching.value = false;
+  friendJoined.value = null;
   resetTurn();
   mode.value = 'guess';
   screen.value = 'solo';
+  watchForFriend();
 }
+
+/** The connection to the game a friend was invited to, while the solo round is played. */
+let friendWatch: RoomSocket | null = null;
+
+/**
+ * With an invite out, hears about the friend joining during the solo round. That never
+ * interrupts it: its last screen leads to their game. This listens apart from `socket`, because
+ * the board on screen is the round's.
+ */
+function watchForFriend(): void {
+  stopWatching();
+  const t = team.value;
+  if (!t?.hint || partnerJoined(t)) return;
+  const extra = leadingExtra(t);
+  friendWatch = openRoom({
+    team: t.id,
+    room: () => (extra === null ? { date: t.today } : { extra }),
+    onMessage: (message) => {
+      if (message.type === 'view' && bothSeated(message.team)) {
+        stopWatching();
+        keepTeam({ ...inviteUsed(t), names: message.team.names });
+        friendIsHere(message.team);
+        // Whose turn it is, for a phone with more than one partner.
+        void checkTeam();
+      } else if (message.type === 'game-moved') {
+        // They were partners already, so the game is on the team they had.
+        stopWatching();
+        void checkTeam().then(() => {
+          const known = teams.value?.find((x) => x.id === message.team);
+          if (!known || playMode.value !== 'solo') return;
+          team.value = known;
+          friendIsHere(known);
+        });
+      } else if (message.type === 'seat-moved') {
+        stopWatching();
+        void checkTeam();
+      }
+    },
+    // Only listening, so there's nothing to say about the connection. It keeps trying.
+    onStatus: () => undefined,
+    onTurnedAway: () => undefined,
+  });
+}
+
+function friendIsHere(known: Pick<TeamView, 'names'>): void {
+  const t = team.value;
+  if (!t) return;
+  friendJoined.value = known.names[partnerOf(t.seat)];
+  noteJoined(t, known);
+}
+
+function stopWatching(): void {
+  friendWatch?.close();
+  friendWatch = null;
+}
+
+// However the round is left.
+effect(() => {
+  if (playMode.value !== 'solo') stopWatching();
+});
 
 /** Stuck on the guess: shows the word and moves on to the hint. */
 export function showWord(): void {
@@ -2426,15 +2491,19 @@ function onRoomMessage(message: ServerMessage): void {
  * The partner joined while this phone was doing something else. The start
  * screen says so, and the phone leaves the room, as in `leaveGame`.
  */
-function joinedElsewhere({ names: known }: TeamView): void {
+function joinedElsewhere(known: TeamView): void {
   const t = team.value;
   if (!t) return;
-  announce(`${known[partnerOf(t.seat)] ?? 'Your partner'} joined.`);
-  if (!t.practice) {
-    justJoined.value = t.id;
-    void loadToday(t.id);
-  }
+  noteJoined(t, known);
   leaveRoom();
+}
+
+/** Says who joined a team, now and on the start screen. */
+function noteJoined(t: TeamInfo, { names: known }: Pick<TeamView, 'names'>): void {
+  announce(`${known[partnerOf(t.seat)] ?? 'Your partner'} joined.`);
+  if (t.practice) return;
+  justJoined.value = t.id;
+  void loadToday(t.id);
 }
 
 /** A team whose partner has just joined: its link, code and waiting hint are used up. */

@@ -1,4 +1,4 @@
-import { colorWord, type Turn } from '@two-down/game';
+import { colorWord, type PlayerView, type Turn } from '@two-down/game';
 import { GoButton } from '../components/GoButton';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Keyboard, ShuffleButton } from '../components/Keys';
@@ -12,8 +12,8 @@ import { knowledge } from '../lib/knowledge';
 import { soloStep } from '../lib/solo';
 import { useTyping } from '../lib/typing';
 import {
-  busy,
   draft,
+  friendJoined,
   goToStart,
   guessDraft,
   notice,
@@ -22,6 +22,7 @@ import {
   playTogether,
   setMode,
   showWord,
+  soloView,
   soloWatching,
   submitMode,
   team,
@@ -36,9 +37,10 @@ type Hint = Extract<Turn, { kind: 'hint' }>;
  * rules as a turn in the game.
  */
 export function SoloScreen() {
-  const v = view.value;
+  // The round's own, so its last screen stays up while the next game opens.
+  const v = soloView.value;
   if (!v) return null;
-  return soloStep(v) === 'done' && !soloWatching.value ? <Done /> : <Round />;
+  return soloStep(v) === 'done' && !soloWatching.value ? <Done v={v} /> : <Round />;
 }
 
 function Round() {
@@ -195,13 +197,14 @@ function Round() {
 }
 
 /** The words you both solved, or else the hint you gave, and the way to a real partner. */
-function Done() {
+function Done({ v }: { v: PlayerView }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const v = view.value;
-  const hint = v?.turns.findLast((t): t is Hint => t.kind === 'hint');
-  if (!v || !hint) return null;
+  const hint = v.turns.findLast((t): t is Hint => t.kind === 'hint');
+  if (!hint) return null;
   const theirs = v.words[1] ?? '';
-  // Playing this while a real hint waits for a friend: back to that one.
+  // Playing this while a real hint waits for a friend: back to that one, or to the game with
+  // them once they've joined, which can be while this is up.
+  const joined = friendJoined.value;
   const waiting = !!team.value?.hint;
   return (
     <main class="home first">
@@ -223,12 +226,18 @@ function Done() {
         )}
         <p class="muted small">{told(hint)}</p>
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
-          {waiting ? 'That’s the game' : 'That’s the game. Now play it for real'}
+          {joined
+            ? `${joined} joined`
+            : waiting
+              ? 'That’s the game'
+              : 'That’s the game. Now play it for real'}
         </h1>
         <p class="first-lede muted">
-          {waiting
-            ? 'Your real one starts when your friend opens the link.'
-            : 'There’s a new pair of words every day, one for each of you.'}
+          {joined
+            ? 'Your real game is ready to play.'
+            : waiting
+              ? 'Your real one starts when your friend opens the link.'
+              : 'There’s a new pair of words every day, one for each of you.'}
         </p>
       </div>
       <div class="first-actions">
@@ -237,16 +246,20 @@ function Done() {
             {notice.value}
           </p>
         )}
-        <button
-          type="button"
+        <GoButton
           class="button button--primary button--big"
-          disabled={busy.value}
+          doing={joined ? 'Opening your game' : undefined}
           onClick={() => void playTogether()}
         >
-          {waiting ? 'Back to your invite' : 'Start a game with a friend'}
-        </button>
+          {joined
+            ? `Play with ${joined}`
+            : waiting
+              ? 'Back to your invite'
+              : 'Start a game with a friend'}
+        </GoButton>
+        {/* With a friend here, the game is with them. Its space stays, so the button above does too. */}
         <GoButton
-          class="button button--quiet"
+          class={`button button--quiet ${joined ? 'solo-bot--off' : ''}`}
           doing="Opening your game"
           onClick={() => void playBot()}
         >
