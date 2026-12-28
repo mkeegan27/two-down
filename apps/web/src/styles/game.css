@@ -1519,6 +1519,14 @@ html:has(.screen:not(.turn) > .screen-bar) {
   transform: translateY(var(--tile-depth));
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .game-card:not(:active) {
+    transition:
+      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--let-go),
+      box-shadow 160ms var(--let-go);
+  }
+}
+
 .game-card-main {
   display: flex;
   flex: 1 1 auto;
@@ -2645,8 +2653,8 @@ html:has(.screen:not(.turn) > .screen-bar) {
 @media (prefers-reduced-motion: no-preference) {
   .shelf-block {
     transition:
-      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1),
-      box-shadow 160ms;
+      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--let-go),
+      box-shadow 160ms var(--let-go);
   }
 
   @media (hover: hover) and (pointer: fine) {

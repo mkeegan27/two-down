@@ -89,16 +89,6 @@
     position: absolute;
     inset: 100% 0 calc(-1 * var(--tile-depth) - 2px);
   }
-
-  .back-block {
-    transition:
-      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1),
-      box-shadow 160ms;
-  }
-
-  .back:active .back-block {
-    transition: none;
-  }
 }
 
 /* Pressed: the block goes down until its side is gone. */
@@ -109,21 +99,25 @@
     transform: translateY(var(--tile-depth));
   }
 
-  /* Let go: it comes back up. */
-  .button {
+  /* Let go: it comes back up, once whatever it does has had its chance to begin (--let-go). */
+  .button,
+  .back-block {
     transition:
-      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1),
-      box-shadow 160ms;
+      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--let-go),
+      box-shadow 160ms var(--let-go),
+      opacity 0s var(--let-go);
   }
 
   .button:active,
-  .button--going {
+  .button--going,
+  .back:active .back-block {
     transition: none;
   }
 
   /* A button that's only off for a moment doesn't blink. */
   .button:is(:disabled, [aria-disabled='true']):not(.button--going) {
     transition:
+      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--let-go),
       border-color 120ms 120ms,
       background-color 120ms 120ms,
       box-shadow 120ms 120ms,
@@ -136,6 +130,10 @@
 .button--bare:active,
 a:active {
   opacity: 0.6;
+}
+
+a:not(.button, :active) {
+  transition: opacity 0s var(--let-go);
 }
 
 /* High contrast: outlined, since a plain face is close to the page. */
