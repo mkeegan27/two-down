@@ -208,9 +208,9 @@ test('calls a partner’s game an extra one, not the daily, once you’ve had th
   ];
   await pair(sam, maya);
   await pair(sam, alex);
-  // Until anyone has started it, either of them could have the daily with Sam.
+  // Maya joined first, so the daily is hers with Sam, even before either opens it.
   await alex.page.goto('/');
-  await expect(card(alex.page)).toContainText(/Daily, (Test puzzle|No\.) \d+, [78] letters each/);
+  await expect(card(alex.page)).toContainText('Extra game, 6 letters each');
   await sam.page.goto('/');
   await partners(sam.page).getByRole('radio', { name: 'Maya' }).check();
   await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
