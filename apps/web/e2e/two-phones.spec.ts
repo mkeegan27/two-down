@@ -17,7 +17,7 @@ import {
   type PuzzleList,
   type PuzzleWord,
 } from '@two-down/game';
-import { knowsTurns, opened, playedBefore, shortHint, WIN } from './sample';
+import { dissolves, knowsTurns, opened, playedBefore, shortHint, WIN } from './sample';
 
 /**
  * Two phones, two browser contexts with their own cookies, one real Worker
@@ -1165,8 +1165,10 @@ for (const when of ['partway through the round', 'while its last screen is up'] 
     await expect(page.getByRole('button', { name: 'Back to your invite' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Play a game with a bot' })).toHaveCount(0);
     await expectNoAxeViolations(page);
+    const dissolved = await dissolves(page);
     await page.getByRole('button', { name: 'Play with Maya' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Maya’s turn');
+    expect(await dissolved()).toEqual([['Maya joined', 'Maya’s turn']]);
     await Promise.all([s.close(), m.close()]);
   });
 }

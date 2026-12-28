@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { colorWord, type GameState } from '@two-down/game';
-import { opened, press, realWord, startBot, WIN } from './sample';
+import { dissolves, opened, press, realWord, startBot, WIN } from './sample';
 
 /** Games on your own with the bot: played on this phone, and never on the server. */
 
@@ -50,12 +50,17 @@ test('someone new goes from the solo round into a whole game with the bot', asyn
   await page.keyboard.press('Enter');
   // Their partner's guess plays out before the win does.
   await page.getByText('Solved: CUSTARD.').waitFor({ state: 'attached' });
-  await page.getByRole('button', { name: 'Play a game with a bot' }).click(WIN);
+  const bot = page.getByRole('button', { name: 'Play a game with a bot' });
+  await expect(bot).toBeVisible(WIN);
+  const dissolved = await dissolves(page);
+  await bot.click();
 
   // The bot goes first, a letter at a time. Then it's a turn like any other, with nothing guided.
   await opened(page, 'Bot’s turn');
   await expect(page.getByRole('button', { name: 'Bot is playing…' })).toBeVisible();
   await expect(title(page)).toHaveText('Your turn', { timeout: 15_000 });
+  // The round's last screen went straight to the board, which stayed up as the bot's letters landed.
+  expect(await dissolved()).toEqual([['That’s the game. Now play it for real', 'Bot’s turn']]);
   await expect(page.getByRole('group', { name: 'Keyboard' })).toBeVisible();
   await expectNoAxeViolations(page);
   let { state } = await saved(page);

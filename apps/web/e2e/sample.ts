@@ -61,6 +61,27 @@ export async function opened(page: Page, heading: string) {
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeFocused();
 }
 
+/**
+ * From here on, notes each time one screen dissolves into another, by their headings. Call what
+ * this returns for the list so far. A screen listed twice is one that flickered.
+ */
+export async function dissolves(page: Page): Promise<() => Promise<[string, string][]>> {
+  const seen = await page.evaluateHandle(() => {
+    const seen: [string, string][] = [];
+    const heading = () => document.querySelector('h1')?.textContent ?? 'nothing';
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (draw) =>
+      start(async () => {
+        // The browser has just taken its picture of the old screen.
+        const from = heading();
+        if (typeof draw === 'function') await draw();
+        seen.push([from, heading()]);
+      });
+    return seen;
+  });
+  return () => seen.jsonValue();
+}
+
 /** Opens the app on test puzzle 1 with the sample swapped in, and names the players. */
 export async function startSample(page: Page, puzzle: typeof SAMPLE = SAMPLE) {
   await page.clock.setFixedTime(new Date('2026-12-18T08:00:00'));
