@@ -62,6 +62,7 @@ import {
   whatNext,
   type Names,
 } from './lib/describe';
+import { sheet, stepsKept, type Place } from './lib/history';
 import { canShare, copyInviteLink, sendInvite } from './lib/invite';
 import { closeNotices, forgetPushSent, inHomeScreenApp, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
@@ -575,8 +576,11 @@ export function init(): void {
   const key = api.practiceKeyInPath();
   const playFor = api.playLinkTeam();
   if (api.isJoinLink()) screen.value = 'join';
-  else if (pageInPath()) screen.value = pageInPath() ?? 'start';
-  else if (key === null && playFor === null && location.pathname !== '/')
+  else if (pageInPath()) {
+    screen.value = pageInPath() ?? 'start';
+    // Reloaded, the screen it was opened from is still behind it.
+    if (stepsKept() > 0) pageFrom = 'start';
+  } else if (key === null && playFor === null && location.pathname !== '/')
     screen.value = 'not-found';
   if (key !== null) {
     // Out of the address bar and history at once: the link is a secret.
@@ -632,15 +636,74 @@ export function init(): void {
   atEachMidnight(() => void rollOver());
   // The app says where the page is scrolled to, so the browser doesn't move it first.
   history.scrollRestoration = 'manual';
-  // The browser's own back and forward, to and from About and Privacy.
-  window.addEventListener('popstate', () => {
-    const page = pageInPath();
-    if (page) showPage(page);
-    else if (screen.value !== shownUnderPage()) {
-      if (pageFrom === 'start') goToStart();
-      else screen.value = pageFrom;
-    }
-  });
+}
+
+/** Whether the join screen was opened by a link, so there's nothing of the app's behind it. */
+let joinedByLink = api.isJoinLink();
+/**
+ * The steps back from an invite. One that has just been sent keeps the two of spelling its hint,
+ * so the history isn't touched while the share sheet is up.
+ */
+let inviteSteps = 1;
+
+/** How many times Back can be taken from a screen before the start screen, or a link's, is left. */
+function stepsBack(from: Screen): number {
+  switch (from) {
+    case 'start':
+    case 'not-found':
+    case 'not-here':
+    case 'practice-unlock':
+      return 0;
+    case 'about':
+    case 'privacy':
+      return pageFrom === null ? 0 : 1 + stepsBack(pageFrom);
+    case 'stats':
+      return 1 + stepsBack(statsFrom);
+    case 'past-game':
+      return 1 + stepsBack('games');
+    case 'join':
+      return joinedByLink ? 0 : 1;
+    case 'invited-turn':
+      return 1 + stepsBack('join');
+    case 'sign-hint':
+      return 1 + stepsBack('invited-turn');
+    case 'send-hint':
+      return 2;
+    case 'team':
+      return opening.value ? 2 : 1;
+    case 'invite':
+      return inviteSteps;
+    case 'turn':
+      return turnStep.value === 'hint' || turnStep.value === 'guess' ? 2 : 1;
+    default:
+      return 1;
+  }
+}
+
+/** Where the player is, for the browser's history (see `lib/history.ts`). */
+export function placeInHistory(): Place {
+  const at = screen.value;
+  // These keep the address they were opened with, so a reload opens them again.
+  const keeps =
+    stepsBack(at) === 0
+      ? at !== 'start' && at !== 'about' && at !== 'privacy'
+      : at === 'join' || at === 'invited-turn' || at === 'sign-hint';
+  return {
+    steps: stepsBack(at),
+    address: at === 'about' || at === 'privacy' ? `/${at}` : keeps ? null : '/',
+  };
+}
+
+/** Back on a screen without an arrow. */
+export function leaveScreen(): void {
+  if (screen.value === 'win') finishWin();
+  else goToStart();
+}
+
+/** The browser went forward to About or Privacy again. */
+export function reopenPage(): void {
+  const page = pageInPath();
+  if (page) showPage(page);
 }
 
 // About and Privacy. They have their own addresses, but moving to one inside the app doesn't
@@ -648,8 +711,8 @@ export function init(): void {
 
 export type Page = 'about' | 'privacy';
 
-/** The screen Back returns to from one of those pages. */
-let pageFrom: Screen = 'start';
+/** The screen Back returns to from one of those pages. Null if a link opened it. */
+let pageFrom: Screen | null = null;
 
 function pageInPath(): Page | null {
   const found = /^\/(about|privacy)\/?$/.exec(location.pathname);
@@ -658,29 +721,29 @@ function pageInPath(): Page | null {
 
 /** The screen that's showing, or the one waiting under About or Privacy. */
 function shownUnderPage(): Screen {
-  return screen.value === 'about' || screen.value === 'privacy' ? pageFrom : screen.value;
+  return screen.value === 'about' || screen.value === 'privacy'
+    ? (pageFrom ?? 'start')
+    : screen.value;
 }
 
-function showPage(page: Page): void {
+export function showPage(page: Page): void {
   pageFrom = shownUnderPage();
   notice.value = null;
+  // A link in a sheet leaves the sheet behind.
+  sheet.value = null;
   screen.value = page;
 }
 
-export function openPage(page: Page): void {
-  history.pushState({ inApp: true }, '', `/${page}`);
-  showPage(page);
-}
-
 export function closePage(): void {
-  // Opened from a link, there's nothing of the app's behind it.
-  if ((history.state as { inApp?: boolean } | null)?.inApp) history.back();
-  else goToStart();
+  const under = shownUnderPage();
+  if (under === 'start') goToStart();
+  else screen.value = under;
 }
 
 export function goToStart(): void {
-  if (location.pathname !== '/') history.replaceState(null, '', '/');
   notice.value = null;
+  joinedByLink = false;
+  inviteSteps = 1;
   if (withBot.value) leaveRoom();
   if (playMode.value === 'solo') {
     playMode.value = 'local';
@@ -1405,6 +1468,7 @@ export async function sendHint(name: string, by: 'invite' | 'link' = 'invite'): 
     leaveRoom();
     dropOpening();
     keepTeam(t);
+    inviteSteps = 2;
     enterCurrent(t);
   } catch (error) {
     if (error instanceof api.ApiError && error.status === 410) await startWithHint(NEW_WORDS);
@@ -1509,7 +1573,7 @@ function enterCurrent(t: TeamInfo): void {
 /** Opens the game behind a link this phone has joined with already. */
 export async function openJoined(teamId: string): Promise<void> {
   joinCode.value = null;
-  history.replaceState(null, '', '/');
+  history.replaceState(history.state, '', '/');
   await checkTeam();
   screen.value = 'start';
   await playTogether(teamId);
@@ -1671,7 +1735,7 @@ export async function join(
     forgetPushSent();
     keepTeam(joined);
     joinCode.value = null;
-    history.replaceState(null, '', '/');
+    history.replaceState(history.state, '', '/');
     // Read from the team joined: `names` doesn't have it until the game opens.
     announce(`You joined ${joined.names[partnerOf(joined.seat)] ?? 'your partner'}.`);
     // Stays busy until the game opens.

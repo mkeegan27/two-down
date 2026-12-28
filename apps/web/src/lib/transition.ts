@@ -29,6 +29,24 @@ const ASIDES: ReadonlySet<string> = new Set([
   'team-settings',
 ]);
 
+/** Screens the app has moved to that aren't on the page yet. */
+let undrawn = 0;
+let whenDrawn: (() => void)[] = [];
+
+/** Calls `run` once the page shows the screen the app is on: at once, unless one is on its way. */
+export function onceDrawn(run: () => void): void {
+  if (undrawn === 0) run();
+  else whenDrawn.push(run);
+}
+
+function drawn(): void {
+  undrawn -= 1;
+  if (undrawn > 0) return;
+  const waiting = whenDrawn;
+  whenDrawn = [];
+  for (const run of waiting) run();
+}
+
 /**
  * Starts watching. `place` says which screen the app is on. `hold`, while a
  * game is being fetched, is a promise to wait for before drawing the next one.
@@ -43,6 +61,8 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
     'popstate',
     (event) => {
       swiped = event.hasUAVisualTransition;
+      // If it didn't change the screen, the next change isn't its.
+      setTimeout(() => (swiped = false));
     },
     { capture: true },
   );
@@ -51,8 +71,12 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
     // A move sets several signals in a row. By the microtask they're all in.
     queueMicrotask(() => {
       const wait = place() === shown ? null : hold();
-      if (wait) void wait.then(redraw);
-      else redraw();
+      if (!wait) {
+        redraw();
+        return;
+      }
+      undrawn += 1;
+      void wait.then(redraw).finally(drawn);
     });
 
     function redraw() {
@@ -70,8 +94,13 @@ export function smoothScreens(place: () => string, hold: () => Promise<void> | n
       forgetBoard();
       const still = swiped;
       swiped = false;
+      undrawn += 1;
       change(still, () => {
-        draw();
+        try {
+          draw();
+        } finally {
+          drawn();
+        }
         if (!back) return;
         // Its entrance has played, so it doesn't play again.
         window.scrollTo(0, back.y);

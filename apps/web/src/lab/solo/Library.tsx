@@ -5,16 +5,15 @@ import { describeRow, upper } from '../../lib/describe';
 import { useFocusOnMount } from '../../lib/focus';
 import { STATE_OF } from '../../lib/tile-state';
 import { TileRow } from '../../components/TileRow';
-import { go, goHome } from '../path';
+import { from, go, goHome } from '../path';
 import { targetAddress, TARGETS } from './rules';
 import { bestOf, cleared, letters, scores, scoreText, shortestKnown } from './scores';
 
 export const LIBRARY = '/down-to-one/words';
 
 /** Marks a word as opened from the library, so Back returns there. */
-const FROM_WORDS = { from: 'words' };
-export const openedFromWords = () =>
-  (history.state as Partial<typeof FROM_WORDS> | null)?.from === FROM_WORDS.from;
+const FROM_WORDS = 'words';
+export const openedFromWords = () => from.value === FROM_WORDS;
 
 /** Whether an address is the library, or one word in it. */
 export function readLibrary(pathname: string): { word: SoloWord | undefined } | null {

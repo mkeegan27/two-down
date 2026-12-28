@@ -35,6 +35,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **How to play:** `components/HowToPlay.tsx` replays the sample game in `lib/replay.ts`
 - **The table** (your partner's rack across the top, yours at the bottom), on invites and expired links: `components/Table.tsx`, `components/Rack.tsx`
 - **Motion:** on a screen, `apps/web/src/lib/motion.ts`. Between screens, `transition.ts`: they dissolve on their own, and a tile marked `data-leaves` travels to the one marked `data-arrives` with the same name. Switching light and dark is `recolor`, there too
+- **Swiping back, and Android's back button:** `apps/web/src/lib/history.ts`. It presses the `BackButton` on the screen. A new screen needs its number of steps in `stepsBack` in `store.ts`, unless it's one step from the start
 - **Sound:** `apps/web/src/lib/sound.ts` (off until turned on in the menu). The tune at a win, and each letter's note, is `tune.ts`
 - **Loading:** `Blank` in `packages/ui` covers what's on its way, at its real size. `components/Waiting.tsx` has the page for when that isn't known, and the words. `components/GoButton.tsx` is any button that waits on the server
 - **Pair play that any game could use** (seats, join links, codes, sending notifications, and the live room and team storage in `src/objects/`): `packages/pair/`. It never imports a game

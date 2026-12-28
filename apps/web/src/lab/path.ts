@@ -1,4 +1,5 @@
 import { batch, signal } from '@preact/signals';
+import { openedFrom, stepsKept, type Place } from '../lib/history';
 import { goToStart, screen } from '../store';
 
 /** Whether the address is one of the lab's: Down to one, or an experiment. */
@@ -13,20 +14,40 @@ export const over = signal(false);
 /** Which screen the lab is on, so that one can dissolve into the next. */
 export const labPlace = () => `${path.value}${over.value ? ' over' : ''}`;
 
-function arrive(): void {
-  if (!inLab()) return;
+/** What the page on screen was opened from, if that's where its Back goes. */
+export const from = signal(openedFrom());
+
+/** Opens another lab page. */
+export function go(to: string, openedFrom?: string): void {
   batch(() => {
     over.value = false;
-    path.value = location.pathname;
+    from.value = openedFrom;
+    path.value = to;
   });
 }
 
-window.addEventListener('popstate', arrive);
+/** Shows the page at the address, after the browser has gone to it. */
+export function arrive(): void {
+  go(location.pathname, openedFrom());
+}
 
-/** Opens another lab page. `state` is kept with its place in the browser's history. */
-export function go(to: string, state: unknown = null): void {
-  history.pushState(state, '', to);
-  arrive();
+/** The steps back from a page to the start screen: one word of a list is behind the list. */
+const depth = () => (from.value || /^\/(down-to-one\/words|lab)\/./.test(path.value) ? 2 : 1);
+
+/** Where the player is, for the browser's history, when the start screen is behind the lab. */
+export const labInHistory = (): Place => ({
+  steps: depth(),
+  address: path.value,
+  from: from.value,
+});
+
+/** The same for a lab opened by its address, with nothing of the app's behind its first page. */
+export function linkedLabInHistory(): () => Place {
+  let first = depth() - stepsKept();
+  return () => {
+    first = Math.min(first, depth());
+    return { ...labInHistory(), steps: depth() - first };
+  };
 }
 
 /** Back to the start screen, which is a new page if this one was opened by its address. */

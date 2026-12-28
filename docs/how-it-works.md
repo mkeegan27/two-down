@@ -41,6 +41,8 @@ You don't have to be on at the same time. While you wait, you can try out your n
 
 The Back arrow over a game goes back to the start screen partway through a game (`leaveGame` in `store.ts`). It also leaves the room, so the partner sees that nobody is looking and their next move can send a notification. The game, and a hint or guess being tried out, are there on the way back in. On screens other than a game, the Back arrow stays at the top while the page scrolls.
 
+Swiping from the edge of the screen on an iPhone, or using Android's back gesture or button, does what the Back arrow does (`lib/history.ts`). The browser's history holds one entry for each step back there is to take, and none on the start screen, where going back leaves the app. When the browser goes back one, the app presses the Back arrow that's on the screen, so there's one way out of each screen and not two. An open sheet closes first. On an invite opened from its link, going back returns to wherever the link was. Browsers skip history entries added without a tap, so a game opened from a notification gets its entry at the first tap.
+
 Notifications are standard web push (`packages/pair/src/server/push.ts`), with no library or outside service. A `Push` Durable Object makes the site's signing key the first time it's needed, so there's no secret to set up. A notice says what happened and whose turn it is, never a letter from the game, and only goes to a phone that doesn't have the game on screen. iPhones and iPads allow web push only for apps on the Home Screen, so there the bell explains how to add it.
 
 ## The Home Screen app on an iPhone
