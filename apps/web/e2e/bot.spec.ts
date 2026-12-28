@@ -109,6 +109,38 @@ test('someone new goes from the solo round into a whole game with the bot', asyn
   ]);
 });
 
+test('a hint lands once, and is just there on the way back into the game', async ({ page }) => {
+  const word = 'dole';
+  await startBot(page, [{ seat: 2, kind: 'hint', word, colors: colorWord(word, 'dolphin') }], 2);
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Bot' }).check();
+  const play = page.getByRole('button', { name: 'Play with Bot' });
+  await play.click();
+  await opened(page, 'Your turn');
+  // The letters it places come out of the hint, up into the word.
+  const mine = page.getByRole('region', { name: 'Your word' });
+  const thrown = mine.locator('.tile[data-from]');
+  const waiting = mine.locator('.tile[data-arrives^="mine-"]');
+  await expect(thrown.filter({ hasText: /^[DOL]$/i })).toHaveCount(3);
+  await expect(waiting).toHaveCount(0);
+
+  // They're on the start screen too now, and come from there instead.
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.locator('.word-so-far [data-leaves]')).toHaveCount(3);
+  await play.click();
+  await opened(page, 'Your turn');
+  await expect(waiting).toHaveCount(3);
+  await expect(thrown).toHaveCount(0);
+
+  // A reload makes no difference.
+  await page.reload();
+  await page.getByRole('radio', { name: 'Bot' }).check();
+  await play.click();
+  await opened(page, 'Your turn');
+  await expect(waiting).toHaveCount(3);
+  await expect(thrown).toHaveCount(0);
+});
+
 test('leaving a game with the bot keeps it, and the bot plays on', async ({ page }) => {
   await startBot(page);
   await page.goto('/');

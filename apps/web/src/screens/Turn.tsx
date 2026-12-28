@@ -23,6 +23,7 @@ import {
   draft,
   extraNumber,
   finishingYesterday,
+  freshHints,
   guessDraft,
   guiding,
   inviteGame,
@@ -99,12 +100,8 @@ function BothWords() {
   const guessing = guessDraft.value;
   const both = canHint() && canGuess();
   const mineFacts = knowledge(mineLength, forMe);
-  // Hints played since your last move are news: they flip in, and any letter
-  // they pin rises into your word.
-  const lastMine = v.turns.findLastIndex((t) => t.seat === me);
-  const fresh = v.turns.filter(
-    (t, i) => i > lastMine && t.kind === 'hint' && t.seat === them,
-  ).length;
+  // New hints flip in, and any letter they pin rises into your word.
+  const fresh = freshHints(v);
   const before = knowledge(mineLength, forMe.slice(0, forMe.length - fresh));
   const freshKeys = new Set(
     Array.from(mineFacts.letters).flatMap(([l, st]) => (before.letters.get(l) === st ? [] : [l])),

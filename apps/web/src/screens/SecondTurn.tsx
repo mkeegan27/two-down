@@ -13,6 +13,7 @@ import {
   askedAgain,
   backToChoice,
   chooseMove,
+  freshHints,
   guessDraft,
   leaveGame,
   names,
@@ -83,11 +84,8 @@ function Ask({ v }: { v: PlayerView }) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const them = partnerOf(v.seat);
   const { clues, panel } = ownWord(v);
-  // Hints since their last move are set down as the turn opens, not again on the way back.
-  const lastMine = v.turns.findLastIndex((t) => t.seat === v.seat);
-  const fresh = askedAgain.value
-    ? 0
-    : v.turns.filter((t, i) => i > lastMine && t.kind === 'hint' && t.seat === them).length;
+  // New hints are set down as the turn opens, not again on the way back.
+  const fresh = askedAgain.value ? 0 : freshHints(v);
 
   return (
     <main class="screen turn solo second-turn">

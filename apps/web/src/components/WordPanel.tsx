@@ -144,6 +144,8 @@ export function WordPanel({
   // New hints are set down block by block, a row at a time; then each letter
   // they pin lifts out of its hint and slides up into the word.
   const ROW_MS = 450;
+  // How long one screen takes to become the next (`::view-transition-group` in game.css).
+  const OPENING_MS = 360;
   // From 3 letters placed, a hint lands as one, the harder the more there are.
   const placed =
     fresh === 1 && before && !cluesBelow
@@ -176,8 +178,8 @@ export function WordPanel({
     // Played while you watch (two phones): it comes over from your partner instead.
     const watching = boardChanging();
     let down = fresh * ROW_MS;
-    // On a screen that's just opening, it waits for the last one to clear.
-    if (heavy) down = slam(row, placed, watching ? 0 : 120);
+    // On a screen that's just opening, it waits for the last one to be gone.
+    if (heavy) down = slam(row, placed, watching ? 0 : OPENING_MS);
     else if (watching) down = comeAcross(row);
     if (watching || heavy) holdKeys(down);
     liftUp(panelRef.current, down, { thrown: heavy });
