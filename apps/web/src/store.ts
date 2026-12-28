@@ -2043,12 +2043,36 @@ effect(() => {
   saveDraft(t.id, { ...kept, game: kept.game });
 });
 
-// What's been looked at in the game, so the start screen can tell which letters are new.
+/** The game whose turn screen is up, on two phones. */
+let lookingAt: string | null = null;
+/** How many of its turns this phone had looked at before that screen opened. */
+const seenBefore = signal(0);
+
+/**
+ * The hints for this player that are news: played since their last move, and not looked at on an
+ * earlier visit to the game. On one phone, each turn opens for someone who hasn't seen them.
+ */
+export function freshHints(v: PlayerView): number {
+  const lastMine = v.turns.findLastIndex((t) => t.seat === v.seat);
+  const seen = playMode.value === 'live' ? seenBefore.value : 0;
+  return v.turns.filter(
+    (t, i) => i > lastMine && i >= seen && t.kind === 'hint' && t.seat !== v.seat,
+  ).length;
+}
+
+// What's been looked at in the game, so the start screen and the turn screen can tell what's new.
 effect(() => {
   const v = liveView.value;
   const played = roomKey.value;
   const t = team.peek();
-  if (!v || !played || !t || playMode.value !== 'live') return;
+  if (!v || !played || !t || playMode.value !== 'live') {
+    lookingAt = null;
+    return;
+  }
+  const looking = screen.value === 'turn' ? `${t.id} ${played}` : null;
+  // Read before it's saved below, and kept while the screen is up, so a move that comes in is news.
+  if (looking && looking !== lookingAt) seenBefore.value = turnsSeen(t.id, played) ?? 0;
+  lookingAt = looking;
   if (screen.value === 'turn' || screen.value === 'win' || screen.value === 'results') {
     saveSeen(t.id, played, v.turns.length);
   }
