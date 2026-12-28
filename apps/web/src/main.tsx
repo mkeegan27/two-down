@@ -10,6 +10,7 @@ import { smoothScreens } from './lib/transition';
 import { watchVisits } from './lib/visits';
 import { gameOpened, init, leaveScreen, place, placeInHistory, reopenPage, screen } from './store';
 import './styles/game.css';
+import './styles/sideways.css';
 import './styles/wood.css';
 
 const root = document.getElementById('app');
