@@ -392,10 +392,17 @@ export async function tryInvitedTurn(
   >;
 }
 
-/** Takes the seat a join link offers. Null if the link no longer works. */
-export async function joinTeam(code: string, name: string): Promise<TeamInfo | null> {
+/**
+ * Takes the seat a join link offers, and plays `hint` there if the friend has
+ * spelled one. Null if the link no longer works.
+ */
+export async function joinTeam(
+  code: string,
+  name: string,
+  hint?: string,
+): Promise<TeamInfo | null> {
   try {
-    return (await call('/api/join', { method: 'POST', body: { code, name } })) as TeamInfo;
+    return (await call('/api/join', { method: 'POST', body: { code, name, hint } })) as TeamInfo;
   } catch (error) {
     if (error instanceof ApiError && error.status === 410) return null;
     throw error;

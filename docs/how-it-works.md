@@ -19,7 +19,7 @@ One Worker serves the built web app as static files and handles `/api/*` itself,
 
 **Help during a game.** The ⋯ menu on the turn screen opens How to play, and the letters already spelled stay where they are. Until a player has chosen between a hint and a guess, a turn with both words up has a line saying what a turn is ("Give Sam a hint, or guess your word."). That's a first turn on one phone, or going first on two before there's any hint. The phone remembers the choice: once on two phones, and once for each seat on one phone.
 
-When the invite has a hint in it, they play that turn before joining. `GET /api/join/:code/turn` sends their view of the game and checks the hint they spell, without storing anything. They give their name when they send it (`screens/SignHint.tsx`), which takes the seat and then plays the hint. If something goes wrong in between, their turn opens with the letters still on the rack.
+When the invite has a hint in it, they play that turn before joining. `GET /api/join/:code/turn` sends their view of the game and checks the hint they spell, without storing anything. They give their name when they send it (`screens/SignHint.tsx`), which takes the seat and plays the hint in one step (`joinedWith` in `apps/server/src/objects.ts`). The sender's phone hears of both at once, so it goes from waiting straight to its turn. If the hint can't be played then, the friend's phone plays it once the game opens, or their turn opens with the letters still on the rack.
 
 An invite with a hint in it is a `/hint/` link rather than a `/join/` one. Both open the same screen, but chats preview `/hint/` with a card that says a hint is waiting, the same for every invite (`hintPage` in `apps/web/vite.config.ts`).
 

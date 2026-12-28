@@ -23,7 +23,7 @@
  *                           player has seen its words with someone else
  *   GET  /api/join/:code/turn            the friend's tiles, before they join
  *   GET  /api/join/:code/turn?hint=hold  the same with their hint played, or why not
- *   POST /api/join          take the seat: { code, name }
+ *   POST /api/join          take the seat: { code, name, hint? }, playing the hint if there's one
  *   POST /api/team/extra    start an extra game, or find the one that's going
  *   GET  /api/room          WebSocket to today's game room (?date= to resume last night's)
  *
@@ -72,7 +72,7 @@ import { practiceSeatCookie, practiceSeatsFromRequest, seatFromRequest } from '.
 import { EXTRA_COUNT, json, notFound, puzzleOn } from './api.ts';
 import { arrivalRequest, type Env } from './objects.ts';
 import { gamesCost } from './limits.ts';
-import { answerHint, openingKey, openingOf, openWithHint } from './opening.ts';
+import { answerHint, answerMessage, openingKey, openingOf, openWithHint } from './opening.ts';
 import { callerOf, remember, samePlayer } from './player.ts';
 import { enterFunnel } from './visits-live.ts';
 import { extraRoomName, roomDateFor, roomName, unfinished, type RoomRecord } from './referee.ts';
@@ -783,6 +783,14 @@ async function join(request: Request, env: Env, now: Date): Promise<Response> {
     await tellRooms(env, team, today);
   } else {
     team = (await stub.welcome(seat, today)) ?? team;
+    const answered = answerMessage(body?.hint);
+    // Read from before the claim, which uses it up.
+    const game = invited.team.opening?.game;
+    // Before the rooms are told, so the sender never sees a join that's still missing its hint.
+    if (answered && game !== undefined) {
+      const room = env.ROOMS.getByName(extraRoomName(team.id, game));
+      await room.joinedWith(names(team), seat, answered);
+    }
     await tellRooms(env, team, today);
     // Checked after joining: if two people open each other's invites at the
     // same moment, whichever of them gets here last sees both teams.

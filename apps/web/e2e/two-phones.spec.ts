@@ -900,13 +900,17 @@ test('copies your own invite where there is no share sheet, and says if it could
   await s.close();
 });
 
-test('keeps a new friend’s hint when the connection drops as they send it', async ({
+test('keeps a new friend’s hint if joining didn’t play it and the connection drops', async ({
   browser,
 }, info) => {
   const s = await phone(browser, info);
   const m = await phone(browser, info);
   const invite = await inviteWithHint(s.page);
   const reply = await answerTo(m.page, invite);
+  await m.page.route('**/api/join', (route) => {
+    const { code, name } = route.request().postDataJSON() as { code: string; name: string };
+    return route.continue({ postData: { code, name } });
+  });
   let dropped = false;
   await m.page.routeWebSocket(/\/api\/room/, (ws) => {
     const server = ws.connectToServer();
