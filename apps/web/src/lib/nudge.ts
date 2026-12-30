@@ -2,13 +2,19 @@ import { nudgeText, type TeamInfo, type Turn } from '@two-down/game';
 import { playLink } from './api';
 import { canShare } from './invite';
 
+type Sent = 'shared' | 'copied' | 'closed' | 'failed';
+
 /** Shares `text` with a link to the team's game, or copies the link where there's no share sheet. */
-export async function sendPlayLink(
+export function sendPlayLink(
   t: TeamInfo,
   text: string,
   which?: Parameters<typeof playLink>[1],
-): Promise<'shared' | 'copied' | 'closed' | 'failed'> {
-  const url = playLink(t.id, which);
+): Promise<Sent> {
+  return sendLink(playLink(t.id, which), text);
+}
+
+/** Shares `text` with a link, or copies the link where there's no share sheet. */
+export async function sendLink(url: string, text: string): Promise<Sent> {
   if (canShare()) {
     try {
       await navigator.share({ title: '2 Down', text, url });

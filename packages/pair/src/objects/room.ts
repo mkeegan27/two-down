@@ -61,9 +61,18 @@ export abstract class PairRoom<
     super(ctx, env);
     // Waking from hibernation rebuilds this object; read the game back before any message.
     void ctx.blockConcurrencyWhile(async () => {
-      this.game = (await ctx.storage.get<Game>('room')) ?? null;
+      const stored = await ctx.storage.get<Game>('room');
+      this.game = stored === undefined ? null : this.wake(stored);
       this.names = (await ctx.storage.get<TeamView['names']>('names')) ?? this.names;
     });
+  }
+
+  /**
+   * The game as it was stored, on its way back into memory. A game whose rules
+   * change between deploys can bring it up to date here, or give null to begin again.
+   */
+  protected wake(stored: Game): Game | null {
+    return stored;
   }
 
   /**

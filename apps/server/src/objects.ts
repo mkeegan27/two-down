@@ -38,7 +38,9 @@ import {
   PairRoom,
   PairTeam,
   type PairArrival,
+  type TidyRoom,
 } from '@two-down/pair/objects';
+import type { LabRoom } from './lab.ts';
 import {
   alsoHeldBy,
   APP_CODE_LENGTH,
@@ -69,6 +71,7 @@ import {
   begun,
   counts,
   extraRoomName,
+  isLabRoom,
   flipped,
   judge,
   mayShowSpelling,
@@ -144,6 +147,7 @@ export interface Env extends LimitEnv, UpdatesEnv {
   METRICS: DurableObjectNamespace<Metrics>;
   PUSH: DurableObjectNamespace<Push>;
   PLAYERS: DurableObjectNamespace<Player>;
+  LAB: DurableObjectNamespace<LabRoom>;
   /**
    * Lets `pnpm practice:key` make, list and revoke practice keys, and
    * `pnpm metrics:link` open the metrics page. Unset: those routes don't exist.
@@ -159,8 +163,8 @@ export class Team extends PairTeam<Env, TeamRecord> {
     return roomNames(team, today);
   }
 
-  protected override room(name: string) {
-    return this.env.ROOMS.getByName(name);
+  protected override room(name: string): TidyRoom {
+    return (isLabRoom(name) ? this.env.LAB : this.env.ROOMS).getByName(name);
   }
 
   protected override signNotice(service: string, site: string): Promise<string> {
@@ -508,6 +512,13 @@ export class Team extends PairTeam<Env, TeamRecord> {
       const puzzle = await this.pickOwn(name);
       return this.change((t) => withExtra(t, { ...ownNumber(puzzle), date, by: seat }));
     });
+  }
+
+  /** Notes that the pair has opened a game in the lab. False if `tokenHash` doesn't hold `seat`. */
+  async openedLab(seat: Seat, tokenHash: string, game: string): Promise<boolean> {
+    if (!(await this.forSeat(seat, tokenHash))) return false;
+    await this.change((t) => (t.lab?.includes(game) ? t : { ...t, lab: [...(t.lab ?? []), game] }));
+    return true;
   }
 
   async finishExtra(n: number): Promise<void> {

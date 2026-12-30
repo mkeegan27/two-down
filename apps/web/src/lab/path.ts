@@ -31,8 +31,15 @@ export function arrive(): void {
   go(location.pathname, openedFrom());
 }
 
-/** The steps back from a page to the start screen: one word of a list is behind the list. */
-const depth = () => (from.value || /^\/(down-to-one\/words|lab)\/./.test(path.value) ? 2 : 1);
+/**
+ * The steps back from a page to the start screen: one word of a list is behind
+ * the list, and in the lab, each part of the address is one.
+ */
+const depth = () => {
+  const parts = path.value.split('/').filter(Boolean);
+  if (parts[0] === 'lab') return parts.length;
+  return from.value || (parts[1] === 'words' && parts.length > 2) ? 2 : 1;
+};
 
 /** Where the player is, for the browser's history, when the start screen is behind the lab. */
 export const labInHistory = (): Place => ({

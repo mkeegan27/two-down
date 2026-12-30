@@ -87,6 +87,8 @@ export interface TeamRecord extends PairRecord {
    * explained to them again. Missing on a team from before this was kept (see `forSeat` in objects.ts).
    */
   knowTurns?: Seat[];
+  /** The lab games this pair has opened, by name, so their rooms are tidied like the rest. */
+  lab?: string[];
   /** The extra puzzles each player had been given, on a team from before players had lists. */
   seen?: Partial<Record<Seat, number[]>>;
 }

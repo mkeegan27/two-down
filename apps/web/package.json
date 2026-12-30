@@ -14,6 +14,8 @@
   "dependencies": {
     "@preact/signals": "^2.12.0",
     "@two-down/game": "workspace:*",
+    "@two-down/lab": "workspace:*",
+    "@two-down/pair": "workspace:*",
     "@two-down/ui": "workspace:*",
     "preact": "^11.3.0"
   },
