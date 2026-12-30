@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { unlessFull } from '../lib/describe';
 import { pushOn, pushSupport, turnOffPush, turnOnPush } from '../lib/push';
 import { announce, notice } from '../store';
-import { closeSheet, openSheet, Sheet } from './Sheet';
+import { HomeScreenSteps } from './HomeScreenSteps';
+import { openSheet } from './Sheet';
 
 /** Turns notifications on or off, or on an iPhone's browser, opens the steps to allow them. */
 function useNotify(sheet: RefObject<HTMLDialogElement | null>) {
@@ -120,46 +121,5 @@ export function NotifyLink() {
       </button>
       <HomeScreenSteps dialogRef={sheet} />
     </>
-  );
-}
-
-/** How to allow notifications on an iPhone or iPad. Never rendered anywhere else. */
-function HomeScreenSteps({ dialogRef }: { dialogRef: RefObject<HTMLDialogElement | null> }) {
-  if (pushSupport() !== 'install-first') return null;
-  const steps = [
-    <>
-      In the <strong>Share</strong> menu, tap <strong>Add to Home Screen</strong>.
-    </>,
-    <>
-      Open <strong>2 Down</strong> from your Home Screen.
-    </>,
-    <>Tap the bell there.</>,
-  ];
-  return (
-    <Sheet dialogRef={dialogRef} labelledBy="install-title">
-      <h2 id="install-title" class="sheet-title">
-        Know when it’s your turn
-      </h2>
-      <p>iPhones and iPads only allow this for apps on your Home Screen. You do it once.</p>
-      <ol class="install-steps">
-        {steps.map((step, i) => (
-          <li key={i}>
-            <span class="install-step-number" aria-hidden="true">
-              {i + 1}
-            </span>
-            <span>{step}</span>
-          </li>
-        ))}
-      </ol>
-      <button
-        type="button"
-        class="button button--wide"
-        onClick={() => {
-          closeSheet(dialogRef.current);
-        }}
-      >
-        Close
-      </button>
-    </Sheet>
   );
 }

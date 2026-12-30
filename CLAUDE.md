@@ -42,7 +42,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Loading:** `Blank` in `packages/ui` covers what's on its way, at its real size. `components/Waiting.tsx` has the page for when that isn't known, and the words. `components/GoButton.tsx` is any button that waits on the server
 - **Pair play that any game could use** (seats, join links, codes, sending notifications, and the live room and team storage in `src/objects/`): `packages/pair/`. It never imports a game
 - **2 Down's two-phone play**, on top of that: `apps/server/src/objects.ts`, `live.ts`
-- **Notifications:** `apps/server/src/notices.ts` (what they say), `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`
+- **Notifications:** `apps/server/src/notices.ts` (what they say), `apps/web/src/lib/push.ts`, `apps/web/public/sw.js`. The steps an iPhone needs first are `components/HomeScreenSteps.tsx`, and where its browser keeps Share is `lib/share-button.ts`
 - **Which words a game gets** (one list per player, so nobody meets the same words twice): `apps/server/src/words.ts`, `player.ts`. Every joining order has a test in `partners.test.ts`; run it after any change to invites, teams or puzzle picking
 - **Extra games** (6 letters, `FREE_EXTRAS` per pair, never repeated across a player's partners): `apps/server/src/teams.ts`, `apps/web/src/components/ExtraGame.tsx`
 - **Down to one** (the game for one player, `/down-to-one`): `apps/web/src/lab/solo/`, `components/SoloRow.tsx`, `lib/lab.ts`, `packages/game/src/down-to-one.ts`, and its scores in `apps/server/src/down-to-one.ts`

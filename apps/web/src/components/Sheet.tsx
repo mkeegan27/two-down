@@ -17,6 +17,8 @@ export function openSheet(sheet: HTMLDialogElement | null): void {
   };
   sheet.showModal();
   sheet.focus();
+  // Opening it focuses its first control for a moment, which scrolls a long sheet down to it.
+  sheet.scrollTop = 0;
 }
 
 /**

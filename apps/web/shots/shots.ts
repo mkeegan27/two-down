@@ -772,10 +772,24 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   longname: async (page) => {
     await openLive(page, 'Christopher');
   },
+  // How to add the app, which depends on where the browser keeps Share.
   homescreen: async (page) => {
-    await openLive(page);
-    await page.getByRole('button', { name: 'Notify me when Sam plays' }).click();
-    await page.getByRole('heading', { name: 'Know when it’s your turn' }).waitFor();
+    await openHomeScreenSteps(page, `${IPHONE} Version/27.3 Mobile/15E148 Safari/604.1`);
+  },
+  homescreen26: async (page) => {
+    await openHomeScreenSteps(page, `${IPHONE} Version/26.4 Mobile/15E148 Safari/604.1`);
+  },
+  homescreen18: async (page) => {
+    await openHomeScreenSteps(page, `${IPHONE} Version/18.6 Mobile/15E148 Safari/604.1`);
+  },
+  homescreenipad: async (page) => {
+    await openHomeScreenSteps(
+      page,
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15',
+    );
+  },
+  homescreenchrome: async (page) => {
+    await openHomeScreenSteps(page, `${IPHONE} CriOS/147.0 Mobile/15E148 Safari/604.1`);
   },
   yesterday: async (page) => {
     await startLive(page, addDays(SAMPLE.date, 1));
@@ -1171,6 +1185,20 @@ async function openTeams(page: Page) {
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Your team' }).click();
   await page.getByRole('heading', { name: 'Your team' }).waitFor();
+}
+
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+
+/** While waiting for Sam, taps the bell in a browser that says it's `userAgent`. */
+async function openHomeScreenSteps(page: Page, userAgent: string) {
+  await page.addInitScript((ua) => {
+    Object.defineProperty(navigator, 'userAgent', { get: () => ua });
+    Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 });
+  }, userAgent);
+  await openLive(page);
+  await page.getByRole('button', { name: 'Notify me when Sam plays' }).click();
+  await page.getByRole('heading', { name: 'Know when it’s your turn' }).waitFor();
 }
 
 /** Makes the page think it was opened from an iPhone's Home Screen. */
