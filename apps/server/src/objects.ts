@@ -84,6 +84,7 @@ import {
   secondTurn,
   isOver,
 } from './referee.ts';
+import type { Party } from './party-object.ts';
 import type { LimitEnv } from './limits.ts';
 import type { BotRow, ExtraRow, GameRow, PairRow, SoloRow } from './metrics.ts';
 import {
@@ -148,6 +149,7 @@ export interface Env extends LimitEnv, UpdatesEnv {
   PUSH: DurableObjectNamespace<Push>;
   PLAYERS: DurableObjectNamespace<Player>;
   LAB: DurableObjectNamespace<LabRoom>;
+  PARTY: DurableObjectNamespace<Party>;
   /**
    * Lets `pnpm practice:key` make, list and revoke practice keys, and
    * `pnpm metrics:link` open the metrics page. Unset: those routes don't exist.

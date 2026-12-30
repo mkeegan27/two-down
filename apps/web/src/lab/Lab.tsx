@@ -9,6 +9,7 @@ import type { ComponentType } from 'preact';
 import { useFocusOnMount } from '../lib/focus';
 import { announcement } from '../store';
 import { GAMES } from './games';
+import { Party } from './party/Party';
 import { path } from './path';
 import { SlotPage } from './slot/SlotPage';
 import { DownToOne } from './solo/DownToOne';
@@ -36,6 +37,12 @@ const EXPERIMENTS: readonly Experiment[] = [
     about: game.about,
     Page: () => <SlotPage key={path.value} game={game} />,
   })),
+  {
+    slug: 'party',
+    name: 'Hint party',
+    about: '3 to 8 phones. Everyone hints in secret, and one player guesses.',
+    Page: Party,
+  },
 ];
 
 export function Lab() {

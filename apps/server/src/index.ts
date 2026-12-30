@@ -10,6 +10,7 @@
  * - `push-live.ts`: turning "your turn" notifications on and off.
  * - `updates-live.ts`: the email sign-up for updates.
  * - `practice-live.ts`: practice mode, hidden until a practice link unlocks a phone.
+ * - `party-live.ts`: the hint party, a prototype that nothing in the app links to.
  * - `metrics-live.ts`: the private metrics page.
  * - `visits-live.ts`: counting visits, for the funnel on that page.
  * - `full.ts`: what to say once the plan's daily limits are used up.
@@ -27,12 +28,14 @@ import { handleMetrics } from './metrics-live.ts';
 import { handleVisit } from './visits-live.ts';
 import { handleUpdates } from './updates-live.ts';
 import { handlePractice } from './practice-live.ts';
+import { handleParty } from './party-live.ts';
 import { handleOnePhone, handleOpening } from './opening.ts';
 import { handlePush } from './push-live.ts';
 import type { Env } from './objects.ts';
 
 export { GameRoom, JoinCodes, Metrics, Practice, Push, Team } from './objects.ts';
 export { LabRoom } from './lab.ts';
+export { Party } from './party-object.ts';
 export { Player } from './player.ts';
 
 export default {
@@ -59,6 +62,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     (await handleMetrics(request, env)) ??
     (await handleVisit(request, env)) ??
     (await handlePush(request, env)) ??
+    (await handleParty(request, env)) ??
     (await handleUpdates(request, env)) ??
     (await handleLive(request, env)) ??
     (await handleLab(request, env)) ??

@@ -64,6 +64,12 @@ export function PrivacyScreen() {
           in how many turns, under the same number.
         </li>
         <li>
+          <strong>Group games we’re still trying out:</strong> the name you type, your moves and
+          your score, which everyone in the game sees. They’re deleted when everyone leaves, or a
+          day after the last move. A cookie remembers which game your phone is in, for up to 400
+          days.
+        </li>
+        <li>
           <strong>How far new players get:</strong> your first visit adds one to a count for the
           day. If you go on to start or join a game, we keep the day you first came, whether that
           was from an invite, and whether a partner joined, you took a few turns, finished a game

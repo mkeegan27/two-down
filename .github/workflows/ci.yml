@@ -140,7 +140,20 @@ jobs:
             pnpm exec wrangler deploy --message "$message" "${secrets[@]}"
             url=https://2down.mikekeegan.com
           else
-            pnpm exec wrangler preview --name "pr-$PR" --message "$message" "${secrets[@]}"
+            preview() {
+              pnpm exec wrangler preview --name "pr-$PR" --message "$message" "${secrets[@]}" 2>&1 |
+                tee "$RUNNER_TEMP/preview.log"
+            }
+            set -o pipefail
+            # A PR that adds a Durable Object renumbers its migration when main takes the number
+            # first. Its preview already ran the old one, so Cloudflare refuses (code 10074).
+            # Previews only hold test games, so start this PR's again from empty.
+            if ! preview; then
+              grep --quiet --fixed-strings '[code: 10074]' "$RUNNER_TEMP/preview.log" || exit 1
+              echo "::notice::Migrations changed, so pr-$PR starts again from empty."
+              pnpm exec wrangler preview delete --name "pr-$PR" --skip-confirmation
+              preview
+            fi
             url=$(jq -r 'select(.type == "preview") | .preview_urls[0]' "$WRANGLER_OUTPUT_FILE_PATH")
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
