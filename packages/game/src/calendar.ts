@@ -26,6 +26,13 @@ export function wordLengthOn(date: IsoDate): WordLength {
   return weekday(date) === 0 ? 8 : 7;
 }
 
+/**
+ * Whether a pair's game for `date`, with words of `length`, is the day's
+ * puzzle. A pair where one has had that already gets words of their own, which
+ * are always a different length.
+ */
+export const isDaysPuzzle = (date: IsoDate, length: number) => length === wordLengthOn(date);
+
 export interface PuzzleNumber {
   /** Counts from 1: on the first test day before launch, on launch day after it. */
   number: number;

@@ -20,7 +20,12 @@
   max-width: var(--measure);
   min-height: 100dvh;
   margin-inline: auto;
-  padding: var(--space-5) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom));
+  /*
+   * Clear of the status bar at the top. A Home Screen app on an iPhone starts below it,
+   * but iOS can stretch the page up under it after a trip to another app.
+   */
+  padding: max(var(--space-5), env(safe-area-inset-top)) var(--space-4)
+    max(var(--space-6), env(safe-area-inset-bottom));
 }
 
 .screen-title,
@@ -463,7 +468,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
 
 /* Its bar sits where the turn screen's does, so passing the phone moves nothing. */
 .handoff:has(> .top-bar) {
-  padding-top: var(--space-2);
+  padding-top: max(var(--space-2), env(safe-area-inset-top));
 }
 
 .handoff-body {
@@ -537,7 +542,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
 
 .turn {
   gap: var(--space-2);
-  padding-top: var(--space-2);
+  padding-top: max(var(--space-2), env(safe-area-inset-top));
   padding-bottom: 0;
 }
 
@@ -784,6 +789,8 @@ html:has(.screen:not(.turn) > .screen-bar) {
 
 .controls {
   position: sticky;
+  /* Over letters rising from a hint that's still behind the keys (liftUp in lib/motion.ts). */
+  z-index: 4;
   bottom: 0;
   display: flex;
   flex-direction: column;
@@ -1512,6 +1519,14 @@ html:has(.screen:not(.turn) > .screen-bar) {
   transform: translateY(var(--tile-depth));
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .game-card:not(:active) {
+    transition:
+      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--let-go),
+      box-shadow 160ms var(--let-go);
+  }
+}
+
 .game-card-main {
   display: flex;
   flex: 1 1 auto;
@@ -2141,6 +2156,19 @@ html:has(.screen:not(.turn) > .screen-bar) {
 }
 
 /* Three small blocks stepping in place, after what a button is doing. */
+/* What a button says once it's been a while: it comes in softly over the button's own words. */
+@media (prefers-reduced-motion: no-preference) {
+  .doing {
+    animation: doing-in 200ms ease-out backwards;
+  }
+}
+
+@keyframes doing-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .steps {
   display: inline-flex;
   gap: 4px;
@@ -2239,7 +2267,7 @@ html:has(.screen:not(.turn) > .screen-bar) {
 }
 
 /* The card is as light as a plain block, so its own are the page's color. */
-.today-card .button:not(.button--primary, .button--blank, .button--going) {
+.today-card .button:not(.button--primary, .button--blank) {
   background: var(--color-bg);
 }
 
@@ -2437,6 +2465,30 @@ html:has(.screen:not(.turn) > .screen-bar) {
   cursor: pointer;
 }
 
+/*
+ * The bot's name, drawn. It sits on the line like a tall letter, and stays inline
+ * so a screen reader doesn't put a space before the ’s.
+ */
+.robot {
+  display: inline;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.25em;
+}
+
+/* In the small labels it needs to be bigger than the letters to read as a robot. */
+.word-panel-title .robot,
+.results-word-label .robot {
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: -0.35em;
+}
+
+.who-option .robot {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+
 /* A short name, Bot and New share one row on the narrowest phones, before and after it loads. */
 @media (width < 360px) {
   .who-chips {
@@ -2601,8 +2653,8 @@ html:has(.screen:not(.turn) > .screen-bar) {
 @media (prefers-reduced-motion: no-preference) {
   .shelf-block {
     transition:
-      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1),
-      box-shadow 160ms;
+      transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--let-go),
+      box-shadow 160ms var(--let-go);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -3483,6 +3535,10 @@ html:has(.screen:not(.turn) > .screen-bar) {
 
 .solo-done {
   padding-top: var(--space-8);
+}
+
+.solo-bot--off {
+  visibility: hidden;
 }
 
 /* The keys are gone the whole time your partner guesses, so even without motion. */

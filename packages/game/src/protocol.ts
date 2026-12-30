@@ -82,6 +82,8 @@ export interface TeamInfo {
   practice?: true;
   /** The first hint, sent with the invite, while it waits for the partner to join. */
   hint?: { word: string; colors: TileColor[] };
+  /** This player has chosen between a hint and a guess before, on any phone, so turns need no explaining. */
+  knowsTurns?: true;
   /** Whether a game is waiting on this player, where the phone has more than one partner to look out for. */
   waiting?: boolean;
   /** The partner joined the day after that hint: `today` is its day until the game is finished. */

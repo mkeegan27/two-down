@@ -1,7 +1,7 @@
 import { colorWord } from '@two-down/game';
 import { type PartyRoundView, type PartyView } from '@two-down/game/party';
 import { useLayoutEffect } from 'preact/hooks';
-import { GuessKeys, Hand, ShuffleButton } from '../../components/Keys';
+import { GuessKeys, Keyboard, ShuffleButton } from '../../components/Keys';
 import { TileRow } from '../../components/TileRow';
 import { WordPanel } from '../../components/WordPanel';
 import { draftWord } from '../../lib/compose';
@@ -21,6 +21,9 @@ interface Props {
   view: PartyView;
   round: PartyRoundView;
 }
+
+/** A to Z is out of sight while spelling a hint, so its keys need no colors. */
+const NO_LETTERS = new Map<string, never>();
 
 /** The round that's going, as this player sees it. Each part opens as a screen of its own. */
 export function Round({ view, round }: Props) {
@@ -113,7 +116,7 @@ function GiveHint({ view, round, word, hand }: Props & { word: string; hand: str
       />
       <div class="controls">
         <Notice />
-        <Hand hand={table.value?.hand ?? []} />
+        <Keyboard hinting hand={table.value?.hand ?? []} letters={NO_LETTERS} />
         <div class="controls-actions">
           <ShuffleButton />
           <button

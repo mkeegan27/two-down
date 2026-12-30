@@ -167,7 +167,12 @@
       var(--tile-shine);
   }
 
-  .button:not(.button--text, .button--bare, .button--going, :disabled, [aria-disabled='true']),
+  .button:not(
+    .button--text,
+    .button--bare,
+    :disabled:not(.button--going),
+    [aria-disabled='true']:not(.button--going)
+  ),
   .back-block {
     border-color: transparent;
     background-origin: border-box;
@@ -194,12 +199,8 @@
     color: var(--button-main-ink);
   }
 
-  .button--primary:not(:disabled, [aria-disabled='true']) {
+  .button--primary:not(:disabled:not(.button--going), [aria-disabled='true']:not(.button--going)) {
     text-shadow: var(--cut-main);
-  }
-
-  .button--primary.button--going:is(:disabled, [aria-disabled='true']) {
-    color: var(--button-main-ink);
   }
 
   .button:is(:disabled, [aria-disabled='true']):not(.button--going, .button--text, .button--bare) {

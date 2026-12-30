@@ -24,7 +24,8 @@ import { InAppWarning } from '../components/InAppWarning';
 import { useFocusOnMount } from '../lib/focus';
 import type { TodayGames } from '../lib/api';
 import { isOver, unlessFull } from '../lib/describe';
-import { BOT_ID, BOT_NAMES, isBot } from '../lib/bot';
+import { Robot } from '../components/Robot';
+import { BOT_ID, isBot } from '../lib/bot';
 import { knowledge } from '../lib/knowledge';
 import { openInviteLabels } from '../lib/invite-labels';
 import { nextGame, partnerName } from '../lib/next-game';
@@ -82,6 +83,8 @@ function Opening() {
  * has to know why their words aren't the day's. That's the one an invite
  * opened with, then the daily, then as many more as they like. Once the daily
  * is over, the big button offers another, and "See the daily" stays a link.
+ * If one of them has had the daily with someone else, the pair's game for the
+ * day is on other words, so it's called an extra game.
  *
  * Picking another partner only changes what's in the card. What one has and
  * another doesn't goes at its foot, so the chips and the button stay put.
@@ -93,10 +96,11 @@ function Today() {
   const all = teams.value ?? [];
   const invites = openInviteLabels(all);
   const t = homeTeam.value;
-  const { n, view, dailyOver, again, theirMove } = nextGame(t);
-  // The card is about the extra game while one's going, so the daily needs its own way in.
-  const seeDaily = again || (n !== null && dailyOver);
-  const length = n === null && onDaysPuzzle(t) ? wordLengthOn(todayIso) : EXTRA_LENGTH;
+  const { n, view, dayOver, again, theirMove } = nextGame(t);
+  // The card is about the extra game while one's going, so the day's needs its own way in.
+  const seeDays = again || (n !== null && dayOver);
+  const daily = onDaysPuzzle(t);
+  const length = n === null && daily ? wordLengthOn(todayIso) : EXTRA_LENGTH;
   const yesterday = t ? yesterdayGames.value.get(t.id) : null;
   const before = yesterday?.extra !== undefined && yesterday.extra === n ? null : yesterday;
 
@@ -140,7 +144,7 @@ function Today() {
               ? 'The first puzzle isn’t ready yet.'
               : [
                   // An invite’s game comes before the daily, and it’s neither.
-                  n === null ? 'Daily' : dailyOver && 'Extra game',
+                  n === null ? (daily ? 'Daily' : 'Extra game') : dayOver && 'Extra game',
                   length !== EXTRA_LENGTH && label,
                   `${length} letters each`,
                 ]
@@ -194,7 +198,9 @@ function Today() {
                       pickHomeTeam(BOT_ID);
                     }}
                   />
-                  <span>{BOT_NAMES[2]}</span>
+                  <span>
+                    <Robot />
+                  </span>
                 </label>
                 <button
                   type="button"
@@ -253,14 +259,18 @@ function Today() {
                 <div class="today-status muted small">
                   {!teamsLoading.value && t && !isBot(t) && (
                     <p class="today-links">
-                      {seeDaily && (
+                      {seeDays && (
                         <button
                           type="button"
                           class="link-button"
                           disabled={busy.value}
                           onClick={() => void playTogether(t.id, t.today)}
                         >
-                          See the daily
+                          {daily
+                            ? 'See the daily'
+                            : n === null
+                              ? 'See the extra game'
+                              : 'See the first extra game'}
                         </button>
                       )}
                       <button
@@ -382,8 +392,18 @@ function CardTitle({
         <Blank waiting={loading}>
           {turn ? (
             <span class="today-turn">
-              {turn.name && <span class="today-name">{turn.name}</span>}
-              {turn.words}
+              {turn.name && isBot(t) ? (
+                // In one piece with its ’s: a drawing is never too long to fit.
+                <span>
+                  <Robot />
+                  {turn.words}
+                </span>
+              ) : (
+                <>
+                  {turn.name && <span class="today-name">{turn.name}</span>}
+                  {turn.words}
+                </>
+              )}
             </span>
           ) : loading ? (
             'Your turn'

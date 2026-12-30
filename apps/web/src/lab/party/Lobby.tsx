@@ -28,7 +28,7 @@ export function Lobby({ code, view }: { code: string; view: PartyView }) {
             <Tile key={i} letter={letter} variant="plain" />
           ))}
         </p>
-        <InviteButton />
+        <InviteButton code={code} />
       </section>
       <Scores view={view} title="Who’s here" />
       <Go code={code} view={view} button="Start" />
@@ -102,12 +102,12 @@ function Go({ code, view, button }: { code: string; view: PartyView; button: str
   );
 }
 
-/** The party's link is this page's own address. */
-function InviteButton() {
+/** Sends the party's link. */
+function InviteButton({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   const canShare = typeof navigator.share === 'function';
   async function invite() {
-    const url = location.href;
+    const url = `${location.origin}${HOME}/${code}`;
     try {
       if (canShare) await navigator.share({ text: 'Join my hint party.', url });
       else {

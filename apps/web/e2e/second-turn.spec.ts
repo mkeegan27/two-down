@@ -137,6 +137,48 @@ test('asks a new player if they know their word, then has one thing to do', asyn
   await maya.close();
 });
 
+test('goes from waiting straight to the question when a friend answers', async ({
+  browser,
+}, info) => {
+  const sam = await phone(browser, info);
+  const maya = await phone(browser, info);
+  await sam.page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+    const headings: string[] = [];
+    Object.assign(window, { headings });
+    new MutationObserver(() => {
+      const now = document.querySelector('h1')?.textContent;
+      if (now && now !== headings.at(-1)) headings.push(now);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  // Maya's connection is slow, so anything her phone does after joining takes a while.
+  await maya.page.routeWebSocket(/\/api\/room/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      setTimeout(() => {
+        server.send(message);
+      }, 1500);
+    });
+  });
+  await firstHints(sam, maya);
+
+  await opened(sam.page, QUESTION);
+  const headings = await sam.page.evaluate(
+    () => (window as unknown as { headings: string[] }).headings,
+  );
+  expect(headings.slice(headings.indexOf('Your hint is on its way'))).toEqual([
+    'Your hint is on its way',
+    QUESTION,
+  ]);
+
+  // Maya's letters are on the board, not still on her rack.
+  await expect(maya.page.getByRole('list', { name: 'Hints you gave Sam' })).toBeVisible();
+  await expect(maya.page.getByRole('button', { name: /^Play / })).toHaveCount(0);
+
+  await sam.close();
+  await maya.close();
+});
+
 test('never interrupts a new player who’s already spelling when their turn comes', async ({
   browser,
 }, info) => {
@@ -158,6 +200,43 @@ test('never interrupts a new player who’s already spelling when their turn com
   await sam.page.keyboard.press('Enter');
   await opened(sam.page, 'Maya’s turn');
   await expect(maya.page.getByRole('heading', { level: 1 })).toHaveText('Your turn');
+
+  await sam.close();
+  await maya.close();
+});
+
+test('never asks someone who has played before, on a phone that has forgotten it', async ({
+  browser,
+}, info) => {
+  const sam = await phone(browser, info);
+  const maya = await phone(browser, info);
+  await sam.page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() });
+  });
+  await firstHints(sam, maya);
+
+  await sam.page.goto('/');
+  await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
+  await sam.page.getByRole('button', { name: 'Give Maya another hint' }).click();
+  await opened(sam.page, 'Give Maya another hint');
+  await sam.page.keyboard.type(await newHint(sam));
+  await sam.page.keyboard.press('Enter');
+  await opened(sam.page, 'Maya’s turn');
+  await opened(maya.page, QUESTION);
+  await maya.page.getByRole('button', { name: 'Give Sam another hint' }).click();
+  await opened(maya.page, 'Give Sam another hint');
+  await maya.page.keyboard.type(await newHint(maya));
+  await maya.page.keyboard.press('Enter');
+  await expect(sam.page.getByRole('heading', { level: 1 })).toHaveText('Your turn');
+
+  await sam.page.goto('/');
+  await sam.page.evaluate(() => {
+    localStorage.clear();
+  });
+  await sam.page.reload();
+  await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
+  await opened(sam.page, 'Your turn');
+  await expect(sam.page.getByRole('region')).toHaveCount(2);
 
   await sam.close();
   await maya.close();

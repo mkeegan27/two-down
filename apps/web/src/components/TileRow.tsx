@@ -10,6 +10,7 @@ export function TileRow({
   label,
   travels = 'played',
   first = 0,
+  sends = false,
 }: {
   word: string;
   colors?: readonly TileColor[];
@@ -19,9 +20,11 @@ export function TileRow({
   travels?: string;
   /** The number its first tile travels under, when two words travel together. */
   first?: number;
+  /** Whether a copy of it goes off to a friend with an invite (`sendOff` in `lib/motion.ts`). */
+  sends?: boolean;
 }) {
   return (
-    <p class="tile-row">
+    <p class="tile-row" data-sends={sends || undefined}>
       <span class="visually-hidden">
         {label}: {colors ? describeRow(word, colors) : `${upper(word)}.`}
       </span>

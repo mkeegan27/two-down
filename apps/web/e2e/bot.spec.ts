@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { colorWord, type GameState } from '@two-down/game';
-import { opened, press, realWord, startBot, WIN } from './sample';
+import { dissolves, opened, press, realWord, startBot, WIN } from './sample';
 
 /** Games on your own with the bot: played on this phone, and never on the server. */
 
@@ -50,12 +50,17 @@ test('someone new goes from the solo round into a whole game with the bot', asyn
   await page.keyboard.press('Enter');
   // Their partner's guess plays out before the win does.
   await page.getByText('Solved: CUSTARD.').waitFor({ state: 'attached' });
-  await page.getByRole('button', { name: 'Play a game with a bot' }).click(WIN);
+  const bot = page.getByRole('button', { name: 'Play a game with a bot' });
+  await expect(bot).toBeVisible(WIN);
+  const dissolved = await dissolves(page);
+  await bot.click();
 
   // The bot goes first, a letter at a time. Then it's a turn like any other, with nothing guided.
   await opened(page, 'Bot’s turn');
   await expect(page.getByRole('button', { name: 'Bot is playing…' })).toBeVisible();
   await expect(title(page)).toHaveText('Your turn', { timeout: 15_000 });
+  // The round's last screen went straight to the board, which stayed up as the bot's letters landed.
+  expect(await dissolved()).toEqual([['That’s the game. Now play it for real', 'Bot’s turn']]);
   await expect(page.getByRole('group', { name: 'Keyboard' })).toBeVisible();
   await expectNoAxeViolations(page);
   let { state } = await saved(page);
@@ -107,6 +112,86 @@ test('someone new goes from the solo round into a whole game with the bot', asyn
     { started: true, over: null },
     { started: false, over: { won: true, turns: expect.any(Number) as unknown } },
   ]);
+});
+
+test('a hint lands once, and is just there on the way back into the game', async ({ page }) => {
+  const word = 'dole';
+  await startBot(page, [{ seat: 2, kind: 'hint', word, colors: colorWord(word, 'dolphin') }], 2);
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Bot' }).check();
+  const play = page.getByRole('button', { name: 'Play with Bot' });
+  await play.click();
+  await opened(page, 'Your turn');
+  // The letters it places come out of the hint, up into the word.
+  const mine = page.getByRole('region', { name: 'Your word' });
+  const thrown = mine.locator('.tile[data-from]');
+  const waiting = mine.locator('.tile[data-arrives^="mine-"]');
+  await expect(thrown.filter({ hasText: /^[DOL]$/i })).toHaveCount(3);
+  await expect(waiting).toHaveCount(0);
+
+  // They're on the start screen too now, and come from there instead.
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.locator('.word-so-far [data-leaves]')).toHaveCount(3);
+  await play.click();
+  await opened(page, 'Your turn');
+  await expect(waiting).toHaveCount(3);
+  await expect(thrown).toHaveCount(0);
+
+  // A reload makes no difference.
+  await page.reload();
+  await page.getByRole('radio', { name: 'Bot' }).check();
+  await play.click();
+  await opened(page, 'Your turn');
+  await expect(waiting).toHaveCount(3);
+  await expect(thrown).toHaveCount(0);
+});
+
+test('letters rise out of a hint over the hints around it', async ({ page }) => {
+  const hint = (seat: 1 | 2, word: string) => ({
+    seat,
+    kind: 'hint' as const,
+    word,
+    colors: colorWord(word, seat === 2 ? 'dolphin' : 'harvest'),
+  });
+  await startBot(page, [hint(2, 'nor'), hint(1, 'hare'), hint(2, 'dial')], 2);
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Bot' }).check();
+  // Holds the letter as it passes the hint above its own.
+  const held = page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const look = () => {
+          const rising = document.querySelector('.word-cells .tile[data-from]')?.getAnimations();
+          if (!rising?.length) return requestAnimationFrame(look);
+          const { delay = 0, duration } = rising[0]?.effect?.getTiming() ?? {};
+          for (const a of rising) {
+            a.pause();
+            a.currentTime = delay + Number(duration) * 0.3;
+          }
+          resolve();
+        };
+        look();
+      }),
+  );
+  await page.getByRole('button', { name: 'Play with Bot' }).click();
+  await held;
+  await opened(page, 'Your turn');
+  const seen = () =>
+    page.evaluate(() => {
+      const tile = document.querySelector('.word-cells .tile[data-from]');
+      const box = tile?.getBoundingClientRect();
+      if (!tile || !box) return null;
+      const above = document.querySelector('[data-row="0"] .tile')?.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      return {
+        overTheHintAbove: !!above && box.top < above.bottom && box.bottom > above.top,
+        // From its top edge to its bottom one, nothing is in front of it.
+        inFront: [0.1, 0.5, 0.9].every(
+          (part) => document.elementFromPoint(x, box.top + box.height * part) === tile,
+        ),
+      };
+    });
+  await expect.poll(seen).toEqual({ overTheHintAbove: true, inFront: true });
 });
 
 test('leaving a game with the bot keeps it, and the bot plays on', async ({ page }) => {

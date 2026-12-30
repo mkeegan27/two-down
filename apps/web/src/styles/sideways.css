@@ -1,0 +1,204 @@
+/*
+ * Pages that aren't the shape of an upright phone's: sideways, folded and unfolded.
+ *
+ * A page wider than it is tall, and too short to stack: a phone held sideways, or an unfolded
+ * one. The words go on the left and the keys on the right, so neither covers the other. 43rem
+ * takes in an unfolded iPhone Duo with no browser bars. Upright phones are never 35rem wide.
+ */
+
+@media (orientation: landscape) and (width >= 35rem) and (height < 43rem) {
+  .screen.turn:has(> .controls, > .first-actions) {
+    display: grid;
+    /* The keys get a little more, so ten to a row stay wide enough to hit. */
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    /* The last row takes what's left, so the words stay together at the top. */
+    grid-template-rows: repeat(10, auto) 1fr;
+    gap: 0 var(--space-5);
+    max-width: 60rem;
+    /* Clear of the camera, whichever side it's on. */
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
+    padding-left: max(var(--space-4), env(safe-area-inset-left));
+  }
+
+  .screen.turn > * {
+    grid-column: 1;
+  }
+
+  .screen.turn > * + * {
+    margin-top: var(--space-2);
+  }
+
+  .screen.turn > .word-panel:last-of-type {
+    margin-bottom: var(--space-4);
+  }
+
+  .screen.turn > .controls {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: end;
+    margin-top: 0;
+  }
+
+  /* The question on the right, over its two answers. */
+  .second-turn > .second-turn-ask {
+    grid-column: 2;
+    grid-row: 1 / span 10;
+  }
+
+  .second-turn > .first-actions {
+    grid-column: 2;
+    grid-row: 11;
+    margin-top: 0;
+  }
+
+  /* A page that says something, then asks: what it says on the left, the ways on at the right. */
+  .first:has(> .first-intro) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+    max-width: 56rem;
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
+    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+    padding-left: max(var(--space-4), env(safe-area-inset-left));
+  }
+
+  .first > * {
+    grid-column: 1 / -1;
+  }
+
+  .first > .first-intro {
+    grid-column: 1;
+    padding-top: 0;
+  }
+
+  .first > .first-actions {
+    grid-column: 2;
+    margin-top: 0;
+  }
+
+  /* The logo's blocks go across. */
+  .first .mark {
+    grid-auto-flow: column;
+  }
+}
+
+/* Half of a phone held sideways is narrow: the turns taken are a count alone, and headings are smaller. */
+@media (orientation: landscape) and (35rem <= width < 52rem) and (height < 43rem) {
+  .turn .turn-dots-row {
+    display: none;
+  }
+
+  .turn .screen-title {
+    font-size: var(--text-lg);
+  }
+
+  .turn .turn-title {
+    font-size: var(--text-md);
+  }
+
+  .first:has(> .first-intro) {
+    column-gap: var(--space-4);
+  }
+
+  .first .screen-title {
+    margin-top: 0;
+    font-size: var(--text-xl);
+  }
+
+  .first .first-lede {
+    font-size: var(--text-base);
+  }
+}
+
+/* Too short for things that open over the page to stand as they do upright. */
+@media (orientation: landscape) and (width >= 35rem) and (height < 30rem) {
+  .game-menu-panel {
+    max-height: calc(100dvh - 4rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* From the middle of the screen, there's only room for it to the right. */
+  .turn .game-menu-panel {
+    right: auto;
+    left: 0;
+  }
+
+  /* How to play: the table on the left, and what it shows on the right. */
+  .sheet:has(.replay) {
+    max-width: min(46rem, 100% - 2 * var(--space-4));
+  }
+
+  .replay {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .replay .sheet-head {
+    grid-column: 1 / -1;
+  }
+
+  .replay-table {
+    --tile-size: 1.625rem;
+    grid-row: 2 / -1;
+  }
+
+  .replay .rack {
+    --tile-size: min(1.5rem, (50cqw - 2 * var(--space-4) - 10 * 4px - 0.5rem - 4px) / 11);
+  }
+
+  .replay-say {
+    align-content: center;
+  }
+}
+
+/* Upright but short, like a folded iPhone Duo or a small phone under the browser's bars: the keys
+   give up a little height, so two hints each still fit over them. */
+@media (orientation: portrait) and (height < 38rem) {
+  .turn {
+    --key-height: 2.25rem;
+  }
+
+  .turn .mode-toggle button {
+    min-height: 2rem;
+  }
+}
+
+/* Upright with room to spare, like an unfolded iPhone Duo or a tablet: bigger blocks and keys. */
+@media (orientation: portrait) and (width >= 40rem) and (height >= 48rem) {
+  .turn {
+    --key-height: 3.25rem;
+  }
+
+  .turn .word-panel--big {
+    --cell: 3.25rem;
+  }
+
+  .turn .word-panel--small {
+    --cell: 2.625rem;
+  }
+
+  .turn .word-panel--big .word-cells .tile {
+    font-size: var(--text-xl);
+  }
+
+  .turn .word-panel--small .word-cells .tile {
+    font-size: var(--text-lg);
+  }
+
+  .turn .word-panel .word-row--clue .tile {
+    font-size: var(--text-md);
+  }
+
+  .turn .keys-row .key {
+    max-width: 3.25rem;
+    font-size: var(--text-md);
+  }
+
+  .turn .keys-row .key--wide {
+    max-width: 5rem;
+  }
+}

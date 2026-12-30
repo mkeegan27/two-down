@@ -38,7 +38,9 @@ import {
   PairRoom,
   PairTeam,
   type PairArrival,
+  type TidyRoom,
 } from '@two-down/pair/objects';
+import type { LabRoom } from './lab.ts';
 import {
   alsoHeldBy,
   APP_CODE_LENGTH,
@@ -69,6 +71,7 @@ import {
   begun,
   counts,
   extraRoomName,
+  isLabRoom,
   flipped,
   judge,
   mayShowSpelling,
@@ -107,6 +110,8 @@ import {
   openExtra,
   withDay,
   withExtra,
+  withKnownTurns,
+  seatsThatPlayed,
   type DayGame,
   type ExtraGame,
 } from './teams.ts';
@@ -143,6 +148,7 @@ export interface Env extends LimitEnv, UpdatesEnv {
   METRICS: DurableObjectNamespace<Metrics>;
   PUSH: DurableObjectNamespace<Push>;
   PLAYERS: DurableObjectNamespace<Player>;
+  LAB: DurableObjectNamespace<LabRoom>;
   PARTY: DurableObjectNamespace<Party>;
   /**
    * Lets `pnpm practice:key` make, list and revoke practice keys, and
@@ -159,8 +165,8 @@ export class Team extends PairTeam<Env, TeamRecord> {
     return roomNames(team, today);
   }
 
-  protected override room(name: string) {
-    return this.env.ROOMS.getByName(name);
+  protected override room(name: string): TidyRoom {
+    return (isLabRoom(name) ? this.env.LAB : this.env.ROOMS).getByName(name);
   }
 
   protected override signNotice(service: string, site: string): Promise<string> {
@@ -175,6 +181,17 @@ export class Team extends PairTeam<Env, TeamRecord> {
   override async closedLink(secret: string, now: number) {
     const closed = await super.closedLink(secret, now);
     return closed?.taken && (await this.load())?.practice ? null : closed;
+  }
+
+  /** The team, if `tokenHash` holds `seat` on it. Works out who has played, if that was never noted. */
+  override async forSeat(seat: Seat, tokenHash: string): Promise<TeamRecord | null> {
+    const team = await super.forSeat(seat, tokenHash);
+    if (!team || team.knowTurns || team.practice) return team;
+    const games = await this.ctx.storage.list<GameSummary>({ prefix: 'game:' });
+    return this.change((t) => ({
+      ...t,
+      knowTurns: t.knowTurns ?? seatsThatPlayed(t, games.values()),
+    }));
   }
 
   /** What's under way that takes more than one step, so the next thing can wait for it. */
@@ -499,10 +516,17 @@ export class Team extends PairTeam<Env, TeamRecord> {
     });
   }
 
+  /** Notes that the pair has opened a game in the lab. False if `tokenHash` doesn't hold `seat`. */
+  async openedLab(seat: Seat, tokenHash: string, game: string): Promise<boolean> {
+    if (!(await this.forSeat(seat, tokenHash))) return false;
+    await this.change((t) => (t.lab?.includes(game) ? t : { ...t, lab: [...(t.lab ?? []), game] }));
+    return true;
+  }
+
   async finishExtra(n: number): Promise<void> {
     const team = await this.load();
     if (!team) return;
-    await this.save(finishExtra(team, n));
+    await this.save(withKnownTurns(finishExtra(team, n), [1, 2]));
     if (team.extras?.[n - 1]?.invite) return;
     this.count(team, team.createdAt, { extra: { n, played1: 0, played2: 0, finished: 1 } });
   }
@@ -518,8 +542,9 @@ export class Team extends PairTeam<Env, TeamRecord> {
 
   /** Counts `seat` as having taken more than one turn in a game. */
   async tookTurns(seat: Seat): Promise<void> {
-    const team = await this.load();
-    if (team) this.count(team, team.createdAt, { reached: { step: 'turns', seats: [seat] } });
+    if (!(await this.load())) return;
+    const team = await this.change((t) => withKnownTurns(t, [seat]));
+    this.count(team, team.createdAt, { reached: { step: 'turns', seats: [seat] } });
   }
 
   /**
@@ -531,9 +556,8 @@ export class Team extends PairTeam<Env, TeamRecord> {
     const key = `game:${summary.date}`;
     if (extra !== undefined && (await this.ctx.storage.get(key))) return;
     await this.ctx.storage.put(key, { ...summary, ...(extra !== undefined && { extra }) });
-    const team = await this.load();
-    if (!team) return;
-    if (team.opening) await this.save(finishOpening(team, summary.date));
+    if (!(await this.load())) return;
+    const team = await this.change((t) => withKnownTurns(finishOpening(t, summary.date), players));
     this.count(team, team.createdAt, {
       game: summary,
       reached: { step: 'finished', seats: players },
@@ -1194,7 +1218,32 @@ export class GameRoom extends PairRoom<Env, RoomRecord, Arrival, ClientMessage, 
       this.send(ws, outcome.reply);
       return;
     }
-    const next = outcome.room;
+    await this.played(room, outcome.room, seat, message);
+  }
+
+  /**
+   * A friend took `seat` with their answer to the invite's hint already spelled. The sender's
+   * phone hears of both at once, so it goes straight to its turn. If the answer can't be played,
+   * as when the words had to change, they've still joined.
+   */
+  async joinedWith(names: TeamView['names'], seat: Seat, message: ClientMessage): Promise<void> {
+    const room = this.game;
+    const outcome = room && !room.moved ? judge(room, seat, message, lexicon) : null;
+    if (!room || outcome?.kind !== 'changed') {
+      await this.refresh(names);
+      return;
+    }
+    await this.setNames(names);
+    await this.played(room, outcome.room, seat, message);
+  }
+
+  /** Stores the game after `seat`'s move, and tells everyone who should hear of it. */
+  private async played(
+    room: RoomRecord,
+    next: RoomRecord,
+    seat: Seat,
+    message: ClientMessage,
+  ): Promise<void> {
     await this.save(next);
     if (!begun(room) && begun(next) && counts(next)) this.countStart(next);
     if (firstExtraTurn(room, next, seat)) this.countTry(next, seat);

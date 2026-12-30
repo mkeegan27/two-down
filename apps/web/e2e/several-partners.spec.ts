@@ -198,6 +198,60 @@ test('has a game ready with every partner, and marks who’s waiting', async ({ 
   await Promise.all([sam, maya, alex].map((p) => p.page.context().close()));
 });
 
+test('calls a partner’s game an extra one, not the daily, once you’ve had that with someone else', async ({
+  browser,
+}, info) => {
+  const [sam, maya, alex] = (await phones(browser, info, 'Sam', 'Maya', 'Alex')) as [
+    Phone,
+    Phone,
+    Phone,
+  ];
+  await pair(sam, maya);
+  await pair(sam, alex);
+  // Maya joined first, so the daily is hers with Sam, even before either opens it.
+  await alex.page.goto('/');
+  await expect(card(alex.page)).toContainText('Extra game, 6 letters each');
+  await sam.page.goto('/');
+  await partners(sam.page).getByRole('radio', { name: 'Maya' }).check();
+  await sam.page.getByRole('button', { name: 'Play with Maya' }).click();
+  await maya.page.goto('/');
+  await maya.page.getByRole('button', { name: 'Play with Sam' }).click();
+  await solve(sam, maya);
+  await expect(sam.page.getByText('Daily', { exact: true })).toBeVisible();
+  await sam.page.getByRole('button', { name: 'Done' }).click();
+
+  // Now it's an extra game with Alex, on both their phones, before it's started and all through it.
+  await partners(sam.page).getByRole('radio', { name: 'Alex' }).check();
+  await alex.page.reload();
+  for (const { page } of [sam, alex]) {
+    await expect(card(page)).toContainText('Extra game, 6 letters each');
+    await expect(card(page)).not.toContainText('Daily');
+  }
+  await sam.page.getByRole('button', { name: 'Play with Alex' }).click();
+  await alex.page.getByRole('button', { name: 'Play with Sam' }).click();
+  for (const { page } of [sam, alex]) {
+    await expect(heading(page)).toHaveText(/turn$/);
+    await expect(page.getByText('Extra game', { exact: true })).toBeVisible();
+  }
+  await solve(sam, alex);
+  for (const { page } of [sam, alex]) {
+    await expect(page.getByText('Extra game', { exact: true })).toBeVisible();
+    await expect(page.getByText('Daily', { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(card(page)).toContainText('Extra game, 6 letters each');
+    await expect(page.getByRole('button', { name: 'See the extra game' })).toBeVisible();
+  }
+
+  // And in the list of games they've finished.
+  await alex.page.getByRole('button', { name: 'Your games' }).click();
+  await alex.page.getByRole('button', { name: /^Today, extra game\./ }).click();
+  await expect(alex.page.getByText('Today · Extra game')).toBeVisible();
+  // The one with Maya is still the daily.
+  await partners(sam.page).getByRole('radio', { name: 'Maya' }).check();
+  await expect(sam.page.getByRole('button', { name: 'See the daily' })).toBeVisible();
+  await Promise.all([sam, maya, alex].map((p) => p.page.context().close()));
+});
+
 test('marks who’s waiting once a second partner is added, without a reload', async ({
   browser,
 }, info) => {

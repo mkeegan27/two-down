@@ -8,6 +8,7 @@ import {
   FREE_EXTRAS,
   addDays,
   partnerOf,
+  type GameSummary,
   type IsoDate,
   type PastGame,
   type Seat,
@@ -81,6 +82,13 @@ export interface TeamRecord extends PairRecord {
   moved?: { team: string; flip: boolean; at?: number };
   /** Every extra game this pair has started, oldest first. Only the last can still be going. */
   extras?: ExtraGame[];
+  /**
+   * Seats whose player has taken a turn with a choice between a hint and a guess, so no turn is
+   * explained to them again. Missing on a team from before this was kept (see `forSeat` in objects.ts).
+   */
+  knowTurns?: Seat[];
+  /** The lab games this pair has opened, by name, so their rooms are tidied like the rest. */
+  lab?: string[];
   /** The extra puzzles each player had been given, on a team from before players had lists. */
   seen?: Partial<Record<Seat, number[]>>;
 }
@@ -99,6 +107,7 @@ export function createTeam({
     ...(extras && { extras }),
     ...(players && { players }),
     days: {},
+    knowTurns: [],
     version: 1,
     ...createPair(options),
   };
@@ -147,8 +156,32 @@ export function withoutPlayer(team: TeamRecord, seat: Seat): TeamRecord {
   return {
     ...next,
     ...(team.players && { players: player ? { [other]: player } : {} }),
+    ...(team.knowTurns && { knowTurns: team.knowTurns.filter((s) => s !== seat) }),
     ...(team.seen && { seen: { [other]: team.seen[other] ?? [] } }),
   };
+}
+
+/**
+ * Notes that the players in `seats` know how turns go. Not on a team where that was never noted:
+ * its earlier games are gone through first (`forSeat`), and this one will be among them.
+ */
+export function withKnownTurns(team: TeamRecord, seats: readonly Seat[]): TeamRecord {
+  const known = team.knowTurns;
+  const more = seats.filter((s) => !known?.includes(s));
+  return known && more.length > 0 ? { ...team, knowTurns: [...known, ...more] } : team;
+}
+
+/** Who has played, going by the games a team has finished: for one from before that was noted. */
+export function seatsThatPlayed(team: TeamRecord, games: Iterable<GameSummary>): Seat[] {
+  const all = [...games];
+  // The one an invite opened with is among the summaries.
+  const extra = team.extras?.some((g) => g.over && !g.invite) ?? false;
+  return ([1, 2] as const).filter(
+    (seat) =>
+      team.seats[seat] !== null &&
+      (extra ||
+        all.some((g) => g.hints[seat] > 0 || g.misses[seat] > 0 || g.solvedOn[seat] !== null)),
+  );
 }
 
 /** Drops the opening hint once its game is finished, so the team moves on to today's. */

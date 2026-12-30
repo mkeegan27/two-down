@@ -4,6 +4,7 @@
  *
  * - `api.ts`: stateless routes (health, the one-phone puzzle, word checks).
  * - `live.ts`: two-phone routes (teams, join links, the game room socket).
+ * - `lab.ts`: the live room for games being tried out in the lab.
  * - `opening.ts`: the first hint, spelled before the invite is sent.
  * - `down-to-one.ts`: scores in the solo game.
  * - `push-live.ts`: turning "your turn" notifications on and off.
@@ -21,6 +22,7 @@ import { handleBotGame } from './bot-games.ts';
 import { handleDownToOne } from './down-to-one.ts';
 import { fullAnswer, fullFrom } from './full.ts';
 import { mayProceed } from './limits.ts';
+import { handleLab } from './lab.ts';
 import { error, handleLive } from './live.ts';
 import { handleMetrics } from './metrics-live.ts';
 import { handleVisit } from './visits-live.ts';
@@ -32,6 +34,7 @@ import { handlePush } from './push-live.ts';
 import type { Env } from './objects.ts';
 
 export { GameRoom, JoinCodes, Metrics, Practice, Push, Team } from './objects.ts';
+export { LabRoom } from './lab.ts';
 export { Party } from './party-object.ts';
 export { Player } from './player.ts';
 
@@ -62,6 +65,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     (await handleParty(request, env)) ??
     (await handleUpdates(request, env)) ??
     (await handleLive(request, env)) ??
+    (await handleLab(request, env)) ??
     (await handleOpening(request, env)) ??
     (await handleOnePhone(request, env)) ??
     (await handleDownToOne(request, env)) ??

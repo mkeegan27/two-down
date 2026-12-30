@@ -17,7 +17,7 @@
  *   GET /api/puzzle/:date           the day's puzzle, or other words if this player has had it
  */
 
-import { parseClientMessage, viewFor, type IsoDate } from '@two-down/game';
+import { parseClientMessage, viewFor, type ClientMessage, type IsoDate } from '@two-down/game';
 import { MAX_SEATS, seatsFromRequest } from '@two-down/pair/server';
 import { EXTRA_COUNT, handle, json, lexicon, puzzleFrom } from './api.ts';
 import type { Env } from './objects.ts';
@@ -28,6 +28,12 @@ import { dayKey, invitePool, ownKey, pairPool, pickFor, type PuzzleKey } from '.
 
 const FIRST_GAME = { n: 1, by: 1, invite: true } as const;
 
+const hintMessage = (turn: number, word: unknown): ClientMessage | null =>
+  parseClientMessage(JSON.stringify({ type: 'move', turn, move: { kind: 'hint', word } }));
+
+/** The friend's answer to the hint in an invite, as a phone would send it. Null if it can't be read. */
+export const answerMessage = (word: unknown) => hintMessage(2, word);
+
 /** A new team's first game, on `puzzle`, with `word` played as the starter's hint. Null if it can't be read. */
 export function openWithHint(
   teamId: string,
@@ -37,9 +43,7 @@ export function openWithHint(
 ): Outcome | null {
   const words = puzzleFrom(puzzle);
   // Read as any other move would be.
-  const message = parseClientMessage(
-    JSON.stringify({ type: 'move', turn: 1, move: { kind: 'hint', word } }),
-  );
+  const message = hintMessage(1, word);
   if (!words || !message) return null;
   const room = newRoom(teamId, date, words, { opening: true, extra: FIRST_GAME });
   return judge(room, 1, message, lexicon);
@@ -63,9 +67,7 @@ export function answerHint(
 ): Outcome | null {
   const opened = openWithHint('', opening.date, puzzle, opening.hint.word);
   if (opened?.kind !== 'changed' || word === null) return opened;
-  const message = parseClientMessage(
-    JSON.stringify({ type: 'move', turn: 2, move: { kind: 'hint', word } }),
-  );
+  const message = answerMessage(word);
   return message && judge(opened.room, 2, message, lexicon);
 }
 

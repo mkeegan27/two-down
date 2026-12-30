@@ -17,7 +17,7 @@ export function PrivacyScreen() {
       <h1 ref={headingRef} tabIndex={-1} class="screen-title">
         Privacy
       </h1>
-      <p class="muted small">In effect from December 27, 2026</p>
+      <p class="muted small">In effect from December 28, 2026</p>
       <p>
         2 Down is made by Mike Keegan. It keeps what it needs to run your games, and counts of how
         many people play. It has no ads, nothing that follows you to other sites and no recordings
@@ -27,10 +27,11 @@ export function PrivacyScreen() {
       <h2 class="section-title">What we keep</h2>
       <ul>
         <li>
-          <strong>On two phones:</strong> the name you type, your time zone, and your team’s games
-          and results. Your partner sees your name and your turns. While you spell a word, they also
-          see how many letters you have down, but not which ones. If you knock, they see where you
-          tapped. We don’t keep either.
+          <strong>On two phones:</strong> the name you type, your time zone, your team’s games and
+          results, and whether you’ve learned how turns go. Your partner sees your name and your
+          turns, whether you have the game open and whether you were sent a notification. While you
+          spell a word, they also see how many letters you have down, but not which ones. If you
+          knock, they see where you tapped. We don’t keep either.
         </li>
         <li>
           <strong>On one phone, or with the bot:</strong> your names and game stay on your phone. We
@@ -92,8 +93,9 @@ export function PrivacyScreen() {
       <p>
         The site runs on <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which
         sees your IP address in order to send you the page. We use it to stop abuse, such as
-        guessing join codes, and forget it within the hour. We don’t keep a log of visits with
-        addresses in it. If something breaks, an error report is kept for up to 7 days.
+        guessing join codes, and forget it within the hour, except while a game stays open: we hold
+        on to it until the game is closed. We don’t keep a log of visits with addresses in it. If
+        something breaks, an error report is kept for up to 7 days.
       </p>
 
       <h2 class="section-title">Deleting your data</h2>

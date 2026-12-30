@@ -43,6 +43,7 @@ import {
  *   pnpm shots -g guess         one screen, light and dark
  *   pnpm shots -g "guess dark"  one picture
  *   BLOCKS=wood pnpm shots      the same in carved wood
+ *   SIZE=382x580 pnpm shots     a page of another size, here a folded iPhone Duo's
  *   SHARP=1 pnpm shots          full phone resolution, for showing to people
  *
  * To picture something new, add a screen below: play to it, then stop.
@@ -173,7 +174,7 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   partnersown: async (page) => {
     await openWithPartners(page);
     await page.getByRole('radio', { name: 'Alex' }).check();
-    await page.getByText(/6 letters each$/).waitFor();
+    await page.getByText('Extra game, 6 letters each').waitFor();
   },
   // Alex's game from yesterday can still be finished, so the card opens up with a way into it.
   partnersyesterday: async (page) => {
@@ -206,6 +207,14 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
   botturn: async (page) => {
     await openBotGame(page, BOT_TURNS.slice(0, 1));
     await page.waitForTimeout(3300);
+  },
+  // The start screen while it's the bot's turn.
+  botwaiting: async (page) => {
+    await openWithTeam(page);
+    await startBot(page, BOT_TURNS.slice(0, 1));
+    await page.reload();
+    await page.getByRole('radio', { name: 'Bot' }).check();
+    await page.getByRole('heading', { name: 'Bot’s turn' }).waitFor();
   },
   // It couldn't get its word from that, and there's no one left to give a hint to.
   botpassed: async (page) => {
@@ -645,6 +654,36 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Send to a friend' }).click();
     await page.getByRole('heading', { name: 'Your hint is on its way' }).waitFor();
   },
+  // The end of a solo round played while that hint waits, then once the friend has joined.
+  solowaiting: async (page) => {
+    await screens.hintsent?.(page);
+    await finishSolo(page);
+  },
+  solojoined: async (page) => {
+    await screens.hintsent?.(page);
+    const names = { 1: 'Sam', 2: 'Maya' };
+    let join: () => void = () => undefined;
+    await page.routeWebSocket(/\/api\/room/, (ws) => {
+      join = () => {
+        ws.send(
+          JSON.stringify({
+            type: 'view',
+            date: SAMPLE.date,
+            view: LIVE_VIEW,
+            team: { names, online: { 1: true, 2: true } },
+            revealAsk: null,
+            notified: false,
+          }),
+        );
+      };
+    });
+    await finishSolo(page);
+    await page.route('**/api/teams', (route) =>
+      route.fulfill({ json: [{ ...TEAM, id: OPENED_TEAM.id, seat: 1, names }] }),
+    );
+    join();
+    await page.getByRole('heading', { name: 'Maya joined' }).waitFor();
+  },
   hintinvite: async (page) => {
     await page.route('**/api/join/*', (route) =>
       route.fulfill({ json: { from: 'Sam', name: null, hint: OPENING_HINT, length: 7 } }),
@@ -841,6 +880,22 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await soloScores(page);
     await openWithTeam(page, { waiting: false }, viewFor(opened, 2));
     await page.getByRole('button', { name: 'See your game' }).waitFor();
+  },
+  // A game in the lab, on both players' phones. Its letters are different every time.
+  bothsides: async (page) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.goto('/lab/same-letter/both');
+    const left = page.frameLocator('iframe[title^="Left"]');
+    const right = page.frameLocator('iframe[title^="Right"]');
+    const letter = (phone: typeof left, n: number) =>
+      phone.getByRole('group', { name: 'Letters' }).getByRole('button').nth(n);
+    await letter(left, 0).click();
+    await right.getByText('Left has picked. Your turn.').waitFor();
+    await letter(right, 3).click();
+    await letter(left, 1).click();
+    await right.getByText('Left has picked. Your turn.').waitFor();
+    // The blocks land inside the frames, where `settle` doesn't look.
+    await page.waitForTimeout(700);
   },
   whatfits: async (page) => {
     await page.goto('/lab/what-fits/2');
@@ -1240,6 +1295,18 @@ async function openSolo(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try it on your own' }).click();
   await page.getByRole('heading', { name: 'Two hints are in' }).waitFor();
+}
+
+/** From an invite that's out, a solo round to its last screen. */
+async function finishSolo(page: Page) {
+  await page.getByRole('button', { name: 'Try a round on your own' }).click();
+  await page.getByRole('heading', { name: 'Two hints are in' }).waitFor();
+  await page.keyboard.type('pancake');
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { name: 'Got it. Now you give the hint' }).waitFor();
+  await page.keyboard.type('coast');
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { name: 'That’s the game' }).waitFor();
 }
 
 async function play(page: Page, player: string, word: string) {

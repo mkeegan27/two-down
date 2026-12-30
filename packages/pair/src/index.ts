@@ -10,3 +10,4 @@
 export * from './dates.ts';
 export * from './room.ts';
 export * from './seat.ts';
+export * from './slot.ts';

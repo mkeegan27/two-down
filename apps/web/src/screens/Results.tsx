@@ -1,5 +1,5 @@
 import { BackButton } from '@two-down/ui';
-import { partnerOf } from '@two-down/game';
+import { isDaysPuzzle, partnerOf } from '@two-down/game';
 import { useEffect } from 'preact/hooks';
 import { ExtraGame, hasExtra } from '../components/ExtraGame';
 import { GameResult, TurnByTurn } from '../components/GameResult';
@@ -45,7 +45,8 @@ export function ResultsScreen() {
   const practiceGame = practicing.value;
   const extraGame = live && extraNumber.value !== null && !inviteGame.value;
   const bot = withBot.value;
-  const daily = !practiceGame && !extraGame;
+  // The game for the day, on its puzzle or on words of their own.
+  const daysGame = !practiceGame && !extraGame;
   // Two phones: today's game is already in the team's stats, so load where it leaves them.
   useEffect(() => {
     if (!live) return;
@@ -53,10 +54,10 @@ export function ResultsScreen() {
     void checkTeam();
     // And whether today's puzzle is still there for the two of them.
     void loadToday(team.value?.id);
-    if (!daily) return;
+    if (!daysGame) return;
     stats.value = undefined;
     void loadStats();
-  }, [live, daily, phoneToday]);
+  }, [live, daysGame, phoneToday]);
   const v = view.value;
   if (!v) return null;
   const won = status.value === 'won';
@@ -73,19 +74,28 @@ export function ResultsScreen() {
   // Nobody to play the next one with, until someone takes the seat. A practice game has no next one.
   const alone = live && !practiceGame && !!team.value && !partnerJoined(team.value);
 
-  let tag: string | null = 'Daily';
+  const isDaily = isDaysPuzzle(viewDate.value, v.lengths[1]);
+  let tag: string | null = isDaily ? 'Daily' : 'Extra game';
   if (practiceGame) tag = 'Practice game';
   else if (bot) tag = 'Bot game';
   else if (extraGame) tag = 'Extra game';
   else if (live && inviteGame.value) tag = null;
-  else if (viewDate.value < now) tag = 'Yesterday’s daily';
+  else if (viewDate.value < now) tag = isDaily ? 'Yesterday’s daily' : 'Yesterday’s extra game';
 
   return (
     <main class="screen results">
       <BackButton onClick={goToStart} />
-      <GameResult view={v} names={n} live={live} date={viewDate.value} tag={tag} shared={daily} />
+      <GameResult
+        view={v}
+        names={n}
+        live={live}
+        date={viewDate.value}
+        tag={tag}
+        shared={daysGame}
+        bot={bot}
+      />
 
-      {live && daily && (
+      {live && daysGame && (
         // Its line is there from the start, so nothing moves when the numbers come.
         <p class={`results-stats muted small${stats.value ? '' : ' results-stats--loading'}`}>
           {won && stats.value && stats.value.pair.streak > 1 && (
@@ -107,10 +117,11 @@ export function ResultsScreen() {
 
       {alone && <PartnerLeft name={n[partnerOf(v.seat)]} />}
       {live && !practiceGame && !alone && !todaysLeft && <ExtraGame t={team.value} />}
-      {!practiceGame && !alone && (daily || todaysOpen) && (
+      {!practiceGame && !alone && (daysGame || todaysOpen) && (
         <NextPuzzle
           today={now}
           open={todaysOpen}
+          daily={!live || onDaysPuzzle(team.value)}
           names={n}
           me={live ? v.seat : null}
           onPlay={() => {
@@ -150,7 +161,7 @@ export function ResultsScreen() {
         {/* Share is the main button where there is one. */}
         <button
           type="button"
-          class={`button ${daily ? '' : 'button--primary'}`}
+          class={`button ${daysGame ? '' : 'button--primary'}`}
           onClick={goToStart}
         >
           Done

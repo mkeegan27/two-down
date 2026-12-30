@@ -1,9 +1,11 @@
-import { canPass, colorWord, partnerOf, type Turn } from '@two-down/game';
+import { canPass, colorWord, isDaysPuzzle, partnerOf, type Turn } from '@two-down/game';
 import { GoButton, ReconnectingButton } from '../components/GoButton';
 import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
-import { Keyboard, leaveNoFocus, ShuffleButton } from '../components/Keys';
+import { leaveNoFocus } from '../components/Keyboards';
+import { Keyboard, ShuffleButton } from '../components/Keys';
 import { NotifyBell } from '../components/Notify';
+import { Robot } from '../components/Robot';
 import { TopBar } from '../components/TopBar';
 import { WaitingButton } from '../components/WaitingButton';
 import { useBoardMotion, WordPanel } from '../components/WordPanel';
@@ -22,6 +24,7 @@ import {
   draft,
   extraNumber,
   finishingYesterday,
+  freshHints,
   guessDraft,
   guiding,
   inviteGame,
@@ -37,11 +40,14 @@ import {
   playMode,
   revealAsk,
   keptPlaying,
+  knock,
   setMode,
   reconnecting,
   submitMode,
+  tapTable,
   turnStep,
   view,
+  viewDate,
   withBot,
 } from '../store';
 
@@ -71,7 +77,7 @@ function BothWords() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   useKeepFocus(headingRef);
   useTyping();
-  useKnocking();
+  useKnocking({ touch: tapTable, tap: knock });
   const v = view.value;
   useBoardMotion(v);
   if (!v) return null;
@@ -97,12 +103,8 @@ function BothWords() {
   const guessing = guessDraft.value;
   const both = canHint() && canGuess();
   const mineFacts = knowledge(mineLength, forMe);
-  // Hints played since your last move are news: they flip in, and any letter
-  // they pin rises into your word.
-  const lastMine = v.turns.findLastIndex((t) => t.seat === me);
-  const fresh = v.turns.filter(
-    (t, i) => i > lastMine && t.kind === 'hint' && t.seat === them,
-  ).length;
+  // New hints flip in, and any letter they pin rises into your word.
+  const fresh = freshHints(v);
   const before = knowledge(mineLength, forMe.slice(0, forMe.length - fresh));
   const freshKeys = new Set(
     Array.from(mineFacts.letters).flatMap(([l, st]) => (before.letters.get(l) === st ? [] : [l])),
@@ -120,6 +122,14 @@ function BothWords() {
       : waiting
         ? `${n[them]}’s turn`
         : 'Your turn';
+  // The bot is drawn where its name would stand alone.
+  const bot = withBot.value;
+  // The day's game is one too, on words of their own, if one of them has had the daily.
+  const extra =
+    extraNumber.value !== null
+      ? !inviteGame.value && !bot
+      : (live || playMode.value === 'local') && !isDaysPuzzle(viewDate.value, v.lengths[1]);
+  const partnerLabel = bot ? <Robot /> : n[them];
   // A guess only echoes what the hints proved: a letter in a pinned spot shows
   // green. Anything more would give the word away.
   const guessColors = Array.from(guessing, (letter, i) =>
@@ -139,7 +149,7 @@ function BothWords() {
             ? 'Practice'
             : finishingYesterday.value
               ? 'Yesterday'
-              : extraNumber.value !== null && !inviteGame.value && !withBot.value
+              : extra
                 ? 'Extra game'
                 : undefined
         }
@@ -151,7 +161,7 @@ function BothWords() {
         >
           {/* Keyed, so a new turn comes in with a little lift. */}
           <span key={title} class="turn-title-text">
-            {title}
+            {bot && waiting && !done ? <>{partnerLabel}’s turn</> : title}
           </span>
         </h1>
       </TopBar>
@@ -194,7 +204,7 @@ function BothWords() {
 
       <WordPanel
         id="theirs"
-        title={`${n[them]}’s word`}
+        title={<>{partnerLabel}’s word</>}
         owner={them}
         giver={me}
         size="small"
@@ -270,7 +280,7 @@ function BothWords() {
                 setMode('hint');
               }}
             >
-              Hint for {n[them]}
+              Hint for {partnerLabel}
             </button>
           </div>
         )}

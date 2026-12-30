@@ -61,9 +61,18 @@ export abstract class PairRoom<
     super(ctx, env);
     // Waking from hibernation rebuilds this object; read the game back before any message.
     void ctx.blockConcurrencyWhile(async () => {
-      this.game = (await ctx.storage.get<Game>('room')) ?? null;
+      const stored = await ctx.storage.get<Game>('room');
+      this.game = stored === undefined ? null : this.wake(stored);
       this.names = (await ctx.storage.get<TeamView['names']>('names')) ?? this.names;
     });
+  }
+
+  /**
+   * The game as it was stored, on its way back into memory. A game whose rules
+   * change between deploys can bring it up to date here, or give null to begin again.
+   */
+  protected wake(stored: Game): Game | null {
+    return stored;
   }
 
   /**
@@ -267,7 +276,7 @@ export abstract class PairRoom<
       .filter((ws) => ws.readyState === WebSocket.OPEN && attachment(ws).seat === seat);
   }
 
-  private async setNames(names: TeamView['names']): Promise<void> {
+  protected async setNames(names: TeamView['names']): Promise<void> {
     if (names[1] === this.names[1] && names[2] === this.names[2]) return;
     this.names = names;
     await this.ctx.storage.put('names', names);

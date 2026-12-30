@@ -62,6 +62,7 @@ import {
   whatNext,
   type Names,
 } from './lib/describe';
+import { sheet, stepsKept, type Place } from './lib/history';
 import { canShare, copyInviteLink, sendInvite } from './lib/invite';
 import { closeNotices, forgetPushSent, inHomeScreenApp, syncPush } from './lib/push';
 import { openRoom, type RoomSocket, type SocketStatus } from './lib/socket';
@@ -154,6 +155,9 @@ export const gaveUp = signal(loadGame(localDate.value)?.gaveUp ?? false);
 export const soloGame = signal<GameState | null>(null);
 /** Whether the partner in it is working out their word from your hint, while you watch. */
 export const soloWatching = signal(false);
+export const soloView = computed(() => soloGame.value && viewFor(soloGame.value, YOU));
+/** The friend who took up this phone's invite during the solo round, by name. */
+export const friendJoined = signal<string | null>(null);
 
 /**
  * A game with a friend that's being started: the tiles for the first hint, or
@@ -164,7 +168,7 @@ const opening = signal<api.Opening | null>(null);
 export const openingHint = signal<Extract<Turn, { kind: 'hint' }> | null>(null);
 /** The invite this phone is answering, while it plays its first turn before joining. */
 const answering = signal<{ code: string; from: string } | null>(null);
-/** The answer, from joining with it until the game room has played it. */
+/** The answer, from joining with it until the game opens. */
 let answer: { team: string; game: string; word: string } | null = null;
 
 // Two phones.
@@ -313,6 +317,14 @@ const learned = signal(loadLearned());
 const learner = () => (playMode.value === 'live' ? 'two-phones' : `seat-${seat.value}`);
 /** Whether this player has yet to choose between a hint and a guess, so it says what a turn is. */
 export const newToTurns = computed(() => !learned.value.includes(learner()));
+// The server knows who has played, whatever this phone has kept: it may be new, or have been cleared.
+effect(() => {
+  if (!teams.value?.some((t) => t.knowsTurns)) return;
+  const known = learned.peek();
+  if (known.includes('two-phones')) return;
+  learned.value = [...known, 'two-phones'];
+  saveLearned(learned.peek());
+});
 /** A new player's answer on their guided second turn. `both` if they'd started on both words already. */
 const chosen = signal<'hint' | 'guess' | 'both' | null>(null);
 /** Whether they've come back to the question, so what's on the screen isn't news. */
@@ -392,11 +404,14 @@ export const notice = signal<string | null>(null);
 export const keptPlaying = signal<string | null>(null);
 /** This phone took back its own ask to reveal, so the ask going away isn't the partner's answer. */
 let withdrewReveal = false;
+/** True once something has taken long enough for the tiles being sent to show it. */
+const slow = signal(false);
 /**
- * True once something has taken long enough to say so. Buttons change their
- * words on this rather than on `busy`, so a quick answer doesn't flash them.
+ * True once something has taken long enough to say so. Buttons change their words, and the
+ * ones that can't be used meanwhile turn gray, on this rather than on `busy`. Opening a game
+ * over a phone connection often takes half a second, and that shouldn't flash them.
  */
-export const slow = signal(false);
+export const longWait = signal(false);
 /** Text for the polite live region. Set it to announce; it's read once. */
 export const announcement = signal('');
 export const busy = signal(false);
@@ -409,11 +424,15 @@ const landing = signal(false);
 effect(() => {
   if (!busy.value || landing.value) {
     slow.value = false;
+    longWait.value = false;
     return;
   }
-  const timer = setTimeout(() => (slow.value = true), 300);
+  const timers = [
+    setTimeout(() => (slow.value = true), 300),
+    setTimeout(() => (longWait.value = true), 1000),
+  ];
   return () => {
-    clearTimeout(timer);
+    for (const timer of timers) clearTimeout(timer);
   };
 });
 // A word that's taking a while to check or send: its tiles are tapped along the row.
@@ -441,7 +460,7 @@ effect(() => {
 /** What the player looking at the screen may see of today's game. */
 export const view = computed<PlayerView | null>(() => {
   if (playMode.value === 'live') return liveView.value;
-  if (playMode.value === 'solo') return soloGame.value && viewFor(soloGame.value, YOU);
+  if (playMode.value === 'solo') return soloView.value;
   if (playMode.value === 'opening') return opening.value?.view ?? null;
   const g = game.value;
   return g ? viewFor(g, currentSeat(g), gaveUp.value) : null;
@@ -506,8 +525,9 @@ export const partnerSpelling = signal<Pick<Spelling, 'kind' | 'count'> | null>(n
 /** Which screen the player sees: `screen`, or the step on one that has several. */
 export const place = computed(() => {
   // Watching their guess is still the hint's screen, so the hint lands on the board there.
-  if (screen.value === 'solo' && view.value)
-    return soloWatching.value ? 'solo-hint' : `solo-${soloStep(view.value)}`;
+  // The round's own game, not `view`: its last screen stays up while the next game opens.
+  if (screen.value === 'solo' && soloView.value)
+    return soloWatching.value ? 'solo-hint' : `solo-${soloStep(soloView.value)}`;
   if (screen.value === 'turn' && guiding.value) return 'first-turn';
   // Guessing counts as the turn itself, so a guess lands on the board as it always does.
   if (screen.value === 'turn' && (turnStep.value === 'ask' || turnStep.value === 'hint'))
@@ -567,8 +587,11 @@ export function init(): void {
   const key = api.practiceKeyInPath();
   const playFor = api.playLinkTeam();
   if (api.isJoinLink()) screen.value = 'join';
-  else if (pageInPath()) screen.value = pageInPath() ?? 'start';
-  else if (key === null && playFor === null && location.pathname !== '/')
+  else if (pageInPath()) {
+    screen.value = pageInPath() ?? 'start';
+    // Reloaded, the screen it was opened from is still behind it.
+    if (stepsKept() > 0) pageFrom = 'start';
+  } else if (key === null && playFor === null && location.pathname !== '/')
     screen.value = 'not-found';
   if (key !== null) {
     // Out of the address bar and history at once: the link is a secret.
@@ -624,15 +647,74 @@ export function init(): void {
   atEachMidnight(() => void rollOver());
   // The app says where the page is scrolled to, so the browser doesn't move it first.
   history.scrollRestoration = 'manual';
-  // The browser's own back and forward, to and from About and Privacy.
-  window.addEventListener('popstate', () => {
-    const page = pageInPath();
-    if (page) showPage(page);
-    else if (screen.value !== shownUnderPage()) {
-      if (pageFrom === 'start') goToStart();
-      else screen.value = pageFrom;
-    }
-  });
+}
+
+/** Whether the join screen was opened by a link, so there's nothing of the app's behind it. */
+let joinedByLink = api.isJoinLink();
+/**
+ * The steps back from an invite. One that has just been sent keeps the two of spelling its hint,
+ * so the history isn't touched while the share sheet is up.
+ */
+let inviteSteps = 1;
+
+/** How many times Back can be taken from a screen before the start screen, or a link's, is left. */
+function stepsBack(from: Screen): number {
+  switch (from) {
+    case 'start':
+    case 'not-found':
+    case 'not-here':
+    case 'practice-unlock':
+      return 0;
+    case 'about':
+    case 'privacy':
+      return pageFrom === null ? 0 : 1 + stepsBack(pageFrom);
+    case 'stats':
+      return 1 + stepsBack(statsFrom);
+    case 'past-game':
+      return 1 + stepsBack('games');
+    case 'join':
+      return joinedByLink ? 0 : 1;
+    case 'invited-turn':
+      return 1 + stepsBack('join');
+    case 'sign-hint':
+      return 1 + stepsBack('invited-turn');
+    case 'send-hint':
+      return 2;
+    case 'team':
+      return opening.value ? 2 : 1;
+    case 'invite':
+      return inviteSteps;
+    case 'turn':
+      return turnStep.value === 'hint' || turnStep.value === 'guess' ? 2 : 1;
+    default:
+      return 1;
+  }
+}
+
+/** Where the player is, for the browser's history (see `lib/history.ts`). */
+export function placeInHistory(): Place {
+  const at = screen.value;
+  // These keep the address they were opened with, so a reload opens them again.
+  const keeps =
+    stepsBack(at) === 0
+      ? at !== 'start' && at !== 'about' && at !== 'privacy'
+      : at === 'join' || at === 'invited-turn' || at === 'sign-hint';
+  return {
+    steps: stepsBack(at),
+    address: at === 'about' || at === 'privacy' ? `/${at}` : keeps ? null : '/',
+  };
+}
+
+/** Back on a screen without an arrow. */
+export function leaveScreen(): void {
+  if (screen.value === 'win') finishWin();
+  else goToStart();
+}
+
+/** The browser went forward to About or Privacy again. */
+export function reopenPage(): void {
+  const page = pageInPath();
+  if (page) showPage(page);
 }
 
 // About and Privacy. They have their own addresses, but moving to one inside the app doesn't
@@ -640,8 +722,8 @@ export function init(): void {
 
 export type Page = 'about' | 'privacy';
 
-/** The screen Back returns to from one of those pages. */
-let pageFrom: Screen = 'start';
+/** The screen Back returns to from one of those pages. Null if a link opened it. */
+let pageFrom: Screen | null = null;
 
 function pageInPath(): Page | null {
   const found = /^\/(about|privacy)\/?$/.exec(location.pathname);
@@ -650,29 +732,29 @@ function pageInPath(): Page | null {
 
 /** The screen that's showing, or the one waiting under About or Privacy. */
 function shownUnderPage(): Screen {
-  return screen.value === 'about' || screen.value === 'privacy' ? pageFrom : screen.value;
+  return screen.value === 'about' || screen.value === 'privacy'
+    ? (pageFrom ?? 'start')
+    : screen.value;
 }
 
-function showPage(page: Page): void {
+export function showPage(page: Page): void {
   pageFrom = shownUnderPage();
   notice.value = null;
+  // A link in a sheet leaves the sheet behind.
+  sheet.value = null;
   screen.value = page;
 }
 
-export function openPage(page: Page): void {
-  history.pushState({ inApp: true }, '', `/${page}`);
-  showPage(page);
-}
-
 export function closePage(): void {
-  // Opened from a link, there's nothing of the app's behind it.
-  if ((history.state as { inApp?: boolean } | null)?.inApp) history.back();
-  else goToStart();
+  const under = shownUnderPage();
+  if (under === 'start') goToStart();
+  else screen.value = under;
 }
 
 export function goToStart(): void {
-  if (location.pathname !== '/') history.replaceState(null, '', '/');
   notice.value = null;
+  joinedByLink = false;
+  inviteSteps = 1;
   if (withBot.value) leaveRoom();
   if (playMode.value === 'solo') {
     playMode.value = 'local';
@@ -837,10 +919,72 @@ export function startSolo(): void {
   soloGame.value = startSoloGame();
   playMode.value = 'solo';
   soloWatching.value = false;
+  friendJoined.value = null;
   resetTurn();
   mode.value = 'guess';
   screen.value = 'solo';
+  watchForFriend();
 }
+
+/** The connection to the game a friend was invited to, while the solo round is played. */
+let friendWatch: RoomSocket | null = null;
+
+/**
+ * With an invite out, hears about the friend joining during the solo round. That never
+ * interrupts it: its last screen leads to their game. This listens apart from `socket`, because
+ * the board on screen is the round's.
+ */
+function watchForFriend(): void {
+  stopWatching();
+  const t = team.value;
+  if (!t?.hint || partnerJoined(t)) return;
+  const extra = leadingExtra(t);
+  friendWatch = openRoom({
+    team: t.id,
+    room: () => (extra === null ? { date: t.today } : { extra }),
+    onMessage: (message) => {
+      if (message.type === 'view' && bothSeated(message.team)) {
+        stopWatching();
+        keepTeam({ ...inviteUsed(t), names: message.team.names });
+        friendIsHere(message.team);
+        // Whose turn it is, for a phone with more than one partner.
+        void checkTeam();
+      } else if (message.type === 'game-moved') {
+        // They were partners already, so the game is on the team they had.
+        stopWatching();
+        void checkTeam().then(() => {
+          const known = teams.value?.find((x) => x.id === message.team);
+          if (!known || playMode.value !== 'solo') return;
+          team.value = known;
+          friendIsHere(known);
+        });
+      } else if (message.type === 'seat-moved') {
+        stopWatching();
+        void checkTeam();
+      }
+    },
+    // Only listening, so there's nothing to say about the connection. It keeps trying.
+    onStatus: () => undefined,
+    onTurnedAway: () => undefined,
+  });
+}
+
+function friendIsHere(known: Pick<TeamView, 'names'>): void {
+  const t = team.value;
+  if (!t) return;
+  friendJoined.value = known.names[partnerOf(t.seat)];
+  noteJoined(t, known);
+}
+
+function stopWatching(): void {
+  friendWatch?.close();
+  friendWatch = null;
+}
+
+// However the round is left.
+effect(() => {
+  if (playMode.value !== 'solo') stopWatching();
+});
 
 /** Stuck on the guess: shows the word and moves on to the hint. */
 export function showWord(): void {
@@ -1284,9 +1428,9 @@ const linkGone = (error: unknown) =>
   error instanceof api.ApiError && (error.status === 404 || error.status === 410);
 
 /**
- * Joins with a name, then plays the hint they spelled. It's kept as a draft
- * first, so if anything goes wrong in between, their turn opens with the
- * letters still on the rack.
+ * Joins with a name and the hint they spelled, which the server plays as they
+ * join. It's kept as a draft too, so if it wasn't played, their turn opens
+ * with the letters still on the rack.
  */
 export async function sendAnswer(name: string): Promise<void> {
   const invite = answering.value;
@@ -1294,7 +1438,7 @@ export async function sendAnswer(name: string): Promise<void> {
   const hint = openingHint.value;
   if (!invite || !from || !hint || busy.value) return;
   const kept = draft.value;
-  await join(invite.code, name, false, (t) => {
+  const joinedAs = (t: TeamInfo) => {
     // By its number there: the two of them may have been on a team already.
     const n = leadingExtra(t);
     const game = n === null ? from.puzzle : `extra-${n}`;
@@ -1302,14 +1446,24 @@ export async function sendAnswer(name: string): Promise<void> {
     answer = { team: t.id, game, word: hint.word };
     answering.value = null;
     opening.value = null;
-  });
+  };
+  await join(invite.code, name, false, joinedAs, hint.word);
 }
 
-/** Plays the answer they joined with, if this is its game and it's still their turn. */
+/**
+ * Joining usually played their answer, and then there's only the draft to clear. If it didn't,
+ * this plays it, if this is its game and it's their turn.
+ */
 function playAnswer(): boolean {
   const a = answer;
   answer = null;
-  if (!a || a.team !== team.value?.id || a.game !== roomKey.value || !myTurn.value) return false;
+  const v = view.value;
+  if (!a || !v || a.team !== team.value?.id || a.game !== roomKey.value) return false;
+  if (v.turns.some((t) => t.seat === v.seat)) {
+    saveDraft(a.team, { game: a.game, hint: [], guess: '' });
+    return false;
+  }
+  if (!myTurn.value) return false;
   sendMove({ kind: 'hint', word: a.word });
   return moveInFlight;
 }
@@ -1397,6 +1551,7 @@ export async function sendHint(name: string, by: 'invite' | 'link' = 'invite'): 
     leaveRoom();
     dropOpening();
     keepTeam(t);
+    inviteSteps = 2;
     enterCurrent(t);
   } catch (error) {
     if (error instanceof api.ApiError && error.status === 410) await startWithHint(NEW_WORDS);
@@ -1501,7 +1656,7 @@ function enterCurrent(t: TeamInfo): void {
 /** Opens the game behind a link this phone has joined with already. */
 export async function openJoined(teamId: string): Promise<void> {
   joinCode.value = null;
-  history.replaceState(null, '', '/');
+  history.replaceState(history.state, '', '/');
   await checkTeam();
   screen.value = 'start';
   await playTogether(teamId);
@@ -1638,18 +1793,20 @@ export async function leave(teamId: string): Promise<void> {
 /**
  * Takes the seat a join link holds. `returning` is a player coming back to
  * their own seat, on a new phone say, who needs no introduction. `joinedAs`
- * hears about the team before its game opens.
+ * hears about the team before its game opens. `hint` is their answer to the
+ * one in the invite.
  */
 export async function join(
   code: string,
   name: string,
   returning: boolean,
   joinedAs?: (t: TeamInfo) => void,
+  hint?: string,
 ): Promise<boolean> {
   busy.value = true;
   notice.value = null;
   try {
-    const joined = await api.joinTeam(code, name.trim());
+    const joined = await api.joinTeam(code, name.trim(), hint);
     if (!joined) {
       inviteClosed(code);
       busy.value = false;
@@ -1663,7 +1820,7 @@ export async function join(
     forgetPushSent();
     keepTeam(joined);
     joinCode.value = null;
-    history.replaceState(null, '', '/');
+    history.replaceState(history.state, '', '/');
     // Read from the team joined: `names` doesn't have it until the game opens.
     announce(`You joined ${joined.names[partnerOf(joined.seat)] ?? 'your partner'}.`);
     // Stays busy until the game opens.
@@ -1820,7 +1977,6 @@ export async function playBot(): Promise<void> {
     batch(() => {
       keepBotGame(playing);
       pickHomeTeam(BOT_ID);
-      soloGame.value = null;
       dropOpening();
       team.value = botTeam(today.value, playing.n);
       playMode.value = 'live';
@@ -1971,12 +2127,36 @@ effect(() => {
   saveDraft(t.id, { ...kept, game: kept.game });
 });
 
-// What's been looked at in the game, so the start screen can tell which letters are new.
+/** The game whose turn screen is up, on two phones. */
+let lookingAt: string | null = null;
+/** How many of its turns this phone had looked at before that screen opened. */
+const seenBefore = signal(0);
+
+/**
+ * The hints for this player that are news: played since their last move, and not looked at on an
+ * earlier visit to the game. On one phone, each turn opens for someone who hasn't seen them.
+ */
+export function freshHints(v: PlayerView): number {
+  const lastMine = v.turns.findLastIndex((t) => t.seat === v.seat);
+  const seen = playMode.value === 'live' ? seenBefore.value : 0;
+  return v.turns.filter(
+    (t, i) => i > lastMine && i >= seen && t.kind === 'hint' && t.seat !== v.seat,
+  ).length;
+}
+
+// What's been looked at in the game, so the start screen and the turn screen can tell what's new.
 effect(() => {
   const v = liveView.value;
   const played = roomKey.value;
   const t = team.peek();
-  if (!v || !played || !t || playMode.value !== 'live') return;
+  if (!v || !played || !t || playMode.value !== 'live') {
+    lookingAt = null;
+    return;
+  }
+  const looking = screen.value === 'turn' ? `${t.id} ${played}` : null;
+  // Read before it's saved below, and kept while the screen is up, so a move that comes in is news.
+  if (looking && looking !== lookingAt) seenBefore.value = turnsSeen(t.id, played) ?? 0;
+  lookingAt = looking;
   if (screen.value === 'turn' || screen.value === 'win' || screen.value === 'results') {
     saveSeen(t.id, played, v.turns.length);
   }
@@ -2236,7 +2416,7 @@ function onRoomMessage(message: ServerMessage): void {
     const joined = wasWaiting ? `${names.value[partner.value]} joined. ` : '';
     if (joined) announce(`${joined}${turnLine()}`);
     if (elsewhere) return;
-    // They spelled their first hint before joining, so it's played before anything else shows.
+    // If joining didn't play the hint they'd spelled, it goes before anything else shows.
     if (playAnswer()) return;
     showRoom(joined);
     return;
@@ -2318,15 +2498,19 @@ function onRoomMessage(message: ServerMessage): void {
  * The partner joined while this phone was doing something else. The start
  * screen says so, and the phone leaves the room, as in `leaveGame`.
  */
-function joinedElsewhere({ names: known }: TeamView): void {
+function joinedElsewhere(known: TeamView): void {
   const t = team.value;
   if (!t) return;
-  announce(`${known[partnerOf(t.seat)] ?? 'Your partner'} joined.`);
-  if (!t.practice) {
-    justJoined.value = t.id;
-    void loadToday(t.id);
-  }
+  noteJoined(t, known);
   leaveRoom();
+}
+
+/** Says who joined a team, now and on the start screen. */
+function noteJoined(t: TeamInfo, { names: known }: Pick<TeamView, 'names'>): void {
+  announce(`${known[partnerOf(t.seat)] ?? 'Your partner'} joined.`);
+  if (t.practice) return;
+  justJoined.value = t.id;
+  void loadToday(t.id);
 }
 
 /** A team whose partner has just joined: its link, code and waiting hint are used up. */

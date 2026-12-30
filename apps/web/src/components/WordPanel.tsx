@@ -1,5 +1,5 @@
 import type { PlayerView, Seat, TileColor } from '@two-down/game';
-import type { RefObject } from 'preact';
+import type { ComponentChildren, RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import {
   allStill,
@@ -101,7 +101,7 @@ export function WordPanel({
   ending = false,
 }: {
   id: string;
-  title: string;
+  title: ComponentChildren;
   /** Whose word it is, for the seat dot by the title. */
   owner: Seat;
   /** Who plays the hints for it, for the dot by each hint. */
@@ -144,6 +144,8 @@ export function WordPanel({
   // New hints are set down block by block, a row at a time; then each letter
   // they pin lifts out of its hint and slides up into the word.
   const ROW_MS = 450;
+  // How long one screen takes to become the next (`::view-transition-group` in game.css).
+  const OPENING_MS = 360;
   // From 3 letters placed, a hint lands as one, the harder the more there are.
   const placed =
     fresh === 1 && before && !cluesBelow
@@ -176,8 +178,8 @@ export function WordPanel({
     // Played while you watch (two phones): it comes over from your partner instead.
     const watching = boardChanging();
     let down = fresh * ROW_MS;
-    // On a screen that's just opening, it waits for the last one to clear.
-    if (heavy) down = slam(row, placed, watching ? 0 : 120);
+    // On a screen that's just opening, it waits for the last one to be gone.
+    if (heavy) down = slam(row, placed, watching ? 0 : OPENING_MS);
     else if (watching) down = comeAcross(row);
     if (watching || heavy) holdKeys(down);
     liftUp(panelRef.current, down, { thrown: heavy });
@@ -214,7 +216,7 @@ export function WordPanel({
   const comingRow = coming > 0 && (
     <li key="coming" class="word-row word-row--clue word-row--coming" aria-hidden="true">
       {id === 'mine' && <span class={`gutter-dot gutter-dot--${giver}`} />}
-      <span class="word-cells">
+      <span class="word-cells" data-jumps data-coming>
         {Array.from({ length: coming }, (_, i) => (
           <Tile key={i} letter="" variant="input" />
         ))}
@@ -225,6 +227,8 @@ export function WordPanel({
     <section
       ref={panelRef}
       class={`word-panel word-panel--${size}`}
+      data-table
+      data-glides
       aria-labelledby={`${id}-title`}
       style={{ '--cols': cols }}
     >
@@ -252,7 +256,7 @@ export function WordPanel({
             ? `Solved: ${upper(solved)}.`
             : `${intro ? `${intro} ` : ''}${describeKnowledge(facts)}`}
         </span>
-        <span class="word-cells" aria-hidden="true" ref={wordRef}>
+        <span class="word-cells" aria-hidden="true" data-jumps ref={wordRef}>
           {Array.from({ length }, (_, i) => {
             const spot = fresh === 0 && onHome ? `mine-${i}` : undefined;
             if (solved) {
@@ -301,7 +305,7 @@ export function WordPanel({
           {rows.map((clue, i) => (
             <li key={i} class="word-row word-row--clue" data-row={i}>
               <span class={`gutter-dot gutter-dot--${giver}`} aria-hidden="true" />
-              <span class="word-cells" aria-hidden="true">
+              <span class="word-cells" aria-hidden="true" data-jumps>
                 {Array.from(clue.word).map((letter, n) =>
                   i >= firstFresh ? (
                     <Tile
@@ -329,7 +333,7 @@ export function WordPanel({
           {id === 'mine' && comingRow}
           {misses.map((word, i) => (
             <li key={`miss-${i}`} class="word-row word-row--clue word-row--miss">
-              <span class="word-cells" aria-hidden="true">
+              <span class="word-cells" aria-hidden="true" data-jumps>
                 {Array.from(word).map((letter, n) => (
                   <Tile key={n} letter={letter} variant="empty" />
                 ))}
@@ -361,7 +365,7 @@ function Chips({
 }) {
   if (facts.elsewhere.length === 0 && facts.absent.length === 0) return null;
   return (
-    <span class="chips" aria-hidden="true">
+    <span class="chips" aria-hidden="true" data-jumps="hit">
       {facts.elsewhere.map((l) => {
         const from = found(l, 'present');
         return (
@@ -395,13 +399,16 @@ function Chips({
 
 /**
  * Scrolls the page just far enough that `row` is in view, above the keys stuck to the bottom.
+ * On a page too short for that, the keys are beside the words instead (sideways.css).
  * With `glide`, it moves there smoothly.
  */
 function showAboveKeys(row: HTMLElement, glide = false) {
   const keys = document.querySelector('.controls');
   if (!keys) return;
-  const { top, bottom } = row.getBoundingClientRect();
-  const hidden = bottom + 8 - keys.getBoundingClientRect().top;
+  const { top, bottom, right } = row.getBoundingClientRect();
+  const over = keys.getBoundingClientRect();
+  // Beside them, the row's ledge needs room above the screen's edge too.
+  const hidden = over.left >= right ? bottom + 16 - window.innerHeight : bottom + 8 - over.top;
   const by = hidden > 0 ? hidden : Math.min(0, top - 8);
   if (by === 0) return;
   window.scrollBy({ top: by, behavior: glide && !reducedMotion() ? 'smooth' : 'instant' });
@@ -440,6 +447,22 @@ function useRowInView(
       current = false;
     };
   }, [rowRef, active, ready]);
+
+  // Turning or unfolding the phone lays the page out again, which can leave the row out of sight.
+  // Only a new width counts: the browser's bars change the height while the player scrolls.
+  useLayoutEffect(() => {
+    if (!active) return;
+    let width = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      if (rowRef.current) showAboveKeys(rowRef.current);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+    };
+  }, [rowRef, active]);
 }
 
 /**
@@ -479,12 +502,20 @@ function InputRow({ input }: { input: PanelInput }) {
     <button
       type="button"
       class={`word-row word-input${open ? ' word-input--open' : ''}`}
+      data-line
+      data-glides
       aria-label={input.label}
       aria-pressed={active}
       onClick={input.onActivate}
       onFocus={input.onActivate}
     >
-      <span class="word-cells" aria-hidden="true" ref={cellsRef}>
+      <span
+        class="word-cells"
+        aria-hidden="true"
+        data-jumps
+        data-typing={active || undefined}
+        ref={cellsRef}
+      >
         {Array.from({ length: total }, (_, i) => {
           const letter = word[i];
           if (letter) {
