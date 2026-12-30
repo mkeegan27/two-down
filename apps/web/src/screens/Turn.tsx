@@ -2,7 +2,8 @@ import { canPass, colorWord, isDaysPuzzle, partnerOf, type Turn } from '@two-dow
 import { GoButton, ReconnectingButton } from '../components/GoButton';
 import { GameMenu } from '../components/GameMenu';
 import { GiveUp } from '../components/GiveUp';
-import { Keyboard, leaveNoFocus, ShuffleButton } from '../components/Keys';
+import { leaveNoFocus } from '../components/Keyboards';
+import { Keyboard, ShuffleButton } from '../components/Keys';
 import { NotifyBell } from '../components/Notify';
 import { Robot } from '../components/Robot';
 import { TopBar } from '../components/TopBar';
@@ -39,9 +40,11 @@ import {
   playMode,
   revealAsk,
   keptPlaying,
+  knock,
   setMode,
   reconnecting,
   submitMode,
+  tapTable,
   turnStep,
   view,
   viewDate,
@@ -74,7 +77,7 @@ function BothWords() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   useKeepFocus(headingRef);
   useTyping();
-  useKnocking();
+  useKnocking({ touch: tapTable, tap: knock });
   const v = view.value;
   useBoardMotion(v);
   if (!v) return null;

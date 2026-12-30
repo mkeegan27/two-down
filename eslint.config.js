@@ -51,6 +51,19 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
   },
   {
+    // The keyboards and motion are for any game, so what they do comes from the screen.
+    files: [
+      'apps/web/src/components/Keyboards.tsx',
+      'apps/web/src/lib/{motion,hardware-keys,knocking}.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['**/store', '**/screens/*'], message: 'This must fit any game.' }] },
+      ],
+    },
+  },
+  {
     // The shared look is for any game, so it can't know about this one.
     files: ['packages/ui/src/**/*.{ts,tsx}'],
     rules: {

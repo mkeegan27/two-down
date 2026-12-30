@@ -1,6 +1,28 @@
 /**
- * Tile motion on the turn screen: a key flying into the row as a tile,
- * flying back as a key on delete, straightening when played, and a shake when refused.
+ * Tile motion, for any game: a key flying into its line as a tile, flying back
+ * as a key on delete, straightening when played, a shake when refused, and a
+ * partner's move coming across the table.
+ *
+ * It finds things by marks a screen puts on them, never by a game's own class
+ * names. A line of tiles is a row, or in a grid, the cells a word runs through.
+ *
+ *   data-typing    the line the keys type into: on the row that holds its tiles,
+ *                  or on each `Tile` of it in a grid, leaving out any the player
+ *                  didn't type
+ *   data-line      a button that points the keys at a line (`hardware-keys.ts`,
+ *                  `knocking.ts`)
+ *   data-keys      "live" on the keyboard in use, which `Keyboards` does itself
+ *   data-glides    moves up or down to its new place when a move changes the board
+ *   data-table     a part of the table, which gives when a heavy move lands
+ *   data-jumps     holds tiles that jump at a knock and a heavy move, or with
+ *                  "hit", only at a heavy move
+ *   data-coming    the blank blocks a partner has down so far: a row, or each `Tile`
+ *   data-row       a played hint, by number, for letters to lift out of (`liftUp`)
+ *   data-from      a tile whose letter comes out of the hint with that number: by
+ *                  default the tile at its own place in its row, or the one numbered
+ *                  `data-nth`. A chip, with no spot of its own yet, says `data-col`
+ *   data-stacked   an open slot with the letter that will cover it on top (`openHint`)
+ *   data-sends     holds tiles that go off with an invite (`sendOff`)
  *
  * These work on the DOM directly, with the browser's own animations, so the
  * game state never waits on them except where a move would otherwise leave
@@ -17,12 +39,36 @@ export function reducedMotion(): boolean {
 }
 
 function liveKeys(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('.keyboard-layer:not(.keyboard-layer--idle)');
+  return document.querySelector<HTMLElement>('[data-keys="live"]');
 }
 
-/** The row of slots the keys are typing into. */
-function activeRow(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('.word-input[aria-pressed="true"] .word-cells');
+/** Tiles in a line: everything in a row, or the cells of a grid that a word runs through. */
+export type Line = Element | readonly Element[];
+
+const isGrid = (line: Line): line is readonly Element[] => Array.isArray(line);
+
+function tilesIn(line: Line | null | undefined): HTMLElement[] {
+  if (!line) return [];
+  return Array.from(isGrid(line) ? line : line.children).filter(
+    (t): t is HTMLElement => t instanceof HTMLElement,
+  );
+}
+
+/** The line the keys are typing into. */
+function typingLine(): Line | null {
+  const marked = Array.from(document.querySelectorAll('[data-typing]'));
+  const [first] = marked;
+  if (!first) return null;
+  return first.classList.contains('tile') ? marked : first;
+}
+
+/** The tiles in a line that have a letter on them. */
+const lettered = (line: Line | null) => tilesIn(line).filter((t) => !!t.textContent);
+
+/** Moves a line as one: its row, or in a grid, each tile on top of how it's lying. */
+function moveLine(line: Line, frames: Keyframe[], timing: KeyframeAnimationOptions): Animation[] {
+  if (!isGrid(line)) return [line.animate(frames, timing)];
+  return line.map((tile) => tile.animate(frames, { ...timing, composite: 'add' }));
 }
 
 /** A key on the board in use, by letter, or by its spot in the hand. */
@@ -187,10 +233,8 @@ export function sendBack(letter: string | undefined, slot?: number): void {
 export function sendAllBack(items: readonly { letter: string; slot?: number | undefined }[]): void {
   endNudge();
   if (!items.length || reducedMotion()) return;
-  const row = activeRow();
-  const typed = row ? Array.from(row.children).filter((t) => t.textContent) : [];
+  const typed = lettered(typingLine());
   const starts = typed.slice(-items.length).map((tile) => {
-    if (!(tile instanceof HTMLElement)) return null;
     // Taken back before it landed: it turns around where it is.
     const flight = landing.get(tile);
     const pose = poseOf(flight?.ghost ?? tile);
@@ -202,8 +246,8 @@ export function sendAllBack(items: readonly { letter: string; slot?: number | un
   requestAnimationFrame(() => {
     starts.forEach((from, i) => {
       const item = items[i];
-      const key = item && from ? findKey(item.letter, item.slot) : null;
-      if (!item || !from || !key) return;
+      const key = item ? findKey(item.letter, item.slot) : null;
+      if (!item || !key) return;
       const flight = fly(
         item.letter.toUpperCase(),
         [frame(from, from.angle), frame(poseOf(key), 0)],
@@ -237,13 +281,11 @@ export function sendAllBack(items: readonly { letter: string; slot?: number | un
  */
 export async function straighten(solved = false): Promise<void> {
   if (reducedMotion()) return;
-  const row = activeRow();
-  if (!row) return;
+  const line = typingLine();
+  if (!line) return;
   // Played as the last letter was still on its way: let it land first.
   await Promise.all(Array.from(landing.values(), (f) => f.done));
-  const tiles = Array.from(row.children).filter(
-    (t): t is HTMLElement => t instanceof HTMLElement && !!t.textContent,
-  );
+  const tiles = lettered(line);
   // A right guess goes green as each tile settles, and stays green.
   const green = solved ? greenLook() : {};
   const moves = tiles.map((tile, i) =>
@@ -261,9 +303,9 @@ export async function straighten(solved = false): Promise<void> {
 
 /** Taps along the played row, one tile at a time, until the returned function is called. */
 export function tapAlong(): (() => void) | undefined {
-  const row = activeRow();
-  if (!row || reducedMotion()) return undefined;
-  const tiles = Array.from(row.children).filter((t) => !!t.textContent);
+  const line = typingLine();
+  if (!line || reducedMotion()) return undefined;
+  const tiles = lettered(line);
   const step = 150;
   // A pause of two tiles before it starts over.
   const duration = (tiles.length + 2) * step;
@@ -285,8 +327,8 @@ export function tapAlong(): (() => void) | undefined {
 }
 
 /** Tips a straightened row back askew, after the move was refused. */
-function unstraighten(row: HTMLElement): void {
-  for (const tile of row.children) {
+function unstraighten(line: Line): void {
+  for (const tile of tilesIn(line)) {
     const straight = tile.getAnimations();
     if (!straight.length) continue;
     const { transform } = getComputedStyle(tile);
@@ -298,28 +340,31 @@ function unstraighten(row: HTMLElement): void {
 
 /** A refused move: the row shakes no, and its tiles stay where they were. */
 export function shake(): void {
-  const row = activeRow();
-  if (!row) return;
+  const line = typingLine();
+  if (!line) return;
   // A letter still on its way would miss a row that's moving.
   endFlights();
-  unstraighten(row);
+  unstraighten(line);
   if (reducedMotion()) return;
-  shakeNo(row);
+  shakeNo(line);
 }
 
-let nudging: Animation | null = null;
+let nudging: Animation[] = [];
 
 /**
  * A letter that isn't in the hand: the row gives a small shake, less than a
  * refused move's. With Reduce Motion on, it dims for a moment instead.
  */
 export function nudge(): void {
-  const row = activeRow();
-  if (!row) return;
-  nudging?.cancel();
+  const line = typingLine();
+  if (!line) return;
+  endNudge();
   nudging = reducedMotion()
-    ? row.animate([{ opacity: 0.5 }, { opacity: 0.5 }], { duration: 200 })
-    : row.animate(
+    ? (isGrid(line) ? line : [line]).map((el) =>
+        el.animate([{ opacity: 0.5 }, { opacity: 0.5 }], { duration: 200 }),
+      )
+    : moveLine(
+        line,
         [
           { transform: 'none' },
           { transform: 'translateX(-4px)' },
@@ -333,12 +378,13 @@ export function nudge(): void {
 
 /** Puts the row back where it rests, before anything measures it. */
 function endNudge(): void {
-  nudging?.cancel();
-  nudging = null;
+  for (const a of nudging) a.cancel();
+  nudging = [];
 }
 
-function shakeNo(row: Element, delay = 0): Animation {
-  return row.animate(
+function shakeNo(line: Line, delay = 0): Animation[] {
+  return moveLine(
+    line,
     [
       { transform: 'none' },
       { transform: 'translateX(-6px)' },
@@ -368,13 +414,10 @@ export function noteBoard(mine: boolean): void {
   endArrival();
   if (reducedMotion()) return;
   if (mine) endFlights();
-  const row = mine ? activeRow() : null;
-  const parts = document.querySelectorAll<HTMLElement>('.word-panel, .word-panel .word-input');
+  const parts = document.querySelectorAll<HTMLElement>('[data-glides]');
   board = {
     tops: new Map(Array.from(parts, (el) => [el, el.getBoundingClientRect().top])),
-    played: Array.from(row?.children ?? [])
-      .filter((t): t is HTMLElement => t instanceof HTMLElement && !!t.textContent)
-      .map(poseOf),
+    played: lettered(mine ? typingLine() : null).map(poseOf),
     blocks: comingBlocks().map((tile) => ({
       tile,
       // One still on its way turns around where it is.
@@ -411,10 +454,10 @@ const GLIDE = { duration: 320, easing: EASE };
 
 /**
  * After a move shows: the words glide to where it leaves them, and the tiles
- * this player just played go from the row they were typed in to `landed`,
- * the row they are now. With `hop`, they do a little wave once they're there.
+ * this player just played go from the line they were typed in to `landed`,
+ * the line they are now. With `hop`, they do a little wave once they're there.
  */
-export function settleBoard(landed: HTMLElement | null, hop = false): void {
+export function settleBoard(landed: Line | null, hop = false): void {
   const from = board;
   board = null;
   if (!from) return;
@@ -431,9 +474,9 @@ export function settleBoard(landed: HTMLElement | null, hop = false): void {
     if (Math.abs(dy - carried) >= 1) gliding.push(glideFrom(el, dy - carried));
   }
   if (!landed) return;
-  const trips = Array.from(landed.children).flatMap((tile, i) => {
+  const trips = tilesIn(landed).flatMap((tile, i) => {
     const start = from.played[i];
-    if (!start || !(tile instanceof HTMLElement)) return [];
+    if (!start) return [];
     const css = getComputedStyle(tile);
     const width = parseFloat(css.width);
     const height = parseFloat(css.height);
@@ -468,9 +511,9 @@ function glideFrom(el: HTMLElement, dy: number): Animation {
 }
 
 /** A solved word: its tiles hop in a wave. */
-export async function wave(row: Element | null = activeRow()): Promise<void> {
+export async function wave(row: Line | null = typingLine()): Promise<void> {
   if (!row || reducedMotion()) return;
-  const hops = Array.from(row.children, (tile, i) =>
+  const hops = tilesIn(row).map((tile, i) =>
     tile.animate(
       [
         { transform: 'none' },
@@ -519,7 +562,9 @@ export function liftUp(
     col:
       tile.dataset.col !== undefined
         ? Number(tile.dataset.col)
-        : Array.prototype.indexOf.call(tile.parentElement?.children ?? [], tile),
+        : tile.dataset.nth !== undefined
+          ? Number(tile.dataset.nth)
+          : Array.prototype.indexOf.call(tile.parentElement?.children ?? [], tile),
     chip: tile.dataset.col !== undefined,
   })).sort(
     (x, y) => (thrown ? Number(x.chip) - Number(y.chip) : 0) || x.row - y.row || x.col - y.col,
@@ -536,10 +581,10 @@ export function liftUp(
   );
   if (still) return;
   risen.forEach(({ tile, row, col, chip }, n) => {
-    const source = hints.querySelector(
-      `[data-row="${row}"] .word-cells, [data-row="${row}"] .step-tiles, [data-row="${row}"].hint-for-you-row`,
-    )?.children[col];
-    if (!(source instanceof HTMLElement)) return;
+    const source = hints
+      .querySelector(`[data-row="${row}"]`)
+      ?.querySelectorAll<HTMLElement>('.tile')[col];
+    if (!source) return;
     const a = restingBox(source);
     const b = tile.getBoundingClientRect();
     const dx = a.left - b.left;
@@ -755,7 +800,9 @@ function bringOver(tile: HTMLElement, to: Pose, angle: number, delay: number, sp
 
 /** The blocks your partner has down so far. */
 function comingBlocks(): HTMLElement[] {
-  return Array.from(document.querySelectorAll<HTMLElement>('.word-row--coming .tile'));
+  return Array.from(
+    document.querySelectorAll<HTMLElement>('[data-coming].tile, [data-coming] .tile'),
+  );
 }
 
 /** After your partner puts a letter down or takes one back: its block comes over, or goes back. */
@@ -818,10 +865,10 @@ interface Landing {
  *
  * It's only for show: the move is already played, and nothing waits for this.
  */
-export function comeAcross(row: Element | null | undefined, landing: Landing = {}): number {
+export function comeAcross(row: Line | null | undefined, landing: Landing = {}): number {
   if (!row || reducedMotion()) return 0;
   endArrival();
-  const tiles = Array.from(row.children).filter((t): t is HTMLElement => t instanceof HTMLElement);
+  const tiles = tilesIn(row);
   // Where each rests, not where another entrance has it.
   for (const a of tiles.flatMap((t) => t.getAnimations())) a.cancel();
   const down = board?.blocks ?? [];
@@ -834,7 +881,7 @@ export function comeAcross(row: Element | null | undefined, landing: Landing = {
 
 /** Takes the blank blocks off the letters under them. */
 function uncover(
-  row: Element,
+  row: Line,
   tiles: HTMLElement[],
   blocks: { tile: HTMLElement; pose: Pose }[],
   { spots = () => 'nothing', wrong = false, quick = false }: Landing,
@@ -917,7 +964,7 @@ function uncover(
     const under = spotLook(spots(i));
     settling.push(tile.animate([under, under], { duration: open }));
   });
-  if (wrong) settling.push(shakeNo(row, last + 60));
+  if (wrong) settling.push(...shakeNo(row, last + 60));
   arriving = { flights, settling };
   return last + (wrong ? 700 : 180);
 }
@@ -939,10 +986,10 @@ function weight(placed: number) {
  * and the hit knocks them off the letters. Otherwise the word comes over the
  * top of the screen, `wait` ms from now. Returns how long until it hits, in ms.
  */
-export function slam(row: Element | null | undefined, placed: number, wait = 0): number {
+export function slam(row: Line | null | undefined, placed: number, wait = 0): number {
   if (!row || reducedMotion()) return 0;
   endArrival();
-  const tiles = Array.from(row.children).filter((t): t is HTMLElement => t instanceof HTMLElement);
+  const tiles = tilesIn(row);
   const rests = tiles.map(poseOf);
   const first = rests[0];
   const last = rests.at(-1);
@@ -956,12 +1003,14 @@ export function slam(row: Element | null | undefined, placed: number, wait = 0):
   const lands = drop + 40 + high;
   // It moves as one piece, over the middle of the screen and never wider than it.
   const mid = (first.x + last.x) / 2;
+  // In a grid, a word can run down the screen too.
+  const midY = (first.y + last.y) / 2;
   const toMiddle = document.documentElement.clientWidth / 2 - mid;
   const wide = last.x - first.x + parseFloat(first.look.width);
   const big = Math.max(1, Math.min(1.18, (document.documentElement.clientWidth - 12) / wide));
-  const held = (x: number, up: number, scale: number, angle: number) => ({
-    x: (x - mid) * (scale - 1) + toMiddle,
-    y: (x - mid) * Math.sin((angle * Math.PI) / 180) - up,
+  const held = ({ x, y }: Pose, up: number, scale: number, angle: number) => ({
+    x: (x - mid) * (scale - 1) - (y - midY) * Math.sin((angle * Math.PI) / 180) + toMiddle,
+    y: (y - midY) * (scale - 1) + (x - mid) * Math.sin((angle * Math.PI) / 180) - up,
     rest: `scale(${scale}) rotate(${angle}deg)`,
   });
   const hit = wait + lands;
@@ -974,9 +1023,9 @@ export function slam(row: Element | null | undefined, placed: number, wait = 0):
   tiles.forEach((tile, i) => {
     const to = rests[i];
     if (!to) return;
-    const above = held(to.x, high, big, 0);
+    const above = held(to, high, big, 0);
     // It winds up a little further as it hangs.
-    const poised = hang ? held(to.x, high + 9, big, -1.8) : above;
+    const poised = hang ? held(to, high + 9, big, -1.8) : above;
     const landing: Keyframe[] = [
       {
         transform: `translateY(3px) scale(${1 + (1 - flat) / 2}, ${flat})`,
@@ -1043,7 +1092,7 @@ export function slam(row: Element | null | undefined, placed: number, wait = 0):
       );
       return;
     }
-    const far = held(to.x, 300, big, -5);
+    const far = held(to, 300, big, -5);
     const lifted = {
       boxShadow: `0 var(--tile-depth) 0 var(--edge), var(--tile-cast), var(--tile-shine), ${shade}`,
       zIndex: 2,
@@ -1081,7 +1130,7 @@ export function slam(row: Element | null | undefined, placed: number, wait = 0):
       ),
     );
   });
-  settling.push(...jolt({ x: mid, y: first.y }, power, hit, tiles));
+  settling.push(...jolt({ x: mid, y: midY }, power, hit, tiles));
   arriving = { flights, settling };
   return hit;
 }
@@ -1101,7 +1150,7 @@ function jolt(
   skip: readonly Element[],
 ): Animation[] {
   const blocks = [
-    ...document.querySelectorAll('.word-panel .word-cells > .tile, .chips > .tile, .back-block'),
+    ...document.querySelectorAll('[data-jumps] .tile, .back-block'),
     ...(liveKeys()?.querySelectorAll('.key') ?? []),
   ].filter((el) => !skip.includes(el));
   const jumps = blocks.flatMap((el, i) => {
@@ -1133,7 +1182,7 @@ function jolt(
   });
   // The table itself gives.
   const give = power * 0.8;
-  const table = Array.from(document.querySelectorAll('.word-panel'), (panel) =>
+  const table = Array.from(document.querySelectorAll('[data-table]'), (panel) =>
     panel.animate(
       [
         { translate: '0 0', easing: 'ease-out' },
@@ -1149,7 +1198,7 @@ function jolt(
 
 /** Brings the whole word over at once, letters showing. */
 function setAcross(
-  row: Element,
+  row: Line,
   tiles: HTMLElement[],
   { spots = () => 'nothing', wrong = false }: Landing,
 ): number {
@@ -1174,7 +1223,7 @@ function setAcross(
     );
     flights.push(bringOver(tile, to, angle, i * gap, spots(i)));
   });
-  if (wrong) settling.push(shakeNo(row, down + 60));
+  if (wrong) settling.push(...shakeNo(row, down + 60));
   arriving = { flights, settling };
   return turn + (tiles.length - 1) * 70 + 240;
 }
@@ -1188,7 +1237,7 @@ export function openHint(panel: HTMLElement): void {
   const down = comeAcross(panel.querySelector('[data-row]'));
   liftUp(panel, down);
   // Each spot shows an open slot until its letter is there.
-  for (const spot of panel.querySelectorAll('.hint-for-you-spot')) {
+  for (const spot of panel.querySelectorAll('[data-stacked]')) {
     const [slot, letter] = spot.children;
     const shown = { visibility: 'visible' };
     const cover = slot?.animate([shown, shown], { duration: 60_000 });
@@ -1206,9 +1255,7 @@ export async function sendOff(): Promise<void> {
   if (reducedMotion()) return;
   // The page may still be opening, or behind the share sheet.
   await allStill();
-  const tiles = document.querySelectorAll<HTMLElement>(
-    ':is(.hint-waiting, .own-invite) .tile-row .tile',
-  );
+  const tiles = document.querySelectorAll<HTMLElement>('[data-sends] .tile');
   if (!tiles.length) return;
   endArrival();
   const flights: Flight[] = [];
@@ -1254,10 +1301,10 @@ export async function sendOff(): Promise<void> {
 }
 
 /** Your partner solved their word while you watch: it lands, then does a little wave. */
-export function solveAcross(row: Element | null, spots: (i: number) => Spot, quick: boolean): void {
+export function solveAcross(row: Line | null, spots: (i: number) => Spot, quick: boolean): void {
   if (reducedMotion()) return;
   // With no blocks down to uncover, there isn't time to bring the game's last word over.
-  if (quick && board?.blocks.length !== row?.children.length) {
+  if (quick && board?.blocks.length !== tilesIn(row).length) {
     void wave(row);
     return;
   }
@@ -1284,7 +1331,7 @@ export function jostle(x: number, y: number, strength = 1): void {
   const px = (x / 100) * window.innerWidth;
   const py = (y / 100) * window.innerHeight;
   const tiles = Array.from(
-    document.querySelectorAll<HTMLElement>('.word-panel .word-cells .tile'),
+    document.querySelectorAll<HTMLElement>('[data-jumps]:not([data-jumps="hit"]) .tile'),
     (tile) => {
       const b = tile.getBoundingClientRect();
       return { tile, far: Math.hypot(b.left + b.width / 2 - px, b.top + b.height / 2 - py) };
