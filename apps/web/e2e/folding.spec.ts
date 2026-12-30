@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { press, settle, startSample, startTurn } from './sample';
+import { coverEdges, press, settle, startSample, startTurn } from './sample';
 
 /** What Safari gives a page on an iPhone Duo, with its bars showing. */
 const FOLDED = { width: 382, height: 580 };
@@ -80,5 +80,88 @@ for (const [name, size] of [
     expect(keys.y).toBeGreaterThanOrEqual(0);
     expect(keys.bottom).toBeLessThanOrEqual(size.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(size.width);
+  });
+}
+
+/** The Home Screen app on a folded iPhone Duo, where the camera and clock cover one side. */
+const APP_UPRIGHT = { size: { width: 466, height: 678 }, covered: { right: 84, bottom: 34 } };
+const APP_CAMERA_RIGHT = { size: { width: 678, height: 466 }, covered: { right: 84, bottom: 34 } };
+const APP_CAMERA_LEFT = { size: { width: 678, height: 466 }, covered: { left: 84, bottom: 34 } };
+
+/** Every button on the page, or in what's open over it, is clear of the sides the phone covers. */
+async function expectClearOfCamera(
+  page: Page,
+  { size, covered }: { size: { width: number }; covered: { left?: number; right?: number } },
+  inside = 'body',
+) {
+  await settle(page);
+  const buttons = page.locator(inside).locator('button:visible, a:visible, label:visible');
+  const boxes = await buttons.evaluateAll((all) =>
+    all.map((el) => {
+      const { left, right } = el.getBoundingClientRect();
+      return { name: el.getAttribute('aria-label') ?? el.textContent, left, right };
+    }),
+  );
+  expect(boxes.length).toBeGreaterThan(0);
+  const start = covered.left ?? 0;
+  const end = size.width - (covered.right ?? 0);
+  expect(boxes.filter(({ left, right }) => left < start || right > end)).toEqual([]);
+}
+
+for (const [name, phone] of [
+  ['upright', APP_UPRIGHT],
+  ['sideways, camera on the right', APP_CAMERA_RIGHT],
+  ['sideways, camera on the left', APP_CAMERA_LEFT],
+] as const) {
+  test(`folded ${name}, the camera covers no button`, async ({ page }) => {
+    await page.setViewportSize(phone.size);
+    await coverEdges(page, phone.covered);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Start a game with a friend' }).waitFor();
+    await expectClearOfCamera(page, phone);
+
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await expectClearOfCamera(page, phone, '.game-menu-panel');
+    await page.getByRole('button', { name: 'Menu' }).click();
+
+    await page.getByRole('button', { name: 'How to play' }).click();
+    await expectClearOfCamera(page, phone, '.sheet');
+    await page.getByRole('button', { name: 'Close' }).click();
+
+    await page.getByRole('button', { name: 'Same room? One phone' }).click();
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+    await expectClearOfCamera(page, phone);
+
+    await playFourHints(page);
+    await expectClearOfCamera(page, phone);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await expectClearOfCamera(page, phone, '.game-menu-panel');
+  });
+}
+
+for (const [name, size, covered] of [
+  ['in Safari', FOLDED, {}],
+  ['in the Home Screen app', APP_UPRIGHT.size, APP_UPRIGHT.covered],
+] as const) {
+  test(`folded upright ${name}, every way into a game is on the first screen`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await coverEdges(page, covered);
+    if (size !== FOLDED) {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'standalone', { value: true });
+      });
+    }
+    await page.goto('/');
+    const bottom = size.height - ('bottom' in covered ? covered.bottom : 0);
+    for (const way of [
+      'Start a game with a friend',
+      'Try it on your own',
+      'Same room? One phone',
+      'Join with a code',
+    ]) {
+      const button = await page.getByRole('button', { name: way }).boundingBox();
+      if (!button) throw new Error(`No ${way}`);
+      expect(button.y + button.height).toBeLessThanOrEqual(bottom);
+    }
   });
 }

@@ -7,6 +7,7 @@
  * the screen mid-motion. With Reduce Motion on, nothing moves.
  */
 
+import { openSides } from './open-sides';
 import { playLetters } from './sound';
 
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
@@ -956,9 +957,10 @@ export function slam(row: Element | null | undefined, placed: number, wait = 0):
   const lands = drop + 40 + high;
   // It moves as one piece, over the middle of the screen and never wider than it.
   const mid = (first.x + last.x) / 2;
-  const toMiddle = document.documentElement.clientWidth / 2 - mid;
+  const open = openSides();
+  const toMiddle = open.left + open.width / 2 - mid;
   const wide = last.x - first.x + parseFloat(first.look.width);
-  const big = Math.max(1, Math.min(1.18, (document.documentElement.clientWidth - 12) / wide));
+  const big = Math.max(1, Math.min(1.18, (open.width - 12) / wide));
   const held = (x: number, up: number, scale: number, angle: number) => ({
     x: (x - mid) * (scale - 1) + toMiddle,
     y: (x - mid) * Math.sin((angle * Math.PI) / 180) - up,

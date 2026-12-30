@@ -42,6 +42,24 @@ export async function knowsTurns(page: Page) {
   });
 }
 
+/** What a phone's camera, clock and home bar cover at each edge, in px. */
+export interface Covered {
+  top?: number;
+  right?: number;
+  bottom?: number;
+  left?: number;
+}
+
+/** Stands in for a phone that covers the page's edges, as browsers on a computer cover nothing. */
+export async function coverEdges(page: Page, covered: Covered) {
+  await page.addInitScript((edges) => {
+    const sheet = new CSSStyleSheet();
+    const rules = Object.entries(edges).map(([edge, px]) => `--safe-${edge}: ${px}px;`);
+    sheet.replaceSync(`:root { ${rules.join(' ')} }`);
+    document.adoptedStyleSheets = [sheet];
+  }, covered);
+}
+
 /** Waits for every screen, tile and key animation to finish. */
 export async function settle(page: Page) {
   await page.evaluate(() => {

@@ -14,6 +14,7 @@ import {
   type TeamInfo,
 } from '@two-down/game';
 import {
+  coverEdges,
   finishedGame,
   opened as focused,
   playedBefore,
@@ -33,6 +34,7 @@ import {
  *   pnpm shots -g "guess dark"  one picture
  *   BLOCKS=wood pnpm shots      the same in carved wood
  *   SIZE=382x580 pnpm shots     a page of another size, here a folded iPhone Duo's
+ *   COVERED=0x84x34x0 pnpm shots   edges a phone covers: top, right, bottom, left
  *   SHARP=1 pnpm shots          full phone resolution, for showing to people
  *
  * To picture something new, add a screen below: play to it, then stop.
@@ -1283,6 +1285,11 @@ for (const [name, open] of Object.entries(screens)) {
         await page.addInitScript((blocks) => {
           localStorage.setItem('2down:blocks', blocks);
         }, process.env.BLOCKS);
+      }
+      if (process.env.COVERED) {
+        const [top = 0, right = 0, bottom = 0, left = 0] =
+          process.env.COVERED.split('x').map(Number);
+        await coverEdges(page, { top, right, bottom, left });
       }
       await open(page);
       await settle(page);

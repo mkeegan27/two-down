@@ -14,6 +14,8 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
+  /* Every page is clear of a camera at the side. What's fixed or in a dialog has to see to it itself. */
+  padding: 0 var(--safe-right) 0 var(--safe-left);
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
