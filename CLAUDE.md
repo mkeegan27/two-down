@@ -29,13 +29,14 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Rules**, shared by the app and the server: `packages/game/src/game.ts`
 - **App state and moves:** `apps/web/src/store.ts`
 - **Turn screen:** `screens/Turn.tsx` (a new player's first two are guided: `FirstTurn.tsx`, `SecondTurn.tsx`), `components/WordPanel.tsx`, `components/Keys.tsx`
+- **Keyboards for any game:** `components/Keyboards.tsx` (a hand of tiles, A to Z, or both), `lib/hardware-keys.ts` and `lib/knocking.ts`. The screen passes in what a press does, and they never import `store.ts`. `Keys.tsx` and `lib/typing.ts` are 2 Down's own, on top of them
 - **The look every game shares** (tiles, block buttons, Back, colors and type): `packages/ui/`. It never imports a game, and changing it changes every game
 - **Game layout and keys:** `styles/game.css`
 - **Sideways, folded and unfolded phones:** `styles/sideways.css`. A sideways page has the words on the left and the keys on the right. Check a new screen with `SIZE=594x340 pnpm shots` and `SIZE=951x543 pnpm shots`, an iPhone Duo held sideways, folded and unfolded
 - **Carved wood**, the other look for the blocks, picked in the menu: `packages/ui/src/wood.css`, `styles/wood.css`. Check a new screen in it with `BLOCKS=wood pnpm shots`
 - **How to play:** `components/HowToPlay.tsx` replays the sample game in `lib/replay.ts`
 - **The table** (your partner's rack across the top, yours at the bottom), on invites and expired links: `components/Table.tsx`, `components/Rack.tsx`
-- **Motion:** on a screen, `apps/web/src/lib/motion.ts`. Between screens, `transition.ts`: they dissolve on their own, and a tile marked `data-leaves` travels to the one marked `data-arrives` with the same name. Switching light and dark is `recolor`, there too
+- **Motion:** on a screen, `apps/web/src/lib/motion.ts`. It works on any row or grid, and finds tiles by `data-` marks listed at the top of the file, never by a game's class names. Between screens, `transition.ts`: they dissolve on their own, and a tile marked `data-leaves` travels to the one marked `data-arrives` with the same name. Switching light and dark is `recolor`, there too
 - **Swiping back, and Android's back button:** `apps/web/src/lib/history.ts`. It presses the `BackButton` on the screen. A new screen needs its number of steps in `stepsBack` in `store.ts`, unless it's one step from the start
 - **Sound:** `apps/web/src/lib/sound.ts` (off until turned on in the menu). The tune at a win, and each letter's note, is `tune.ts`
 - **Loading:** `Blank` in `packages/ui` covers what's on its way, at its real size. `components/Waiting.tsx` has the page for when that isn't known, and the words. `components/GoButton.tsx` is any button that waits on the server

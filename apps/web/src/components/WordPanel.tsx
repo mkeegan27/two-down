@@ -216,7 +216,7 @@ export function WordPanel({
   const comingRow = coming > 0 && (
     <li key="coming" class="word-row word-row--clue word-row--coming" aria-hidden="true">
       {id === 'mine' && <span class={`gutter-dot gutter-dot--${giver}`} />}
-      <span class="word-cells">
+      <span class="word-cells" data-jumps data-coming>
         {Array.from({ length: coming }, (_, i) => (
           <Tile key={i} letter="" variant="input" />
         ))}
@@ -227,6 +227,8 @@ export function WordPanel({
     <section
       ref={panelRef}
       class={`word-panel word-panel--${size}`}
+      data-table
+      data-glides
       aria-labelledby={`${id}-title`}
       style={{ '--cols': cols }}
     >
@@ -254,7 +256,7 @@ export function WordPanel({
             ? `Solved: ${upper(solved)}.`
             : `${intro ? `${intro} ` : ''}${describeKnowledge(facts)}`}
         </span>
-        <span class="word-cells" aria-hidden="true" ref={wordRef}>
+        <span class="word-cells" aria-hidden="true" data-jumps ref={wordRef}>
           {Array.from({ length }, (_, i) => {
             const spot = fresh === 0 && onHome ? `mine-${i}` : undefined;
             if (solved) {
@@ -303,7 +305,7 @@ export function WordPanel({
           {rows.map((clue, i) => (
             <li key={i} class="word-row word-row--clue" data-row={i}>
               <span class={`gutter-dot gutter-dot--${giver}`} aria-hidden="true" />
-              <span class="word-cells" aria-hidden="true">
+              <span class="word-cells" aria-hidden="true" data-jumps>
                 {Array.from(clue.word).map((letter, n) =>
                   i >= firstFresh ? (
                     <Tile
@@ -331,7 +333,7 @@ export function WordPanel({
           {id === 'mine' && comingRow}
           {misses.map((word, i) => (
             <li key={`miss-${i}`} class="word-row word-row--clue word-row--miss">
-              <span class="word-cells" aria-hidden="true">
+              <span class="word-cells" aria-hidden="true" data-jumps>
                 {Array.from(word).map((letter, n) => (
                   <Tile key={n} letter={letter} variant="empty" />
                 ))}
@@ -363,7 +365,7 @@ function Chips({
 }) {
   if (facts.elsewhere.length === 0 && facts.absent.length === 0) return null;
   return (
-    <span class="chips" aria-hidden="true">
+    <span class="chips" aria-hidden="true" data-jumps="hit">
       {facts.elsewhere.map((l) => {
         const from = found(l, 'present');
         return (
@@ -500,12 +502,20 @@ function InputRow({ input }: { input: PanelInput }) {
     <button
       type="button"
       class={`word-row word-input${open ? ' word-input--open' : ''}`}
+      data-line
+      data-glides
       aria-label={input.label}
       aria-pressed={active}
       onClick={input.onActivate}
       onFocus={input.onActivate}
     >
-      <span class="word-cells" aria-hidden="true" ref={cellsRef}>
+      <span
+        class="word-cells"
+        aria-hidden="true"
+        data-jumps
+        data-typing={active || undefined}
+        ref={cellsRef}
+      >
         {Array.from({ length: total }, (_, i) => {
           const letter = word[i];
           if (letter) {
