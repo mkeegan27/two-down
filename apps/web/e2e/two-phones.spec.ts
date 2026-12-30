@@ -1388,8 +1388,14 @@ test('explains the Home Screen on an iPhone, and never on Android', async ({ bro
   const bell = waiting.getByRole('button', { name: `Notify me when ${playing} plays` });
   const steps = waiting.locator('dialog', { hasText: 'Add to Home Screen' });
   if (info.project.name === 'iphone') {
+    // Too short for all the steps, so they scroll, and open at the top.
+    await waiting.setViewportSize({ width: 320, height: 568 });
     await bell.click();
     await expect(steps).toBeVisible();
+    expect(await steps.evaluate((sheet) => sheet.scrollTop)).toBe(0);
+    // Share is Safari's, not the game's, so there's a picture of where.
+    await expect(steps.getByText(/Safari’s address bar/)).toBeVisible();
+    await expect(steps.locator('.safari-bar')).toBeVisible();
     await expectNoAxeViolations(waiting);
     await steps.getByRole('button', { name: 'Close' }).click();
     await expect(steps).toBeHidden();
