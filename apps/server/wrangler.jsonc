@@ -19,8 +19,8 @@
   "preview_urls": true,
   // One Team per team, one GameRoom per team per day, one JoinCodes holding every
   // short join code, one Practice holding practice keys and unlocked phones, one
-  // Metrics counting pairs and games, one Push signing notifications, and one Player per
-  // person with the puzzles they've been given.
+  // Metrics counting pairs and games, one Push signing notifications, one Player per
+  // person with the puzzles they've been given, and one LabRoom per team per game in the lab.
   // All SQLite-backed, as the free plan needs.
   "durable_objects": {
     "bindings": [
@@ -31,6 +31,7 @@
       { "name": "METRICS", "class_name": "Metrics" },
       { "name": "PUSH", "class_name": "Push" },
       { "name": "PLAYERS", "class_name": "Player" },
+      { "name": "LAB", "class_name": "LabRoom" },
     ],
   },
   // Per address, per minute. A request counts for about what it asks of Durable Objects (see
@@ -48,6 +49,8 @@
     { "tag": "v4", "new_sqlite_classes": ["Metrics"] },
     { "tag": "v5", "new_sqlite_classes": ["Push"] },
     { "tag": "v6", "new_sqlite_classes": ["Player"] },
+    // Every game tried in the lab has its room in this one class, so trying another needs no migration.
+    { "tag": "v7", "new_sqlite_classes": ["LabRoom"] },
   ],
   // Previews don't inherit bindings. Listed again, each PR preview gets its own empty
   // Durable Object namespaces, so testing a preview never touches real teams or games.
@@ -66,6 +69,7 @@
         { "name": "METRICS", "class_name": "Metrics" },
         { "name": "PUSH", "class_name": "Push" },
         { "name": "PLAYERS", "class_name": "Player" },
+        { "name": "LAB", "class_name": "LabRoom" },
       ],
     },
   },

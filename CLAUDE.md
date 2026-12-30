@@ -48,6 +48,7 @@ Every screen `pnpm shots` can take is listed in `apps/web/shots/shots.ts`. To pi
 - **Down to one** (the game for one player, `/down-to-one`): `apps/web/src/lab/solo/`, `components/SoloRow.tsx`, `lib/lab.ts`, `packages/game/src/down-to-one.ts`, and its scores in `apps/server/src/down-to-one.ts`
 - **Games with the bot:** how it plays is `packages/game/src/bot.ts`, and the room it plays in, on the phone, is `apps/web/src/lib/bot-room.ts`. Its words are `data/bot.json`
 - **Lab** (experiments at `/lab`, which nothing links to): `apps/web/src/lab/`
+- **Trying a new game for two:** give the slot its rules (`packages/lab/`) and a screen (`apps/web/src/lab/games.ts`). [How to add one](docs/how-it-works.md#games-for-two). The slot is `packages/pair/src/slot.ts`, `apps/server/src/lab.ts` and `apps/web/src/lab/slot/`, and never knows which game is in it
 - **Games a pair has finished:** `finishedGames` in `apps/server/src/teams.ts`, `screens/Games.tsx`, `screens/PastGame.tsx`. Results share `components/GameResult.tsx`
 - **Metrics:** `apps/server/src/metrics.ts`, `metrics-page.ts`. The funnel from first visit to coming back is `funnel.ts` and `visits-live.ts`, told by `apps/web/src/lib/visits.ts`
 - **Email sign-up:** `apps/server/src/updates.ts`, `updates-live.ts`, `components/UpdatesSignUp.tsx`

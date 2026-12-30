@@ -62,6 +62,7 @@ apps/web/          Preact app: screens, tiles, keyboard, motion
 apps/server/       Cloudflare Worker and Durable Objects
 packages/game/     Rules engine shared by both, pure TypeScript
 packages/pair/     Playing as a pair, for any game: seats, join links, codes, notifications
+packages/lab/      Rules of the games being tried out at /lab
 packages/ui/       The look any game can share: tiles, block buttons, colors and type
 tools/wordbank/    Word bank, decoy and schedule scripts
 tools/admin/       Command-line tools for running the live site

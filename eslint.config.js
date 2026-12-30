@@ -19,7 +19,7 @@ export default tseslint.config(
   },
   {
     // The rules engine runs in the browser and the Worker as well as Node.
-    files: ['packages/game/src/**/*.ts'],
+    files: ['packages/game/src/**/*.ts', 'packages/lab/src/**/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-imports': [

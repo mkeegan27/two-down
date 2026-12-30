@@ -231,9 +231,13 @@ export const roomName = (teamId: string, date: IsoDate) => `${teamId}:${date}`;
 /** The name of the room for a pair's extra game `n`. */
 export const extraRoomName = (teamId: string, n: number) => `${teamId}:extra-${n}`;
 
+/** The name of a pair's room for a game in the lab. It's in `LAB`, not `ROOMS`. */
+export const labRoomName = (teamId: string, game: string) => `${teamId}:lab-${game}`;
+export const isLabRoom = (name: string) => name.includes(':lab-');
+
 /**
  * Every room a team may have used, up to `today`: its extra games, then its
- * days, newest first. A practice game has only the one.
+ * days, newest first, then its games in the lab. A practice game has only the one.
  */
 export function roomNames(team: TeamRecord, today: IsoDate): string[] {
   if (team.practice) return [roomName(team.id, team.practice.date)];
@@ -245,6 +249,7 @@ export function roomNames(team: TeamRecord, today: IsoDate): string[] {
     ...Array.from({ length: daysBetween(from, to) + 1 }, (_, i) =>
       roomName(team.id, addDays(to, -i)),
     ),
+    ...(team.lab ?? []).map((game) => labRoomName(team.id, game)),
   ];
 }
 

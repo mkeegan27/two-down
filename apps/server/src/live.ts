@@ -75,7 +75,14 @@ import { gamesCost } from './limits.ts';
 import { answerHint, answerMessage, openingKey, openingOf, openWithHint } from './opening.ts';
 import { callerOf, remember, samePlayer } from './player.ts';
 import { enterFunnel } from './visits-live.ts';
-import { extraRoomName, roomDateFor, roomName, unfinished, type RoomRecord } from './referee.ts';
+import {
+  extraRoomName,
+  labRoomName,
+  roomDateFor,
+  roomName,
+  unfinished,
+  type RoomRecord,
+} from './referee.ts';
 import {
   extrasLeft,
   openExtra,
@@ -907,7 +914,10 @@ async function signOutOldPhone(env: Env, team: TeamRecord, seat: Seat, now: Date
     ...days.map((day) => roomName(team.id, day)),
     ...openExtras(team).map((n) => extraRoomName(team.id, n)),
   ];
-  await Promise.all(rooms.map((name) => env.ROOMS.getByName(name).signOut(seat)));
+  await Promise.all([
+    ...rooms.map((name) => env.ROOMS.getByName(name).signOut(seat)),
+    ...(team.lab ?? []).map((game) => env.LAB.getByName(labRoomName(team.id, game)).signOut(seat)),
+  ]);
 }
 
 async function room(request: Request, env: Env, now: Date): Promise<Response> {
