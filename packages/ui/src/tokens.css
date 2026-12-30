@@ -37,6 +37,15 @@
 
   --measure: 34rem;
 
+  /* What the phone's camera, clock and home bar cover at each edge. Styles use these, never env(),
+     so a test can stand in for a phone that has them (coverEdges in apps/web/e2e/sample.ts). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* The width between the sides. */
+  --page-width: calc(100vw - var(--safe-left) - var(--safe-right));
+
   /* Tiles. The smallest is 30 CSS px on a 320 px phone (WCAG 2.2 asks for 24). */
   --tile-size: 2.625rem;
   --tile-radius: 0.4375rem;

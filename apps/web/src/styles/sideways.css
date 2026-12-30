@@ -15,9 +15,6 @@
     grid-template-rows: repeat(10, auto) 1fr;
     gap: 0 var(--space-5);
     max-width: 60rem;
-    /* Clear of the camera, whichever side it's on. */
-    padding-right: max(var(--space-4), env(safe-area-inset-right));
-    padding-left: max(var(--space-4), env(safe-area-inset-left));
   }
 
   .screen.turn > * {
@@ -59,9 +56,7 @@
     align-items: center;
     gap: var(--space-3) var(--space-6);
     max-width: 56rem;
-    padding-right: max(var(--space-4), env(safe-area-inset-right));
-    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
-    padding-left: max(var(--space-4), env(safe-area-inset-left));
+    padding-bottom: max(var(--space-4), var(--safe-bottom));
   }
 
   .first > * {
@@ -128,7 +123,7 @@
 
   /* How to play: the table on the left, and what it shows on the right. */
   .sheet:has(.replay) {
-    max-width: min(46rem, 100% - 2 * var(--space-4));
+    max-width: min(46rem, var(--page-width) - 2 * var(--space-4));
   }
 
   .replay {
@@ -164,6 +159,26 @@
 
   .turn .mode-toggle button {
     min-height: 2rem;
+  }
+}
+
+/* Upright but nearly square, like a folded iPhone Duo: the start screen's logo goes across, so
+   every way into a game is on the screen. */
+@media (orientation: portrait) and (aspect-ratio > 5/8) and (height < 44rem) {
+  .first {
+    gap: var(--space-3);
+  }
+
+  .first .mark {
+    grid-auto-flow: column;
+  }
+
+  .first .screen-title {
+    font-size: var(--text-xl);
+  }
+
+  .first .first-lede {
+    font-size: var(--text-base);
   }
 }
 

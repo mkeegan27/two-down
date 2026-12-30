@@ -3,6 +3,7 @@ import { Tile } from '@two-down/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { burstMs, burstTileSize, layBurst, meetMs, spotAt } from '../lib/burst';
 import { useFocusOnMount } from '../lib/focus';
+import { openSides } from '../lib/open-sides';
 import { playTune } from '../lib/sound';
 import { finishWin, names, partner, playMode, view } from '../store';
 
@@ -27,7 +28,7 @@ export function WinScreen() {
   const stopTuneRef = useRef<() => void>(undefined);
   const tilesRef = useRef<HTMLDivElement>(null);
   const [met, setMet] = useState(false);
-  const [size] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  const [size] = useState(() => ({ width: openSides().width, height: window.innerHeight }));
   const words = { 1: one, 2: two };
   const tiles = layBurst(words, seat, size);
 
