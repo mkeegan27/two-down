@@ -140,7 +140,24 @@ The start screen has a row for the game (`components/SoloRow.tsx`). It stays a r
 
 ## The lab
 
-`/lab` holds experiments that aren't part of the app, in the same file as Down to one. Nothing links to it. Each experiment is one entry in `apps/web/src/lab/Lab.tsx`, with its pages under `/lab/<name>`. There's one now, **What fits?** (`/lab/what-fits`): you get a hint and its colors, and find the 1 to 4 words they fit. Nothing is saved from it.
+`/lab` holds experiments that aren't part of the app, in the same file as Down to one. Nothing links to it. Each experiment is one entry in `apps/web/src/lab/Lab.tsx`, with its pages under `/lab/<name>`. **What fits?** (`/lab/what-fits`) is for one player: you get a hint and its colors, and find the 1 to 4 words they fit. Nothing is saved from it.
+
+### Games for two
+
+A new game for two plugs into a slot, and gets the team, the live connection and everything around the game without writing any of it. It's three things:
+
+1. **Its rules**, in `packages/lab/src/`, listed by name in `index.ts`. They're plain functions in the shape of `PairGame` (`packages/pair/src/slot.ts`): deal a game, read a move, play it, say what each player may see, and say who moves next. `next` can name one player, or say either may move, for games where both play at once.
+2. **Its screen**, in a folder in `apps/web/src/lab/`. It's given its player's view, and a function that plays a move.
+3. **An entry** in `apps/web/src/lab/games.ts`, with its name and a line about it.
+
+**Same letter** (`/lab/same-letter`) is the smallest example: you each pick one of five letters in secret, until you both pick the same one.
+
+- **With a partner**, `/lab/<name>` lists the partners this phone already has, and the game can send them its link. Each pair has one room per game, and it keeps only the game they're on. One Durable Object class, `LabRoom` (`apps/server/src/lab.ts`), runs every game in the lab, so a new one needs no migration.
+- **On your own**, `/lab/<name>/both` puts both players' phones side by side. The page itself is the room, running the same rules, so nothing goes to the server except words to look up (`apps/web/src/lab/slot/both.ts`). Each phone is a frame, so it has its own size and keys. The game is gone when the page closes.
+
+Raise a game's `version` when a change to its rules would break a saved game. Those start over, and a page that was already open asks to be loaded again. A game's words must be ones the daily can never use, and it mustn't use chance except from its `seed`.
+
+Games in the lab count toward no stats, and send no notifications. Leaving a team takes a player's name out of its lab rooms too, and they're deleted along with the team.
 
 ## Leaving and deleting
 

@@ -49,7 +49,7 @@ export function HintWaiting({ t, hint }: { t: TeamInfo; hint: NonNullable<TeamIn
     <main class="screen setup">
       <BackButton onClick={goToStart} />
       <div class="first-intro hint-waiting">
-        <TileRow word={hint.word} colors={hint.colors} label="Your hint" />
+        <TileRow word={hint.word} colors={hint.colors} label="Your hint" sends />
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
           {!t.invite
             ? 'Your link has expired'

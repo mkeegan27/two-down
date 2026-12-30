@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@two-down/game": "workspace:*",
+    "@two-down/lab": "workspace:*",
     "@two-down/pair": "workspace:*"
   },
   "devDependencies": {

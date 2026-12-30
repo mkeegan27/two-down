@@ -23,6 +23,7 @@ import {
 import { EXTRA_COUNT, puzzleFrom, puzzleOn } from '../api.ts';
 import { handleBotGame } from '../bot-games.ts';
 import { handleDownToOne } from '../down-to-one.ts';
+import { handleLab, LabRoom } from '../lab.ts';
 import { handleLive } from '../live.ts';
 import { metricsReport, type MetricsReport } from '../metrics.ts';
 import { GameRoom, JoinCodes, Metrics, Team, type Env } from '../objects.ts';
@@ -70,7 +71,7 @@ export function seeded(seed: number): () => number {
 
 export class World {
   readonly env: Env;
-  private readonly namespaces: Record<'TEAMS' | 'ROOMS' | 'PLAYERS', Namespace>;
+  private readonly namespaces: Record<'TEAMS' | 'ROOMS' | 'PLAYERS' | 'LAB', Namespace>;
   private readonly keys = new Map<string, PuzzleKey>();
   /** Once someone has had every puzzle, repeats are all that's left. */
   mayRepeat = false;
@@ -82,6 +83,7 @@ export class World {
       TEAMS: namespace(Team, env),
       ROOMS: namespace(GameRoom, env),
       PLAYERS: namespace(Player, env),
+      LAB: namespace(LabRoom, env),
     };
     Object.assign(env, this.namespaces, {
       CODES: namespace(JoinCodes, env),
@@ -113,6 +115,11 @@ export class World {
     const team = this.namespaces.TEAMS.stored(id, 'team');
     if (!team) throw new Error('No such team');
     return team as TeamRecord;
+  }
+
+  /** What one of the server's objects has in storage. */
+  stored(where: keyof World['namespaces'], name: string, key: string): unknown {
+    return this.namespaces[where].stored(name, key);
   }
 
   /** Which puzzle a view is of. */
@@ -196,6 +203,7 @@ export class Phone {
     const response =
       (await handleVisit(request, env)) ??
       (await handleLive(request, env)) ??
+      (await handleLab(request, env)) ??
       (await handleOpening(request, env)) ??
       (await handleOnePhone(request, env)) ??
       (await handleDownToOne(request, env)) ??
@@ -345,6 +353,14 @@ export class Phone {
     })) as unknown as { status: number; webSocket: FakeSocket | null };
     if (!response.webSocket) throw new Error(`/api/room: ${response.status}`);
     return new Room(this.person, teamId, response.webSocket);
+  }
+
+  /** Opens a game in the lab, or gives the status it was turned away with. */
+  async lab(game: string, teamId: string): Promise<FakeSocket | number> {
+    const response = (await this.ask(`/api/lab/${game}/room?team=${teamId}`, undefined, {
+      upgrade: 'websocket',
+    })) as unknown as { status: number; webSocket: FakeSocket | null };
+    return response.webSocket ?? response.status;
   }
 
   /** Opens whatever this pair plays now: the invite's game, then the day's. */

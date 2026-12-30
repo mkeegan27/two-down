@@ -1,0 +1,78 @@
+/* Games for two in the lab: the bar and buttons around each game, and the page with both phones. */
+
+.slot-status,
+.slot-notice {
+  min-height: 1.45em;
+  margin: 0;
+}
+
+.slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: auto;
+}
+
+.slot-actions .button {
+  flex: 1;
+}
+
+.both {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-6);
+}
+
+.both > .screen-bar {
+  align-self: flex-start;
+}
+
+/* Side by side, or on a phone, one after the other. */
+.both-phones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-5);
+  width: 100%;
+}
+
+/* The size of an iPhone's page. */
+.both-phone {
+  width: 390px;
+  max-width: 100%;
+  height: 664px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+
+/* Same letter. */
+
+.same-letters {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.same-letter {
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0;
+  font-size: var(--text-xl);
+}
+
+.same-rounds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.same-round {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}

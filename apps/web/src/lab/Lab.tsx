@@ -8,7 +8,9 @@
 import type { ComponentType } from 'preact';
 import { useFocusOnMount } from '../lib/focus';
 import { announcement } from '../store';
+import { GAMES } from './games';
 import { path } from './path';
+import { SlotPage } from './slot/SlotPage';
 import { DownToOne } from './solo/DownToOne';
 import { WhatFits } from './solo/WhatFits';
 
@@ -28,6 +30,12 @@ const EXPERIMENTS: readonly Experiment[] = [
     about: 'On your own. Get a hint, and find every word it could mean.',
     Page: WhatFits,
   },
+  ...GAMES.map((game) => ({
+    slug: game.slug,
+    name: game.name,
+    about: game.about,
+    Page: () => <SlotPage key={path.value} game={game} />,
+  })),
 ];
 
 export function Lab() {

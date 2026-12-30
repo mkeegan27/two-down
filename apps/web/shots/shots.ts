@@ -872,6 +872,22 @@ const screens: Record<string, (page: Page) => Promise<void>> = {
     await openWithTeam(page, { waiting: false }, viewFor(opened, 2));
     await page.getByRole('button', { name: 'See your game' }).waitFor();
   },
+  // A game in the lab, on both players' phones. Its letters are different every time.
+  bothsides: async (page) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.goto('/lab/same-letter/both');
+    const left = page.frameLocator('iframe[title^="Left"]');
+    const right = page.frameLocator('iframe[title^="Right"]');
+    const letter = (phone: typeof left, n: number) =>
+      phone.getByRole('group', { name: 'Letters' }).getByRole('button').nth(n);
+    await letter(left, 0).click();
+    await right.getByText('Left has picked. Your turn.').waitFor();
+    await letter(right, 3).click();
+    await letter(left, 1).click();
+    await right.getByText('Left has picked. Your turn.').waitFor();
+    // The blocks land inside the frames, where `settle` doesn't look.
+    await page.waitForTimeout(700);
+  },
   whatfits: async (page) => {
     await page.goto('/lab/what-fits/2');
     await page.getByRole('heading', { name: '3 words are possible' }).waitFor();

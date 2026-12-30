@@ -229,7 +229,7 @@ function HintForYou({
         <span class="hint-for-you-row" aria-hidden="true">
           {facts.known.map((letter, i) =>
             letter ? (
-              <span key={i} class="hint-for-you-spot">
+              <span key={i} class="hint-for-you-spot" data-stacked>
                 <Tile letter="" variant="open" />
                 <Tile letter={letter} state="right" data-from={0} data-col={i} />
               </span>
@@ -366,7 +366,7 @@ function OwnInvite({ code, preview }: { code: string; preview: InvitePreview }) 
       <BackButton onClick={leaveInvite} />
       <FarSide {...(name && { name })} seat={theirs} rack="empty" />
       <div class="table-middle">
-        {hint && <TileRow word={hint.word} colors={hint.colors} label="Your hint" />}
+        {hint && <TileRow word={hint.word} colors={hint.colors} label="Your hint" sends />}
         <h1 ref={headingRef} tabIndex={-1} class="screen-title">
           This is your own invite
         </h1>
